@@ -10,6 +10,7 @@
 //  setup      準備上手：同じ目を寄せ集める度合い (0〜2)
 //  jump       ジャンプを使うか
 //  push       床の上でサイコロを押し飛ばすか
+//  flip       サイコロごとジャンプ（2マス先へ。サイコロがあれば積む）を使うか
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 4, step: 1, fmt: (v) => `${v}手` },
   { key: 'radius', label: '見る範囲', min: 2, max: 16, step: 1, fmt: (v) => `${v}マス` },
@@ -19,12 +20,13 @@ export const AI_PARAM_DEFS = [
   { key: 'setup', label: '準備上手', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jump', label: 'ジャンプを使う', type: 'bool' },
   { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
+  { key: 'flip', label: 'サイコロごとジャンプを使う', type: 'bool' },
 ];
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump: false, push: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump: true, push: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump: true, push: true },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump: false, push: false, flip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump: true, push: false, flip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump: true, push: true, flip: true },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', custom: 'カスタム' };
 
@@ -85,7 +87,7 @@ export function think(G, c, P) {
   if (mv) {
     // 行き先を履歴へ（転がす・歩く・跳ぶのいずれでも移動先のマス）
     const [dx, dz] = DIRS[mv.dir];
-    const k = mv.mode === 'jump' && G.at(c.x, c.z) ? 2 : 1;
+    const k = (mv.mode === 'jump' || mv.mode === 'flip') && G.at(c.x, c.z) ? 2 : 1;
     remember(c, c.x, c.z);
     c.aiNext = [c.x + dx * k, c.z + dz * k];
   }
@@ -113,6 +115,7 @@ function decide(G, c, P) {
         if (seen.has(key) || blocked(nx, nz)) continue;
         const d = G.at(nx, nz);
         if (!d || d.h < 0.35) continue;
+        if (G.surface(nx, nz) - G.surface(nd.x, nd.z) > 1.05) continue; // 2段以上は登れない
         if (step === 2 && G.at(nd.x + DIRS[dir][0], nd.z + DIRS[dir][1])) continue;
         seen.add(key);
         const first = nd.first || { dir, mode: step === 2 ? 'jump' : 'normal', x: nx, z: nz };
@@ -152,6 +155,26 @@ function decide(G, c, P) {
       }
     };
     search(die.x, die.z, f0, 0, -1, new Set([die.x + ',' + die.z]));
+
+    // サイコロごとジャンプ
+    if (P.flip) {
+      for (let dir = 0; dir < 4; dir++) {
+        const tx = die.x + DIRS[dir][0] * 2, tz = die.z + DIRS[dir][1] * 2;
+        if (!G.inBounds(tx, tz) || G.creatureAt(tx, tz, c)) continue;
+        const th = G.height(tx, tz), tt = G.at(tx, tz);
+        let top;
+        if (th === 0) top = rollFaces(rollFaces(f0, dir), dir).t;
+        else {
+          if (th >= G.MAX_STACK || th > die.lv + 1 || tt.state !== 'normal' || tt.anim) continue;
+          top = rollFaces(f0, dir).t;
+        }
+        const v = evaluate(G, die, tx, tz, top, P);
+        const first = nd.dist > 0 ? nd.first : { dir, mode: 'flip', x: tx, z: tz };
+        let total = v - (nd.dist + 1) * 2.2 - 1.5 + keep;
+        if (v < 30) total -= backPenalty(first.x, first.z) + 3; // 積むだけの手はあまり選ばない
+        if (total > bestV) { bestV = total; best = { ...first, target: die.id }; }
+      }
+    }
   }
   if (best) { c.aiTarget = best.target; return { dir: best.dir, mode: best.mode }; }
   c.aiTarget = null;
@@ -177,6 +200,7 @@ function explore(G, c, here, blocked, backPenalty) {
     const nx = c.x + DIRS[dir][0], nz = c.z + DIRS[dir][1];
     if (blocked(nx, nz)) continue;
     const there = G.at(nx, nz);
+    if (there && G.surface(nx, nz) - G.surface(c.x, c.z) > 1.05) continue;
     let s = Math.random() * 4 - backPenalty(nx, nz) * 1.5;
     let mode = 'normal';
     if (here && !there) {
@@ -206,7 +230,7 @@ function floorMove(G, c, blocked, P, backPenalty) {
     for (let dir = 0; dir < 4; dir++) {
       const [dx, dz] = DIRS[dir];
       const die = G.at(c.x + dx, c.z + dz);
-      if (!die || die.state !== 'normal' || die.anim || G.creatureAt(die.x, die.z, c)) continue;
+      if (!die || die.state !== 'normal' || die.anim || G.creatureAt(die.x, die.z, c) || G.height(die.x, die.z) !== 1) continue;
       let dist = 0;
       while (G.inBounds(die.x + dx * (dist + 1), die.z + dz * (dist + 1)) && !G.at(die.x + dx * (dist + 1), die.z + dz * (dist + 1))
         && !G.creatureAt(die.x + dx * (dist + 1), die.z + dz * (dist + 1), c)) dist++;
@@ -225,7 +249,7 @@ function floorMove(G, c, blocked, P, backPenalty) {
       seen.add(key);
       const first = nd.first < 0 ? dir : nd.first;
       const d = G.at(nx, nz);
-      if (d && d.state !== 'sinking') return { dir: first, mode: 'normal' };
+      if (d && d.state !== 'sinking' && G.surface(nx, nz) <= 1.05) return { dir: first, mode: 'normal' };
       if (d) continue; // 沈んでいるサイコロは目標にも通り道にもしない
       nodes.push({ x: nx, z: nz, first });
     }

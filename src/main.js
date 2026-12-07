@@ -16,6 +16,8 @@ const HOP_TIME = 0.22;
 const SINK_TIME = 5.0;
 const RISE_TIME = 2.0;
 const GAMEOVER_FILL = 0.8;
+const MAX_STACK = 3;       // サイコロは3段まで積める
+const FLIP_TIME = 0.46;     // サイコロごとジャンプの時間
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const FACES = [
@@ -138,7 +140,14 @@ const camQuadrant = () => ((Math.round(cam.yawTarget / (Math.PI / 2)) % 4) + 4) 
 
 const idx = (x, z) => z * N + x;
 const inBounds = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
-const at = (x, z) => (inBounds(x, z) ? grid[idx(x, z)] : null);
+const EMPTY = [];
+const colAt = (x, z) => (inBounds(x, z) ? grid[idx(x, z)] : EMPTY);
+// その列の一番上のサイコロ
+const at = (x, z) => { const c = colAt(x, z); return c.length ? c[c.length - 1] : null; };
+const heightAt = (x, z) => colAt(x, z).length;
+const isTop = (d) => at(d.x, d.z) === d;
+function placeDie(d, x, z) { const c = grid[idx(x, z)]; d.x = x; d.z = z; d.lv = c.length; c.push(d); }
+function liftDie(d) { const c = grid[idx(d.x, d.z)]; const i = c.indexOf(d); if (i >= 0) c.splice(i, 1); }
 const worldX = (x) => x - N / 2 + 0.5;
 const worldZ = (z) => z - N / 2 + 0.5;
 const creatureAt = (x, z, except) => creatures.find((c) => c !== except && c.x === x && c.z === z) || null;
@@ -174,19 +183,22 @@ function randomQuat() {
 
 let dieId = 0;
 function createDie(x, z, h = 1, st = 'normal') {
-  const d = { id: dieId++, x, z, q: randomQuat(), h, state: st, anim: null, chain: 0, top: 1, owner: null };
+  const d = { id: dieId++, x, z, lv: 0, q: randomQuat(), h, state: st, anim: null, chain: 0, top: 1, owner: null };
   d.top = topValue(d.q);
-  grid[idx(x, z)] = d;
+  placeDie(d, x, z);
   dice.add(d);
   return d;
 }
 function removeDie(d) {
-  if (grid[idx(d.x, d.z)] === d) grid[idx(d.x, d.z)] = null;
+  const wasTop = isTop(d);
+  liftDie(d);
   dice.delete(d);
+  // 積んであったサイコロが消えたら、下のサイコロが顔を出す
+  if (wasTop && state === 'play') { const below = at(d.x, d.z); if (below) checkMatch(below); }
 }
 
 // AI に渡す盤面の窓口
-const G = { at, inBounds, creatureAt, faces, get N() { return N; } };
+const G = { at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, MAX_STACK, get N() { return N; } };
 
 // ---------------------------------------------------------------------------
 // 名札
@@ -260,14 +272,14 @@ function buildBoard(size, density, setups) {
   scenery = buildScenery(renderer, N);
   boardGroup.add(scenery.group);
 
-  diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, N * N);
+  diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, N * N * MAX_STACK);
   diceMesh.castShadow = true; diceMesh.receiveShadow = true;
   diceMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   diceMesh.setColorAt(0, new THREE.Color(1, 1, 1));
   diceMesh.frustumCulled = false;
   scene.add(diceMesh);
 
-  grid = new Array(N * N).fill(null);
+  grid = Array.from({ length: N * N }, () => []);
   dice = new Set();
 
   clearCreatures();
@@ -301,7 +313,7 @@ function buildBoard(size, density, setups) {
 // ---------------------------------------------------------------------------
 // 消去判定と得点
 // ---------------------------------------------------------------------------
-const matchable = (d) => d && !d.anim && (d.state === 'normal' || d.state === 'sinking');
+const matchable = (d) => d && !d.anim && (d.state === 'normal' || d.state === 'sinking') && isTop(d);
 function neighborsOf(d) {
   const out = [];
   for (const [dx, dz] of DIRS) { const n = at(d.x + dx, d.z + dz); if (n) out.push(n); }
@@ -317,7 +329,7 @@ function floodSameTop(start, v) {
 }
 
 function checkMatch(d) {
-  if (!d || d.state !== 'normal' || d.anim) return;
+  if (!d || d.state !== 'normal' || d.anim || !isTop(d)) return;
   const v = d.top;
   if (v === 1) {
     const sink = neighborsOf(d).find((n) => n.state === 'sinking' && !n.anim);
@@ -404,19 +416,39 @@ function volAt(pos, owner) {
 // ---------------------------------------------------------------------------
 // 行動
 // ---------------------------------------------------------------------------
-// mode: normal | special(Shift: 飛び降り/押す) | jump(1マス跳ぶ)
+// mode: normal | special(Shift: 飛び降り/押す) | jump(1マス跳ぶ) | flip(サイコロごとジャンプ)
+const CLIMB = 1.05; // 一度に登れる高さ（サイコロ1個分）
 function act(c, dir, mode = 'normal') {
   if (state !== 'play' || c.anim) return false;
   const [dx, dz] = DIRS[dir];
   c.facing = dir;
   const here = at(c.x, c.z);
+  const Sc = surfaceY(c.x, c.z);
   const pos = { x: worldX(c.x), z: worldZ(c.z) };
   const vol = volAt(pos, c);
+  const bump = () => { audio.sfx('bump', vol * 0.6); return false; };
+
+  if (mode === 'flip') {
+    // サイコロごと2マス先へ跳ぶ。跳び先にサイコロがあればその上に積み、無ければ2回転がって着地
+    if (!here) return act(c, dir, 'normal');
+    if (here.state !== 'normal' || here.anim) return bump();
+    const tx = c.x + dx * 2, tz = c.z + dz * 2;
+    if (!inBounds(tx, tz) || creatureAt(tx, tz, c)) return bump();
+    const th = heightAt(tx, tz), tt = at(tx, tz);
+    let rolls = 2;
+    if (th > 0) {
+      if (th >= MAX_STACK || th > here.lv + 1 || tt.state !== 'normal' || tt.anim) return bump();
+      rolls = 1;
+    }
+    startFlip(c, here, dir, tx, tz, rolls);
+    audio.sfx('jump', vol); audio.sfx('roll', vol * 0.7);
+    return true;
+  }
 
   if (mode === 'jump') {
     if (!here) return act(c, dir, 'normal'); // 床の上では普通に移動
     const jx = c.x + dx * 2, jz = c.z + dz * 2;
-    if (!inBounds(jx, jz) || creatureAt(jx, jz, c)) { audio.sfx('bump', vol); return false; }
+    if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > CLIMB) return bump();
     startMove(c, jx, jz, 'jump', c.jumpT);
     audio.sfx('jump', vol);
     return true;
@@ -424,12 +456,16 @@ function act(c, dir, mode = 'normal') {
 
   const nx = c.x + dx, nz = c.z + dz;
   if (!inBounds(nx, nz)) return false;
-  if (creatureAt(nx, nz, c)) { audio.sfx('bump', vol * 0.6); return false; }
+  if (creatureAt(nx, nz, c)) return bump();
   const there = at(nx, nz);
+  const Sn = surfaceY(nx, nz);
 
   if (here) {
-    // サイコロの上：隣のサイコロへは高さに関係なく乗り移れる
-    if (there) { startMove(c, nx, nz, 'walk'); audio.sfx('step', vol * 0.7); return true; }
+    // サイコロの上：隣のサイコロへ乗り移る（1段までなら登れる）
+    if (there) {
+      if (Sn - Sc > CLIMB) return bump();
+      startMove(c, nx, nz, 'walk'); audio.sfx('step', vol * 0.7); return true;
+    }
     // Shift、または沈むサイコロが半分の高さまで来たら床へ飛び降りられる
     if (mode === 'special' || (here.state === 'sinking' && here.h <= 0.5)) {
       startMove(c, nx, nz, 'hop', HOP_TIME); audio.sfx('hop', vol); return true;
@@ -440,18 +476,19 @@ function act(c, dir, mode = 'normal') {
   // 床の上
   if (!there) { startMove(c, nx, nz, 'walk'); return true; }
   if (mode === 'special') {
-    // 押し飛ばし：何かに当たるまで滑っていく
-    if (there.state !== 'normal' || there.anim) return false;
+    // 押し飛ばし：何かに当たるまで滑っていく（積んでいない1個だけのサイコロ）
+    if (there.state !== 'normal' || there.anim || heightAt(nx, nz) !== 1) return bump();
     let dist = 0;
     while (true) {
       const bx = nx + dx * (dist + 1), bz = nz + dz * (dist + 1);
       if (!inBounds(bx, bz) || at(bx, bz) || creatureAt(bx, bz, c)) break;
       dist++;
     }
-    if (dist === 0) { audio.sfx('bump', vol); return false; }
+    if (dist === 0) return bump();
     startSlide(c, there, dir, dist); startMove(c, nx, nz, 'walk', c.walkT); audio.sfx('push', vol);
     return true;
   }
+  if (Sn > CLIMB) return bump(); // 積み上がっていて登れない
   startMove(c, nx, nz, 'climb', (c.walkT ?? WALK_TIME) * 1.2); audio.sfx('climb', vol);
   return true;
 }
@@ -463,24 +500,38 @@ function startMove(c, nx, nz, kind, dur = c.walkT ?? WALK_TIME) {
 
 function startRoll(c, d, dir) {
   const [dx, dz] = DIRS[dir];
-  const fx0 = d.x, fz0 = d.z;
-  grid[idx(fx0, fz0)] = null;
-  d.x += dx; d.z += dz;
-  grid[idx(d.x, d.z)] = d;
-  const c0 = new THREE.Vector3(worldX(fx0), 0.5, worldZ(fz0));
+  const fx0 = d.x, fz0 = d.z, fromLv = d.lv;
+  liftDie(d);
+  placeDie(d, fx0 + dx, fz0 + dz);
+  const c0 = new THREE.Vector3(worldX(fx0), fromLv + 0.5, worldZ(fz0));
   const pivot = c0.clone().add(new THREE.Vector3(dx * 0.5, -0.5, dz * 0.5));
-  d.anim = { type: 'roll', t: 0, dur: c.rollT ?? ROLL_TIME, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), pivot, off: c0.clone().sub(pivot) };
+  d.anim = { type: 'roll', t: 0, dur: c.rollT ?? ROLL_TIME, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), pivot, off: c0.clone().sub(pivot), fromLv };
   d.owner = c.id;
   c.x = d.x; c.z = d.z;
   c.anim = { type: 'ride', die: d };
 }
 
+function startFlip(c, d, dir, tx, tz, rolls) {
+  const [dx, dz] = DIRS[dir];
+  const p0 = new THREE.Vector3(worldX(d.x), d.lv + 0.5, worldZ(d.z));
+  liftDie(d);
+  placeDie(d, tx, tz);
+  const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
+  d.anim = {
+    type: 'flip', t: 0, dur: FLIP_TIME * (SPECIES[c.species]?.jump ?? 1), p0, p1, q0: d.q.clone(),
+    axis: new THREE.Vector3(dz, 0, -dx), angle: rolls * Math.PI / 2, arc: 1.3 + Math.max(0, p1.y - p0.y) * 0.6,
+  };
+  d.owner = c.id;
+  c.x = tx; c.z = tz;
+  c.anim = { type: 'ride', die: d };
+  fx.dust(new THREE.Vector3(p0.x, p0.y - 0.5, p0.z), 6);
+}
+
 function startSlide(c, d, dir, dist = 1) {
   const [dx, dz] = DIRS[dir];
   const fx0 = d.x, fz0 = d.z;
-  grid[idx(fx0, fz0)] = null;
-  d.x += dx * dist; d.z += dz * dist;
-  grid[idx(d.x, d.z)] = d;
+  liftDie(d);
+  placeDie(d, fx0 + dx * dist, fz0 + dz * dist);
   d.anim = { type: 'slide', t: 0, dur: SLIDE_TIME * 0.6 + dist * 0.07, fx: fx0, fz: fz0, dist };
   d.owner = c.id;
 }
@@ -489,9 +540,10 @@ function startSlide(c, d, dir, dist = 1) {
 // 入力
 // ---------------------------------------------------------------------------
 const held = new Map();
-let shiftHeld = false, spaceHeld = false, shiftToggle = false, jumpToggle = false;
+let shiftHeld = false, spaceHeld = false, flipHeld = false, shiftToggle = false, jumpToggle = false, flipToggle = false;
 const screenToWorldDir = (i) => (i - camQuadrant() + 8) % 4;
 function humanMode() {
+  if (flipHeld || flipToggle) return 'flip';
   if (spaceHeld || jumpToggle) return 'jump';
   if (shiftHeld || shiftToggle) return 'special';
   return 'normal';
@@ -500,7 +552,11 @@ function humanAct(screenDir) {
   if (!human) return;
   const mode = humanMode();
   const ok = act(human, screenToWorldDir(screenDir), mode);
-  if (ok && jumpToggle) { jumpToggle = false; $('jumpbtn').classList.remove('on'); }
+  if (ok) clearOneShot();
+}
+function clearOneShot() {
+  if (jumpToggle) { jumpToggle = false; $('jumpbtn').classList.remove('on'); }
+  if (flipToggle) { flipToggle = false; $('flipbtn').classList.remove('on'); }
 }
 
 const KEYMAP = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
@@ -509,6 +565,7 @@ window.addEventListener('keydown', (e) => {
   if (state === 'title') return;
   if (e.key === 'Shift') shiftHeld = true;
   if (e.code === 'Space') { e.preventDefault(); spaceHeld = true; return; }
+  if (e.code === 'KeyX') { flipHeld = true; return; }
   if (e.code in KEYMAP) {
     e.preventDefault();
     const d = KEYMAP[e.code];
@@ -532,9 +589,10 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   if (e.key === 'Shift') shiftHeld = false;
   if (e.code === 'Space') spaceHeld = false;
+  if (e.code === 'KeyX') flipHeld = false;
   if (e.code in KEYMAP) held.delete(KEYMAP[e.code]);
 });
-window.addEventListener('blur', () => { held.clear(); shiftHeld = spaceHeld = false; });
+window.addEventListener('blur', () => { held.clear(); shiftHeld = spaceHeld = flipHeld = false; });
 window.addEventListener('wheel', (e) => { if (state !== 'title') zoom(Math.sign(e.deltaY) * 1.5); }, { passive: true });
 window.addEventListener('pointerdown', () => audio.init());
 
@@ -551,6 +609,7 @@ const raycaster = new THREE.Raycaster();
 const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const _hit = new THREE.Vector3();
 canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+canvasEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 
 // 画面上の点から、操作中の生き物に対する方向（ワールド）を求める
 function pointerDir(sx, sy) {
@@ -568,9 +627,10 @@ function mouseAct() {
   const dir = pointerDir(ptr.x, ptr.y);
   if (dir < 0) return;
   let mode = 'normal';
-  if (ptr.btn === 2 || jumpToggle || spaceHeld) mode = 'jump';
+  if (ptr.btn === 1 || flipHeld || flipToggle) mode = 'flip';
+  else if (ptr.btn === 2 || jumpToggle || spaceHeld) mode = 'jump';
   else if (ptr.shift || shiftToggle || shiftHeld) mode = 'special';
-  if (act(human, dir, mode) && jumpToggle) { jumpToggle = false; $('jumpbtn').classList.remove('on'); }
+  if (act(human, dir, mode)) clearOneShot();
 }
 canvasEl.addEventListener('pointerdown', (e) => {
   activePtrs.add(e.pointerId);
@@ -611,12 +671,13 @@ function updateMarker() {
   if (!human || state !== 'play' || !hover.on || ptr.dragging) return;
   const dir = pointerDir(hover.x, hover.y);
   if (dir < 0) return;
-  const jump = spaceHeld || jumpToggle;
+  const flip = flipHeld || flipToggle;
+  const jump = flip || spaceHeld || jumpToggle;
   const k = jump && at(human.x, human.z) ? 2 : 1;
   const tx = human.x + DIRS[dir][0] * k, tz = human.z + DIRS[dir][1] * k;
   if (!inBounds(tx, tz)) return;
   marker.position.set(worldX(tx), surfaceY(tx, tz) + 0.02, worldZ(tz));
-  marker.material.color.set(jump ? 0x7fd4ff : (shiftHeld || shiftToggle) ? 0xffb35a : 0xffffff);
+  marker.material.color.set(flip ? 0xff8fd0 : jump ? 0x7fd4ff : (shiftHeld || shiftToggle) ? 0xffb35a : 0xffffff);
   marker.visible = true;
 }
 
@@ -630,6 +691,7 @@ document.querySelectorAll('#pad [data-dir]').forEach((b) => {
 const $ = (id) => document.getElementById(id);
 $('shiftbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); shiftToggle = !shiftToggle; $('shiftbtn').classList.toggle('on', shiftToggle); });
 $('jumpbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); jumpToggle = !jumpToggle; $('jumpbtn').classList.toggle('on', jumpToggle); });
+$('flipbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); flipToggle = !flipToggle; $('flipbtn').classList.toggle('on', flipToggle); });
 $('rotL').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(-1); });
 $('rotR').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(1); });
 $('pausebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); togglePause(); });
@@ -667,11 +729,24 @@ function update(dt) {
     if (d.anim) {
       d.anim.t += dt / d.anim.dur;
       if (d.anim.t >= 1) {
-        if (d.anim.type === 'roll') {
-          const qr = new THREE.Quaternion().setFromAxisAngle(d.anim.axis, Math.PI / 2);
-          d.q.copy(qr.multiply(d.anim.q0));
+        const A = d.anim;
+        if (A.type === 'roll' || A.type === 'flip') {
+          const qr = new THREE.Quaternion().setFromAxisAngle(A.axis, A.type === 'flip' ? A.angle : Math.PI / 2);
+          d.q.copy(qr.multiply(A.q0));
           snapQuat(d.q);
           d.top = topValue(d.q);
+        }
+        if (A.type === 'roll' && A.fromLv > d.lv) {
+          // 積んだ上から転がり落ちた：下まで落とす
+          d.anim = { type: 'fall', t: 0, dur: 0.1 + 0.09 * (A.fromLv - d.lv), y0: A.fromLv + 0.5 };
+          continue;
+        }
+        if (A.type === 'flip' || A.type === 'fall') {
+          const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
+          fx.dust(p, A.type === 'flip' ? 10 : 6);
+          const v = volAt(p, creatures[d.owner]);
+          audio.sfx('land', v);
+          shake = Math.max(shake, 0.1 * v);
         }
         if (d.anim.type === 'slide' && d.anim.dist > 1) {
           const p = new THREE.Vector3(worldX(d.x), 0.1, worldZ(d.z));
@@ -724,7 +799,7 @@ function update(dt) {
   }
 
   let filled = 0;
-  for (const d of dice) if (d.state !== 'sinking') filled++;
+  for (const c of grid) if (c.some((d) => d.state !== 'sinking')) filled++;
   fill = filled / (N * N);
   if (fill >= GAMEOVER_FILL) endGame('fill');
   else if (settings.time > 0 && elapsed >= settings.time) endGame('time');
@@ -750,12 +825,35 @@ const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THR
 const _mat = new THREE.Matrix4(), _col = new THREE.Color(), _qr = new THREE.Quaternion();
 const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
 
+// 位置と向きを求め、拡大率を返す
 function diePose(d, pos, quat) {
   const a = d.anim;
+  if (a && a.type === 'flip') {
+    const k = Math.min(a.t, 1);
+    _qr.setFromAxisAngle(a.axis, ease(k) * a.angle);
+    quat.copy(_qr).multiply(a.q0);
+    pos.lerpVectors(a.p0, a.p1, k);
+    pos.y += Math.sin(Math.PI * k) * a.arc;
+    return 1;
+  }
+  if (a && a.type === 'fall') {
+    const k = Math.min(a.t, 1);
+    quat.copy(d.q);
+    pos.set(worldX(d.x), THREE.MathUtils.lerp(a.y0, d.lv + 0.5, k * k), worldZ(d.z));
+    return 1;
+  }
+  if (d.lv > 0 && d.state === 'sinking') {
+    // 積んだ上のサイコロは縮みながら消える
+    const sc = Math.max(0.02, d.h);
+    quat.copy(d.q);
+    pos.set(worldX(d.x), d.lv + sc * 0.5, worldZ(d.z));
+    return sc;
+  }
   if (a && a.type === 'roll') {
     _qr.setFromAxisAngle(a.axis, ease(Math.min(a.t, 1)) * Math.PI / 2);
     quat.copy(_qr).multiply(a.q0);
     pos.copy(a.off).applyQuaternion(_qr).add(a.pivot);
+    return 1;
   } else if (a && a.type === 'slide') {
     const k = Math.min(a.t, 1), t = a.dist > 1 ? 1 - Math.pow(1 - k, 2) : ease(k);
     quat.copy(d.q);
@@ -763,10 +861,11 @@ function diePose(d, pos, quat) {
     if (a.dist > 1 && k < 1 && Math.random() < 0.25) fx.spark(pos.x, 0.05, pos.z, 0, 0.6, 0, 0xf2ead8, 0.3, 0.4, 0);
   } else {
     quat.copy(d.q);
-    pos.set(worldX(d.x), d.h - 0.5, worldZ(d.z));
+    pos.set(worldX(d.x), d.lv + d.h - 0.5, worldZ(d.z));
   }
+  return 1;
 }
-function surfaceY(x, z) { const d = at(x, z); return d ? Math.max(0, d.h) : 0; }
+function surfaceY(x, z) { const d = at(x, z); return d ? d.lv + Math.max(0, d.h) : 0; }
 
 let clockT = 0;
 function render(dt) {
@@ -774,7 +873,7 @@ function render(dt) {
   if (diceMesh) {
     let i = 0;
     for (const d of dice) {
-      diePose(d, _pos, _quat);
+      _scl.setScalar(diePose(d, _pos, _quat));
       _mat.compose(_pos, _quat, _scl);
       diceMesh.setMatrixAt(i, _mat);
       if (d.state === 'sinking') {
@@ -837,8 +936,12 @@ function poseCreature(c, dt) {
   } else if (a && a.type === 'ride') {
     diePose(a.die, _pos, _quat);
     px = _pos.x; pz = _pos.z; py = _pos.y + 0.5;
+    if (a.die.anim && a.die.anim.type === 'flip') py += Math.sin(Math.PI * Math.min(a.die.anim.t, 1)) * 0.45;
   } else {
-    px = worldX(c.x); pz = worldZ(c.z); py = surfaceY(c.x, c.z);
+    px = worldX(c.x); pz = worldZ(c.z);
+    // 足元が下がったときは落ちるように追従
+    const target = surfaceY(c.x, c.z), cur = c.mesh.position.y;
+    py = target < cur - 0.01 ? Math.max(target, cur - dt * 6) : target;
   }
   c.mesh.position.set(px, py, pz);
   const [fdx, fdz] = DIRS[c.facing];
@@ -905,10 +1008,16 @@ function updateHUD() {
   mmg.save();
   mmg.translate(W / 2, W / 2); mmg.rotate(cam.yaw); mmg.translate(-W / 2, -W / 2);
   mmg.fillStyle = '#3f6b45'; mmg.fillRect(pad, pad, cs * N, cs * N);
-  for (const d of dice) {
+  for (const col of grid) {
+    const d = col[col.length - 1];
+    if (!d) continue;
     mmg.globalAlpha = d.state === 'sinking' ? 0.35 + d.h * 0.4 : d.state === 'rising' ? 0.45 : 1;
     mmg.fillStyle = PIP_COLORS[d.top];
     mmg.fillRect(pad + d.x * cs + 0.5, pad + d.z * cs + 0.5, cs - 1, cs - 1);
+    if (col.length > 1) { // 積んである所は白い枠（段数ぶん太く）
+      mmg.strokeStyle = '#fff'; mmg.lineWidth = col.length - 0.5;
+      mmg.strokeRect(pad + d.x * cs + 1, pad + d.z * cs + 1, cs - 2, cs - 2);
+    }
   }
   mmg.globalAlpha = 1;
   for (const c of creatures) {
@@ -1011,6 +1120,7 @@ function startGame() {
   audio.init();
   audio.sfx('ui');
   saveSettings();
+  fx.clear();
   buildBoard(settings.size, settings.dens / 100, makeSetups());
   human = creatures.find((c) => !c.isAI) || null;
   followIdx = 0;

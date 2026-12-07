@@ -124,6 +124,13 @@ export class FX {
     }
   }
 
+  clear() {
+    this.sparks = []; this.bits = [];
+    for (const r of this.rings) { this.scene.remove(r.m); r.m.material.dispose(); }
+    for (const d of this.dusts) { this.scene.remove(d.m); d.m.material.dispose(); }
+    this.rings = []; this.dusts = [];
+  }
+
   update(dt) {
     // 光の粒
     let n = 0;
