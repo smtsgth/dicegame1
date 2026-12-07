@@ -1,15 +1,35 @@
 // CPU の思考ルーチン
-// 歩いて行けるサイコロを探し、そこから数手転がした結果を評価して最善手の「最初の1歩」を返す。
+// 歩いて（または跳んで）行けるサイコロを探し、そこから数手転がした結果を評価して、最善手の「最初の1歩」を返す。
+
+// パラメータ
+//  depth      先読み：何回先の転がしまで考えるか (1〜4)
+//  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜16)
+//  delay      考える時間（秒）。小さいほど素早く動く
+//  randomness 気まぐれ：でたらめに動く確率 (0〜0.6)
+//  chainLove  チェイン好き：チェインを狙う度合い (0〜2)
+//  setup      準備上手：同じ目を寄せ集める度合い (0〜2)
+//  jump       ジャンプを使うか
+//  push       床の上でサイコロを押し飛ばすか
+export const AI_PARAM_DEFS = [
+  { key: 'depth', label: '先読み（手数）', min: 1, max: 4, step: 1, fmt: (v) => `${v}手` },
+  { key: 'radius', label: '見る範囲', min: 2, max: 16, step: 1, fmt: (v) => `${v}マス` },
+  { key: 'delay', label: '考える時間', min: 0.05, max: 1.2, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
+  { key: 'randomness', label: '気まぐれ', min: 0, max: 0.6, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'chainLove', label: 'チェイン好き', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'setup', label: '準備上手', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'jump', label: 'ジャンプを使う', type: 'bool' },
+  { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
+];
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, maxNodes: 20 },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, maxNodes: 45 },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, maxNodes: 80 },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump: false, push: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump: true, push: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump: true, push: true },
 };
+export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', custom: 'カスタム' };
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
-// 向き {t,b,n,s,e,w} を dir 方向へ転がす
 function rollFaces(f, dir) {
   switch (dir) {
     case 0: return { t: f.s, n: f.t, b: f.n, s: f.b, e: f.e, w: f.w };
@@ -19,19 +39,14 @@ function rollFaces(f, dir) {
   }
 }
 
-// 位置 (x,z) に上面 top のサイコロが来たときの価値
-function evaluate(G, die, x, z, top) {
-  const at = (ax, az) => {
-    if (ax === die.x && az === die.z) return null; // 元の位置は空いている
-    if (ax === x && az === z) return null;
-    return G.at(ax, az);
-  };
+// 位置 (x,z) に上面 top のサイコロ（元は die の位置）が来たときの価値
+function evaluate(G, die, x, z, top, P) {
+  const at = (ax, az) => ((ax === die.x && az === die.z) || (ax === x && az === z) ? null : G.at(ax, az));
   const ok = (d) => d && !d.anim && (d.state === 'normal' || d.state === 'sinking');
   if (top === 1) {
     for (const [dx, dz] of DIRS) { const n = at(x + dx, z + dz); if (n && n.state === 'sinking' && !n.anim) return 40; }
     return -1;
   }
-  // 同じ目の連結成分を数える
   const seen = new Set([x + ',' + z]);
   const stack = [[x, z]];
   let count = 1, sinking = false;
@@ -47,33 +62,62 @@ function evaluate(G, die, x, z, top) {
       }
     }
   }
-  if (sinking) return 120 + top * 4 + count * 3;          // チェイン
-  if (count >= top) return 70 + top * count * 2;          // 消える
-  return (count - 1) / top * 18 + (count > 1 ? 2 : 0);    // 準備
+  if (sinking) return 60 + (60 + top * 4 + count * 3) * P.chainLove;
+  if (count >= top) return 70 + top * count * 2;
+  return ((count - 1) / top * 18 + (count > 1 ? 2 : 0)) * P.setup;
 }
 
-export function think(G, c, level) {
-  const L = AI_LEVELS[level] || AI_LEVELS.normal;
+// 最近いたマスを覚えておき、同じ所を行ったり来たりしないようにする
+function remember(c, x, z) {
+  if (!c.aiHist) c.aiHist = [];
+  c.aiHist.push(x + ',' + z);
+  if (c.aiHist.length > 10) c.aiHist.shift();
+}
+function visits(c, x, z) {
+  const k = x + ',' + z;
+  let n = 0;
+  for (const h of c.aiHist || []) if (h === k) n++;
+  return n;
+}
+
+export function think(G, c, P) {
+  const mv = decide(G, c, P);
+  if (mv) {
+    // 行き先を履歴へ（転がす・歩く・跳ぶのいずれでも移動先のマス）
+    const [dx, dz] = DIRS[mv.dir];
+    const k = mv.mode === 'jump' && G.at(c.x, c.z) ? 2 : 1;
+    remember(c, c.x, c.z);
+    c.aiNext = [c.x + dx * k, c.z + dz * k];
+  }
+  return mv;
+}
+
+function decide(G, c, P) {
   const here = G.at(c.x, c.z);
   const blocked = (x, z) => !G.inBounds(x, z) || G.creatureAt(x, z, c);
+  const backPenalty = (x, z) => visits(c, x, z) * 7;
 
-  if (Math.random() < L.randomness) return randomMove(G, c);
+  if (Math.random() < P.randomness) return explore(G, c, here, blocked, backPenalty);
+  if (!here) return floorMove(G, c, blocked, P, backPenalty);
 
-  if (!here) return floorMove(G, c, blocked);
-
-  // 歩いて移動できるサイコロを BFS で列挙
-  const nodes = [{ x: c.x, z: c.z, dist: 0, first: -1 }];
+  // 歩いて（跳んで）行けるサイコロを BFS で列挙
+  const maxNodes = 10 + P.radius * 6;
+  const nodes = [{ x: c.x, z: c.z, dist: 0, first: null }];
   const seen = new Set([c.x + ',' + c.z]);
-  for (let i = 0; i < nodes.length && nodes.length < L.maxNodes; i++) {
+  for (let i = 0; i < nodes.length && nodes.length < maxNodes; i++) {
     const nd = nodes[i];
-    if (nd.dist >= L.radius) continue;
+    if (nd.dist >= P.radius) continue;
     for (let dir = 0; dir < 4; dir++) {
-      const nx = nd.x + DIRS[dir][0], nz = nd.z + DIRS[dir][1], key = nx + ',' + nz;
-      if (seen.has(key) || blocked(nx, nz)) continue;
-      const d = G.at(nx, nz);
-      if (!d || d.h < 0.35) continue;
-      seen.add(key);
-      nodes.push({ x: nx, z: nz, dist: nd.dist + 1, first: nd.first < 0 ? dir : nd.first });
+      for (const step of P.jump ? [1, 2] : [1]) {
+        const nx = nd.x + DIRS[dir][0] * step, nz = nd.z + DIRS[dir][1] * step, key = nx + ',' + nz;
+        if (seen.has(key) || blocked(nx, nz)) continue;
+        const d = G.at(nx, nz);
+        if (!d || d.h < 0.35) continue;
+        if (step === 2 && G.at(nd.x + DIRS[dir][0], nd.z + DIRS[dir][1])) continue;
+        seen.add(key);
+        const first = nd.first || { dir, mode: step === 2 ? 'jump' : 'normal', x: nx, z: nz };
+        nodes.push({ x: nx, z: nz, dist: nd.dist + step, first });
+      }
     }
   }
 
@@ -82,7 +126,7 @@ export function think(G, c, level) {
     const die = G.at(nd.x, nd.z);
     if (!die || die.state !== 'normal' || die.anim) continue;
     const f0 = G.faces(die);
-    // 深さ優先で転がし方を探索
+    const keep = die.id === c.aiTarget ? 5 : 0; // 決めた目標は続けやすく
     const search = (x, z, f, depth, firstRoll, path) => {
       for (let dir = 0; dir < 4; dir++) {
         const nx = x + DIRS[dir][0], nz = z + DIRS[dir][1];
@@ -91,15 +135,16 @@ export function think(G, c, level) {
         if (G.creatureAt(nx, nz, c)) continue;
         if (path.has(nx + ',' + nz)) continue;
         const f2 = rollFaces(f, dir);
-        const v = evaluate(G, die, nx, nz, f2.t);
+        const v = evaluate(G, die, nx, nz, f2.t, P);
         const fr = firstRoll < 0 ? dir : firstRoll;
-        const total = v - (nd.dist + depth) * 2.2;
-        if (v > 30) {
-          if (total > bestV) { bestV = total; best = { walk: nd.first, roll: fr, dist: nd.dist }; }
-          continue; // そこで消えるので先は読まない
-        }
-        if (total > bestV) { bestV = total; best = { walk: nd.first, roll: fr, dist: nd.dist }; }
-        if (depth + 1 < L.depth) {
+        let total = v - (nd.dist + depth) * 2.2 + keep;
+        let first;
+        if (nd.dist > 0) first = nd.first;
+        else first = { dir: fr, mode: 'normal', x: die.x + DIRS[fr][0], z: die.z + DIRS[fr][1] };
+        if (v < 30) total -= backPenalty(first.x, first.z); // まだ消えない手なら、戻る動きを嫌う
+        if (total > bestV) { bestV = total; best = { ...first, target: die.id }; }
+        if (v > 30) continue;
+        if (depth + 1 < P.depth) {
           path.add(nx + ',' + nz);
           search(nx, nz, f2, depth + 1, fr, path);
           path.delete(nx + ',' + nz);
@@ -108,19 +153,42 @@ export function think(G, c, level) {
     };
     search(die.x, die.z, f0, 0, -1, new Set([die.x + ',' + die.z]));
   }
+  if (best) { c.aiTarget = best.target; return { dir: best.dir, mode: best.mode }; }
+  c.aiTarget = null;
 
-  if (best) {
-    if (best.dist > 0) return { dir: best.walk, mode: 'normal' };
-    return { dir: best.roll, mode: 'normal' };
-  }
-  // 良い手がない：沈むサイコロからは降りる、それ以外はうろうろ
   if (here.state === 'sinking') {
     for (let dir = 0; dir < 4; dir++) {
       const nx = c.x + DIRS[dir][0], nz = c.z + DIRS[dir][1];
       if (!blocked(nx, nz) && G.at(nx, nz) && G.at(nx, nz).state !== 'sinking') return { dir, mode: 'normal' };
     }
   }
-  return randomMove(G, c);
+  return explore(G, c, here, blocked, backPenalty);
+}
+
+// 良い手がないとき：まだ行っていない方へ。サイコロが多い方へ転がしたり歩いたりして状況を変える
+function explore(G, c, here, blocked, backPenalty) {
+  let best = null, bestS = -Infinity;
+  const density = (x, z) => {
+    let n = 0;
+    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (G.at(x + dx, z + dz)) n++;
+    return n;
+  };
+  for (let dir = 0; dir < 4; dir++) {
+    const nx = c.x + DIRS[dir][0], nz = c.z + DIRS[dir][1];
+    if (blocked(nx, nz)) continue;
+    const there = G.at(nx, nz);
+    let s = Math.random() * 4 - backPenalty(nx, nz) * 1.5;
+    let mode = 'normal';
+    if (here && !there) {
+      if (here.state === 'sinking') { mode = 'special'; s -= 1; } // 沈むサイコロからは飛び降りる
+      else if (here.state !== 'normal' || here.anim) continue;
+      else s += 2 + density(nx, nz) * 0.15; // 転がして動かす
+    } else {
+      s += density(nx, nz) * 0.2;
+    }
+    if (s > bestS) { bestS = s; best = { dir, mode }; }
+  }
+  return best;
 }
 
 function randomMove(G, c) {
@@ -132,8 +200,21 @@ function randomMove(G, c) {
   return null;
 }
 
-// 床にいる：近くのサイコロまで歩いてよじ登る
-function floorMove(G, c, blocked) {
+// 床にいる：押し飛ばしでそろうなら押す。そうでなければ近くのサイコロまで歩いてよじ登る
+function floorMove(G, c, blocked, P, backPenalty) {
+  if (P.push) {
+    for (let dir = 0; dir < 4; dir++) {
+      const [dx, dz] = DIRS[dir];
+      const die = G.at(c.x + dx, c.z + dz);
+      if (!die || die.state !== 'normal' || die.anim || G.creatureAt(die.x, die.z, c)) continue;
+      let dist = 0;
+      while (G.inBounds(die.x + dx * (dist + 1), die.z + dz * (dist + 1)) && !G.at(die.x + dx * (dist + 1), die.z + dz * (dist + 1))
+        && !G.creatureAt(die.x + dx * (dist + 1), die.z + dz * (dist + 1), c)) dist++;
+      if (dist === 0) continue;
+      const v = evaluate(G, die, die.x + dx * dist, die.z + dz * dist, die.top, P);
+      if (v > 30) return { dir, mode: 'special' };
+    }
+  }
   const nodes = [{ x: c.x, z: c.z, first: -1 }];
   const seen = new Set([c.x + ',' + c.z]);
   for (let i = 0; i < nodes.length && i < 400; i++) {
@@ -143,9 +224,11 @@ function floorMove(G, c, blocked) {
       if (seen.has(key) || blocked(nx, nz)) continue;
       seen.add(key);
       const first = nd.first < 0 ? dir : nd.first;
-      if (G.at(nx, nz)) return { dir: first, mode: 'normal' };
+      const d = G.at(nx, nz);
+      if (d && d.state !== 'sinking') return { dir: first, mode: 'normal' };
+      if (d) continue; // 沈んでいるサイコロは目標にも通り道にもしない
       nodes.push({ x: nx, z: nz, first });
     }
   }
-  return randomMove(G, c);
+  return explore(G, c, null, blocked, backPenalty);
 }

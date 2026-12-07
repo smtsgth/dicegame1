@@ -113,3 +113,29 @@ h2 { margin: 0 0 12px; }
 #ranking td.num { text-align: right; font-variant-numeric: tabular-nums; }
 #ranking tr.me td { background: rgba(255,226,122,.15); }
 #ranking tr:nth-child(2) td:first-child { color: #ffe27a; font-weight: bold; }
+
+#board .nm small { font-size: 10px; color: #9fb3d9; margin-left: 5px; }
+.row2 { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.row2 select { margin-top: 0 !important; flex: 1; }
+.mini { font-family: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: none; background: #6d7fa8; color: #fff; cursor: pointer; white-space: nowrap; }
+.note { font-size: 13px; color: #c3d0ee; margin: 0 0 10px; }
+#aitabs, #aipresets { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
+#aitabs .sp small { display: block; font-size: 10px; opacity: .8; }
+#aipresets .custom { font-size: 13px; padding: 5px 9px; border-radius: 9px; border: 1px dashed rgba(255,255,255,.3); color: #9fb3d9; }
+#aipresets .custom.on { border-color: #ffcf4a; color: #ffcf4a; }
+#aisliders { text-align: left; }
+.settings label.chk { display: flex; align-items: center; gap: 8px; }
+.settings label.chk input { width: auto; margin: 0; }
+
+#aipanel .panel { max-width: 640px; }
+.aiwrap { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px; margin-bottom: 10px; }
+#aipreview { width: 120px; height: 120px; flex: none; }
+#aichar { flex: 1; min-width: 0; text-align: left; }
+.aichead { font-size: 13px; margin-bottom: 6px; color: #c3d0ee; }
+.aichead b { color: #ffe27a; }
+.aisp { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.aisp .sp { font-size: 12px; padding: 4px 7px; }
+.aicol { display: flex; gap: 6px; }
+.aicol .sw { width: 26px; height: 26px; }
+.sw.rnd { background: #3a4466; color: #ffe27a; font-weight: bold; font-size: 14px; padding: 0; }
+@media (max-width: 520px) { .aiwrap { flex-direction: column; } }

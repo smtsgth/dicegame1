@@ -29,7 +29,7 @@
   </div>
   <div id="songtoast"></div>
   <div id="help">
-    矢印/WASD: 移動・転がす　Space+方向: 1マス跳ぶ　Shift+方向: 飛び降りる / 床ではサイコロを押し飛ばす　Q/E: 視点　ホイール: ズーム　Tab: 追う相手　N: 次の曲　M: 消音　P: ポーズ
+    矢印/WASD: 移動・転がす　Space+方向: 1マス跳ぶ　Shift+方向: 飛び降りる / 床ではサイコロを押し飛ばす　ドラッグ/Q・E・R・F: 視点　クリック: 移動（右クリック: 跳ぶ）　ホイール: ズーム　Tab: 追う相手　N: 次の曲　M: 消音　P: ポーズ
   </div>
   <div id="pad">
     <button data-dir="0" class="pbtn up">▲</button>
@@ -78,7 +78,8 @@
       <label>操作
         <select id="control"><option value="human">あなた＋CPU</option><option value="watch">全員CPU（観戦）</option></select></label>
       <label>CPUの強さ
-        <select id="ailevel"><option value="easy">よわい</option><option value="normal" selected>ふつう</option><option value="hard">つよい</option></select></label>
+        <span class="row2"><select id="ailevel"><option value="easy">よわい</option><option value="normal">ふつう</option><option value="hard">つよい</option><option value="custom" hidden>カスタム</option><option value="mixed" hidden>CPUごとに別々</option></select>
+        <button id="aibtn" type="button" class="mini">細かく設定…</button></span></label>
       <label>制限時間
         <select id="timelimit"><option value="0">なし</option><option value="180" selected>3分</option><option value="300">5分</option><option value="600">10分</option></select></label>
       <label>BGM
@@ -90,6 +91,20 @@
     <button id="startbtn" class="big">スタート</button>
   </div>
 </div>
+
+<div id="aipanel" class="overlay hidden"><div class="panel">
+  <h2>CPUの設定</h2>
+  <p class="note">CPUごとにキャラクターと、強さ・性格を細かく決められます。強さはプリセットを選んでからスライダーで調整してください。</p>
+  <div id="aitabs"></div>
+  <div class="aiwrap">
+    <canvas id="aipreview" width="120" height="120"></canvas>
+    <div id="aichar"></div>
+  </div>
+  <div id="aipresets"></div>
+  <div id="aisliders" class="settings"></div>
+  <button id="aicopy" class="big alt">この設定を全員にコピー</button>
+  <button id="aiclose" class="big">決定</button>
+</div></div>
 
 <div id="pause" class="overlay hidden"><div class="panel"><h2>ポーズ</h2>
   <p id="pausesong"></p>

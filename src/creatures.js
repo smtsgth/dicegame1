@@ -94,27 +94,6 @@ function base(color, opt = {}) {
 const builders = {
   mofu(c) {
     const B = base(c);
-    const hairMat = mat(darken(c, 0.06), 0.9);
-    // 後ろ髪：頭に沿ってふわっと流れる毛束（2層）
-    const cy = 0.31;
-    for (const [layer, count, R, th1, rr] of [[0, 15, 0.325, 2.15, 0.07], [1, 11, 0.36, 1.75, 0.06]]) {
-      for (let i = 0; i < count; i++) {
-        const phi = (i / (count - 1) - 0.5) * 2.6 + (layer ? 0.12 : 0);
-        const len = th1 + Math.sin(i * 2.7 + layer) * 0.12;
-        const pts = [0.12, len * 0.38, len * 0.72, len].map((th, k) => {
-          const r = R + k * 0.012 + (k === 3 ? 0.03 : 0);
-          return [r * Math.sin(th) * Math.sin(phi), cy + r * Math.cos(th), -r * Math.sin(th) * Math.cos(phi)];
-        });
-        B.body.add(strand(pts, rr, hairMat));
-      }
-    }
-    // 前髪
-    for (let i = 0; i < 5; i++) {
-      const sx = (i / 4 - 0.5) * 0.3;
-      B.body.add(strand([[sx * 0.5, 0.6, -0.02], [sx * 0.9, 0.62, 0.14], [sx * 1.1, 0.53, 0.25]], 0.04, hairMat));
-    }
-    // 頭頂のアホ毛
-    B.body.add(strand([[0, 0.58, 0], [0.03, 0.72, 0.02], [0.1, 0.76, 0.08]], 0.025, hairMat));
     // 丸い耳
     for (const s of [-1, 1]) {
       const ear = mesh(new THREE.SphereGeometry(0.085, 20, 16), B.fur, s * 0.22, 0.56, -0.02);
@@ -123,6 +102,7 @@ const builders = {
       inner.scale.set(1, 1, 0.4); ear.add(inner);
       B.body.add(ear);
     }
+    B.body.add(mesh(new THREE.SphereGeometry(0.075, 14, 10), B.fur, 0, 0.2, -0.3));
     return B.g;
   },
   pyon(c) {

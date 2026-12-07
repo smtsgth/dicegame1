@@ -1,8 +1,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { AudioSys, SONGS } from './audio.js';
 import { FX } from './fx.js';
-import { think, AI_LEVELS } from './ai.js';
+import { think, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES } from './ai.js';
 import { SPECIES, buildCreature } from './creatures.js';
+import { buildScenery } from './scenery.js';
 
 // ---------------------------------------------------------------------------
 // 定数
@@ -43,8 +44,8 @@ app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd4f0);
-scene.fog = new THREE.Fog(0x9fd4f0, 40, 110);
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 300);
+scene.fog = new THREE.Fog(0xcfe6ee, 60, 165);
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400);
 
 scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6a7a99, 1.4));
 const sun = new THREE.DirectionalLight(0xffffff, 2.0);
@@ -113,7 +114,7 @@ const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(), roughness
 let N = 24;
 let grid = [];
 let dice = new Set();
-let diceMesh = null, boardGroup = null;
+let diceMesh = null, boardGroup = null, scenery = null;
 let creatures = [];
 let human = null;          // 操作中の生き物（観戦時は null）
 let followIdx = 0;
@@ -123,12 +124,17 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
+if (!Array.isArray(settings.aiSlots) || settings.aiSlots.length !== 6) {
+  settings.aiSlots = Array.from({ length: 6 }, () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'] }));
+}
 const saveSettings = () => { try { localStorage.setItem('korokoro-settings', JSON.stringify(settings)); } catch (e) { /* なし */ } };
 
-const cam = { yawIndex: 0, yaw: 0, yawTarget: 0, dist: 13, pitch: 0.95, target: new THREE.Vector3() };
+const cam = { yaw: 0, yawTarget: 0, dist: 13, pitch: 0.95, pitchAdj: 0, target: new THREE.Vector3() };
+// 入力方向の基準にする、カメラに一番近い 90° の向き
+const camQuadrant = () => ((Math.round(cam.yawTarget / (Math.PI / 2)) % 4) + 4) % 4;
 
 const idx = (x, z) => z * N + x;
 const inBounds = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
@@ -214,7 +220,14 @@ function clearCreatures() {
 
 function buildBoard(size, density, setups) {
   N = size;
-  if (boardGroup) scene.remove(boardGroup);
+  if (boardGroup) {
+    scene.remove(boardGroup);
+    // 前の盤面・景色のメモリを解放
+    boardGroup.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      for (const mt of [].concat(o.material || [])) { if (mt.map) mt.map.dispose(); mt.dispose(); }
+    });
+  }
   if (diceMesh) { scene.remove(diceMesh); diceMesh.dispose(); }
   boardGroup = new THREE.Group();
   scene.add(boardGroup);
@@ -243,21 +256,9 @@ function buildBoard(size, density, setups) {
     rim.position.set(x, 0.12, z); rim.castShadow = rim.receiveShadow = true;
     boardGroup.add(rim);
   }
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshStandardMaterial({ color: 0x6aa86a, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -1.2; ground.receiveShadow = true;
-  boardGroup.add(ground);
-  // 周りの木（飾り）
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3a });
-  const leafMats = [0x4f9e52, 0x5fb35a, 0x6ac06a].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
-  for (let i = 0; i < 40; i++) {
-    const a = Math.random() * Math.PI * 2, r = N * 0.75 + 4 + Math.random() * 25;
-    const t = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.6), trunkMat); trunk.position.y = 0.8; t.add(trunk);
-    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3 + Math.random(), 0), leafMats[i % 3]); leaf.position.y = 2.4; t.add(leaf);
-    t.position.set(Math.cos(a) * r, -1.2, Math.sin(a) * r);
-    t.traverse((o) => { o.castShadow = true; });
-    boardGroup.add(t);
-  }
+  // 盤面の外の景色（草・木・花・岩・空）
+  scenery = buildScenery(renderer, N);
+  boardGroup.add(scenery.group);
 
   diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, N * N);
   diceMesh.castShadow = true; diceMesh.receiveShadow = true;
@@ -286,7 +287,7 @@ function buildBoard(size, density, setups) {
     const c = {
       id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
       x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0,
-      thinkT: 0.5 + Math.random() * 0.5, yaw: 0,
+      thinkT: 0.5 + Math.random() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
       rollT: ROLL_TIME * SPECIES[s.species].roll, walkT: WALK_TIME * SPECIES[s.species].walk, jumpT: JUMP_TIME * SPECIES[s.species].jump,
     };
     creatures.push(c);
@@ -489,7 +490,7 @@ function startSlide(c, d, dir, dist = 1) {
 // ---------------------------------------------------------------------------
 const held = new Map();
 let shiftHeld = false, spaceHeld = false, shiftToggle = false, jumpToggle = false;
-const screenToWorldDir = (i) => (i - cam.yawIndex + 8) % 4;
+const screenToWorldDir = (i) => (i - camQuadrant() + 8) % 4;
 function humanMode() {
   if (spaceHeld || jumpToggle) return 'jump';
   if (shiftHeld || shiftToggle) return 'special';
@@ -516,6 +517,11 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyQ') rotateCam(-1);
   else if (e.code === 'KeyE') rotateCam(1);
+  else if (e.code === 'KeyR') tiltCam(0.12);
+  else if (e.code === 'KeyF') tiltCam(-0.12);
+  else if (e.code === 'KeyZ') cam.yawTarget += Math.PI / 12;
+  else if (e.code === 'KeyC') cam.yawTarget -= Math.PI / 12;
+  else if (e.code === 'KeyV') { cam.pitchAdj = 0; cam.yawTarget = Math.round(cam.yawTarget / (Math.PI / 2)) * (Math.PI / 2); }
   else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   else if (e.code === 'Tab') { e.preventDefault(); followIdx = (followIdx + 1) % creatures.length; }
   else if (e.code === 'KeyN') nextSong();
@@ -532,8 +538,87 @@ window.addEventListener('blur', () => { held.clear(); shiftHeld = spaceHeld = fa
 window.addEventListener('wheel', (e) => { if (state !== 'title') zoom(Math.sign(e.deltaY) * 1.5); }, { passive: true });
 window.addEventListener('pointerdown', () => audio.init());
 
-function rotateCam(s) { cam.yawIndex = (cam.yawIndex + s + 4) % 4; cam.yawTarget += s * Math.PI / 2; }
+function rotateCam(s) { cam.yawTarget = (Math.round(cam.yawTarget / (Math.PI / 2)) + s) * Math.PI / 2; }
+function tiltCam(d) { cam.pitchAdj = THREE.MathUtils.clamp(cam.pitchAdj + d, -0.6, 0.6); }
 function zoom(d) { cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, 45); }
+
+// ---- マウス / タッチ：ドラッグで視点回転、クリックで移動 ----
+const canvasEl = renderer.domElement;
+const activePtrs = new Set();
+const ptr = { id: null, x0: 0, y0: 0, x: 0, y: 0, btn: 0, shift: false, dragging: false, t0: 0, moving: false };
+const hover = { x: -1, y: -1, on: false };
+const raycaster = new THREE.Raycaster();
+const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _hit = new THREE.Vector3();
+canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// 画面上の点から、操作中の生き物に対する方向（ワールド）を求める
+function pointerDir(sx, sy) {
+  if (!human) return -1;
+  const ndc = new THREE.Vector2((sx / window.innerWidth) * 2 - 1, -(sy / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  _plane.constant = -human.mesh.position.y;
+  if (!raycaster.ray.intersectPlane(_plane, _hit)) return -1;
+  const dx = _hit.x - worldX(human.x), dz = _hit.z - worldZ(human.z);
+  if (Math.max(Math.abs(dx), Math.abs(dz)) < 0.5) return -1;
+  return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
+}
+function mouseAct() {
+  if (!human || state !== 'play') return;
+  const dir = pointerDir(ptr.x, ptr.y);
+  if (dir < 0) return;
+  let mode = 'normal';
+  if (ptr.btn === 2 || jumpToggle || spaceHeld) mode = 'jump';
+  else if (ptr.shift || shiftToggle || shiftHeld) mode = 'special';
+  if (act(human, dir, mode) && jumpToggle) { jumpToggle = false; $('jumpbtn').classList.remove('on'); }
+}
+canvasEl.addEventListener('pointerdown', (e) => {
+  activePtrs.add(e.pointerId);
+  if (activePtrs.size > 1) { ptr.id = null; return; } // 2本指はピンチズーム
+  Object.assign(ptr, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, btn: e.button,
+    shift: e.shiftKey, dragging: false, t0: performance.now(), moving: false });
+  canvasEl.setPointerCapture(e.pointerId);
+});
+canvasEl.addEventListener('pointermove', (e) => {
+  hover.x = e.clientX; hover.y = e.clientY; hover.on = e.pointerType === 'mouse';
+  if (e.pointerId !== ptr.id) return;
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+  ptr.x = e.clientX; ptr.y = e.clientY;
+  // 中ボタン・Ctrl+ドラッグ、または左ドラッグ（移動を始める前）で視点を回す
+  if (!ptr.dragging && !ptr.moving && Math.hypot(ptr.x - ptr.x0, ptr.y - ptr.y0) > 8) ptr.dragging = true;
+  if (ptr.dragging && state !== 'title') {
+    cam.yawTarget -= dx * 0.008; cam.yaw = cam.yawTarget;
+    tiltCam(dy * 0.006);
+  }
+});
+const ptrEnd = (e) => {
+  activePtrs.delete(e.pointerId);
+  if (e.pointerId !== ptr.id) return;
+  if (!ptr.dragging && !ptr.moving && e.type === 'pointerup') mouseAct();
+  ptr.id = null;
+};
+canvasEl.addEventListener('pointerup', ptrEnd);
+canvasEl.addEventListener('pointercancel', ptrEnd);
+canvasEl.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hover.on = false; });
+
+// マウスの指す方向に出す目印
+const marker = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
+marker.rotation.x = -Math.PI / 2; marker.renderOrder = 5; marker.visible = false;
+scene.add(marker);
+function updateMarker() {
+  marker.visible = false;
+  if (!human || state !== 'play' || !hover.on || ptr.dragging) return;
+  const dir = pointerDir(hover.x, hover.y);
+  if (dir < 0) return;
+  const jump = spaceHeld || jumpToggle;
+  const k = jump && at(human.x, human.z) ? 2 : 1;
+  const tx = human.x + DIRS[dir][0] * k, tz = human.z + DIRS[dir][1] * k;
+  if (!inBounds(tx, tz)) return;
+  marker.position.set(worldX(tx), surfaceY(tx, tz) + 0.02, worldZ(tz));
+  marker.material.color.set(jump ? 0x7fd4ff : (shiftHeld || shiftToggle) ? 0xffb35a : 0xffffff);
+  marker.visible = true;
+}
 
 document.querySelectorAll('#pad [data-dir]').forEach((b) => {
   const d = Number(b.dataset.dir);
@@ -624,11 +709,13 @@ function update(dt) {
     if (c.isAI) {
       c.thinkT -= dt;
       if (c.thinkT <= 0) {
-        const L = AI_LEVELS[settings.ai];
-        c.thinkT = L.delay * (0.7 + Math.random() * 0.6);
-        const mv = think(G, c, settings.ai);
+        c.thinkT = c.ai.delay * (0.7 + Math.random() * 0.6);
+        const mv = think(G, c, c.ai);
         if (mv) act(c, mv.dir, mv.mode);
       }
+    } else if (c === human && ptr.id !== null && !ptr.dragging && (ptr.moving || performance.now() - ptr.t0 > 260)) {
+      ptr.moving = true;
+      mouseAct();
     } else if (c === human && held.size) {
       let best = -1, bt = -1;
       for (const [d, t] of held) if (t > bt) { bt = t; best = d; }
@@ -711,7 +798,7 @@ function render(dt) {
   const fc = creatures[followIdx];
   if (fc && state !== 'title') cam.target.lerp(_v.copy(fc.mesh.position), Math.min(1, dt * 6));
   cam.yaw += (cam.yawTarget - cam.yaw) * Math.min(1, dt * 10);
-  cam.pitch = THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(cam.dist, 5, 30), 5, 30, 0.62, 1.05);
+  cam.pitch = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(cam.dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   shake *= Math.exp(-6 * dt);
   const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
@@ -729,6 +816,8 @@ function render(dt) {
   sun.target.position.copy(cam.target);
 
   fx.update(dt);
+  updateMarker();
+  if (scenery) scenery.update(clockT);
   renderer.render(scene, camera);
   updateHUD();
 }
@@ -781,7 +870,7 @@ function updateHUD() {
     $('board').innerHTML = sorted.map((c, i) => `
       <div class="row${c === human ? ' me' : ''}${creatures[followIdx] === c ? ' follow' : ''}">
         <span class="rk">${i + 1}</span><span class="dot" style="background:${c.slotColor}"></span>
-        <span class="nm">${c.name}</span><span class="sc">${c.score.toLocaleString()}</span>
+        <span class="nm">${c.name}${c.isAI && c.aiName ? `<small>${c.aiName}</small>` : ''}</span><span class="sc">${c.score.toLocaleString()}</span>
       </div>`).join('') + `<div class="lv">LEVEL ${level}</div>`;
   }
   $('timer').textContent = settings.time > 0 ? `残り ${fmtTime(Math.max(0, settings.time - elapsed))}` : fmtTime(elapsed);
@@ -814,7 +903,7 @@ function updateHUD() {
   const W = mm.width, pad = 6, cs = (W - pad * 2) / N;
   mmg.clearRect(0, 0, W, W);
   mmg.save();
-  mmg.translate(W / 2, W / 2); mmg.rotate(cam.yawIndex * Math.PI / 2); mmg.translate(-W / 2, -W / 2);
+  mmg.translate(W / 2, W / 2); mmg.rotate(cam.yaw); mmg.translate(-W / 2, -W / 2);
   mmg.fillStyle = '#3f6b45'; mmg.fillRect(pad, pad, cs * N, cs * N);
   for (const d of dice) {
     mmg.globalAlpha = d.state === 'sinking' ? 0.35 + d.h * 0.4 : d.state === 'rising' ? 0.45 : 1;
@@ -899,10 +988,20 @@ function makeSetups() {
   }
   let k = 0;
   while (list.length < settings.players) {
-    let sp, col;
-    do { sp = Math.floor(Math.random() * SPECIES.length); col = Math.floor(Math.random() * 5); } while (used.has(sp * 10 + col));
+    const slot = settings.aiSlots[k];
+    let sp = slot.species ?? -1, col = slot.color ?? -1;
+    if (sp < 0 || col < 0) {
+      // おまかせの部分だけランダムに（なるべく他と被らないように）
+      let tries = 0, s2, c2;
+      do {
+        s2 = sp >= 0 ? sp : Math.floor(Math.random() * SPECIES.length);
+        c2 = col >= 0 ? col : Math.floor(Math.random() * 5);
+      } while (used.has(s2 * 10 + c2) && ++tries < 60);
+      sp = s2; col = c2;
+    }
     used.add(sp * 10 + col);
-    list.push({ name: settings.control === 'human' ? CPU_NAMES[k] : `${SPECIES[sp].name}`, isAI: true, species: sp, color: col });
+    list.push({ name: settings.control === 'human' ? CPU_NAMES[k] : `${SPECIES[sp].name}`, isAI: true, species: sp, color: col,
+      ai: { ...slot }, aiName: AI_LEVEL_NAMES[slot.preset] });
     k++;
   }
   return list;
@@ -916,7 +1015,7 @@ function startGame() {
   human = creatures.find((c) => !c.isAI) || null;
   followIdx = 0;
   elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
-  cam.yawIndex = 0; cam.yaw = cam.yawTarget = 0; cam.dist = 13;
+  cam.yaw = cam.yawTarget = 0; cam.dist = 13; cam.pitchAdj = 0;
   cam.target.copy(creatures[0].mesh.position);
   held.clear();
   state = 'ready'; readyT = 1.6;
@@ -969,7 +1068,7 @@ bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><optio
 
 function syncTitleUI() {
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
-  $('control').value = settings.control; $('ailevel').value = settings.ai; $('timelimit').value = settings.time;
+  $('control').value = settings.control; $('timelimit').value = settings.time; syncAiSummary();
   bgmSel.value = settings.bgm; $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
   $('sizeval').textContent = `${settings.size} × ${settings.size}`;
   $('densval').textContent = `${settings.dens}%`;
@@ -981,7 +1080,80 @@ sizeIn.addEventListener('input', () => { settings.size = Number(sizeIn.value); s
 densIn.addEventListener('input', () => { settings.dens = Number(densIn.value); syncTitleUI(); });
 playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
-$('ailevel').addEventListener('change', (e) => { settings.ai = e.target.value; });
+$('ailevel').addEventListener('change', (e) => {
+  const p = e.target.value;
+  if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ preset: p, ...AI_LEVELS[p], species: o.species ?? -1, color: o.color ?? -1 }));
+  syncAiSummary();
+});
+
+// ---- CPU の細かい設定 ----
+let aiTab = 0;
+const cpuCount = () => (settings.control === 'human' ? settings.players - 1 : settings.players);
+function syncAiSummary() {
+  const n = cpuCount();
+  const used = settings.aiSlots.slice(0, Math.max(1, n)).map((s) => s.preset);
+  const same = used.every((p) => p === used[0]);
+  const sel = $('ailevel');
+  sel.querySelector('option[value=mixed]').hidden = same;
+  sel.value = same ? (used[0] === 'custom' ? 'custom' : used[0]) : 'mixed';
+}
+function renderAiPanel() {
+  const n = cpuCount();
+  if (aiTab >= n) aiTab = 0;
+  $('aitabs').innerHTML = n === 0 ? '<p>CPUはいません（人数を2人以上にしてください）</p>' :
+    Array.from({ length: n }, (_, i) => `<button class="sp${i === aiTab ? ' on' : ''}" data-i="${i}">CPU${i + 1}<small>${AI_LEVEL_NAMES[settings.aiSlots[i].preset]}</small></button>`).join('');
+  const slot = settings.aiSlots[aiTab];
+  $('aipresets').innerHTML = n === 0 ? '' : Object.keys(AI_LEVELS).map((k) =>
+    `<button class="sp${slot.preset === k ? ' on' : ''}" data-p="${k}">${AI_LEVEL_NAMES[k]}</button>`).join('') +
+    `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
+  $('aisliders').innerHTML = n === 0 ? '' : AI_PARAM_DEFS.map((d) => d.type === 'bool'
+    ? `<label class="chk"><input type="checkbox" data-k="${d.key}" ${slot[d.key] ? 'checked' : ''}/> ${d.label}</label>`
+    : `<label>${d.label} <span>${d.fmt(slot[d.key])}</span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${slot[d.key]}"/></label>`).join('');
+  $('aicopy').hidden = n < 2;
+  // キャラクター
+  if (n === 0) { $('aichar').innerHTML = ''; return; }
+  const sp = slot.species ?? -1, col = slot.color ?? -1;
+  const spDef = sp >= 0 ? SPECIES[sp] : null;
+  $('aichar').innerHTML = `
+    <div class="aichead">キャラクター：<b>${spDef ? spDef.name : 'おまかせ'}${spDef ? `（${col >= 0 ? spDef.colorNames[col] : '色おまかせ'}）` : ''}</b></div>
+    <div class="aisp"><button class="sp${sp < 0 ? ' on' : ''}" data-s="-1">おまかせ</button>${SPECIES.map((d, i) =>
+      `<button class="sp${i === sp ? ' on' : ''}" data-s="${i}">${d.name}</button>`).join('')}</div>
+    ${spDef ? `<div class="aicol"><button class="sw rnd${col < 0 ? ' on' : ''}" data-c="-1" title="おまかせ">?</button>${spDef.colors.map((cc, i) =>
+      `<button class="sw${i === col ? ' on' : ''}" data-c="${i}" title="${spDef.colorNames[i]}" style="background:#${cc.toString(16).padStart(6, '0')}"></button>`).join('')}</div>` : ''}`;
+  aiPreviewSet(sp, col);
+}
+$('aichar').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const slot = settings.aiSlots[aiTab];
+  if (b.dataset.s !== undefined) { slot.species = Number(b.dataset.s); slot.color = -1; }
+  if (b.dataset.c !== undefined) slot.color = Number(b.dataset.c);
+  audio.sfx('ui'); renderAiPanel();
+});
+$('aibtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
+$('aiclose').addEventListener('click', () => { $('aipanel').classList.add('hidden'); saveSettings(); syncAiSummary(); });
+$('aitabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aiTab = Number(b.dataset.i); renderAiPanel(); } });
+$('aipresets').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const old = settings.aiSlots[aiTab];
+  settings.aiSlots[aiTab] = { preset: b.dataset.p, ...AI_LEVELS[b.dataset.p], species: old.species ?? -1, color: old.color ?? -1 };
+  renderAiPanel();
+});
+$('aisliders').addEventListener('input', (e) => {
+  const k = e.target.dataset.k; if (!k) return;
+  const slot = settings.aiSlots[aiTab];
+  slot[k] = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
+  slot.preset = 'custom';
+  const def = AI_PARAM_DEFS.find((d) => d.key === k);
+  if (def.fmt) e.target.previousElementSibling.textContent = def.fmt(slot[k]);
+  $('aitabs').querySelector('.on small').textContent = AI_LEVEL_NAMES.custom;
+  $('aipresets').querySelectorAll('button').forEach((b) => b.classList.remove('on'));
+  $('aipresets').querySelector('.custom').classList.add('on');
+});
+$('aicopy').addEventListener('click', () => {
+  const src = settings.aiSlots[aiTab];
+  settings.aiSlots = settings.aiSlots.map((o) => ({ ...src, species: o.species ?? -1, color: o.color ?? -1 }));
+  audio.sfx('ui'); renderAiPanel();
+});
 $('timelimit').addEventListener('change', (e) => { settings.time = Number(e.target.value); });
 bgmSel.addEventListener('change', (e) => {
   settings.bgm = e.target.value; audio.init();
@@ -1010,6 +1182,32 @@ pvCam.position.set(0, 1.0, 2.6); pvCam.lookAt(0, 0.42, 0);
 let pvMesh = null;
 const pvPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.08, 40), new THREE.MeshStandardMaterial({ color: 0xffe9a8 }));
 pvPedestal.position.y = -0.04; pvScene.add(pvPedestal);
+
+// CPU 設定画面のプレビュー
+const aiPvRenderer = new THREE.WebGLRenderer({ canvas: $('aipreview'), antialias: true, alpha: true });
+aiPvRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+aiPvRenderer.setSize(120, 120, false);
+aiPvRenderer.outputColorSpace = THREE.SRGBColorSpace;
+const aiPvScene = new THREE.Scene();
+aiPvScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.8));
+const aiPvLight = new THREE.DirectionalLight(0xffffff, 1.6); aiPvLight.position.set(2, 3, 3); aiPvScene.add(aiPvLight);
+let aiPvMesh = null, aiPvQ = null;
+function aiPreviewSet(sp, col) {
+  if (aiPvMesh) aiPvScene.remove(aiPvMesh);
+  if (aiPvQ) aiPvScene.remove(aiPvQ);
+  aiPvMesh = aiPvQ = null;
+  if (sp >= 0) {
+    aiPvMesh = buildCreature(sp, col >= 0 ? col : 0);
+    aiPvMesh.scale.setScalar(1);
+    aiPvScene.add(aiPvMesh);
+  } else {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'); g.fillStyle = '#ffe27a'; g.font = 'bold 100px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    aiPvQ = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); aiPvQ.position.y = 0.45; aiPvQ.scale.setScalar(0.8);
+    aiPvScene.add(aiPvQ);
+  }
+}
 
 function renderPicker() {
   $('species').innerHTML = SPECIES.map((s, i) => `<button class="sp${i === settings.species ? ' on' : ''}" data-i="${i}">${s.name}</button>`).join('');
@@ -1078,6 +1276,10 @@ function loop(now) {
     }
     if (pvMesh) { pvMesh.rotation.y += dt * 0.9; pvMesh.userData.body.scale.y = 1 + Math.sin(now / 300) * 0.03; }
     pvRenderer.render(pvScene, pvCam);
+    if (!$('aipanel').classList.contains('hidden')) {
+      if (aiPvMesh) aiPvMesh.rotation.y += dt * 0.9;
+      aiPvRenderer.render(aiPvScene, pvCam);
+    }
   }
   update(dt);
   render(dt);
