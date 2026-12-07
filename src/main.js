@@ -509,7 +509,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
 
   if (mode === 'flip') {
     // サイコロごと dist マス先へ跳ぶ。跳び先にサイコロがあればその上に積み、無ければ dist 回転がって着地
-    if (!here) return act(c, dir, 'normal');
+    if (!here) return act(c, dir, 'push1'); // 床の上では X+方向 でサイコロを1マスだけ押す
     if (here.state !== 'normal' || here.anim) return bump();
     const tx = c.x + dx * dist, tz = c.z + dz * dist;
     if (!inBounds(tx, tz) || creatureAt(tx, tz, c)) return bump();
@@ -570,8 +570,8 @@ function act(c, dir, mode = 'normal', dist = 2) {
   }
   // 床の上
   if (!there) { startMove(c, nx, nz, 'walk'); return true; }
-  if (mode === 'special') {
-    // 押し飛ばし：何かに当たるまで滑っていく（積んでいない1個だけのサイコロ）
+  if (mode === 'special' || mode === 'push1') {
+    // 押し飛ばし：何かに当たるまで滑っていく（積んでいない1個だけのサイコロ）。push1 は1マスだけ押す
     if (there.state !== 'normal' || there.anim || heightAt(nx, nz) !== 1) return bump();
     let dist = 0;
     while (true) {
@@ -580,6 +580,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
       dist++;
     }
     if (dist === 0) return bump();
+    if (mode === 'push1') dist = 1;
     startSlide(c, there, dir, dist); startMove(c, nx, nz, 'walk', c.walkT); audio.sfx('push', vol);
     return true;
   }

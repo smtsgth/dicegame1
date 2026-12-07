@@ -251,6 +251,8 @@ function floorMove(G, c, blocked, P, backPenalty) {
       if (dist === 0) continue;
       const v = evaluate(G, die, die.x + dx * dist, die.z + dz * dist, die.top, P);
       if (v > 30) return { dir, mode: 'special' };
+      // 1マスだけ押す（X+方向）
+      if (dist > 1 && evaluate(G, die, die.x + dx, die.z + dz, die.top, P) > 30) return { dir, mode: 'flip' };
     }
   }
   const nodes = [{ x: c.x, z: c.z, first: -1 }];
