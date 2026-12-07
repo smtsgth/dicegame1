@@ -461,16 +461,22 @@ function act(c, dir, mode = 'normal') {
   const Sn = surfaceY(nx, nz);
 
   if (here) {
-    // サイコロの上：隣のサイコロへ乗り移る（1段までなら登れる）
-    if (there) {
+    const hn = heightAt(nx, nz);
+    // Shift：隣へ降りる（床でも、低いサイコロの上でも）
+    // 沈むサイコロが半分の高さまで来たら、普通の移動でも床へ飛び降りられる
+    if (mode === 'special' || (!there && here.state === 'sinking' && here.h <= 0.5)) {
+      if (there && Sn - Sc > CLIMB) return bump();
+      startMove(c, nx, nz, 'hop', HOP_TIME); audio.sfx('hop', vol); return true;
+    }
+    // 隣の列が今のサイコロと同じ高さ以上：その上へ乗り移る（1段までなら登れる）
+    if (hn > here.lv) {
       if (Sn - Sc > CLIMB) return bump();
       startMove(c, nx, nz, 'walk'); audio.sfx('step', vol * 0.7); return true;
     }
-    // Shift、または沈むサイコロが半分の高さまで来たら床へ飛び降りられる
-    if (mode === 'special' || (here.state === 'sinking' && here.h <= 0.5)) {
-      startMove(c, nx, nz, 'hop', HOP_TIME); audio.sfx('hop', vol); return true;
-    }
-    if (here.state === 'normal' && !here.anim) { startRoll(c, here, dir); audio.sfx('roll', vol); return true; }
+    // 横が空いている：サイコロを転がす（積んだサイコロも横へ。下が低ければ落ちる）
+    const landOk = !there || (there.state === 'normal' && !there.anim);
+    if (here.state === 'normal' && !here.anim && landOk) { startRoll(c, here, dir); audio.sfx('roll', vol); return true; }
+    if (there) { startMove(c, nx, nz, 'walk'); audio.sfx('step', vol * 0.7); return true; } // 転がせない時は降りて歩く
     return false;
   }
   // 床の上

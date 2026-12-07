@@ -118,7 +118,9 @@ function decide(G, c, P) {
         if (G.surface(nx, nz) - G.surface(nd.x, nd.z) > 1.05) continue; // 2段以上は登れない
         if (step === 2 && G.at(nd.x + DIRS[dir][0], nd.z + DIRS[dir][1])) continue;
         seen.add(key);
-        const first = nd.first || { dir, mode: step === 2 ? 'jump' : 'normal', x: nx, z: nz };
+        // 低い列へ普通に進むとサイコロを転がしてしまうので、降りるときは Shift（special）
+        const down = step === 1 && G.height(nx, nz) < G.height(nd.x, nd.z);
+        const first = nd.first || { dir, mode: step === 2 ? 'jump' : down ? 'special' : 'normal', x: nx, z: nz };
         nodes.push({ x: nx, z: nz, dist: nd.dist + step, first });
       }
     }
@@ -130,11 +132,18 @@ function decide(G, c, P) {
     if (!die || die.state !== 'normal' || die.anim) continue;
     const f0 = G.faces(die);
     const keep = die.id === c.aiTarget ? 5 : 0; // 決めた目標は続けやすく
-    const search = (x, z, f, depth, firstRoll, path) => {
+    // 列の高さ（転がしているサイコロ自身は数えない）
+    const colH = (x, z) => G.height(x, z) - (x === die.x && z === die.z ? 1 : 0);
+    const search = (x, z, f, depth, firstRoll, path, lv = die.lv) => {
       for (let dir = 0; dir < 4; dir++) {
         const nx = x + DIRS[dir][0], nz = z + DIRS[dir][1];
         if (!G.inBounds(nx, nz)) continue;
-        if (!(nx === die.x && nz === die.z) && G.at(nx, nz)) continue;
+        const hn = colH(nx, nz);
+        if (hn > lv) continue; // 横がふさがっている
+        if (hn > 0 && !(nx === die.x && nz === die.z)) {
+          const t = G.at(nx, nz);
+          if (t.state !== 'normal' || t.anim) continue;
+        }
         if (G.creatureAt(nx, nz, c)) continue;
         if (path.has(nx + ',' + nz)) continue;
         const f2 = rollFaces(f, dir);
@@ -149,7 +158,7 @@ function decide(G, c, P) {
         if (v > 30) continue;
         if (depth + 1 < P.depth) {
           path.add(nx + ',' + nz);
-          search(nx, nz, f2, depth + 1, fr, path);
+          search(nx, nz, f2, depth + 1, fr, path, hn);
           path.delete(nx + ',' + nz);
         }
       }
