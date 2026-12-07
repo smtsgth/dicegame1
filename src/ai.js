@@ -42,9 +42,11 @@ function rollFaces(f, dir) {
 }
 
 // 位置 (x,z) に上面 top のサイコロ（元は die の位置）が来たときの価値
-function evaluate(G, die, x, z, top, P) {
+// landLv：着地する段（1以上＝積んだサイコロは消えないので価値なし）
+function evaluate(G, die, x, z, top, P, landLv = 0) {
+  if (landLv > 0) return -1;
   const at = (ax, az) => ((ax === die.x && az === die.z) || (ax === x && az === z) ? null : G.at(ax, az));
-  const ok = (d) => d && !d.anim && (d.state === 'normal' || d.state === 'sinking');
+  const ok = (d) => d && !d.anim && d.lv === 0 && (d.state === 'normal' || d.state === 'sinking');
   if (top === 1) {
     for (const [dx, dz] of DIRS) { const n = at(x + dx, z + dz); if (n && n.state === 'sinking' && !n.anim) return 40; }
     return -1;
@@ -115,12 +117,15 @@ function decide(G, c, P) {
         if (seen.has(key) || blocked(nx, nz)) continue;
         const d = G.at(nx, nz);
         if (!d || d.h < 0.35) continue;
-        if (G.surface(nx, nz) - G.surface(nd.x, nd.z) > 1.05) continue; // 2段以上は登れない
+        // 歩いて登れるのは1段まで。ジャンプを使うなら1マスジャンプで2段まで跳び乗れる
+        const rise = G.surface(nx, nz) - G.surface(nd.x, nd.z);
+        const hi = step === 1 && rise > 1.05;
+        if (rise > 1.05 && !(hi && P.jump && rise <= 2.1)) continue;
         if (step === 2 && G.at(nd.x + DIRS[dir][0], nd.z + DIRS[dir][1])) continue;
         seen.add(key);
         // 低い列へ普通に進むとサイコロを転がしてしまうので、降りるときは Shift（special）
         const down = step === 1 && G.height(nx, nz) < G.height(nd.x, nd.z);
-        const first = nd.first || { dir, mode: step === 2 ? 'jump' : down ? 'special' : 'normal', x: nx, z: nz };
+        const first = nd.first || { dir, mode: step === 2 || hi ? 'jump' : down ? 'special' : 'normal', dist: hi ? 1 : 2, x: nx, z: nz };
         nodes.push({ x: nx, z: nz, dist: nd.dist + step, first });
       }
     }
@@ -147,7 +152,7 @@ function decide(G, c, P) {
         if (G.creatureAt(nx, nz, c)) continue;
         if (path.has(nx + ',' + nz)) continue;
         const f2 = rollFaces(f, dir);
-        const v = evaluate(G, die, nx, nz, f2.t, P);
+        const v = evaluate(G, die, nx, nz, f2.t, P, hn);
         const fr = firstRoll < 0 ? dir : firstRoll;
         let total = v - (nd.dist + depth) * 2.2 + keep;
         let first;
@@ -177,7 +182,7 @@ function decide(G, c, P) {
           if (th >= G.MAX_STACK || th > die.lv + 1 || tt.state !== 'normal' || tt.anim) continue;
           top = rollFaces(f0, dir).t;
         }
-        const v = evaluate(G, die, tx, tz, top, P);
+        const v = evaluate(G, die, tx, tz, top, P, th);
         const first = nd.dist > 0 ? nd.first : { dir, mode: 'flip', x: tx, z: tz };
         let total = v - (nd.dist + 1) * 2.2 - 1.5 + keep;
         if (v < 30) total -= backPenalty(first.x, first.z) + 3; // 積むだけの手はあまり選ばない
@@ -185,7 +190,7 @@ function decide(G, c, P) {
       }
     }
   }
-  if (best) { c.aiTarget = best.target; return { dir: best.dir, mode: best.mode }; }
+  if (best) { c.aiTarget = best.target; return { dir: best.dir, mode: best.mode, dist: best.dist }; }
   c.aiTarget = null;
 
   if (here.state === 'sinking') {
@@ -259,6 +264,7 @@ function floorMove(G, c, blocked, P, backPenalty) {
       const first = nd.first < 0 ? dir : nd.first;
       const d = G.at(nx, nz);
       if (d && d.state !== 'sinking' && G.surface(nx, nz) <= 1.05) return { dir: first, mode: 'normal' };
+      if (P.jump && nd.first < 0 && d && d.state !== 'sinking' && d.h > 0.35 && G.surface(nx, nz) <= 2.1) return { dir: first, mode: 'jump', dist: 1 };
       if (d) continue; // 沈んでいるサイコロは目標にも通り道にもしない
       nodes.push({ x: nx, z: nz, first });
     }

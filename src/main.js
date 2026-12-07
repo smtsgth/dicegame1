@@ -360,7 +360,8 @@ function buildBoard(size, density, setups) {
 // ---------------------------------------------------------------------------
 // 消去判定と得点
 // ---------------------------------------------------------------------------
-const matchable = (d) => d && !d.anim && (d.state === 'normal' || d.state === 'sinking') && isTop(d);
+// 積んだサイコロ（2段目以上）は消えない。消えるのは床に置いた1段目だけ
+const matchable = (d) => d && !d.anim && d.lv === 0 && (d.state === 'normal' || d.state === 'sinking') && isTop(d);
 function neighborsOf(d) {
   const out = [];
   for (const [dx, dz] of DIRS) { const n = at(d.x + dx, d.z + dz); if (n) out.push(n); }
@@ -496,7 +497,7 @@ function volAt(pos, owner) {
 // ---------------------------------------------------------------------------
 // mode: normal | special(Shift: 飛び降り/押す) | jump(1マス跳ぶ) | flip(サイコロごとジャンプ)
 const CLIMB = 1.05; // 一度に登れる高さ（サイコロ1個分）
-function act(c, dir, mode = 'normal') {
+function act(c, dir, mode = 'normal', dist = 2) {
   if (state !== 'play' || c.anim) return false;
   const [dx, dz] = DIRS[dir];
   c.facing = dir;
@@ -507,13 +508,13 @@ function act(c, dir, mode = 'normal') {
   const bump = () => { audio.sfx('bump', vol * 0.6); return false; };
 
   if (mode === 'flip') {
-    // サイコロごと2マス先へ跳ぶ。跳び先にサイコロがあればその上に積み、無ければ2回転がって着地
+    // サイコロごと dist マス先へ跳ぶ。跳び先にサイコロがあればその上に積み、無ければ dist 回転がって着地
     if (!here) return act(c, dir, 'normal');
     if (here.state !== 'normal' || here.anim) return bump();
-    const tx = c.x + dx * 2, tz = c.z + dz * 2;
+    const tx = c.x + dx * dist, tz = c.z + dz * dist;
     if (!inBounds(tx, tz) || creatureAt(tx, tz, c)) return bump();
     const th = heightAt(tx, tz), tt = at(tx, tz);
-    let rolls = 2;
+    let rolls = dist;
     if (th > 0) {
       if (th >= MAX_STACK || th > here.lv + 1 || tt.state !== 'normal' || tt.anim) return bump();
       rolls = 1;
@@ -524,6 +525,16 @@ function act(c, dir, mode = 'normal') {
   }
 
   if (mode === 'jump') {
+    if (dist === 1) {
+      // 1マスジャンプ：隣へ跳ぶ。2段上まで跳び乗れる（床からでも）
+      const jx = c.x + dx, jz = c.z + dz;
+      if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > CLIMB * 2) return bump();
+      const t = at(jx, jz);
+      if (t && t.h < 0.35) return bump();
+      startMove(c, jx, jz, 'jump1', c.jumpT * 0.8);
+      audio.sfx('jump', vol);
+      return true;
+    }
     if (!here) return act(c, dir, 'normal'); // 床の上では普通に移動
     const jx = c.x + dx * 2, jz = c.z + dz * 2;
     if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > CLIMB) return bump();
@@ -635,7 +646,9 @@ function humanMode() {
 function humanAct(screenDir) {
   if (!human) return;
   const mode = humanMode();
-  const ok = act(human, screenToWorldDir(screenDir), mode);
+  // Shift を一緒に押すと 1マスだけ跳ぶ
+  const short = (mode === 'jump' || mode === 'flip') && (shiftHeld || shiftToggle);
+  const ok = act(human, screenToWorldDir(screenDir), mode, short ? 1 : 2);
   if (ok) clearOneShot();
 }
 function clearOneShot() {
@@ -704,8 +717,10 @@ function pointerDir(sx, sy) {
   if (!raycaster.ray.intersectPlane(_plane, _hit)) return -1;
   const dx = _hit.x - worldX(human.x), dz = _hit.z - worldZ(human.z);
   if (Math.max(Math.abs(dx), Math.abs(dz)) < 0.5) return -1;
+  ptrDist = Math.max(Math.abs(dx), Math.abs(dz)) < 1.5 ? 1 : 2; // 隣のマスなら1マス、その先なら2マス
   return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
 }
+let ptrDist = 2;
 function mouseAct() {
   if (!human || state !== 'play') return;
   const dir = pointerDir(ptr.x, ptr.y);
@@ -714,7 +729,8 @@ function mouseAct() {
   if (ptr.btn === 1 || flipHeld || flipToggle) mode = 'flip';
   else if (ptr.btn === 2 || jumpToggle || spaceHeld) mode = 'jump';
   else if (ptr.shift || shiftToggle || shiftHeld) mode = 'special';
-  if (act(human, dir, mode)) clearOneShot();
+  const short = (mode === 'jump' || mode === 'flip') && (ptrDist === 1 || shiftHeld || shiftToggle);
+  if (act(human, dir, mode, short ? 1 : 2)) clearOneShot();
 }
 canvasEl.addEventListener('pointerdown', (e) => {
   activePtrs.add(e.pointerId);
@@ -757,7 +773,8 @@ function updateMarker() {
   if (dir < 0) return;
   const flip = flipHeld || flipToggle;
   const jump = flip || spaceHeld || jumpToggle;
-  const k = jump && at(human.x, human.z) ? 2 : 1;
+  const short = ptrDist === 1 || shiftHeld || shiftToggle;
+  const k = jump && !short && at(human.x, human.z) ? 2 : 1;
   const tx = human.x + DIRS[dir][0] * k, tz = human.z + DIRS[dir][1] * k;
   if (!inBounds(tx, tz)) return;
   marker.position.set(worldX(tx), surfaceY(tx, tz) + 0.02, worldZ(tz));
@@ -875,7 +892,7 @@ function update(dt) {
       if (c.thinkT <= 0) {
         c.thinkT = c.ai.delay * (0.7 + Math.random() * 0.6);
         const mv = think(G, c, c.ai);
-        if (mv) act(c, mv.dir, mv.mode);
+        if (mv) act(c, mv.dir, mv.mode, mv.dist ?? 2);
       }
     } else if (c === human && ptr.id !== null && !ptr.dragging && (ptr.moving || performance.now() - ptr.t0 > 260)) {
       ptr.moving = true;
@@ -1019,7 +1036,7 @@ function poseCreature(c, dt) {
     px = THREE.MathUtils.lerp(worldX(a.fx), worldX(a.tx), t);
     pz = THREE.MathUtils.lerp(worldZ(a.fz), worldZ(a.tz), t);
     const y0 = surfaceY(a.fx, a.fz), y1 = surfaceY(a.tx, a.tz);
-    const arc = a.kind === 'jump' ? 1.1 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
+    const arc = a.kind === 'jump' ? 1.1 : a.kind === 'jump1' ? 0.8 + Math.max(0, y1 - y0) * 0.3 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
     py = THREE.MathUtils.lerp(y0, y1, t) + Math.sin(Math.PI * k) * arc;
     hop = Math.sin(Math.PI * k);
     if (a.kind === 'jump') body.rotation.x = Math.sin(Math.PI * 2 * k) * 0.3;
