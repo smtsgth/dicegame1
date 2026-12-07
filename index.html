@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>コロコロダイス × モフ</title>
+<link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+<div id="app"></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="stats">
+    <div><span class="lbl">SCORE</span><span id="score">0</span></div>
+    <div><span class="lbl">LEVEL</span><span id="level">1</span></div>
+    <div><span class="lbl">消した数</span><span id="cleared">0</span></div>
+    <div><span class="lbl">最大チェイン</span><span id="maxchain">0</span></div>
+    <div><span class="lbl">TIME</span><span id="time">0:00</span></div>
+  </div>
+  <canvas id="minimap" width="180" height="180"></canvas>
+  <div id="fillwrap">
+    <div id="filllabel">盤面の埋まり具合 <span id="fillpct">0%</span>（80%でゲームオーバー）</div>
+    <div id="fillbar"><div id="fill"></div><div id="fillmark"></div></div>
+  </div>
+  <div id="compass">
+    <div class="cface" id="cf-up"></div>
+    <div class="cface" id="cf-left"></div>
+    <div class="cface center" id="cf-top"></div>
+    <div class="cface" id="cf-right"></div>
+    <div class="cface" id="cf-down"></div>
+    <div id="compasslbl">転がした後の上面</div>
+  </div>
+  <div id="help">
+    矢印/WASD: 移動・サイコロを転がす　Shift+方向: (サイコロ上)飛び降りる / (床)サイコロを押す　Q/E: 視点回転　ホイール/ +- : ズーム　P: ポーズ
+  </div>
+  <div id="pad">
+    <button data-dir="0" class="pbtn up">▲</button>
+    <button data-dir="3" class="pbtn left">◀</button>
+    <button id="shiftbtn" class="pbtn mid">押</button>
+    <button data-dir="1" class="pbtn right">▶</button>
+    <button data-dir="2" class="pbtn down">▼</button>
+  </div>
+  <div id="rotpad">
+    <button id="rotL" class="pbtn">⟲</button>
+    <button id="rotR" class="pbtn">⟳</button>
+  </div>
+</div>
+<div id="popups"></div>
+
+<!-- Title -->
+<div id="title" class="overlay">
+  <div class="panel">
+    <h1>コロコロダイス <small>× モフ</small></h1>
+    <p class="lead">サイコロの上に乗ったモフを動かして、サイコロを転がそう。<br>
+    上面の目が同じサイコロを <b>目の数以上</b> つなげると沈んで消える！</p>
+    <ul class="rules">
+      <li>例：<b>3</b> の目を3個以上、<b>5</b> の目を5個以上つなげる</li>
+      <li>沈んでいるサイコロに同じ目をくっつけると <b>チェイン</b>！</li>
+      <li><b>1</b> の目は、沈んでいるサイコロに隣接すると一緒に消える</li>
+      <li>サイコロは時間とともに湧いてくる。盤面が80%埋まるとゲームオーバー</li>
+    </ul>
+    <label class="size">フィールドの広さ：<span id="sizeval">24 × 24</span>
+      <input id="size" type="range" min="20" max="40" step="1" value="24" />
+    </label>
+    <label class="size">初期のサイコロ量：<span id="densval">25%</span>
+      <input id="dens" type="range" min="10" max="50" step="5" value="25" />
+    </label>
+    <button id="startbtn" class="big">スタート</button>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden"><div class="panel"><h2>ポーズ</h2><p>P キーで再開</p>
+  <button id="resumebtn" class="big">再開</button> <button id="quitbtn" class="big alt">タイトルへ</button></div></div>
+
+<div id="over" class="overlay hidden">
+  <div class="panel">
+    <h2>ゲームオーバー</h2>
+    <p class="final">SCORE <span id="fscore">0</span></p>
+    <p id="fdetail"></p>
+    <button id="retrybtn" class="big">もう一度</button>
+    <button id="titlebtn" class="big alt">タイトルへ</button>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
