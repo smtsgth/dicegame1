@@ -1,5 +1,6 @@
 // 生き物のモデル（すべてオリジナルデザイン）。11種類 × 5色。
 import * as THREE from '../vendor/three.module.min.js';
+import { mergeByMaterial } from './merge.js';
 
 export const SPECIES = [
   { id: 'mofu', roll: 1.0, walk: 1.0, jump: 1.0, name: 'モフ', colors: [0xfff4dc, 0xffd3e2, 0xd4f5e4, 0xd6e8ff, 0xe6dcff], colorNames: ['クリーム', 'さくら', 'ミント', 'そら', 'ラベンダー'] },
@@ -245,6 +246,10 @@ const builders = {
 export function buildCreature(speciesIdx, colorIdx) {
   const sp = SPECIES[speciesIdx] || SPECIES[0];
   const g = builders[sp.id](sp.colors[colorIdx % 5]);
+  // 部品を材質ごとにまとめて描画を軽く（体は弾むので足とは別にまとめる）
+  const body = g.userData.body;
+  mergeByMaterial(body);
+  mergeByMaterial(g, body);
   g.scale.setScalar(1.15);
   return g;
 }

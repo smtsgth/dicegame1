@@ -36,7 +36,7 @@ const SLOT_COLORS = ['#ff5e7a', '#4fb3ff', '#5ed67a', '#ffc83d', '#b07cff', '#ff
 // レンダラー・シーン
 // ---------------------------------------------------------------------------
 const app = document.getElementById('app');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -126,12 +126,58 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto',
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 if (!Array.isArray(settings.aiSlots) || settings.aiSlots.length !== 6) {
   settings.aiSlots = Array.from({ length: 6 }, () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'] }));
 }
+
+// ---------------------------------------------------------------------------
+// 画質（自動のときはフレームの重さを見て解像度を上げ下げする）
+// ---------------------------------------------------------------------------
+const QUALITY = {
+  high: { pr: 2, shadow: 2048, soft: true, scenery: 'high' },
+  medium: { pr: 1.25, shadow: 2048, soft: false, scenery: 'medium' },
+  low: { pr: 0.85, shadow: 1024, soft: false, scenery: 'low' },
+  auto: { pr: 2, shadow: 2048, soft: false, scenery: 'medium' },
+};
+const qcfg = () => QUALITY[settings.quality] || QUALITY.auto;
+const maxPR = () => Math.min(window.devicePixelRatio || 1, qcfg().pr);
+const dynRes = { pr: 0, frames: 0, time: 0, cool: 0 };
+function applyQuality() {
+  const q = qcfg();
+  dynRes.pr = maxPR();
+  renderer.setPixelRatio(dynRes.pr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  const type = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  if (renderer.shadowMap.type !== type) {
+    renderer.shadowMap.type = type;
+    scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+  }
+  if (sun.shadow.mapSize.x !== q.shadow) {
+    sun.shadow.mapSize.set(q.shadow, q.shadow);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
+}
+// 自動：1秒ごとに平均フレーム時間を見て、重ければ解像度を下げ、余裕があれば戻す
+function autoResolution(realDt) {
+  if (settings.quality !== 'auto' || document.hidden) return;
+  dynRes.frames++; dynRes.time += realDt;
+  if (dynRes.time < 1) return;
+  const ms = (dynRes.time / dynRes.frames) * 1000;
+  dynRes.frames = 0; dynRes.time = 0;
+  if (dynRes.cool > 0) { dynRes.cool--; return; }
+  let pr = dynRes.pr;
+  if (ms > 22) pr = Math.max(0.6, pr * 0.85);
+  else if (ms < 14) pr = Math.min(maxPR(), pr * 1.1);
+  if (Math.abs(pr - dynRes.pr) > 0.02) {
+    dynRes.pr = pr; dynRes.cool = 1;
+    renderer.setPixelRatio(pr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+}
+
 const saveSettings = () => { try { localStorage.setItem('korokoro-settings', JSON.stringify(settings)); } catch (e) { /* なし */ } };
 
 const cam = { yaw: 0, yawTarget: 0, dist: 13, pitch: 0.95, pitchAdj: 0, target: new THREE.Vector3() };
@@ -269,7 +315,7 @@ function buildBoard(size, density, setups) {
     boardGroup.add(rim);
   }
   // 盤面の外の景色（草・木・花・岩・空）
-  scenery = buildScenery(renderer, N);
+  scenery = buildScenery(renderer, N, qcfg().scenery);
   boardGroup.add(scenery.group);
 
   diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, N * N * MAX_STACK);
@@ -828,7 +874,7 @@ function spawnDie() {
 // 描画
 // ---------------------------------------------------------------------------
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THREE.Vector3(1, 1, 1);
-const _mat = new THREE.Matrix4(), _col = new THREE.Color(), _qr = new THREE.Quaternion();
+const _mat = new THREE.Matrix4(), _col = new THREE.Color(), _qr = new THREE.Quaternion(), _white = new THREE.Color(1, 1, 1);
 const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
 
 // 位置と向きを求め、拡大率を返す
@@ -884,7 +930,7 @@ function render(dt) {
       diceMesh.setMatrixAt(i, _mat);
       if (d.state === 'sinking') {
         const pulse = 0.5 + 0.5 * Math.sin(clockT * 10 + d.x + d.z);
-        _col.copy(_pipCols[d.top]).lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(1.0 + pulse * 0.35 + Math.min(d.chain, 5) * 0.05);
+        _col.copy(_pipCols[d.top]).lerp(_white, 0.55).multiplyScalar(1.0 + pulse * 0.35 + Math.min(d.chain, 5) * 0.05);
         if (Math.random() < dt * 3) fx.rise(new THREE.Vector3(worldX(d.x), d.h, worldZ(d.z)), _pipCols[d.top]);
       } else if (d.state === 'rising') {
         _col.setRGB(0.7, 0.72, 0.8);
@@ -972,19 +1018,25 @@ function setPips(el, v) {
 }
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+// 変わったときだけDOMを書き換える（レイアウトの再計算を減らす）
+const hudCache = {};
+function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
+function setHTML(id, v) { if (hudCache['h' + id] !== v) { hudCache['h' + id] = v; $(id).innerHTML = v; } }
 function updateHUD() {
   if (state === 'title' || !creatures.length) return;
   if ((hudTick & 3) === 0) {
     const sorted = [...creatures].sort((a, b) => b.score - a.score);
-    $('board').innerHTML = sorted.map((c, i) => `
+    const html = sorted.map((c, i) => `
       <div class="row${c === human ? ' me' : ''}${creatures[followIdx] === c ? ' follow' : ''}">
         <span class="rk">${i + 1}</span><span class="dot" style="background:${c.slotColor}"></span>
         <span class="nm">${c.name}${c.isAI && c.aiName ? `<small>${c.aiName}</small>` : ''}</span><span class="sc">${c.score.toLocaleString()}</span>
       </div>`).join('') + `<div class="lv">LEVEL ${level}</div>`;
+    setHTML('board', html);
   }
-  $('timer').textContent = settings.time > 0 ? `残り ${fmtTime(Math.max(0, settings.time - elapsed))}` : fmtTime(elapsed);
-  $('fill').style.width = `${Math.min(100, (fill / GAMEOVER_FILL) * 100)}%`;
-  $('fillpct').textContent = `${Math.round(fill * 100)}%`;
+  setText('timer', settings.time > 0 ? `残り ${fmtTime(Math.max(0, settings.time - elapsed))}` : fmtTime(elapsed));
+  const fw = `${Math.min(100, (fill / GAMEOVER_FILL) * 100).toFixed(1)}%`;
+  if (hudCache.fw !== fw) { hudCache.fw = fw; $('fill').style.width = fw; }
+  setText('fillpct', `${Math.round(fill * 100)}%`);
 
   const ids = ['cf-up', 'cf-right', 'cf-down', 'cf-left'];
   const comp = $('compass');
@@ -1184,7 +1236,7 @@ bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><optio
 
 function syncTitleUI() {
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
-  $('control').value = settings.control; $('timelimit').value = settings.time; syncAiSummary();
+  $('control').value = settings.control; $('timelimit').value = settings.time; $('quality').value = settings.quality; syncAiSummary();
   bgmSel.value = settings.bgm; $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
   $('sizeval').textContent = `${settings.size} × ${settings.size}`;
   $('densval').textContent = `${settings.dens}%`;
@@ -1270,6 +1322,10 @@ $('aicopy').addEventListener('click', () => {
   settings.aiSlots = settings.aiSlots.map((o) => ({ ...src, species: o.species ?? -1, color: o.color ?? -1 }));
   audio.sfx('ui'); renderAiPanel();
 });
+$('quality').addEventListener('change', (e) => {
+  settings.quality = e.target.value; saveSettings(); applyQuality();
+  if (state === 'title') setupTitleScene();
+});
 $('timelimit').addEventListener('change', (e) => { settings.time = Number(e.target.value); });
 bgmSel.addEventListener('change', (e) => {
   settings.bgm = e.target.value; audio.init();
@@ -1352,6 +1408,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  dynRes.cool = 2;
 });
 
 // タイトル背景：全種類の生き物が並ぶデモ盤面
@@ -1373,12 +1430,15 @@ window.addEventListener('pointerdown', () => {
 });
 
 syncTitleUI();
+applyQuality();
 setupTitleScene();
 
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const realDt = (now - last) / 1000;
+  const dt = Math.min(0.05, realDt);
   last = now;
+  autoResolution(realDt);
   if (state === 'title') {
     cam.yawTarget += dt * 0.15;
     // デモの生き物たちをのんびり歩かせる
@@ -1404,7 +1464,7 @@ function loop(now) {
 requestAnimationFrame(loop);
 
 // テスト用
-window.__game = {
+window.__game = { renderer, scene, camera,
   get state() { return state; }, get creatures() { return creatures; }, get human() { return human; },
   at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
   settings, audio, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },

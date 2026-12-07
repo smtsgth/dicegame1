@@ -1,5 +1,13 @@
 // 盤面の外の景色：風にそよぐ草、細かい葉の木（広葉樹・針葉樹・白樺）、茂み、花、岩、空
 import * as THREE from '../vendor/three.module.min.js';
+import { mergeByMaterial } from './merge.js';
+
+// 画質ごとの景色の細かさ
+export const SCENERY_LEVELS = {
+  high: { blades: 60000, flowers: 1600, trees: 70, bushes: 40, rocks: 26 },
+  medium: { blades: 32000, flowers: 1000, trees: 50, bushes: 28, rocks: 18 },
+  low: { blades: 12000, flowers: 500, trees: 30, bushes: 16, rocks: 10 },
+};
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const GROUND_Y = -1.2;
@@ -129,7 +137,8 @@ function addWind(material, uniforms, strength, heightFromUv) {
 }
 
 // ---------------------------------------------------------------------------
-export function buildScenery(renderer, N) {
+export function buildScenery(renderer, N, quality = 'medium') {
+  const Q = SCENERY_LEVELS[quality] || SCENERY_LEVELS.medium;
   const group = new THREE.Group();
   const uniforms = { uTime: { value: 0 } };
   const half = N / 2 + 0.7;       // 盤面の端（台座を含む）
@@ -150,18 +159,21 @@ export function buildScenery(renderer, N) {
   const gtex = groundTexture(renderer);
   gtex.repeat.set(R / 6, R / 6);
   const groundGeo = new THREE.CircleGeometry(170, 64);
-  const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: gtex, roughness: 1 }));
+  const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: gtex }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND_Y; ground.receiveShadow = true;
   group.add(ground);
   // 遠くの丘
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x5f8f4a, roughness: 1 });
+  const hillMat = new THREE.MeshLambertMaterial({ color: 0x5f8f4a });
+  const hills = new THREE.Group();
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + rand(-0.1, 0.1), r = rand(110, 140);
     const h = new THREE.Mesh(new THREE.SphereGeometry(rand(20, 38), 24, 12), hillMat);
     h.scale.y = rand(0.25, 0.45);
     h.position.set(Math.cos(a) * r, GROUND_Y - 3, Math.sin(a) * r);
-    group.add(h);
+    hills.add(h);
   }
+  mergeByMaterial(hills);
+  group.add(hills);
 
   // 盤面の外の点を選ぶ（中心から近すぎない）
   const outside = (minD, maxD) => {
@@ -174,7 +186,7 @@ export function buildScenery(renderer, N) {
   };
 
   // ---- 草（1本ずつの葉） ----
-  const bladeGeo = new THREE.PlaneGeometry(0.06, 0.5, 1, 4);
+  const bladeGeo = new THREE.PlaneGeometry(0.06, 0.5, 1, 2);
   bladeGeo.translate(0, 0.25, 0);
   {
     const pos = bladeGeo.attributes.position, uv = bladeGeo.attributes.uv;
@@ -189,15 +201,16 @@ export function buildScenery(renderer, N) {
     bladeGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     bladeGeo.computeVertexNormals();
   }
-  const bladeMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 });
+  const bladeMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   addWind(bladeMat, uniforms, 0.12, true);
-  const BLADES = Math.min(90000, Math.floor((R * R * 4 - half * half * 4) * 6));
+  const BLADES = Q.blades;
   const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, BLADES);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0), tilt = new THREE.Euler();
   for (let i = 0; i < BLADES; i++) {
     // 盤面の近くを密に
-    const [x, z] = outside(half + 0.1, Math.random() < 0.6 ? half + 14 : R);
+    // 見える盤面の近くに集中させる
+    const [x, z] = outside(half + 0.1, Math.random() < 0.75 ? half + 10 : R);
     tilt.set(rand(-0.25, 0.25), rand(0, Math.PI * 2), rand(-0.25, 0.25));
     q.setFromEuler(tilt);
     const s = rand(0.6, 1.5);
@@ -208,15 +221,14 @@ export function buildScenery(renderer, N) {
     col.setHSL(rand(0.2, 0.3), rand(0.4, 0.6), rand(0.65, 1.0) * 0.6 + 0.4);
     blades.setColorAt(i, col);
   }
-  blades.receiveShadow = true;
   group.add(blades);
 
   // ---- 花 ----
   const flowerGeo = new THREE.CircleGeometry(0.07, 6);
   flowerGeo.rotateX(-Math.PI / 2); flowerGeo.translate(0, 0.42, 0);
-  const flowerMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6 });
+  const flowerMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   addWind(flowerMat, uniforms, 0.05, false);
-  const FLOWERS = 1600;
+  const FLOWERS = Q.flowers;
   const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, FLOWERS);
   const fcols = [0xffffff, 0xfff27a, 0xff9ec4, 0xb9a6ff, 0xffb14d];
   for (let i = 0; i < FLOWERS; i++) {
@@ -229,7 +241,8 @@ export function buildScenery(renderer, N) {
 
   // ---- 岩 ----
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d8a82, roughness: 0.95, flatShading: true });
-  for (let i = 0; i < 26; i++) {
+  const rocks = new THREE.Group();
+  for (let i = 0; i < Q.rocks; i++) {
     const geo = new THREE.DodecahedronGeometry(1, 1);
     const pp = geo.attributes.position;
     for (let k = 0; k < pp.count; k++) {
@@ -244,8 +257,10 @@ export function buildScenery(renderer, N) {
     r.scale.set(s * rand(0.8, 1.5), s * rand(0.5, 0.9), s * rand(0.8, 1.4));
     r.position.set(x, GROUND_Y + s * 0.2, z); r.rotation.y = rand(0, 6);
     r.castShadow = r.receiveShadow = true;
-    group.add(r);
+    rocks.add(r);
   }
+  mergeByMaterial(rocks);
+  group.add(rocks);
 
   // ---- 木 ----
   const leafKinds = {
@@ -254,17 +269,15 @@ export function buildScenery(renderer, N) {
     needle: { tex: leafTexture('needle'), cards: [] },
   };
   const barks = { broad: barkTexture('broad'), birch: barkTexture('birch'), pine: barkTexture('pine') };
-  const barkMats = Object.fromEntries(Object.entries(barks).map(([k, t]) => [k, new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 })]));
+  const barkMats = Object.fromEntries(Object.entries(barks).map(([k, t]) => [k, new THREE.MeshLambertMaterial({ map: t })]));
   const cyl = new THREE.CylinderGeometry(0.65, 1, 1, 10, 1, true);
   cyl.translate(0, 0.5, 0);
 
+  // 幹と枝は種類ごとに1つのインスタンスメッシュにまとめて描く
+  const limbs = { broad: [], birch: [], pine: [] };
   const addLimb = (kind, from, dir, len, rad) => {
-    const mesh = new THREE.Mesh(cyl, barkMats[kind]);
-    mesh.position.copy(from);
-    mesh.quaternion.setFromUnitVectors(up, dir.clone().normalize());
-    mesh.scale.set(rad, len, rad);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    group.add(mesh);
+    const mm = new THREE.Matrix4().compose(from.clone(), new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize()), new THREE.Vector3(rad, len, rad));
+    limbs[kind].push(mm);
     return from.clone().addScaledVector(dir.clone().normalize(), len);
   };
   const cluster = (kind, center, radius, n, size) => {
@@ -331,7 +344,7 @@ export function buildScenery(renderer, N) {
   const bush = (x, z, s) => cluster('broad', new THREE.Vector3(x, GROUND_Y + 0.45 * s, z), 0.8 * s, 34, 0.75 * s);
 
   // 盤面の周りにぐるりと並べる（手前ほど小さく・まばらに）
-  const TREES = 70;
+  const TREES = Q.trees;
   for (let i = 0; i < TREES; i++) {
     const [x, z] = outside(half + 4, R - 2);
     const d = Math.max(Math.abs(x), Math.abs(z)) - half;
@@ -339,12 +352,19 @@ export function buildScenery(renderer, N) {
     const r = Math.random();
     if (r < 0.45) broadTree(x, z, s); else if (r < 0.75) pineTree(x, z, s); else birchTree(x, z, s);
   }
-  for (let i = 0; i < 40; i++) { const [x, z] = outside(half + 1.5, R - 4); bush(x, z, rand(0.7, 1.3)); }
+  for (let i = 0; i < Q.bushes; i++) { const [x, z] = outside(half + 1.5, R - 4); bush(x, z, rand(0.7, 1.3)); }
+  for (const [kind, list] of Object.entries(limbs)) {
+    if (!list.length) continue;
+    const inst = new THREE.InstancedMesh(cyl, barkMats[kind], list.length);
+    list.forEach((mm, i) => inst.setMatrixAt(i, mm));
+    inst.castShadow = true;
+    group.add(inst);
+  }
 
   const leafGeo = new THREE.PlaneGeometry(1, 1);
   for (const [kind, L] of Object.entries(leafKinds)) {
     if (!L.cards.length) continue;
-    const mat = new THREE.MeshStandardMaterial({ map: L.tex, alphaTest: kind === 'needle' ? 0.3 : 0.45, side: THREE.DoubleSide, roughness: 0.8 });
+    const mat = new THREE.MeshLambertMaterial({ map: L.tex, alphaTest: kind === 'needle' ? 0.3 : 0.45, side: THREE.DoubleSide });
     addWind(mat, uniforms, 0.05, false);
     const inst = new THREE.InstancedMesh(leafGeo, mat, L.cards.length);
     L.cards.forEach((cd, i) => {
@@ -352,7 +372,6 @@ export function buildScenery(renderer, N) {
       inst.setMatrixAt(i, m);
       inst.setColorAt(i, col.setRGB(cd.shade, cd.shade, cd.shade * 0.95));
     });
-    inst.castShadow = true; inst.receiveShadow = true;
     group.add(inst);
   }
 
