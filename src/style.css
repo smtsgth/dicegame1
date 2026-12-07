@@ -139,3 +139,40 @@ h2 { margin: 0 0 12px; }
 .aicol .sw { width: 26px; height: 26px; }
 .sw.rnd { background: #3a4466; color: #ffe27a; font-weight: bold; font-size: 14px; padding: 0; }
 @media (max-width: 520px) { .aiwrap { flex-direction: column; } }
+
+/* 大きな文字の倍率表示・高連鎖は虹色に揺れる */
+#bigtext small { display: block; text-align: center; font-size: .42em; letter-spacing: .1em; margin-top: -.15em; }
+#bigtext.hot { background-image: linear-gradient(90deg, #ff6a8a, #ffd84d, #6dffa0, #5ec8ff, #c58cff, #ff6a8a);
+  background-size: 200% 100%; animation: big 1.2s cubic-bezier(.2,1.6,.4,1) forwards, hue 0.6s linear infinite; }
+@keyframes hue { from { background-position: 0 0; } to { background-position: 200% 0; } }
+.popup.chain { background: linear-gradient(180deg, #fff8c8, #ffc94d); -webkit-background-clip: text; background-clip: text;
+  color: transparent; filter: drop-shadow(0 2px 0 var(--c, #7a4a00)) drop-shadow(0 0 8px rgba(255,210,90,.9)); text-shadow: none; }
+
+/* ---- 最初の選ぶ画面（白基調） ---- */
+#title, #aipanel { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
+#title .panel, #aipanel .panel { background: rgba(255,255,255,.97); color: #2c3550;
+  box-shadow: 0 12px 40px rgba(60,80,120,.25), 0 0 0 1px rgba(40,60,100,.06); }
+#title h1 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; } #title h1 small { color: #ff6f9a; }
+#title .lead { color: #3a4566; }
+#title .rules { color: #56607e; }
+#title .rules b { color: #2c3550; }
+#title #picker { background: #f4f7fc; border: 1px solid #e3e9f3; }
+#title .pickhead, #title #pickstats span { color: #7a86a6; }
+#title #pickname { color: #2c3550; }
+#title #pickstats { color: #f0a400; }
+#title .sw, #aipanel .sw { border-color: rgba(40,60,100,.15); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+#title .sw.on, #aipanel .sw.on { border-color: #ff9a1f; }
+#title .sp, #aipanel .sp { background: #eef2f8; color: #3a4566; border: 1px solid #dfe6f1; }
+#title .sp:hover, #aipanel .sp:hover { background: #e3eaf5; }
+#title .sp.on, #aipanel .sp.on { background: #ffcf4a; color: #3a2a00; border-color: #ffbf20; }
+#title .settings label, #aipanel .settings label { color: #3a4566; }
+#title .settings label span, #aipanel .settings label span { color: #ff8a00; }
+#title .settings select, #aipanel .settings select { background: #f4f7fc; border: 1px solid #dbe3ef; color: #2c3550; }
+#title input[type=range], #aipanel input[type=range] { accent-color: #ff9a1f; }
+#title .mini, #aipanel .big.alt { background: #e3eaf5; color: #3a4566; }
+#title .note, #aipanel .note, #aipanel .aichead { color: #6a7696; }
+#aipanel .aichead b { color: #ff8a00; }
+#aipanel .aiwrap { background: #f4f7fc; border: 1px solid #e3e9f3; }
+#aipanel .sw.rnd { background: #e3eaf5; color: #ff8a00; }
+#aipanel #aipresets .custom { border-color: #c9d3e3; color: #7a86a6; }
+#title .settings .hint { display: block; font-size: 11px; color: #8a94b0; margin-top: 2px; }

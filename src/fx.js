@@ -64,13 +64,103 @@ export class FX {
     this.dustGeo = new THREE.SphereGeometry(0.12, 8, 6);
     this.dustMat = new THREE.MeshStandardMaterial({ color: 0xf2ead8, transparent: true, opacity: 0.8, roughness: 1 });
 
+    // ---- 地面の光・光の柱・きらめく十字光 ----
+    const tex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    this.glowTex = tex((g) => {
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    });
+    this.beamTex = tex((g) => {
+      const gr = g.createLinearGradient(0, 128, 0, 0);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      // 縦の筋
+      for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + Math.random() * 0.25})`; g.fillRect(Math.random() * 128, 0, 2 + Math.random() * 4, 128); }
+    });
+    this.starTex = tex((g) => {
+      g.translate(64, 64);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 22);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill();
+      for (const [w, l, a] of [[5, 62, 0], [5, 62, Math.PI / 2], [3, 36, Math.PI / 4], [3, 36, -Math.PI / 4]]) {
+        g.save(); g.rotate(a);
+        const lg = g.createLinearGradient(-l, 0, l, 0);
+        lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,1)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = lg; g.beginPath(); g.ellipse(0, 0, l, w, 0, 0, 7); g.fill(); g.restore();
+      }
+    });
+    this.planeGeo = new THREE.PlaneGeometry(1, 1);
+    this.beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, true).translate(0, 0.5, 0);
+    this.glows = [];
+
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._c = new THREE.Color();
   }
 
-  spark(x, y, z, vx, vy, vz, color, size = 0.35, life = 1, grav = -1.5) {
+  spark(x, y, z, vx, vy, vz, color, size = 0.35, life = 1, grav = -1.5, extra = null) {
     if (this.sparks.length >= MAX_SPARKS) this.sparks.shift();
     const c = color instanceof THREE.Color ? color : new THREE.Color(color);
-    this.sparks.push({ x, y, z, vx, vy, vz, r: c.r, g: c.g, b: c.b, size, life, max: life, grav });
+    const s = { x, y, z, vx, vy, vz, r: c.r, g: c.g, b: c.b, size, life, max: life, grav };
+    if (extra) Object.assign(s, extra);
+    this.sparks.push(s);
+    return s;
+  }
+
+  // 平たい加算合成の板（地面の光・十字のきらめき）
+  _quad(pos, color, size, life, kind) {
+    const mat = new THREE.MeshBasicMaterial({ map: kind === 'star' ? this.starTex : this.glowTex, color, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(this.planeGeo, mat);
+    m.position.copy(pos);
+    if (kind === 'ground') m.rotation.x = -Math.PI / 2;
+    m.renderOrder = 2;
+    this.scene.add(m);
+    this.glows.push({ m, life, max: life, size, kind, spin: (Math.random() - 0.5) * 3 });
+  }
+  glow(pos, color, size = 3, life = 0.9) { this._quad(pos, color, size, life, 'ground'); }
+  star(pos, color, size = 1.4, life = 0.5) { this._quad(pos, color, size, life, 'star'); }
+
+  // 足元から立ちのぼる光の柱
+  beam(pos, color, height = 4, life = 1, radius = 0.55) {
+    const mat = new THREE.MeshBasicMaterial({ map: this.beamTex, color, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(this.beamGeo, mat);
+    m.position.copy(pos);
+    this.scene.add(m);
+    this.glows.push({ m, life, max: life, kind: 'beam', height, radius });
+  }
+
+  // 打ち上げ花火：尾を引いて上がり、頂点ではじける
+  firework(pos, color, height = 5) {
+    const c = new THREE.Color(color);
+    this.spark(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 1.2, height * 1.5, (Math.random() - 0.5) * 1.2, 0xfff2c0, 0.4,
+      0.55 + Math.random() * 0.15, -height * 1.2, { trail: c, boom: c });
+  }
+  _boom(s) {
+    const c = s.boom, n = 70, p = new THREE.Vector3(s.x, s.y, s.z);
+    for (let i = 0; i < n; i++) {
+      // 球面上に均等に散らす
+      const yy = 1 - (i / (n - 1)) * 2, rr = Math.sqrt(1 - yy * yy), th = i * 2.39996;
+      const sp = 3.2 + Math.random() * 0.6;
+      this.spark(s.x, s.y, s.z, Math.cos(th) * rr * sp, yy * sp, Math.sin(th) * rr * sp,
+        i % 5 === 0 ? 0xffffff : c, 0.3, 1.1 + Math.random() * 0.5, -1.2, i % 3 === 0 ? { trail: c, tiny: true } : null);
+    }
+    this.star(p, c, 3.2, 0.45);
+  }
+
+  // スコアの光が持ち主へ飛んでいく
+  homing(pos, color, target, n = 8) {
+    for (let i = 0; i < n; i++) {
+      const th = Math.random() * Math.PI * 2;
+      this.spark(pos.x, pos.y + 0.3, pos.z, Math.cos(th) * 3, 3 + Math.random() * 2, Math.sin(th) * 3, color, 0.42, 3, 0,
+        { home: target, delay: 0.25 + Math.random() * 0.25, trail: new THREE.Color(color), tiny: true });
+    }
+  }
+
+  // サイコロのかけら（目の色と白）
+  shards(pos, color, n = 10) {
+    const hex = new THREE.Color(color).getHex();
+    this.confetti(pos, n, 0.7, [0xffffff, 0xfff6e0, hex]);
   }
 
   burst(pos, color, n = 20, speed = 3, size = 0.35) {
@@ -128,20 +218,34 @@ export class FX {
     this.sparks = []; this.bits = [];
     for (const r of this.rings) { this.scene.remove(r.m); r.m.material.dispose(); }
     for (const d of this.dusts) { this.scene.remove(d.m); d.m.material.dispose(); }
-    this.rings = []; this.dusts = [];
+    for (const g of this.glows) { this.scene.remove(g.m); g.m.material.dispose(); }
+    this.rings = []; this.dusts = []; this.glows = [];
   }
 
   update(dt) {
     // 光の粒
     let n = 0;
     const keep = [];
+    const born = [];
     for (const s of this.sparks) {
       s.life -= dt;
-      if (s.life <= 0) continue;
+      if (s.home) {
+        // 持ち主へ向かって加速
+        if (s.delay > 0) { s.delay -= dt; s.vx *= Math.exp(-3 * dt); s.vy *= Math.exp(-3 * dt); s.vz *= Math.exp(-3 * dt); }
+        else {
+          const t = s.home.position, dx = t.x - s.x, dy = t.y + 0.6 - s.y, dz = t.z - s.z, d = Math.hypot(dx, dy, dz);
+          if (d < 0.35) { s.life = 0; this.star(new THREE.Vector3(t.x, t.y + 0.6, t.z), new THREE.Color(s.r, s.g, s.b), 1.1, 0.3); }
+          const acc = 40;
+          s.vx += (dx / d) * acc * dt; s.vy += (dy / d) * acc * dt; s.vz += (dz / d) * acc * dt;
+          const k = Math.exp(-4 * dt); s.vx *= k; s.vy *= k; s.vz *= k;
+        }
+      }
+      if (s.life <= 0) { if (s.boom) this._boom(s); continue; }
       s.vy += s.grav * dt;
-      const drag = Math.exp(-1.6 * dt);
+      const drag = s.home ? 1 : Math.exp(-1.6 * dt);
       s.vx *= drag; s.vz *= drag;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      if (s.trail && Math.random() < (s.tiny ? 0.35 : 0.9)) born.push([s.x, s.y, s.z, s.trail, s.tiny ? 0.12 : 0.2]);
       if (s.y < 0.02) { s.y = 0.02; s.vy *= -0.4; }
       const k = n * 3;
       this.sPos[k] = s.x; this.sPos[k + 1] = s.y; this.sPos[k + 2] = s.z;
@@ -153,6 +257,7 @@ export class FX {
       keep.push(s);
     }
     this.sparks = keep;
+    for (const [x, y, z, c, sz] of born) this.spark(x, y, z, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, c, sz, 0.35 + Math.random() * 0.2, -0.5);
     const g = this.points.geometry;
     g.setDrawRange(0, n);
     for (const a of ['position', 'pcolor', 'psize', 'palpha']) g.attributes[a].needsUpdate = true;
@@ -191,6 +296,27 @@ export class FX {
       const f = 1 - r.life / r.max;
       r.m.scale.setScalar(0.1 + (1 - Math.pow(1 - f, 3)) * r.maxR);
       r.m.material.opacity = 0.9 * (1 - f);
+      return true;
+    });
+    // 地面の光・光の柱・十字光
+    this.glows = this.glows.filter((g) => {
+      g.life -= dt;
+      if (g.life <= 0) { this.scene.remove(g.m); g.m.material.dispose(); return false; }
+      const f = 1 - g.life / g.max;
+      if (g.kind === 'beam') {
+        const r = g.radius * (1 - f * 0.6);
+        g.m.scale.set(r * 2, g.height * (0.4 + Math.min(1, f * 4) * 0.6), r * 2);
+        g.m.material.opacity = Math.min(1, (1 - f) * 2) * 0.6;
+      } else if (g.kind === 'star') {
+        const sc = g.size * Math.sin(Math.PI * Math.min(1, f * 1.1));
+        g.m.scale.setScalar(Math.max(0.01, sc));
+        if (this.camera) g.m.quaternion.copy(this.camera.quaternion);
+        g.m.rotateZ(f * g.spin);
+        g.m.material.opacity = 1 - f * 0.5;
+      } else {
+        g.m.scale.setScalar(g.size * (0.6 + f * 0.6));
+        g.m.material.opacity = (1 - f) * (1 - f) * 0.5;
+      }
       return true;
     });
     // 土ぼこり

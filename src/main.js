@@ -58,6 +58,7 @@ sun.shadow.bias = -0.0008;
 scene.add(sun, sun.target);
 
 const fx = new FX(scene, renderer.getPixelRatio());
+fx.camera = camera;
 const audio = new AudioSys();
 
 // ---------------------------------------------------------------------------
@@ -126,7 +127,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto',
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', chainRate: 1, spawn: 100,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 if (!Array.isArray(settings.aiSlots) || settings.aiSlots.length !== 6) {
@@ -344,7 +345,7 @@ function buildBoard(size, density, setups) {
     scene.add(label);
     const c = {
       id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
-      x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0,
+      x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0, cheer: 0,
       thinkT: 0.5 + Math.random() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
       rollT: ROLL_TIME * SPECIES[s.species].roll, walkT: WALK_TIME * SPECIES[s.species].walk, jumpT: JUMP_TIME * SPECIES[s.species].jump,
     };
@@ -394,12 +395,16 @@ function checkMatch(d) {
   }
 }
 
+// 連鎖倍率：2連鎖目から1連鎖ごとに chainRate ずつ増える（1なら 2連鎖×2, 3連鎖×3 …）
+const chainMul = (chain) => 1 + (chain - 1) * settings.chainRate;
+const fmtMul = (m) => String(Math.round(m * 100) / 100);
+
 function startSinking(list, chain, isOne, area, ownerId) {
   if (!list.length) return;
   const owner = ownerId != null ? creatures[ownerId] : null;
   for (const d of list) { d.state = 'sinking'; d.chain = chain; d.owner = ownerId; }
   const v = list[0].top;
-  const pts = v * list.length * 10 * chain * (isOne ? 2 : 1);
+  const pts = Math.round(v * list.length * 10 * chainMul(chain) * (isOne ? 2 : 1));
   if (owner) {
     owner.score += pts;
     owner.maxChain = Math.max(owner.maxChain, chain);
@@ -418,34 +423,61 @@ function startSinking(list, chain, isOne, area, ownerId) {
 
 // 演出
 function celebrate(list, v, chain, pts, isOne, owner) {
-  let cx = 0, cz = 0;
-  for (const d of list) { cx += d.x; cz += d.z; }
+  let cx = 0, cz = 0, topY = 0;
+  for (const d of list) { cx += d.x; cz += d.z; topY = Math.max(topY, d.lv); }
   cx /= list.length; cz /= list.length;
-  const center = new THREE.Vector3(worldX(cx), 1.05, worldZ(cz));
+  const baseY = topY + 1.05;
+  const center = new THREE.Vector3(worldX(cx), baseY, worldZ(cz));
   const col = new THREE.Color(PIP_COLORS[v]);
+  const vol = volAt(center, owner);
+  const near = vol > 0.05 || owner === human;
   const per = Math.max(4, Math.min(16, Math.floor(260 / list.length)));
-  for (const d of list) {
-    const p = new THREE.Vector3(worldX(d.x), 1.0, worldZ(d.z));
-    fx.burst(p, col, per, 3 + chain * 0.5, 0.4);
-    fx.burst(p, 0xffffff, Math.ceil(per / 3), 2, 0.25);
-  }
   let spread = 0;
   for (const d of list) spread = Math.max(spread, Math.hypot(d.x - cx, d.z - cz));
-  fx.ring(new THREE.Vector3(center.x, 0.06, center.z), col, spread + 1.8 + chain * 0.6, 0.8);
-  if (chain >= 2) fx.ring(new THREE.Vector3(center.x, 0.08, center.z), 0xffe27a, spread + 3 + chain, 1.1);
 
-  const vol = volAt(center, owner);
+  // サイコロごとに：光の粒・光の柱・十字のきらめき（少しずつ時間をずらす）
+  list.forEach((d, i) => {
+    const p = new THREE.Vector3(worldX(d.x), d.lv + 1.0, worldZ(d.z));
+    fx.burst(p, col, per, 3 + chain * 0.5, 0.4);
+    fx.burst(p, 0xffffff, Math.ceil(per / 3), 2, 0.25);
+    if (!near) return;
+    fx.beam(new THREE.Vector3(p.x, d.lv + 0.02, p.z), col, 2.5 + chain * 0.8, 0.9 + chain * 0.1, 0.62);
+    setTimeout(() => { if (state === 'play') fx.star(p, i % 2 ? 0xffffff : col, 1.3 + chain * 0.15, 0.45); }, i * 45);
+  });
+  // 足元に広がる光と衝撃波（二重）
+  const ground = new THREE.Vector3(center.x, topY + 0.04, center.z);
+  fx.glow(ground, col, (spread + 1.2) * 1.8, 0.9);
+  fx.ring(ground, col, spread + 1.8 + chain * 0.6, 0.8);
+  fx.ring(new THREE.Vector3(ground.x, ground.y + 0.01, ground.z), 0xffffff, spread + 1.2 + chain * 0.4, 0.5);
+  if (chain >= 2) fx.ring(new THREE.Vector3(center.x, topY + 0.08, center.z), 0xffe27a, spread + 3 + chain, 1.1);
+  // 得点の光が消した生き物へ飛んでいく
+  if (owner && near) fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2));
+  if (owner) owner.cheer = 0.7;
+
   const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
+  const mul = chainMul(chain);
   if (chain > 1) {
-    popup(center, `${who}${chain} CHAIN! +${pts}`, 'chain', owner?.slotColor);
+    popup(center, `${who}${chain} CHAIN! ×${fmtMul(mul)} +${pts}`, 'chain', owner?.slotColor);
     audio.sfx('match', vol, v, chain);
     audio.sfx('chain', Math.max(vol, owner === human ? 1 : 0.4), chain);
     shake = Math.max(shake, Math.min(0.5, 0.08 * chain) * Math.max(vol, 0.3));
     if (owner === human || vol > 0.5) {
-      bigText(`${chain} CHAIN!!`, chain);
+      bigText(`${chain} CHAIN!!`, chain, `×${fmtMul(mul)}`);
       flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
     }
     if (chain >= 3) fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
+    // 3連鎖以上は花火を打ち上げる（連鎖が増えるほど多く）
+    if (chain >= 3 && near) {
+      const n = Math.min(6, chain - 1), cols = [col.getHex(), 0xffe27a, 0xff7aa8, 0x7ad8ff, 0xb68cff, 0x8cff9e];
+      for (let k = 0; k < n; k++) {
+        setTimeout(() => {
+          if (state !== 'play') return;
+          const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * (spread + 2);
+          fx.firework(new THREE.Vector3(center.x + Math.cos(a) * r, baseY, center.z + Math.sin(a) * r), cols[k % cols.length], 4 + chain * 0.5);
+          audio.sfx('jump', vol * 0.5);
+        }, k * 180);
+      }
+    }
   } else {
     popup(center, isOne ? `${who}ワンボーナス +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
     audio.sfx(isOne ? 'one' : 'match', vol, v, 1);
@@ -773,7 +805,7 @@ function update(dt) {
   elapsed += dt;
   level = 1 + Math.floor(elapsed / 45);
 
-  const rate = 0.25 + (level - 1) * 0.08 + N * N * 0.00012 + (creatures.length - 1) * 0.08;
+  const rate = (0.25 + (level - 1) * 0.08 + N * N * 0.00012 + (creatures.length - 1) * 0.08) * (settings.spawn / 100);
   spawnTimer += dt * rate;
   while (spawnTimer >= 1) { spawnTimer -= 1; spawnDie(); }
 
@@ -810,7 +842,12 @@ function update(dt) {
       }
     } else if (d.state === 'sinking') {
       d.h -= dt / SINK_TIME;
-      if (d.h <= 0) removeDie(d);
+      if (d.h <= 0) {
+        // 消える瞬間：かけらと小さなきらめき
+        const p = new THREE.Vector3(worldX(d.x), d.lv + 0.1, worldZ(d.z));
+        if (volAt(p) > 0.05) { fx.shards(p, PIP_COLORS[d.top], 5); fx.star(p, PIP_COLORS[d.top], 1.2, 0.35); }
+        removeDie(d);
+      }
     } else if (d.state === 'rising') {
       d.h += dt / RISE_TIME;
       if (d.h >= 1) { d.h = 1; d.state = 'normal'; checkMatch(d); }
@@ -865,6 +902,7 @@ function spawnDie() {
     createDie(x, z, 0, 'rising');
     const p = new THREE.Vector3(worldX(x), 0.05, worldZ(z));
     fx.ring(p, 0xffffff, 0.9, 0.5);
+    fx.beam(p, 0xcfe8ff, 2.2, 0.7, 0.6);
     audio.sfx('spawn', volAt(p) * 0.6);
     return;
   }
@@ -995,6 +1033,8 @@ function poseCreature(c, dt) {
     const target = surfaceY(c.x, c.z), cur = c.mesh.position.y;
     py = target < cur - 0.01 ? Math.max(target, cur - dt * 6) : target;
   }
+  // 得点したときに小さく跳ねて喜ぶ
+  if (c.cheer > 0) { c.cheer = Math.max(0, c.cheer - dt); if (!a) { const ph = 1 - c.cheer / 0.7; py += Math.abs(Math.sin(ph * Math.PI * 2)) * 0.35 * (1 - ph * 0.6); } }
   c.mesh.position.set(px, py, pz);
   const [fdx, fdz] = DIRS[c.facing];
   let dy = Math.atan2(fdx, fdz) - c.mesh.rotation.y;
@@ -1098,9 +1138,11 @@ function popup(pos, text, cls = '', color) {
   $('popups').appendChild(el);
   setTimeout(() => el.remove(), 1500);
 }
-function bigText(text, power = 1) {
+function bigText(text, power = 1, sub = '') {
   const el = $('bigtext');
   el.textContent = text;
+  if (sub) { const sm = document.createElement('small'); sm.textContent = sub; el.appendChild(sm); }
+  el.classList.toggle('hot', power >= 4);
   el.style.fontSize = `${Math.min(110, 56 + power * 8)}px`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
@@ -1241,12 +1283,19 @@ function syncTitleUI() {
   $('sizeval').textContent = `${settings.size} × ${settings.size}`;
   $('densval').textContent = `${settings.dens}%`;
   $('playersval').textContent = `${settings.players}人`;
+  $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
+  $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
+  $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
+  $('spawnval').textContent = `${settings.spawn}%`;
+  $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : 'とてもはやい';
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100; audio.applyVolume();
   renderPicker();
 }
 sizeIn.addEventListener('input', () => { settings.size = Number(sizeIn.value); syncTitleUI(); });
 densIn.addEventListener('input', () => { settings.dens = Number(densIn.value); syncTitleUI(); });
 playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
+$('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
+$('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
 $('ailevel').addEventListener('change', (e) => {
   const p = e.target.value;
