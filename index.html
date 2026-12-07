@@ -8,20 +8,16 @@
 </head>
 <body>
 <div id="app"></div>
+<div id="flash"></div>
 
 <!-- HUD -->
 <div id="hud" class="hidden">
-  <div id="stats">
-    <div><span class="lbl">SCORE</span><span id="score">0</span></div>
-    <div><span class="lbl">LEVEL</span><span id="level">1</span></div>
-    <div><span class="lbl">消した数</span><span id="cleared">0</span></div>
-    <div><span class="lbl">最大チェイン</span><span id="maxchain">0</span></div>
-    <div><span class="lbl">TIME</span><span id="time">0:00</span></div>
-  </div>
+  <div id="board"></div>
   <canvas id="minimap" width="180" height="180"></canvas>
-  <div id="fillwrap">
-    <div id="filllabel">盤面の埋まり具合 <span id="fillpct">0%</span>（80%でゲームオーバー）</div>
-    <div id="fillbar"><div id="fill"></div><div id="fillmark"></div></div>
+  <div id="topcenter">
+    <div id="timer">0:00</div>
+    <div id="filllabel">盤面の埋まり具合 <span id="fillpct">0%</span>（80%で終了）</div>
+    <div id="fillbar"><div id="fill"></div></div>
   </div>
   <div id="compass">
     <div class="cface" id="cf-up"></div>
@@ -31,52 +27,79 @@
     <div class="cface" id="cf-down"></div>
     <div id="compasslbl">転がした後の上面</div>
   </div>
+  <div id="songtoast"></div>
   <div id="help">
-    矢印/WASD: 移動・サイコロを転がす　Shift+方向: (サイコロ上)飛び降りる / (床)サイコロを押す　Q/E: 視点回転　ホイール/ +- : ズーム　P: ポーズ
+    矢印/WASD: 移動・転がす　Space+方向: 1マス跳ぶ　Shift+方向: 飛び降りる / 床ではサイコロを押し飛ばす　Q/E: 視点　ホイール: ズーム　Tab: 追う相手　N: 次の曲　M: 消音　P: ポーズ
   </div>
   <div id="pad">
     <button data-dir="0" class="pbtn up">▲</button>
     <button data-dir="3" class="pbtn left">◀</button>
-    <button id="shiftbtn" class="pbtn mid">押</button>
     <button data-dir="1" class="pbtn right">▶</button>
     <button data-dir="2" class="pbtn down">▼</button>
   </div>
-  <div id="rotpad">
+  <div id="actpad">
+    <button id="jumpbtn" class="pbtn">跳</button>
+    <button id="shiftbtn" class="pbtn">押</button>
     <button id="rotL" class="pbtn">⟲</button>
     <button id="rotR" class="pbtn">⟳</button>
+    <button id="pausebtn" class="pbtn">Ⅱ</button>
   </div>
 </div>
 <div id="popups"></div>
+<div id="bigtext"></div>
 
 <!-- Title -->
 <div id="title" class="overlay">
-  <div class="panel">
+  <div class="panel wide">
     <h1>コロコロダイス <small>× モフ</small></h1>
-    <p class="lead">サイコロの上に乗ったモフを動かして、サイコロを転がそう。<br>
-    上面の目が同じサイコロを <b>目の数以上</b> つなげると沈んで消える！</p>
+    <p class="lead">モフを動かしてサイコロを転がそう。上面の目が同じサイコロを <b>目の数以上</b> つなげると沈んで消える！</p>
     <ul class="rules">
-      <li>例：<b>3</b> の目を3個以上、<b>5</b> の目を5個以上つなげる</li>
-      <li>沈んでいるサイコロに同じ目をくっつけると <b>チェイン</b>！</li>
-      <li><b>1</b> の目は、沈んでいるサイコロに隣接すると一緒に消える</li>
-      <li>サイコロは時間とともに湧いてくる。盤面が80%埋まるとゲームオーバー</li>
+      <li>沈んでいるサイコロに同じ目をくっつけると <b>チェイン</b>。<b>1</b> の目は沈むサイコロに触れると一緒に消える</li>
+      <li>サイコロの上なら <b>1マス跳び越せる</b>（Space+方向）。沈むサイコロが半分の高さまで来たら普通に飛び降りられる</li>
+      <li>床の上では Shift+方向 でサイコロを<b>押し飛ばせる</b>（何かに当たるまで滑る）。生き物ごとに転がす速さ・歩く速さが違う</li>
+      <li>消したサイコロは、最後に動かした生き物の得点に。盤面80%か制限時間で終了</li>
     </ul>
-    <label class="size">フィールドの広さ：<span id="sizeval">24 × 24</span>
-      <input id="size" type="range" min="20" max="40" step="1" value="24" />
-    </label>
-    <label class="size">初期のサイコロ量：<span id="densval">25%</span>
-      <input id="dens" type="range" min="10" max="50" step="5" value="25" />
-    </label>
+    <div class="titlegrid">
+    <div id="picker">
+      <div class="pickhead">あなたの生き物</div>
+      <canvas id="preview" width="160" height="160"></canvas>
+      <div id="pickname"></div>
+      <div id="pickstats"></div>
+      <div id="colors"></div>
+      <div id="species"></div>
+    </div>
+    <div class="settings">
+      <label>フィールドの広さ <span id="sizeval">24 × 24</span>
+        <input id="size" type="range" min="20" max="40" step="1" value="24" /></label>
+      <label>初期のサイコロ量 <span id="densval">25%</span>
+        <input id="dens" type="range" min="10" max="50" step="5" value="25" /></label>
+      <label>人数（モフの数） <span id="playersval">4人</span>
+        <input id="players" type="range" min="1" max="6" step="1" value="4" /></label>
+      <label>操作
+        <select id="control"><option value="human">あなた＋CPU</option><option value="watch">全員CPU（観戦）</option></select></label>
+      <label>CPUの強さ
+        <select id="ailevel"><option value="easy">よわい</option><option value="normal" selected>ふつう</option><option value="hard">つよい</option></select></label>
+      <label>制限時間
+        <select id="timelimit"><option value="0">なし</option><option value="180" selected>3分</option><option value="300">5分</option><option value="600">10分</option></select></label>
+      <label>BGM
+        <select id="bgmsel"></select></label>
+      <label>BGM音量 <input id="bgmvol" type="range" min="0" max="100" value="50" /></label>
+      <label>効果音音量 <input id="sevol" type="range" min="0" max="100" value="80" /></label>
+    </div>
+    </div>
     <button id="startbtn" class="big">スタート</button>
   </div>
 </div>
 
-<div id="pause" class="overlay hidden"><div class="panel"><h2>ポーズ</h2><p>P キーで再開</p>
+<div id="pause" class="overlay hidden"><div class="panel"><h2>ポーズ</h2>
+  <p id="pausesong"></p>
+  <button id="nextsongbtn" class="big alt">次の曲 ▶</button><br>
   <button id="resumebtn" class="big">再開</button> <button id="quitbtn" class="big alt">タイトルへ</button></div></div>
 
 <div id="over" class="overlay hidden">
   <div class="panel">
-    <h2>ゲームオーバー</h2>
-    <p class="final">SCORE <span id="fscore">0</span></p>
+    <h2 id="overtitle">しゅうりょう！</h2>
+    <table id="ranking"></table>
     <p id="fdetail"></p>
     <button id="retrybtn" class="big">もう一度</button>
     <button id="titlebtn" class="big alt">タイトルへ</button>

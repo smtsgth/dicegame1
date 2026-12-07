@@ -1,19 +1,22 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { AudioSys, SONGS } from './audio.js';
+import { FX } from './fx.js';
+import { think, AI_LEVELS } from './ai.js';
+import { SPECIES, buildCreature } from './creatures.js';
 
 // ---------------------------------------------------------------------------
 // 定数
 // ---------------------------------------------------------------------------
-const ROLL_TIME = 0.2;     // サイコロが転がる時間(秒)
-const SLIDE_TIME = 0.18;   // 床から押したときのスライド時間
-const WALK_TIME = 0.16;    // モフの1マス移動時間
-const SINK_TIME = 5.0;     // 沈み切るまでの時間
-const RISE_TIME = 2.0;     // 湧き出す時間
-const GAMEOVER_FILL = 0.8; // 盤面がこの割合埋まるとゲームオーバー
+const ROLL_TIME = 0.2;
+const SLIDE_TIME = 0.18;
+const WALK_TIME = 0.16;
+const JUMP_TIME = 0.34;
+const HOP_TIME = 0.22;
+const SINK_TIME = 5.0;
+const RISE_TIME = 2.0;
+const GAMEOVER_FILL = 0.8;
 
-// 方角: 0=北(-z) 1=東(+x) 2=南(+z) 3=西(-x)
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-
-// サイコロのローカル面法線と目（向かい合う面の和は7）
 const FACES = [
   { n: new THREE.Vector3(1, 0, 0), v: 3 },
   { n: new THREE.Vector3(-1, 0, 0), v: 4 },
@@ -22,9 +25,9 @@ const FACES = [
   { n: new THREE.Vector3(0, 0, 1), v: 2 },
   { n: new THREE.Vector3(0, 0, -1), v: 5 },
 ];
-const FACE_ORDER = [3, 4, 1, 6, 2, 5]; // BoxGeometry の面順 (+x,-x,+y,-y,+z,-z)
-
+const FACE_ORDER = [3, 4, 1, 6, 2, 5];
 const PIP_COLORS = { 1: '#e2403a', 2: '#f08a24', 3: '#d7b20f', 4: '#3aa856', 5: '#2f7fd6', 6: '#8a4fd0' };
+const SLOT_COLORS = ['#ff5e7a', '#4fb3ff', '#5ed67a', '#ffc83d', '#b07cff', '#ff8a3d'];
 
 // ---------------------------------------------------------------------------
 // レンダラー・シーン
@@ -41,21 +44,21 @@ app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd4f0);
 scene.fog = new THREE.Fog(0x9fd4f0, 40, 110);
-
 const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 300);
 
 scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6a7a99, 1.4));
 const sun = new THREE.DirectionalLight(0xffffff, 2.0);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -20; sun.shadow.camera.right = 20;
-sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
 sun.shadow.bias = -0.0008;
 scene.add(sun, sun.target);
 
+const fx = new FX(scene, renderer.getPixelRatio());
+const audio = new AudioSys();
+
 // ---------------------------------------------------------------------------
-// サイコロのテクスチャ（3x2 アトラス）
+// サイコロのテクスチャとジオメトリ
 // ---------------------------------------------------------------------------
 function makeDiceAtlas() {
   const S = 256;
@@ -63,22 +66,16 @@ function makeDiceAtlas() {
   c.width = S * 3; c.height = S * 2;
   const g = c.getContext('2d');
   const P = {
-    1: [[.5, .5]],
-    2: [[.27, .27], [.73, .73]],
-    3: [[.25, .25], [.5, .5], [.75, .75]],
+    1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]],
     4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
     5: [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]],
     6: [[.27, .24], [.73, .24], [.27, .5], [.73, .5], [.27, .76], [.73, .76]],
   };
   for (let v = 1; v <= 6; v++) {
     const ox = ((v - 1) % 3) * S, oy = Math.floor((v - 1) / 3) * S;
-    g.fillStyle = '#c9c1b2';
-    g.fillRect(ox, oy, S, S);
-    const r = 40, m = 8;
+    g.fillStyle = '#c9c1b2'; g.fillRect(ox, oy, S, S);
     g.fillStyle = '#fbf7ee';
-    g.beginPath();
-    g.roundRect(ox + m, oy + m, S - m * 2, S - m * 2, r);
-    g.fill();
+    g.beginPath(); g.roundRect(ox + 8, oy + 8, S - 16, S - 16, 40); g.fill();
     const grd = g.createRadialGradient(ox + S / 2, oy + S / 2, S * .2, ox + S / 2, oy + S / 2, S * .7);
     grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(1, 'rgba(160,150,130,.25)');
     g.fillStyle = grd; g.fillRect(ox, oy, S, S);
@@ -95,121 +92,50 @@ function makeDiceAtlas() {
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return tex;
 }
-
 function makeDiceGeometry() {
   const geo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
   const uv = geo.attributes.uv;
   for (let f = 0; f < 6; f++) {
-    const v = FACE_ORDER[f];
-    const col = (v - 1) % 3, row = Math.floor((v - 1) / 3);
+    const v = FACE_ORDER[f], col = (v - 1) % 3, row = Math.floor((v - 1) / 3);
     for (let i = 0; i < 4; i++) {
-      const idx = f * 4 + i;
-      const u0 = uv.getX(idx), v0 = uv.getY(idx);
-      uv.setXY(idx, (col + u0) / 3, (1 - row + v0) / 2);
+      const k = f * 4 + i;
+      uv.setXY(k, (col + uv.getX(k)) / 3, (1 - row + uv.getY(k)) / 2);
     }
   }
   return geo;
 }
-
 const diceGeo = makeDiceGeometry();
-const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(), roughness: 0.45, metalness: 0.0 });
+const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(), roughness: 0.45 });
 
 // ---------------------------------------------------------------------------
-// モフ（サイコロに乗れる生き物）
-// ---------------------------------------------------------------------------
-function makeMofu() {
-  const g = new THREE.Group();
-  const body = new THREE.Group();
-  g.add(body);
-  const fur = new THREE.MeshStandardMaterial({ color: 0xfff4dc, roughness: 0.9 });
-  const pink = new THREE.MeshStandardMaterial({ color: 0xffa9c2, roughness: 0.8 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x22202a, roughness: 0.3 });
-  const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const orange = new THREE.MeshStandardMaterial({ color: 0xf5a54a, roughness: 0.7 });
-
-  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.3, 32, 24), fur);
-  torso.scale.set(1, 0.92, 1); torso.position.y = 0.3; torso.castShadow = true;
-  body.add(torso);
-  // ふわふわの毛束
-  for (let i = 0; i < 6; i++) {
-    const a = Math.PI * (1.05 + (i / 5) * 0.9); // 背中側だけ（顔を隠さない）
-    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), fur);
-    tuft.position.set(Math.cos(a) * 0.25, 0.4 + Math.sin(i * 1.7) * 0.05, Math.sin(a) * 0.25);
-    tuft.castShadow = true;
-    body.add(tuft);
-  }
-  const topTuft = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 10), fur);
-  topTuft.position.set(0, 0.63, 0.02); topTuft.rotation.x = 0.4; body.add(topTuft);
-  // 耳
-  for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.16, 6, 12), fur);
-    ear.position.set(s * 0.17, 0.62, -0.02); ear.rotation.z = -s * 0.45; ear.castShadow = true;
-    const inner = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.1, 6, 10), pink);
-    inner.position.set(0, 0.01, 0.035); ear.add(inner);
-    body.add(ear);
-    // 目
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 12), dark);
-    eye.scale.set(0.85, 1.1, 0.6); eye.position.set(s * 0.1, 0.37, 0.265); body.add(eye);
-    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), white);
-    hl.position.set(s * 0.1 + 0.017, 0.395, 0.295); body.add(hl);
-    // ほっぺ
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), pink);
-    cheek.scale.set(1, 0.6, 0.4); cheek.position.set(s * 0.19, 0.3, 0.23); body.add(cheek);
-    // 足
-    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), orange);
-    foot.scale.set(1, 0.55, 1.3); foot.position.set(s * 0.12, 0.03, 0.06); foot.castShadow = true;
-    g.add(foot);
-    foot.name = s < 0 ? 'footL' : 'footR';
-  }
-  // 口
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.008, 6, 12, Math.PI), dark);
-  mouth.position.set(0, 0.31, 0.285); mouth.rotation.z = Math.PI; body.add(mouth);
-  // しっぽ
-  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), fur);
-  tail.position.set(0, 0.2, -0.3); body.add(tail);
-  g.userData.body = body;
-  g.scale.setScalar(1.15);
-  return g;
-}
-
-// ---------------------------------------------------------------------------
-// 効果音（WebAudio の簡易シンセ）
-// ---------------------------------------------------------------------------
-let actx = null;
-function sfx(freq, dur = 0.08, type = 'square', vol = 0.05, slide = 0) {
-  try {
-    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-    const o = actx.createOscillator(), gn = actx.createGain();
-    o.type = type; o.frequency.value = freq;
-    if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, actx.currentTime + dur);
-    gn.gain.setValueAtTime(vol, actx.currentTime);
-    gn.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
-    o.connect(gn).connect(actx.destination);
-    o.start(); o.stop(actx.currentTime + dur);
-  } catch (e) { /* 音が出せない環境は無視 */ }
-}
-
-// ---------------------------------------------------------------------------
-// ゲーム状態
+// 状態
 // ---------------------------------------------------------------------------
 let N = 24;
-let grid = [];         // N*N, Die | null
+let grid = [];
 let dice = new Set();
-let diceMesh = null;
-let boardGroup = null;
-let mofu = null;
-let state = 'title';   // title | play | pause | over
-let stats = null;
-let spawnTimer = 0;
+let diceMesh = null, boardGroup = null;
+let creatures = [];
+let human = null;          // 操作中の生き物（観戦時は null）
+let followIdx = 0;
+let state = 'title';       // title | ready | play | pause | over
+let elapsed = 0, readyT = 0, spawnTimer = 0, level = 1, fill = 0;
+let shake = 0;
 
-const player = { x: 0, z: 0, facing: 2, anim: null, ride: null };
-const cam = { yawIndex: 0, yaw: 0, dist: 13, pitch: 0.95, target: new THREE.Vector3() };
+const settings = {
+  size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0,
+};
+try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
+const saveSettings = () => { try { localStorage.setItem('korokoro-settings', JSON.stringify(settings)); } catch (e) { /* なし */ } };
+
+const cam = { yawIndex: 0, yaw: 0, yawTarget: 0, dist: 13, pitch: 0.95, target: new THREE.Vector3() };
 
 const idx = (x, z) => z * N + x;
 const inBounds = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
 const at = (x, z) => (inBounds(x, z) ? grid[idx(x, z)] : null);
 const worldX = (x) => x - N / 2 + 0.5;
 const worldZ = (z) => z - N / 2 + 0.5;
+const creatureAt = (x, z, except) => creatures.find((c) => c !== except && c.x === x && c.z === z) || null;
 
 const _v = new THREE.Vector3();
 function topValue(q) {
@@ -217,26 +143,24 @@ function topValue(q) {
   return 1;
 }
 function faceToward(q, dx, dz) {
-  for (const f of FACES) {
-    _v.copy(f.n).applyQuaternion(q);
-    if (_v.x * dx + _v.z * dz > 0.5) return f.v;
-  }
+  for (const f of FACES) { _v.copy(f.n).applyQuaternion(q); if (_v.x * dx + _v.z * dz > 0.5) return f.v; }
   return 0;
+}
+function faces(d) {
+  return { t: d.top, b: 7 - d.top, n: faceToward(d.q, 0, -1), s: faceToward(d.q, 0, 1), e: faceToward(d.q, 1, 0), w: faceToward(d.q, -1, 0) };
 }
 const _m = new THREE.Matrix4();
 function snapQuat(q) {
   _m.makeRotationFromQuaternion(q);
   const e = _m.elements;
   for (let i = 0; i < 16; i++) e[i] = Math.round(e[i]);
-  q.setFromRotationMatrix(_m).normalize();
-  return q;
+  return q.setFromRotationMatrix(_m).normalize();
 }
+const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
 function randomQuat() {
-  const q = new THREE.Quaternion();
-  const ax = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
-  const r = new THREE.Quaternion();
+  const q = new THREE.Quaternion(), r = new THREE.Quaternion();
   for (let i = 0; i < 8; i++) {
-    r.setFromAxisAngle(ax[Math.floor(Math.random() * 3)], (Math.PI / 2) * (1 + Math.floor(Math.random() * 3)));
+    r.setFromAxisAngle(AXES[Math.floor(Math.random() * 3)], (Math.PI / 2) * (1 + Math.floor(Math.random() * 3)));
     q.premultiply(r);
   }
   return snapQuat(q);
@@ -244,7 +168,7 @@ function randomQuat() {
 
 let dieId = 0;
 function createDie(x, z, h = 1, st = 'normal') {
-  const d = { id: dieId++, x, z, q: randomQuat(), h, state: st, anim: null, chain: 0, top: 1 };
+  const d = { id: dieId++, x, z, q: randomQuat(), h, state: st, anim: null, chain: 0, top: 1, owner: null };
   d.top = topValue(d.q);
   grid[idx(x, z)] = d;
   dice.add(d);
@@ -255,55 +179,85 @@ function removeDie(d) {
   dice.delete(d);
 }
 
+// AI に渡す盤面の窓口
+const G = { at, inBounds, creatureAt, faces, get N() { return N; } };
+
+// ---------------------------------------------------------------------------
+// 名札
+// ---------------------------------------------------------------------------
+function makeLabel(text, color) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 72;
+  const g = c.getContext('2d');
+  g.font = 'bold 40px "Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI",sans-serif';
+  const w = Math.min(240, g.measureText(text).width + 36);
+  g.fillStyle = color;
+  g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 54, 27); g.fill();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.25)';
+  g.strokeText(text, 128, 36); g.fillText(text, 128, 36);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  s.scale.set(1.1, 0.31, 1);
+  s.renderOrder = 10;
+  return s;
+}
+
 // ---------------------------------------------------------------------------
 // 盤面構築
 // ---------------------------------------------------------------------------
-function buildBoard(size, density) {
+function clearCreatures() {
+  for (const c of creatures) { scene.remove(c.mesh); scene.remove(c.label); }
+  creatures = [];
+}
+
+function buildBoard(size, density, setups) {
   N = size;
   if (boardGroup) scene.remove(boardGroup);
   if (diceMesh) { scene.remove(diceMesh); diceMesh.dispose(); }
   boardGroup = new THREE.Group();
   scene.add(boardGroup);
 
-  // 床（市松模様）
   const tc = document.createElement('canvas');
   tc.width = tc.height = 128;
   const tg = tc.getContext('2d');
   const cols = ['#7cc07a', '#6fb46e'];
-  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-    tg.fillStyle = cols[(i + j) % 2]; tg.fillRect(i * 64, j * 64, 64, 64);
-  }
-  tg.strokeStyle = 'rgba(0,0,0,.08)'; tg.lineWidth = 2;
-  for (let i = 0; i <= 2; i++) { tg.strokeRect(0, 0, 64 * i, 64 * i); }
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { tg.fillStyle = cols[(i + j) % 2]; tg.fillRect(i * 64, j * 64, 64, 64); }
   const floorTex = new THREE.CanvasTexture(tc);
   floorTex.colorSpace = THREE.SRGBColorSpace;
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
   floorTex.repeat.set(N / 2, N / 2);
   floorTex.magFilter = THREE.NearestFilter;
   floorTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(N, N),
-    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.95 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(N, N), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.95 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
   boardGroup.add(floor);
 
-  // 台座と枠
-  const baseMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9 });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(N + 1.2, 1.2, N + 1.2), baseMat);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(N + 1.2, 1.2, N + 1.2), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9 }));
   base.position.y = -0.61; base.receiveShadow = true;
   boardGroup.add(base);
   const rimMat = new THREE.MeshStandardMaterial({ color: 0xb8875a, roughness: 0.7 });
-  for (const [w, d, x, z] of [[N + 1.2, 0.6, 0, -N / 2 - 0.3], [N + 1.2, 0.6, 0, N / 2 + 0.3],
-    [0.6, N, -N / 2 - 0.3, 0], [0.6, N, N / 2 + 0.3, 0]]) {
+  for (const [w, d, x, z] of [[N + 1.2, 0.6, 0, -N / 2 - 0.3], [N + 1.2, 0.6, 0, N / 2 + 0.3], [0.6, N, -N / 2 - 0.3, 0], [0.6, N, N / 2 + 0.3, 0]]) {
     const rim = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), rimMat);
     rim.position.set(x, 0.12, z); rim.castShadow = rim.receiveShadow = true;
     boardGroup.add(rim);
   }
-  // 遠景の地面
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(200, 48),
-    new THREE.MeshStandardMaterial({ color: 0x6aa86a, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(200, 48), new THREE.MeshStandardMaterial({ color: 0x6aa86a, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -1.2; ground.receiveShadow = true;
   boardGroup.add(ground);
+  // 周りの木（飾り）
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3a });
+  const leafMats = [0x4f9e52, 0x5fb35a, 0x6ac06a].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+  for (let i = 0; i < 40; i++) {
+    const a = Math.random() * Math.PI * 2, r = N * 0.75 + 4 + Math.random() * 25;
+    const t = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.6), trunkMat); trunk.position.y = 0.8; t.add(trunk);
+    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3 + Math.random(), 0), leafMats[i % 3]); leaf.position.y = 2.4; t.add(leaf);
+    t.position.set(Math.cos(a) * r, -1.2, Math.sin(a) * r);
+    t.traverse((o) => { o.castShadow = true; });
+    boardGroup.add(t);
+  }
 
   diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, N * N);
   diceMesh.castShadow = true; diceMesh.receiveShadow = true;
@@ -315,37 +269,48 @@ function buildBoard(size, density) {
   grid = new Array(N * N).fill(null);
   dice = new Set();
 
-  if (!mofu) { mofu = makeMofu(); scene.add(mofu); }
-  player.x = Math.floor(N / 2); player.z = Math.floor(N / 2);
-  player.anim = null; player.ride = null; player.facing = 2;
-
-  // 初期配置：モフの足元には必ずサイコロ
-  createDie(player.x, player.z);
+  clearCreatures();
+  const n = setups.length;
+  setups.forEach((s, i) => {
+    let x, z;
+    if (n === 1) { x = Math.floor(N / 2); z = Math.floor(N / 2); }
+    else {
+      const a = (i / n) * Math.PI * 2 + Math.PI / 2, r = N * 0.28;
+      x = Math.round(N / 2 - 0.5 + Math.cos(a) * r); z = Math.round(N / 2 - 0.5 + Math.sin(a) * r);
+    }
+    const mesh = buildCreature(s.species, s.color);
+    scene.add(mesh);
+    const label = makeLabel(s.name, SLOT_COLORS[i]);
+    label.visible = n > 1 || s.isAI;
+    scene.add(label);
+    const c = {
+      id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
+      x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0,
+      thinkT: 0.5 + Math.random() * 0.5, yaw: 0,
+      rollT: ROLL_TIME * SPECIES[s.species].roll, walkT: WALK_TIME * SPECIES[s.species].walk, jumpT: JUMP_TIME * SPECIES[s.species].jump,
+    };
+    creatures.push(c);
+    if (!at(x, z)) createDie(x, z);
+  });
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    if (at(x, z)) continue;
-    if (Math.random() < density) createDie(x, z);
+    if (!at(x, z) && Math.random() < density) createDie(x, z);
   }
 }
 
 // ---------------------------------------------------------------------------
-// 消去判定
+// 消去判定と得点
 // ---------------------------------------------------------------------------
-function matchable(d) { return d && !d.anim && (d.state === 'normal' || d.state === 'sinking'); }
-
+const matchable = (d) => d && !d.anim && (d.state === 'normal' || d.state === 'sinking');
 function neighborsOf(d) {
   const out = [];
   for (const [dx, dz] of DIRS) { const n = at(d.x + dx, d.z + dz); if (n) out.push(n); }
   return out;
 }
-
 function floodSameTop(start, v) {
-  const seen = new Set([start]);
-  const stack = [start];
+  const seen = new Set([start]), stack = [start];
   while (stack.length) {
     const d = stack.pop();
-    for (const n of neighborsOf(d)) {
-      if (!seen.has(n) && matchable(n) && n.top === v) { seen.add(n); stack.push(n); }
-    }
+    for (const n of neighborsOf(d)) if (!seen.has(n) && matchable(n) && n.top === v) { seen.add(n); stack.push(n); }
   }
   return [...seen];
 }
@@ -354,174 +319,235 @@ function checkMatch(d) {
   if (!d || d.state !== 'normal' || d.anim) return;
   const v = d.top;
   if (v === 1) {
-    // 1の目：沈んでいるサイコロに触れると一緒に消える
     const sink = neighborsOf(d).find((n) => n.state === 'sinking' && !n.anim);
-    if (sink) startSinking([d], Math.max(1, sink.chain), true);
+    if (sink) startSinking([d], Math.max(1, sink.chain), true, [d], d.owner ?? sink.owner);
     return;
   }
   const group = floodSameTop(d, v);
   const sinking = group.filter((g) => g.state === 'sinking');
   const normals = group.filter((g) => g.state === 'normal');
-  if (sinking.length > 0) {
+  if (sinking.length) {
     const chain = Math.max(...sinking.map((s) => s.chain)) + 1;
     for (const s of sinking) s.chain = chain;
-    startSinking(normals, chain, false, group);
+    startSinking(normals, chain, false, group, d.owner);
   } else if (normals.length >= v) {
-    startSinking(normals, 1, false, group);
+    startSinking(normals, 1, false, group, d.owner);
   }
 }
 
-function startSinking(list, chain, isOneBonus, area = list) {
+function startSinking(list, chain, isOne, area, ownerId) {
   if (!list.length) return;
-  for (const d of list) { d.state = 'sinking'; d.chain = chain; }
+  const owner = ownerId != null ? creatures[ownerId] : null;
+  for (const d of list) { d.state = 'sinking'; d.chain = chain; d.owner = ownerId; }
   const v = list[0].top;
-  const pts = v * list.length * 10 * chain * (isOneBonus ? 2 : 1);
-  stats.score += pts;
-  stats.maxChain = Math.max(stats.maxChain, chain);
-  // 中心にポップアップ
+  const pts = v * list.length * 10 * chain * (isOne ? 2 : 1);
+  if (owner) {
+    owner.score += pts;
+    owner.maxChain = Math.max(owner.maxChain, chain);
+    owner.cleared += list.length;
+  }
+  celebrate(list, v, chain, pts, isOne, owner);
+
+  if (!isOne) {
+    const ones = new Set(), stack = [];
+    const add = (n) => { if (n.state === 'normal' && !n.anim && n.top === 1 && !ones.has(n)) { ones.add(n); stack.push(n); } };
+    for (const d of area) for (const n of neighborsOf(d)) add(n);
+    while (stack.length) for (const n of neighborsOf(stack.pop())) add(n);
+    if (ones.size) startSinking([...ones], chain, true, [...ones], ownerId);
+  }
+}
+
+// 演出
+function celebrate(list, v, chain, pts, isOne, owner) {
   let cx = 0, cz = 0;
   for (const d of list) { cx += d.x; cz += d.z; }
   cx /= list.length; cz /= list.length;
-  if (chain > 1) popup(cx, cz, `${chain} CHAIN!  +${pts}`, 'chain');
-  else popup(cx, cz, isOneBonus ? `ワンボーナス +${pts}` : `+${pts}`);
-  const base = [0, 262, 294, 330, 349, 392, 440][v];
-  sfx(base * (1 + (chain - 1) * 0.12), 0.25, 'triangle', 0.08, 1.5);
-  if (chain > 1) setTimeout(() => sfx(base * 2 * (1 + (chain - 1) * 0.12), 0.2, 'triangle', 0.06, 1.3), 90);
+  const center = new THREE.Vector3(worldX(cx), 1.05, worldZ(cz));
+  const col = new THREE.Color(PIP_COLORS[v]);
+  const per = Math.max(4, Math.min(16, Math.floor(260 / list.length)));
+  for (const d of list) {
+    const p = new THREE.Vector3(worldX(d.x), 1.0, worldZ(d.z));
+    fx.burst(p, col, per, 3 + chain * 0.5, 0.4);
+    fx.burst(p, 0xffffff, Math.ceil(per / 3), 2, 0.25);
+  }
+  let spread = 0;
+  for (const d of list) spread = Math.max(spread, Math.hypot(d.x - cx, d.z - cz));
+  fx.ring(new THREE.Vector3(center.x, 0.06, center.z), col, spread + 1.8 + chain * 0.6, 0.8);
+  if (chain >= 2) fx.ring(new THREE.Vector3(center.x, 0.08, center.z), 0xffe27a, spread + 3 + chain, 1.1);
 
-  // 1の目ボーナス：沈み始めたサイコロに隣接する1の目（つながった1の目ごと）
-  if (!isOneBonus) {
-    const ones = new Set();
-    const stack = [];
-    for (const d of area) for (const n of neighborsOf(d)) {
-      if (n.state === 'normal' && !n.anim && n.top === 1 && !ones.has(n)) { ones.add(n); stack.push(n); }
+  const vol = volAt(center, owner);
+  const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
+  if (chain > 1) {
+    popup(center, `${who}${chain} CHAIN! +${pts}`, 'chain', owner?.slotColor);
+    audio.sfx('match', vol, v, chain);
+    audio.sfx('chain', Math.max(vol, owner === human ? 1 : 0.4), chain);
+    shake = Math.max(shake, Math.min(0.5, 0.08 * chain) * Math.max(vol, 0.3));
+    if (owner === human || vol > 0.5) {
+      bigText(`${chain} CHAIN!!`, chain);
+      flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
     }
-    while (stack.length) {
-      const d = stack.pop();
-      for (const n of neighborsOf(d)) {
-        if (n.state === 'normal' && !n.anim && n.top === 1 && !ones.has(n)) { ones.add(n); stack.push(n); }
-      }
-    }
-    if (ones.size) startSinking([...ones], chain, true);
+    if (chain >= 3) fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
+  } else {
+    popup(center, isOne ? `${who}ワンボーナス +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
+    audio.sfx(isOne ? 'one' : 'match', vol, v, 1);
+    if (list.length >= 6) { fx.confetti(center, 30); shake = Math.max(shake, 0.1 * vol); }
   }
 }
 
-// ---------------------------------------------------------------------------
-// 入力とプレイヤー行動
-// ---------------------------------------------------------------------------
-const held = new Map(); // screenDir -> timestamp
-let shiftHeld = false, shiftToggle = false;
+function volAt(pos, owner) {
+  if (owner && owner === human) return 1;
+  const d = Math.hypot(pos.x - cam.target.x, pos.z - cam.target.z);
+  return THREE.MathUtils.clamp(1.15 - d / 18, 0, 1);
+}
 
-function screenToWorldDir(i) { return (i - cam.yawIndex + 8) % 4; }
-
-function tryMove(screenDir, special) {
-  if (state !== 'play' || player.anim) return false;
-  const dir = screenToWorldDir(screenDir);
+// ---------------------------------------------------------------------------
+// 行動
+// ---------------------------------------------------------------------------
+// mode: normal | special(Shift: 飛び降り/押す) | jump(1マス跳ぶ)
+function act(c, dir, mode = 'normal') {
+  if (state !== 'play' || c.anim) return false;
   const [dx, dz] = DIRS[dir];
-  const nx = player.x + dx, nz = player.z + dz;
-  player.facing = dir;
+  c.facing = dir;
+  const here = at(c.x, c.z);
+  const pos = { x: worldX(c.x), z: worldZ(c.z) };
+  const vol = volAt(pos, c);
+
+  if (mode === 'jump') {
+    if (!here) return act(c, dir, 'normal'); // 床の上では普通に移動
+    const jx = c.x + dx * 2, jz = c.z + dz * 2;
+    if (!inBounds(jx, jz) || creatureAt(jx, jz, c)) { audio.sfx('bump', vol); return false; }
+    startMove(c, jx, jz, 'jump', c.jumpT);
+    audio.sfx('jump', vol);
+    return true;
+  }
+
+  const nx = c.x + dx, nz = c.z + dz;
   if (!inBounds(nx, nz)) return false;
-  const here = at(player.x, player.z);
+  if (creatureAt(nx, nz, c)) { audio.sfx('bump', vol * 0.6); return false; }
   const there = at(nx, nz);
 
   if (here) {
-    // サイコロの上にいる
-    if (there) { startWalk(nx, nz); return true; }
-    if (special) { startWalk(nx, nz); sfx(330, 0.12, 'sine', 0.05, 0.5); return true; } // 飛び降り
-    if (here.state === 'normal' && !here.anim) { startRoll(here, dir); return true; }
-    return false;
-  } else {
-    // 床にいる
-    if (!there) { startWalk(nx, nz); return true; }
-    if (special) {
-      const bx = nx + dx, bz = nz + dz;
-      if (there.state === 'normal' && !there.anim && inBounds(bx, bz) && !at(bx, bz)) {
-        startSlide(there, dir); startWalk(nx, nz, SLIDE_TIME); return true;
-      }
-      return false;
+    // サイコロの上：隣のサイコロへは高さに関係なく乗り移れる
+    if (there) { startMove(c, nx, nz, 'walk'); audio.sfx('step', vol * 0.7); return true; }
+    // Shift、または沈むサイコロが半分の高さまで来たら床へ飛び降りられる
+    if (mode === 'special' || (here.state === 'sinking' && here.h <= 0.5)) {
+      startMove(c, nx, nz, 'hop', HOP_TIME); audio.sfx('hop', vol); return true;
     }
-    startWalk(nx, nz); sfx(520, 0.08, 'sine', 0.04, 1.4); // よじ登る
+    if (here.state === 'normal' && !here.anim) { startRoll(c, here, dir); audio.sfx('roll', vol); return true; }
+    return false;
+  }
+  // 床の上
+  if (!there) { startMove(c, nx, nz, 'walk'); return true; }
+  if (mode === 'special') {
+    // 押し飛ばし：何かに当たるまで滑っていく
+    if (there.state !== 'normal' || there.anim) return false;
+    let dist = 0;
+    while (true) {
+      const bx = nx + dx * (dist + 1), bz = nz + dz * (dist + 1);
+      if (!inBounds(bx, bz) || at(bx, bz) || creatureAt(bx, bz, c)) break;
+      dist++;
+    }
+    if (dist === 0) { audio.sfx('bump', vol); return false; }
+    startSlide(c, there, dir, dist); startMove(c, nx, nz, 'walk', c.walkT); audio.sfx('push', vol);
     return true;
   }
+  startMove(c, nx, nz, 'climb', (c.walkT ?? WALK_TIME) * 1.2); audio.sfx('climb', vol);
+  return true;
 }
 
-function startWalk(nx, nz, dur = WALK_TIME) {
-  player.anim = { type: 'walk', fx: player.x, fz: player.z, tx: nx, tz: nz, t: 0, dur };
-  player.x = nx; player.z = nz;
+function startMove(c, nx, nz, kind, dur = c.walkT ?? WALK_TIME) {
+  c.anim = { type: 'move', kind, fx: c.x, fz: c.z, tx: nx, tz: nz, t: 0, dur };
+  c.x = nx; c.z = nz;
 }
 
-function startRoll(d, dir) {
+function startRoll(c, d, dir) {
   const [dx, dz] = DIRS[dir];
-  const fx = d.x, fz = d.z;
-  grid[idx(fx, fz)] = null;
+  const fx0 = d.x, fz0 = d.z;
+  grid[idx(fx0, fz0)] = null;
   d.x += dx; d.z += dz;
   grid[idx(d.x, d.z)] = d;
-  const c0 = new THREE.Vector3(worldX(fx), 0.5, worldZ(fz));
+  const c0 = new THREE.Vector3(worldX(fx0), 0.5, worldZ(fz0));
   const pivot = c0.clone().add(new THREE.Vector3(dx * 0.5, -0.5, dz * 0.5));
-  d.anim = {
-    type: 'roll', t: 0, dur: ROLL_TIME, q0: d.q.clone(),
-    axis: new THREE.Vector3(dz, 0, -dx), pivot, off: c0.clone().sub(pivot),
-  };
-  player.x = d.x; player.z = d.z;
-  player.anim = { type: 'ride', die: d };
-  sfx(180 + Math.random() * 40, 0.07, 'square', 0.035);
+  d.anim = { type: 'roll', t: 0, dur: c.rollT ?? ROLL_TIME, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), pivot, off: c0.clone().sub(pivot) };
+  d.owner = c.id;
+  c.x = d.x; c.z = d.z;
+  c.anim = { type: 'ride', die: d };
 }
 
-function startSlide(d, dir) {
+function startSlide(c, d, dir, dist = 1) {
   const [dx, dz] = DIRS[dir];
-  const fx = d.x, fz = d.z;
-  grid[idx(fx, fz)] = null;
-  d.x += dx; d.z += dz;
+  const fx0 = d.x, fz0 = d.z;
+  grid[idx(fx0, fz0)] = null;
+  d.x += dx * dist; d.z += dz * dist;
   grid[idx(d.x, d.z)] = d;
-  d.anim = { type: 'slide', t: 0, dur: SLIDE_TIME, fx, fz };
-  sfx(140, 0.12, 'sawtooth', 0.03);
+  d.anim = { type: 'slide', t: 0, dur: SLIDE_TIME * 0.6 + dist * 0.07, fx: fx0, fz: fz0, dist };
+  d.owner = c.id;
 }
 
-const KEYMAP = {
-  ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3,
-};
+// ---------------------------------------------------------------------------
+// 入力
+// ---------------------------------------------------------------------------
+const held = new Map();
+let shiftHeld = false, spaceHeld = false, shiftToggle = false, jumpToggle = false;
+const screenToWorldDir = (i) => (i - cam.yawIndex + 8) % 4;
+function humanMode() {
+  if (spaceHeld || jumpToggle) return 'jump';
+  if (shiftHeld || shiftToggle) return 'special';
+  return 'normal';
+}
+function humanAct(screenDir) {
+  if (!human) return;
+  const mode = humanMode();
+  const ok = act(human, screenToWorldDir(screenDir), mode);
+  if (ok && jumpToggle) { jumpToggle = false; $('jumpbtn').classList.remove('on'); }
+}
+
+const KEYMAP = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
 window.addEventListener('keydown', (e) => {
+  audio.init();
+  if (state === 'title') return;
   if (e.key === 'Shift') shiftHeld = true;
+  if (e.code === 'Space') { e.preventDefault(); spaceHeld = true; return; }
   if (e.code in KEYMAP) {
     e.preventDefault();
     const d = KEYMAP[e.code];
-    if (!held.has(d)) { held.set(d, performance.now()); tryMove(d, isSpecial()); }
+    if (!held.has(d)) { held.set(d, performance.now()); humanAct(d); }
     return;
   }
   if (e.code === 'KeyQ') rotateCam(-1);
   else if (e.code === 'KeyE') rotateCam(1);
   else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  else if (e.code === 'Tab') { e.preventDefault(); followIdx = (followIdx + 1) % creatures.length; }
+  else if (e.code === 'KeyN') nextSong();
+  else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
   else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') zoom(-2);
   else if (e.key === '-' || e.code === 'NumpadSubtract') zoom(2);
 });
 window.addEventListener('keyup', (e) => {
   if (e.key === 'Shift') shiftHeld = false;
+  if (e.code === 'Space') spaceHeld = false;
   if (e.code in KEYMAP) held.delete(KEYMAP[e.code]);
 });
-window.addEventListener('blur', () => { held.clear(); shiftHeld = false; });
-window.addEventListener('wheel', (e) => { zoom(Math.sign(e.deltaY) * 1.5); }, { passive: true });
+window.addEventListener('blur', () => { held.clear(); shiftHeld = spaceHeld = false; });
+window.addEventListener('wheel', (e) => { if (state !== 'title') zoom(Math.sign(e.deltaY) * 1.5); }, { passive: true });
+window.addEventListener('pointerdown', () => audio.init());
 
-function isSpecial() { return shiftHeld || shiftToggle; }
-function rotateCam(s) { cam.yawIndex = (cam.yawIndex + s + 4) % 4; cam.yawTarget = (cam.yawTarget ?? 0) + s * Math.PI / 2; }
-cam.yawTarget = 0;
+function rotateCam(s) { cam.yawIndex = (cam.yawIndex + s + 4) % 4; cam.yawTarget += s * Math.PI / 2; }
 function zoom(d) { cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, 45); }
 
-// タッチ操作
 document.querySelectorAll('#pad [data-dir]').forEach((b) => {
   const d = Number(b.dataset.dir);
-  const down = (e) => { e.preventDefault(); held.set(d, performance.now()); tryMove(d, isSpecial()); };
+  const down = (e) => { e.preventDefault(); held.set(d, performance.now()); humanAct(d); };
   const up = (e) => { e.preventDefault(); held.delete(d); };
   b.addEventListener('pointerdown', down);
-  b.addEventListener('pointerup', up);
-  b.addEventListener('pointerleave', up);
-  b.addEventListener('pointercancel', up);
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, up);
 });
-const shiftBtn = document.getElementById('shiftbtn');
-shiftBtn.addEventListener('pointerdown', (e) => {
-  e.preventDefault(); shiftToggle = !shiftToggle; shiftBtn.classList.toggle('on', shiftToggle);
-});
-document.getElementById('rotL').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(-1); });
-document.getElementById('rotR').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(1); });
-// ピンチズーム
+const $ = (id) => document.getElementById(id);
+$('shiftbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); shiftToggle = !shiftToggle; $('shiftbtn').classList.toggle('on', shiftToggle); });
+$('jumpbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); jumpToggle = !jumpToggle; $('jumpbtn').classList.toggle('on', jumpToggle); });
+$('rotL').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(-1); });
+$('rotR').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(1); });
+$('pausebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); togglePause(); });
 let pinch = null;
 renderer.domElement.addEventListener('touchstart', (e) => {
   if (e.touches.length === 2) pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
@@ -539,16 +565,19 @@ renderer.domElement.addEventListener('touchmove', (e) => {
 const ease = (t) => t * t * (3 - 2 * t);
 
 function update(dt) {
+  if (state === 'ready') {
+    readyT -= dt;
+    if (readyT <= 0) { state = 'play'; bigText('GO!', 3); audio.sfx('ui', 1); }
+    return;
+  }
   if (state !== 'play') return;
-  stats.time += dt;
-  stats.level = 1 + Math.floor(stats.time / 45);
+  elapsed += dt;
+  level = 1 + Math.floor(elapsed / 45);
 
-  // サイコロ湧き
-  const rate = 0.25 + (stats.level - 1) * 0.08 + N * N * 0.00012; // 個/秒
+  const rate = 0.25 + (level - 1) * 0.08 + N * N * 0.00012 + (creatures.length - 1) * 0.08;
   spawnTimer += dt * rate;
   while (spawnTimer >= 1) { spawnTimer -= 1; spawnDie(); }
 
-  // サイコロ更新
   for (const d of [...dice]) {
     if (d.anim) {
       d.anim.t += dt / d.anim.dur;
@@ -559,48 +588,70 @@ function update(dt) {
           snapQuat(d.q);
           d.top = topValue(d.q);
         }
+        if (d.anim.type === 'slide' && d.anim.dist > 1) {
+          const p = new THREE.Vector3(worldX(d.x), 0.1, worldZ(d.z));
+          fx.dust(p, 8); shake = Math.max(shake, 0.06 * volAt(p));
+          audio.sfx('land', volAt(p));
+        }
         d.anim = null;
         checkMatch(d);
       }
     } else if (d.state === 'sinking') {
       d.h -= dt / SINK_TIME;
-      if (d.h <= 0) { removeDie(d); stats.cleared++; }
+      if (d.h <= 0) removeDie(d);
     } else if (d.state === 'rising') {
       d.h += dt / RISE_TIME;
       if (d.h >= 1) { d.h = 1; d.state = 'normal'; checkMatch(d); }
     }
   }
 
-  // プレイヤー
-  const a = player.anim;
-  if (a) {
-    if (a.type === 'walk') {
-      a.t += dt / a.dur;
-      if (a.t >= 1) player.anim = null;
-    } else if (a.type === 'ride') {
-      if (!a.die.anim) player.anim = null;
+  for (const c of creatures) {
+    const a = c.anim;
+    if (a) {
+      if (a.type === 'move') {
+        a.t += dt / a.dur;
+        if (a.t >= 1) {
+          c.anim = null;
+          if (a.kind === 'jump' || a.kind === 'hop') {
+            const p = new THREE.Vector3(worldX(c.x), surfaceY(c.x, c.z), worldZ(c.z));
+            fx.dust(p, a.kind === 'jump' ? 8 : 5);
+            audio.sfx('land', volAt(p, c));
+          }
+        }
+      } else if (a.type === 'ride' && !a.die.anim) c.anim = null;
+    }
+    if (c.anim) continue;
+    if (c.isAI) {
+      c.thinkT -= dt;
+      if (c.thinkT <= 0) {
+        const L = AI_LEVELS[settings.ai];
+        c.thinkT = L.delay * (0.7 + Math.random() * 0.6);
+        const mv = think(G, c, settings.ai);
+        if (mv) act(c, mv.dir, mv.mode);
+      }
+    } else if (c === human && held.size) {
+      let best = -1, bt = -1;
+      for (const [d, t] of held) if (t > bt) { bt = t; best = d; }
+      humanAct(best);
     }
   }
-  if (!player.anim && held.size) {
-    // 最後に押された方向を優先
-    let best = -1, bt = -1;
-    for (const [d, t] of held) if (t > bt) { bt = t; best = d; }
-    tryMove(best, isSpecial());
-  }
 
-  // ゲームオーバー判定
   let filled = 0;
   for (const d of dice) if (d.state !== 'sinking') filled++;
-  stats.fill = filled / (N * N);
-  if (stats.fill >= GAMEOVER_FILL) gameOver();
+  fill = filled / (N * N);
+  if (fill >= GAMEOVER_FILL) endGame('fill');
+  else if (settings.time > 0 && elapsed >= settings.time) endGame('time');
 }
 
 function spawnDie() {
   for (let tries = 0; tries < 40; tries++) {
     const x = Math.floor(Math.random() * N), z = Math.floor(Math.random() * N);
     if (at(x, z)) continue;
-    if (Math.abs(x - player.x) <= 1 && Math.abs(z - player.z) <= 1) continue;
+    if (creatures.some((c) => Math.abs(x - c.x) <= 1 && Math.abs(z - c.z) <= 1)) continue;
     createDie(x, z, 0, 'rising');
+    const p = new THREE.Vector3(worldX(x), 0.05, worldZ(z));
+    fx.ring(p, 0xffffff, 0.9, 0.5);
+    audio.sfx('spawn', volAt(p) * 0.6);
     return;
   }
 }
@@ -610,6 +661,7 @@ function spawnDie() {
 // ---------------------------------------------------------------------------
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THREE.Vector3(1, 1, 1);
 const _mat = new THREE.Matrix4(), _col = new THREE.Color(), _qr = new THREE.Quaternion();
+const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
 
 function diePose(d, pos, quat) {
   const a = d.anim;
@@ -618,21 +670,20 @@ function diePose(d, pos, quat) {
     quat.copy(_qr).multiply(a.q0);
     pos.copy(a.off).applyQuaternion(_qr).add(a.pivot);
   } else if (a && a.type === 'slide') {
-    const t = ease(Math.min(a.t, 1));
+    const k = Math.min(a.t, 1), t = a.dist > 1 ? 1 - Math.pow(1 - k, 2) : ease(k);
     quat.copy(d.q);
     pos.set(THREE.MathUtils.lerp(worldX(a.fx), worldX(d.x), t), 0.5, THREE.MathUtils.lerp(worldZ(a.fz), worldZ(d.z), t));
+    if (a.dist > 1 && k < 1 && Math.random() < 0.25) fx.spark(pos.x, 0.05, pos.z, 0, 0.6, 0, 0xf2ead8, 0.3, 0.4, 0);
   } else {
     quat.copy(d.q);
     pos.set(worldX(d.x), d.h - 0.5, worldZ(d.z));
   }
 }
-
 function surfaceY(x, z) { const d = at(x, z); return d ? Math.max(0, d.h) : 0; }
 
 let clockT = 0;
 function render(dt) {
   clockT += dt;
-  // サイコロ
   if (diceMesh) {
     let i = 0;
     for (const d of dice) {
@@ -640,10 +691,11 @@ function render(dt) {
       _mat.compose(_pos, _quat, _scl);
       diceMesh.setMatrixAt(i, _mat);
       if (d.state === 'sinking') {
-        const pulse = 0.5 + 0.5 * Math.sin(clockT * 8 + d.chain);
-        _col.setRGB(0.6 + pulse * 0.15, 0.7 + pulse * 0.1, 1.0);
+        const pulse = 0.5 + 0.5 * Math.sin(clockT * 10 + d.x + d.z);
+        _col.copy(_pipCols[d.top]).lerp(new THREE.Color(1, 1, 1), 0.55).multiplyScalar(1.0 + pulse * 0.35 + Math.min(d.chain, 5) * 0.05);
+        if (Math.random() < dt * 3) fx.rise(new THREE.Vector3(worldX(d.x), d.h, worldZ(d.z)), _pipCols[d.top]);
       } else if (d.state === 'rising') {
-        _col.setRGB(0.75, 0.75, 0.75);
+        _col.setRGB(0.7, 0.72, 0.8);
       } else _col.setRGB(1, 1, 1);
       diceMesh.setColorAt(i, _col);
       i++;
@@ -653,172 +705,334 @@ function render(dt) {
     if (diceMesh.instanceColor) diceMesh.instanceColor.needsUpdate = true;
   }
 
-  // モフ
-  if (mofu && stats) {
-    const a = player.anim;
-    const body = mofu.userData.body;
-    let px, py, pz, hop = 0;
-    if (a && a.type === 'walk') {
-      const t = ease(Math.min(a.t, 1));
-      px = THREE.MathUtils.lerp(worldX(a.fx), worldX(a.tx), t);
-      pz = THREE.MathUtils.lerp(worldZ(a.fz), worldZ(a.tz), t);
-      const y0 = surfaceY(a.fx, a.fz), y1 = surfaceY(a.tx, a.tz);
-      py = THREE.MathUtils.lerp(y0, y1, t) + Math.sin(Math.PI * Math.min(a.t, 1)) * (0.25 + Math.abs(y1 - y0) * 0.4);
-      hop = Math.sin(Math.PI * Math.min(a.t, 1));
-    } else if (a && a.type === 'ride') {
-      diePose(a.die, _pos, _quat);
-      px = _pos.x; pz = _pos.z; py = _pos.y + 0.5;
-    } else {
-      px = worldX(player.x); pz = worldZ(player.z); py = surfaceY(player.x, player.z);
-    }
-    mofu.position.set(px, py, pz);
-    const [fdx, fdz] = DIRS[player.facing];
-    const targetYaw = Math.atan2(fdx, fdz);
-    let dy = targetYaw - mofu.rotation.y;
-    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    mofu.rotation.y += dy * Math.min(1, dt * 18);
-    const breath = 1 + Math.sin(clockT * 3) * 0.03;
-    body.scale.set(1 + hop * 0.08, breath * (1 - hop * 0.1), 1 + hop * 0.08);
-    body.rotation.x = (a && a.type === 'ride') ? -0.25 : 0;
+  for (const c of creatures) poseCreature(c, dt);
 
-    // カメラ
-    cam.target.lerp(_v.set(px, py, pz), Math.min(1, dt * 6));
-  }
+  // カメラ
+  const fc = creatures[followIdx];
+  if (fc && state !== 'title') cam.target.lerp(_v.copy(fc.mesh.position), Math.min(1, dt * 6));
   cam.yaw += (cam.yawTarget - cam.yaw) * Math.min(1, dt * 10);
   cam.pitch = THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(cam.dist, 5, 30), 5, 30, 0.62, 1.05);
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  shake *= Math.exp(-6 * dt);
+  const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
   camera.position.set(
-    cam.target.x + Math.sin(cam.yaw) * cp * cam.dist,
-    cam.target.y + sp * cam.dist,
+    cam.target.x + Math.sin(cam.yaw) * cp * cam.dist + sx,
+    cam.target.y + sp * cam.dist + sy,
     cam.target.z + Math.cos(cam.yaw) * cp * cam.dist,
   );
-  camera.lookAt(cam.target.x, cam.target.y + 0.3, cam.target.z);
+  camera.lookAt(cam.target.x + sx * 0.5, cam.target.y + 0.3 + sy * 0.5, cam.target.z);
 
-  // 影はモフ周辺に追従
   const shadowR = THREE.MathUtils.clamp(cam.dist * 1.3, 12, 40);
   const sc = sun.shadow.camera;
-  if (sc.right !== shadowR) {
-    sc.left = -shadowR; sc.right = shadowR; sc.top = shadowR; sc.bottom = -shadowR; sc.updateProjectionMatrix();
-  }
+  if (sc.right !== shadowR) { sc.left = -shadowR; sc.right = shadowR; sc.top = shadowR; sc.bottom = -shadowR; sc.updateProjectionMatrix(); }
   sun.position.set(cam.target.x + 12, 25, cam.target.z + 8);
   sun.target.position.copy(cam.target);
 
+  fx.update(dt);
   renderer.render(scene, camera);
   updateHUD();
+}
+
+function poseCreature(c, dt) {
+  const a = c.anim, body = c.mesh.userData.body;
+  let px, py, pz, hop = 0;
+  if (a && a.type === 'move') {
+    const k = Math.min(a.t, 1), t = ease(k);
+    px = THREE.MathUtils.lerp(worldX(a.fx), worldX(a.tx), t);
+    pz = THREE.MathUtils.lerp(worldZ(a.fz), worldZ(a.tz), t);
+    const y0 = surfaceY(a.fx, a.fz), y1 = surfaceY(a.tx, a.tz);
+    const arc = a.kind === 'jump' ? 1.1 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
+    py = THREE.MathUtils.lerp(y0, y1, t) + Math.sin(Math.PI * k) * arc;
+    hop = Math.sin(Math.PI * k);
+    if (a.kind === 'jump') body.rotation.x = Math.sin(Math.PI * 2 * k) * 0.3;
+  } else if (a && a.type === 'ride') {
+    diePose(a.die, _pos, _quat);
+    px = _pos.x; pz = _pos.z; py = _pos.y + 0.5;
+  } else {
+    px = worldX(c.x); pz = worldZ(c.z); py = surfaceY(c.x, c.z);
+  }
+  c.mesh.position.set(px, py, pz);
+  const [fdx, fdz] = DIRS[c.facing];
+  let dy = Math.atan2(fdx, fdz) - c.mesh.rotation.y;
+  dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  c.mesh.rotation.y += dy * Math.min(1, dt * 18);
+  const breath = 1 + Math.sin(clockT * 3 + c.id) * 0.03;
+  body.scale.set(1 + hop * 0.08, breath * (1 - hop * 0.1), 1 + hop * 0.08);
+  if (!(a && a.type === 'move' && a.kind === 'jump')) body.rotation.x = (a && a.type === 'ride') ? -0.25 : 0;
+  c.label.position.set(px, py + 1.15, pz);
 }
 
 // ---------------------------------------------------------------------------
 // HUD
 // ---------------------------------------------------------------------------
-const $ = (id) => document.getElementById(id);
 const mm = $('minimap'), mmg = mm.getContext('2d');
-let hudTick = 0;
-function updateHUD() {
-  if (!stats) return;
-  $('score').textContent = stats.score.toLocaleString();
-  $('level').textContent = stats.level;
-  $('cleared').textContent = stats.cleared;
-  $('maxchain').textContent = stats.maxChain;
-  const s = Math.floor(stats.time);
-  $('time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  $('fill').style.width = `${Math.min(100, (stats.fill / GAMEOVER_FILL) * 100)}%`;
-  $('fillpct').textContent = `${Math.round(stats.fill * 100)}%`;
+let hudTick = 0, lastCompass = '';
+const PIP_LAYOUT = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+function setPips(el, v) {
+  el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i${PIP_LAYOUT[v]?.includes(i) ? ` style="background:${PIP_COLORS[v]}"` : ''}></i>`).join('');
+  el.classList.toggle('one', v === 1);
+}
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-  // 次の上面コンパス
-  const here = at(player.x, player.z);
-  const comp = $('compass');
+function updateHUD() {
+  if (state === 'title' || !creatures.length) return;
+  if ((hudTick & 3) === 0) {
+    const sorted = [...creatures].sort((a, b) => b.score - a.score);
+    $('board').innerHTML = sorted.map((c, i) => `
+      <div class="row${c === human ? ' me' : ''}${creatures[followIdx] === c ? ' follow' : ''}">
+        <span class="rk">${i + 1}</span><span class="dot" style="background:${c.slotColor}"></span>
+        <span class="nm">${c.name}</span><span class="sc">${c.score.toLocaleString()}</span>
+      </div>`).join('') + `<div class="lv">LEVEL ${level}</div>`;
+  }
+  $('timer').textContent = settings.time > 0 ? `残り ${fmtTime(Math.max(0, settings.time - elapsed))}` : fmtTime(elapsed);
+  $('fill').style.width = `${Math.min(100, (fill / GAMEOVER_FILL) * 100)}%`;
+  $('fillpct').textContent = `${Math.round(fill * 100)}%`;
+
   const ids = ['cf-up', 'cf-right', 'cf-down', 'cf-left'];
-  if (here && here.state === 'normal' && !here.anim) {
-    comp.classList.remove('off');
-    $('cf-top').textContent = here.top; $('cf-top').style.color = PIP_COLORS[here.top];
-    for (let i = 0; i < 4; i++) {
-      const [dx, dz] = DIRS[screenToWorldDir(i)];
-      const v = faceToward(here.q, -dx, -dz);
-      const el = $(ids[i]); el.textContent = v; el.style.color = PIP_COLORS[v];
+  const comp = $('compass');
+  const fc = human || creatures[followIdx];
+  const here = fc && at(fc.x, fc.z);
+  if (here && here.state === 'normal') {
+    // 転がっている最中は前の表示をそのまま残す（暗転させない）
+    if (!here.anim) {
+      comp.classList.remove('off');
+      const vals = [here.top];
+      for (let i = 0; i < 4; i++) { const [dx, dz] = DIRS[screenToWorldDir(i)]; vals.push(faceToward(here.q, -dx, -dz)); }
+      const key = vals.join('');
+      if (key !== lastCompass) {
+        lastCompass = key;
+        setPips($('cf-top'), vals[0]);
+        ids.forEach((id, i) => setPips($(id), vals[i + 1]));
+      }
     }
-  } else {
+  } else if (lastCompass !== 'off') {
+    lastCompass = 'off';
     comp.classList.add('off');
-    for (const id of [...ids, 'cf-top']) $(id).textContent = '';
   }
 
-  // ミニマップ（数フレームに一度）
   if ((hudTick++ & 3) !== 0) return;
   const W = mm.width, pad = 6, cs = (W - pad * 2) / N;
   mmg.clearRect(0, 0, W, W);
   mmg.save();
-  mmg.translate(W / 2, W / 2);
-  mmg.rotate(cam.yawIndex * Math.PI / 2); // 画面の上＝カメラ前方
-  mmg.translate(-W / 2, -W / 2);
-  mmg.fillStyle = '#3f6b45';
-  mmg.fillRect(pad, pad, cs * N, cs * N);
+  mmg.translate(W / 2, W / 2); mmg.rotate(cam.yawIndex * Math.PI / 2); mmg.translate(-W / 2, -W / 2);
+  mmg.fillStyle = '#3f6b45'; mmg.fillRect(pad, pad, cs * N, cs * N);
   for (const d of dice) {
     mmg.globalAlpha = d.state === 'sinking' ? 0.35 + d.h * 0.4 : d.state === 'rising' ? 0.45 : 1;
     mmg.fillStyle = PIP_COLORS[d.top];
     mmg.fillRect(pad + d.x * cs + 0.5, pad + d.z * cs + 0.5, cs - 1, cs - 1);
   }
   mmg.globalAlpha = 1;
-  mmg.fillStyle = '#fff'; mmg.strokeStyle = '#000'; mmg.lineWidth = 1.5;
-  mmg.beginPath();
-  mmg.arc(pad + (player.x + 0.5) * cs, pad + (player.z + 0.5) * cs, Math.max(3, cs * 0.6), 0, Math.PI * 2);
-  mmg.fill(); mmg.stroke();
+  for (const c of creatures) {
+    mmg.fillStyle = c.slotColor; mmg.strokeStyle = c === human ? '#fff' : '#000'; mmg.lineWidth = 2;
+    mmg.beginPath(); mmg.arc(pad + (c.x + 0.5) * cs, pad + (c.z + 0.5) * cs, Math.max(3.5, cs * 0.7), 0, Math.PI * 2);
+    mmg.fill(); mmg.stroke();
+  }
   mmg.restore();
 }
 
-function popup(cx, cz, text, cls = '') {
-  const p = new THREE.Vector3(worldX(cx), 1.4, worldZ(cz)).project(camera);
-  if (p.z > 1) return;
+function popup(pos, text, cls = '', color) {
+  const p = pos.clone().project(camera);
+  if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return;
   const el = document.createElement('div');
   el.className = `popup ${cls}`;
   el.textContent = text;
+  if (color) el.style.setProperty('--c', color);
   el.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
   el.style.top = `${(-p.y * 0.5 + 0.5) * window.innerHeight}px`;
   $('popups').appendChild(el);
-  setTimeout(() => el.remove(), 1300);
+  setTimeout(() => el.remove(), 1500);
+}
+function bigText(text, power = 1) {
+  const el = $('bigtext');
+  el.textContent = text;
+  el.style.fontSize = `${Math.min(110, 56 + power * 8)}px`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+function flash(color) {
+  const el = $('flash');
+  el.style.background = color;
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+}
+let toastTimer = null;
+function toast(text) {
+  const el = $('songtoast');
+  el.textContent = text; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ---------------------------------------------------------------------------
+// BGM
+// ---------------------------------------------------------------------------
+let songQueuePos = Math.floor(Math.random() * SONGS.length);
+audio.onSongChange = (i, title) => {
+  toast(`♪ ${i + 1}. ${title}`);
+  $('pausesong').textContent = `♪ ${i + 1}. ${title}`;
+};
+audio.onSongEnd = () => {
+  if (settings.bgm === 'auto' || settings.bgm === 'shuffle') nextSong();
+  else audio.play(audio.song);
+};
+function nextSong() {
+  if (!audio.ctx) return;
+  if (settings.bgm === 'shuffle') {
+    let n; do { n = Math.floor(Math.random() * SONGS.length); } while (n === audio.song && SONGS.length > 1);
+    audio.play(n);
+  } else audio.play(audio.song + 1);
+}
+function startGameMusic() {
+  if (!audio.ctx) return;
+  if (settings.bgm === 'auto') audio.play(songQueuePos++);
+  else if (settings.bgm === 'shuffle') audio.play(Math.floor(Math.random() * SONGS.length));
+  else audio.play(Number(settings.bgm));
 }
 
 // ---------------------------------------------------------------------------
 // 画面遷移
 // ---------------------------------------------------------------------------
-let lastSize = 24, lastDens = 0.25;
-function startGame(size, dens) {
-  lastSize = size; lastDens = dens;
-  buildBoard(size, dens);
-  stats = { score: 0, cleared: 0, maxChain: 0, time: 0, level: 1, fill: 0 };
-  spawnTimer = 0;
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
+function makeSetups() {
+  const list = [];
+  const used = new Set();
+  if (settings.control === 'human') {
+    list.push({ name: 'あなた', isAI: false, species: settings.species, color: settings.color });
+    used.add(settings.species * 10 + settings.color);
+  }
+  let k = 0;
+  while (list.length < settings.players) {
+    let sp, col;
+    do { sp = Math.floor(Math.random() * SPECIES.length); col = Math.floor(Math.random() * 5); } while (used.has(sp * 10 + col));
+    used.add(sp * 10 + col);
+    list.push({ name: settings.control === 'human' ? CPU_NAMES[k] : `${SPECIES[sp].name}`, isAI: true, species: sp, color: col });
+    k++;
+  }
+  return list;
+}
+
+function startGame() {
+  audio.init();
+  audio.sfx('ui');
+  saveSettings();
+  buildBoard(settings.size, settings.dens / 100, makeSetups());
+  human = creatures.find((c) => !c.isAI) || null;
+  followIdx = 0;
+  elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
   cam.yawIndex = 0; cam.yaw = cam.yawTarget = 0; cam.dist = 13;
-  cam.target.set(worldX(player.x), 1, worldZ(player.z));
-  state = 'play';
-  $('title').classList.add('hidden');
-  $('over').classList.add('hidden');
-  $('pause').classList.add('hidden');
+  cam.target.copy(creatures[0].mesh.position);
+  held.clear();
+  state = 'ready'; readyT = 1.6;
+  bigText('READY?', 1);
+  for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
   $('hud').classList.remove('hidden');
+  $('compass').classList.toggle('hidden', !human);
+  startGameMusic();
 }
-function gameOver() {
+
+function endGame(reason) {
   state = 'over';
-  sfx(220, 0.6, 'sawtooth', 0.06, 0.4);
-  $('fscore').textContent = stats.score.toLocaleString();
-  const s = Math.floor(stats.time);
-  $('fdetail').textContent = `${N}×${N}　消した数 ${stats.cleared}　最大チェイン ${stats.maxChain}　${Math.floor(s / 60)}分${s % 60}秒`;
+  held.clear();
+  const sorted = [...creatures].sort((a, b) => b.score - a.score);
+  const win = human && sorted[0] === human && creatures.length > 1;
+  let title = reason === 'time' ? 'タイムアップ！' : '盤面がいっぱい！';
+  if (win) title = 'あなたの勝ち！🎉';
+  else if (creatures.length > 1 && human) title += `　あなたは ${sorted.indexOf(human) + 1} 位`;
+  $('overtitle').textContent = title;
+  $('ranking').innerHTML = '<tr><th></th><th>なまえ</th><th>しゅるい</th><th>スコア</th><th>最大チェイン</th><th>消した数</th></tr>' +
+    sorted.map((c, i) => `<tr class="${c === human ? 'me' : ''}"><td>${i + 1}</td>
+      <td><span class="dot" style="background:${c.slotColor}"></span>${c.name}</td>
+      <td>${SPECIES[c.species].name}（${SPECIES[c.species].colorNames[c.color]}）</td>
+      <td class="num">${c.score.toLocaleString()}</td><td class="num">${c.maxChain}</td><td class="num">${c.cleared}</td></tr>`).join('');
+  $('fdetail').textContent = `${N}×${N}　${fmtTime(elapsed)}`;
   $('over').classList.remove('hidden');
+  if (win || (!human) || creatures.length === 1) {
+    audio.sfx('win');
+    fx.confetti(creatures[0].mesh.position.clone().setY(2), 150, 1.5);
+  } else audio.sfx('over');
 }
+
 function togglePause() {
   if (state === 'play') { state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); }
   else if (state === 'pause') { state = 'play'; $('pause').classList.add('hidden'); }
 }
 function toTitle() {
   state = 'title';
-  $('over').classList.add('hidden'); $('pause').classList.add('hidden');
-  $('hud').classList.add('hidden'); $('title').classList.remove('hidden');
+  for (const id of ['over', 'pause', 'hud']) $(id).classList.add('hidden');
+  $('title').classList.remove('hidden');
+  setupTitleScene();
+  if (audio.ctx) audio.play(settings.bgm !== 'auto' && settings.bgm !== 'shuffle' ? Number(settings.bgm) : 0);
 }
 
-const sizeIn = $('size'), densIn = $('dens');
-sizeIn.addEventListener('input', () => { $('sizeval').textContent = `${sizeIn.value} × ${sizeIn.value}`; });
-densIn.addEventListener('input', () => { $('densval').textContent = `${densIn.value}%`; });
-$('startbtn').addEventListener('click', () => startGame(Number(sizeIn.value), Number(densIn.value) / 100));
-$('retrybtn').addEventListener('click', () => startGame(lastSize, lastDens));
+// ---- タイトル画面の UI ----
+const sizeIn = $('size'), densIn = $('dens'), playersIn = $('players');
+const bgmSel = $('bgmsel');
+bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><option value="shuffle">シャッフル</option>' +
+  SONGS.map((s, i) => `<option value="${i}">${i + 1}. ${s.title}</option>`).join('');
+
+function syncTitleUI() {
+  sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
+  $('control').value = settings.control; $('ailevel').value = settings.ai; $('timelimit').value = settings.time;
+  bgmSel.value = settings.bgm; $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
+  $('sizeval').textContent = `${settings.size} × ${settings.size}`;
+  $('densval').textContent = `${settings.dens}%`;
+  $('playersval').textContent = `${settings.players}人`;
+  audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100; audio.applyVolume();
+  renderPicker();
+}
+sizeIn.addEventListener('input', () => { settings.size = Number(sizeIn.value); syncTitleUI(); });
+densIn.addEventListener('input', () => { settings.dens = Number(densIn.value); syncTitleUI(); });
+playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
+$('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
+$('ailevel').addEventListener('change', (e) => { settings.ai = e.target.value; });
+$('timelimit').addEventListener('change', (e) => { settings.time = Number(e.target.value); });
+bgmSel.addEventListener('change', (e) => {
+  settings.bgm = e.target.value; audio.init();
+  if (settings.bgm !== 'auto' && settings.bgm !== 'shuffle') audio.play(Number(settings.bgm));
+});
+$('bgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.target.value); syncTitleUI(); });
+$('sevol').addEventListener('input', (e) => { settings.seVol = Number(e.target.value); syncTitleUI(); audio.sfx('ui'); });
+$('startbtn').addEventListener('click', startGame);
+$('retrybtn').addEventListener('click', startGame);
 $('titlebtn').addEventListener('click', toTitle);
 $('resumebtn').addEventListener('click', togglePause);
 $('quitbtn').addEventListener('click', toTitle);
+$('nextsongbtn').addEventListener('click', nextSong);
+
+// ---- 生き物選び（プレビュー付き） ----
+const pvCanvas = $('preview');
+const pvRenderer = new THREE.WebGLRenderer({ canvas: pvCanvas, antialias: true, alpha: true });
+pvRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+pvRenderer.setSize(160, 160, false);
+pvRenderer.outputColorSpace = THREE.SRGBColorSpace;
+const pvScene = new THREE.Scene();
+pvScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.8));
+const pvLight = new THREE.DirectionalLight(0xffffff, 1.6); pvLight.position.set(2, 3, 3); pvScene.add(pvLight);
+const pvCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+pvCam.position.set(0, 1.0, 2.6); pvCam.lookAt(0, 0.42, 0);
+let pvMesh = null;
+const pvPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.08, 40), new THREE.MeshStandardMaterial({ color: 0xffe9a8 }));
+pvPedestal.position.y = -0.04; pvScene.add(pvPedestal);
+
+function renderPicker() {
+  $('species').innerHTML = SPECIES.map((s, i) => `<button class="sp${i === settings.species ? ' on' : ''}" data-i="${i}">${s.name}</button>`).join('');
+  const sp = SPECIES[settings.species];
+  $('colors').innerHTML = sp.colors.map((c, i) =>
+    `<button class="sw${i === settings.color ? ' on' : ''}" data-i="${i}" title="${sp.colorNames[i]}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('');
+  $('pickname').textContent = `${sp.name}（${sp.colorNames[settings.color]}）`;
+  const stars = (m) => { const n = Math.max(1, Math.min(5, Math.round(5 - (m - 0.7) / 0.15))); return '★'.repeat(n) + '☆'.repeat(5 - n); };
+  $('pickstats').innerHTML = `<span>ころがし</span>${stars(sp.roll)}<span>あるき</span>${stars(sp.walk)}<span>ジャンプ</span>${stars(sp.jump)}`;
+  if (pvMesh) pvScene.remove(pvMesh);
+  pvMesh = buildCreature(settings.species, settings.color);
+  pvMesh.scale.setScalar(1);
+  pvScene.add(pvMesh);
+  $('picker').classList.toggle('dim', settings.control !== 'human');
+}
+$('species').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  settings.species = Number(b.dataset.i); settings.color = 0; audio.init(); audio.sfx('ui'); renderPicker();
+});
+$('colors').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  settings.color = Number(b.dataset.i); audio.sfx('ui'); renderPicker();
+});
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -826,21 +1040,54 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// タイトル画面の背景用にデモ盤面を作る
-buildBoard(24, 0.35);
-stats = null;
-cam.target.set(0, 0, 0); cam.dist = 22;
+// タイトル背景：全種類の生き物が並ぶデモ盤面
+function setupTitleScene() {
+  const demo = SPECIES.map((s, i) => ({ name: s.name, isAI: true, species: i, color: Math.floor(Math.random() * 5) })).slice(0, 6);
+  buildBoard(24, 0.35, demo);
+  human = null;
+  for (const c of creatures) c.label.visible = false;
+  cam.target.set(0, 0, 0); cam.dist = 22;
+}
+
+// 初回の操作で音を鳴らし始める
+let titleMusicStarted = false;
+window.addEventListener('pointerdown', () => {
+  if (!titleMusicStarted && state === 'title') {
+    titleMusicStarted = true; audio.init();
+    if (!audio.timer) audio.play(settings.bgm !== 'auto' && settings.bgm !== 'shuffle' ? Number(settings.bgm) : 0);
+  }
+});
+
+syncTitleUI();
+setupTitleScene();
 
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (state === 'title') { cam.yawTarget += dt * 0.15; }
+  if (state === 'title') {
+    cam.yawTarget += dt * 0.15;
+    // デモの生き物たちをのんびり歩かせる
+    for (const c of creatures) {
+      if (c.anim && c.anim.type === 'move') { c.anim.t += dt / c.anim.dur; if (c.anim.t >= 1) c.anim = null; }
+      else if (!c.anim && Math.random() < dt * 0.8) {
+        const dir = Math.floor(Math.random() * 4), [dx, dz] = DIRS[dir];
+        c.facing = dir;
+        if (at(c.x + dx, c.z + dz) && !creatureAt(c.x + dx, c.z + dz, c)) startMove(c, c.x + dx, c.z + dz, 'walk');
+      }
+    }
+    if (pvMesh) { pvMesh.rotation.y += dt * 0.9; pvMesh.userData.body.scale.y = 1 + Math.sin(now / 300) * 0.03; }
+    pvRenderer.render(pvScene, pvCam);
+  }
   update(dt);
   render(dt);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
-// デバッグ・テスト用
-window.__game = { get state() { return state; }, get stats() { return stats; }, player, at, get N() { return N; }, dice: () => dice, tryMove, startGame, createDie, removeDie, checkMatch, topValue, faceToward, screenToWorldDir };
+// テスト用
+window.__game = {
+  get state() { return state; }, get creatures() { return creatures; }, get human() { return human; },
+  at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
+  settings, audio, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
+};

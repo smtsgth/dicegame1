@@ -1,0 +1,201 @@
+// 演出効果：光の粒、紙吹雪、衝撃波リング、土ぼこり
+import * as THREE from '../vendor/three.module.min.js';
+
+const MAX_SPARKS = 3000;
+const MAX_BITS = 700;
+
+export class FX {
+  constructor(scene, pixelRatio) {
+    this.scene = scene;
+    // ---- 光の粒（加算合成のポイント） ----
+    const g = new THREE.BufferGeometry();
+    this.sPos = new Float32Array(MAX_SPARKS * 3);
+    this.sCol = new Float32Array(MAX_SPARKS * 3);
+    this.sSize = new Float32Array(MAX_SPARKS);
+    this.sAlpha = new Float32Array(MAX_SPARKS);
+    g.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('pcolor', new THREE.BufferAttribute(this.sCol, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('psize', new THREE.BufferAttribute(this.sSize, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('palpha', new THREE.BufferAttribute(this.sAlpha, 1).setUsage(THREE.DynamicDrawUsage));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 300 * pixelRatio } },
+      vertexShader: `
+        attribute vec3 pcolor; attribute float psize; attribute float palpha;
+        varying vec3 vC; varying float vA; uniform float uScale;
+        void main(){
+          vC = pcolor; vA = palpha;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = psize * uScale / -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        varying vec3 vC; varying float vA;
+        void main(){
+          vec2 p = gl_PointCoord - 0.5;
+          float d = length(p);
+          float a = smoothstep(0.5, 0.0, d);
+          float star = max(0.0, 1.0 - abs(p.x * p.y) * 60.0) * smoothstep(0.5, 0.1, d);
+          float core = smoothstep(0.18, 0.0, d);
+          gl_FragColor = vec4(vC * (a * 0.8 + star * 0.6) + core * 0.7, (a + star * 0.5) * vA);
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    this.points = new THREE.Points(g, mat);
+    this.points.frustumCulled = false;
+    scene.add(this.points);
+    this.sparks = [];
+
+    // ---- 紙吹雪・かけら（小さな立方体） ----
+    this.bitMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.1, 0.02),
+      new THREE.MeshStandardMaterial({ roughness: 0.4, side: THREE.DoubleSide }), MAX_BITS);
+    this.bitMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.bitMesh.setColorAt(0, new THREE.Color());
+    this.bitMesh.frustumCulled = false;
+    this.bitMesh.count = 0;
+    scene.add(this.bitMesh);
+    this.bits = [];
+
+    // ---- 衝撃波リング ----
+    this.rings = [];
+    this.ringGeo = new THREE.RingGeometry(0.85, 1, 64);
+
+    // ---- 土ぼこり ----
+    this.dusts = [];
+    this.dustGeo = new THREE.SphereGeometry(0.12, 8, 6);
+    this.dustMat = new THREE.MeshStandardMaterial({ color: 0xf2ead8, transparent: true, opacity: 0.8, roughness: 1 });
+
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._c = new THREE.Color();
+  }
+
+  spark(x, y, z, vx, vy, vz, color, size = 0.35, life = 1, grav = -1.5) {
+    if (this.sparks.length >= MAX_SPARKS) this.sparks.shift();
+    const c = color instanceof THREE.Color ? color : new THREE.Color(color);
+    this.sparks.push({ x, y, z, vx, vy, vz, r: c.r, g: c.g, b: c.b, size, life, max: life, grav });
+  }
+
+  burst(pos, color, n = 20, speed = 3, size = 0.35) {
+    for (let i = 0; i < n; i++) {
+      const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.5;
+      const sp = speed * (0.4 + Math.random() * 0.8);
+      this.spark(pos.x, pos.y, pos.z, Math.cos(th) * Math.cos(ph) * sp, Math.sin(ph) * sp + 1, Math.sin(th) * Math.cos(ph) * sp,
+        color, size * (0.6 + Math.random() * 0.8), 0.6 + Math.random() * 0.7, -4);
+    }
+  }
+
+  // 沈むサイコロから立ちのぼる光
+  rise(pos, color) {
+    this.spark(pos.x + (Math.random() - 0.5) * 0.9, pos.y, pos.z + (Math.random() - 0.5) * 0.9,
+      (Math.random() - 0.5) * 0.2, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 0.2, color, 0.22 + Math.random() * 0.2, 1.0, 0.5);
+  }
+
+  confetti(pos, n = 60, spread = 1, colors = [0xff5e7a, 0xffd34d, 0x5ed67a, 0x4fb3ff, 0xb07cff, 0xff9a3d]) {
+    for (let i = 0; i < n; i++) {
+      if (this.bits.length >= MAX_BITS) this.bits.shift();
+      const th = Math.random() * Math.PI * 2;
+      const sp = (1.5 + Math.random() * 3) * spread;
+      this.bits.push({
+        p: new THREE.Vector3(pos.x, pos.y, pos.z),
+        v: new THREE.Vector3(Math.cos(th) * sp * 0.6, 4 + Math.random() * 4 * spread, Math.sin(th) * sp * 0.6),
+        axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
+        ang: Math.random() * 6, spin: 6 + Math.random() * 10,
+        color: new THREE.Color(colors[Math.floor(Math.random() * colors.length)]),
+        life: 2.5 + Math.random(), scale: 0.8 + Math.random() * 0.8,
+      });
+    }
+  }
+
+  ring(pos, color, maxR = 3, life = 0.7) {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(this.ringGeo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(pos.x, pos.y, pos.z);
+    m.scale.setScalar(0.1);
+    this.scene.add(m);
+    this.rings.push({ m, life, max: life, maxR });
+  }
+
+  dust(pos, n = 6) {
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(this.dustGeo, this.dustMat.clone());
+      const th = (i / n) * Math.PI * 2 + Math.random() * 0.5;
+      m.position.set(pos.x + Math.cos(th) * 0.25, pos.y + 0.05, pos.z + Math.sin(th) * 0.25);
+      this.scene.add(m);
+      this.dusts.push({ m, v: new THREE.Vector3(Math.cos(th) * 1.2, 0.4 + Math.random() * 0.4, Math.sin(th) * 1.2), life: 0.45, max: 0.45 });
+    }
+  }
+
+  update(dt) {
+    // 光の粒
+    let n = 0;
+    const keep = [];
+    for (const s of this.sparks) {
+      s.life -= dt;
+      if (s.life <= 0) continue;
+      s.vy += s.grav * dt;
+      const drag = Math.exp(-1.6 * dt);
+      s.vx *= drag; s.vz *= drag;
+      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      if (s.y < 0.02) { s.y = 0.02; s.vy *= -0.4; }
+      const k = n * 3;
+      this.sPos[k] = s.x; this.sPos[k + 1] = s.y; this.sPos[k + 2] = s.z;
+      this.sCol[k] = s.r; this.sCol[k + 1] = s.g; this.sCol[k + 2] = s.b;
+      const f = s.life / s.max;
+      this.sSize[n] = s.size * (0.5 + 0.5 * f);
+      this.sAlpha[n] = Math.min(1, f * 1.8) * (0.75 + 0.25 * Math.sin(s.life * 40));
+      n++;
+      keep.push(s);
+    }
+    this.sparks = keep;
+    const g = this.points.geometry;
+    g.setDrawRange(0, n);
+    for (const a of ['position', 'pcolor', 'psize', 'palpha']) g.attributes[a].needsUpdate = true;
+
+    // 紙吹雪
+    let bi = 0;
+    const keepB = [];
+    for (const b of this.bits) {
+      b.life -= dt;
+      if (b.life <= 0) continue;
+      b.v.y -= 6 * dt;
+      b.v.multiplyScalar(Math.exp(-1.8 * dt));
+      if (b.v.y < -1.6) b.v.y = -1.6; // ひらひら落ちる
+      b.p.addScaledVector(b.v, dt);
+      b.p.x += Math.sin(b.life * 5 + b.ang) * dt * 0.6;
+      if (b.p.y < 0.02) { b.p.y = 0.02; b.v.set(0, 0, 0); }
+      b.ang += b.spin * dt;
+      this._q.setFromAxisAngle(b.axis, b.ang);
+      const sc = b.scale * Math.min(1, b.life * 2);
+      this._s.set(sc, sc, sc);
+      this._m.compose(b.p, this._q, this._s);
+      this.bitMesh.setMatrixAt(bi, this._m);
+      this.bitMesh.setColorAt(bi, b.color);
+      bi++;
+      keepB.push(b);
+    }
+    this.bits = keepB;
+    this.bitMesh.count = bi;
+    this.bitMesh.instanceMatrix.needsUpdate = true;
+    if (this.bitMesh.instanceColor) this.bitMesh.instanceColor.needsUpdate = true;
+
+    // リング
+    this.rings = this.rings.filter((r) => {
+      r.life -= dt;
+      if (r.life <= 0) { this.scene.remove(r.m); r.m.material.dispose(); return false; }
+      const f = 1 - r.life / r.max;
+      r.m.scale.setScalar(0.1 + (1 - Math.pow(1 - f, 3)) * r.maxR);
+      r.m.material.opacity = 0.9 * (1 - f);
+      return true;
+    });
+    // 土ぼこり
+    this.dusts = this.dusts.filter((d) => {
+      d.life -= dt;
+      if (d.life <= 0) { this.scene.remove(d.m); d.m.material.dispose(); return false; }
+      const f = 1 - d.life / d.max;
+      d.m.position.addScaledVector(d.v, dt);
+      d.v.multiplyScalar(Math.exp(-5 * dt));
+      d.m.scale.setScalar(0.6 + f * 1.4);
+      d.m.material.opacity = 0.8 * (1 - f);
+      return true;
+    });
+  }
+}
