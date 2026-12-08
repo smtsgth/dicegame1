@@ -189,7 +189,8 @@ function decide(G, c, P) {
         const nx = nd.x + DIRS[dir][0] * step, nz = nd.z + DIRS[dir][1] * step, key = nx + ',' + nz;
         if (seen.has(key) || blocked(nx, nz)) continue;
         const d = G.at(nx, nz);
-        if (!d || d.h < 0.35) continue;
+        // 湧き上がり中のサイコロは待たずに、既にあるサイコロを使う（もうすぐ上がりきるものは使う）
+        if (!d || d.h < 0.35 || (d.state === 'rising' && d.h < 0.85)) continue;
         // 歩いて登れるのは設定の段数まで。ジャンプを使うなら1マスジャンプで2段まで跳び乗れる
         const rise = G.surface(nx, nz) - G.surface(nd.x, nd.z);
         const hi = step === 1 && rise > G.climbH;
@@ -312,11 +313,12 @@ function explore(G, c, here, blocked, backPenalty) {
     let s = Math.random() * 4 - backPenalty(nx, nz) * 1.5;
     let mode = 'normal';
     if (here && !there) {
-      if (here.state === 'sinking') { mode = 'special'; s -= 1; } // 沈むサイコロからは飛び降りる
+      if (here.state === 'sinking' || here.state === 'rising') { mode = 'special'; s -= 1; } // 沈む・湧き上がり中のサイコロからは飛び降りる
       else if (here.state !== 'normal' || here.anim) continue;
       else s += 2 + density(nx, nz) * 0.15; // 転がして動かす
     } else {
       s += density(nx, nz) * 0.2;
+      if (there && there.state === 'rising' && there.h < 0.85) s -= 6; // 湧き上がり中のサイコロへは乗りに行かない
     }
     if (s > bestS) { bestS = s; best = { dir, mode }; }
   }
@@ -377,9 +379,10 @@ function floorMove(G, c, blocked, P, backPenalty) {
       seen.add(key);
       const first = nd.first < 0 ? dir : nd.first;
       const d = G.at(nx, nz);
-      if (d && d.state !== 'sinking' && G.surface(nx, nz) <= G.climbH) return { dir: first, mode: 'normal' };
-      if (P.jump && nd.first < 0 && d && d.state !== 'sinking' && d.h > 0.35 && G.surface(nx, nz) <= G.jumpH) return { dir: first, mode: 'jump', dist: 1 };
-      if (d) continue; // 沈んでいるサイコロは目標にも通り道にもしない
+      const usable = d && d.state !== 'sinking' && !(d.state === 'rising' && d.h < 0.85); // 湧き上がり中のサイコロは待たない（もうすぐ上がりきるものは使う）
+      if (usable && G.surface(nx, nz) <= G.climbH) return { dir: first, mode: 'normal' };
+      if (P.jump && nd.first < 0 && usable && d.h > 0.35 && G.surface(nx, nz) <= G.jumpH) return { dir: first, mode: 'jump', dist: 1 };
+      if (d) continue; // 沈んでいる・湧き上がり中のサイコロは目標にも通り道にもしない
       nodes.push({ x: nx, z: nz, first });
     }
   }
