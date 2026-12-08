@@ -3,7 +3,7 @@
 
 // パラメータ
 //  depth      先読み：何回先の転がしまで考えるか (1〜50)
-//  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜64)
+//  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜120。60×60の盤面の端から端まで届く)
 //  delay      考える時間（秒、0〜5）。小さいほど素早く動く。0 なら動き終わったらすぐ次の手
 //  randomness 気まぐれ：でたらめに動く確率 (0〜1)
 //  chainLove  チェイン好き：チェインを狙う度合い (0〜5)
@@ -22,7 +22,7 @@
 //  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 50, step: 1, fmt: (v) => `${v}手` },
-  { key: 'radius', label: '見る範囲', min: 2, max: 64, step: 1, fmt: (v) => `${v}マス` },
+  { key: 'radius', label: '見る範囲', min: 2, max: 120, step: 1, fmt: (v) => `${v}マス` },
   { key: 'delay', label: '考える時間', min: 0, max: 5, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', label: '気まぐれ', min: 0, max: 1, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -174,7 +174,7 @@ function decide(G, c, P) {
   if (!here) return floorMove(G, c, blocked, P, backPenalty);
 
   // 歩いて（跳んで）行けるサイコロを BFS で列挙
-  const maxNodes = 10 + Math.min(P.radius, 64) * 6;
+  const maxNodes = 10 + Math.min(P.radius, 120) * 6;
   // 1回の思考で調べる局面の上限（先読みが深くても固まらないように）
   // 20手より深いときは、その分だけ少し多めに調べる
   const extra = Math.max(0, P.depth - 20);
