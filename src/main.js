@@ -1424,7 +1424,7 @@ function renderAiPanel() {
   $('aichar').innerHTML = `
     <div class="aichead">キャラクター：<b>${spDef ? spDef.name : 'おまかせ'}${spDef ? `（${col >= 0 ? spDef.colorNames[col] : '色おまかせ'}）` : ''}</b></div>
     <div class="aisp"><button class="sp${sp < 0 ? ' on' : ''}" data-s="-1"><span class="ic q">?</span>おまかせ</button>${SPECIES.map((d, i) =>
-      `<button class="sp${i === sp ? ' on' : ''}" data-s="${i}">${spIcon(i)}${d.name}</button>`).join('')}</div>
+      `<button class="sp${i === sp ? ' on' : ''}" data-s="${i}">${spIcon(i, i === sp ? col : 0)}${d.name}</button>`).join('')}</div>
     ${spDef ? `<div class="aicol"><button class="sw rnd${col < 0 ? ' on' : ''}" data-c="-1" title="おまかせ">?</button>${spDef.colors.map((cc, i) =>
       `<button class="sw${i === col ? ' on' : ''}" data-c="${i}" title="${spDef.colorNames[i]}" style="background:#${cc.toString(16).padStart(6, '0')}"></button>`).join('')}</div>` : ''}`;
   aiPreviewSet(sp, col);
@@ -1497,32 +1497,34 @@ let pvMesh = null;
 const pvPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.08, 40), new THREE.MeshStandardMaterial({ color: 0xffe9a8 }));
 pvPedestal.position.y = -0.04; pvScene.add(pvPedestal);
 
-// 生き物選びのボタンに付けるアイコン（全種類を1度だけ小さく描いて画像にしておく）
-let speciesIcons = null;
-function getSpeciesIcons() {
-  if (speciesIcons) return speciesIcons;
-  speciesIcons = [];
+// 生き物選びのボタンに付けるアイコン（種類と色ごとに1度だけ小さく描いて画像にしておく）
+const iconCache = new Map();
+let iconR = null, iconScene = null, iconCam = null;
+function speciesIcon(i, c = 0) {
+  const key = i + ',' + c;
+  if (iconCache.has(key)) return iconCache.get(key);
+  let url = '';
   try {
-    const S = 96;
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.setPixelRatio(1); r.setSize(S, S, false); r.outputColorSpace = THREE.SRGBColorSpace;
-    const sc = new THREE.Scene();
-    sc.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.9));
-    const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(2, 3, 3); sc.add(l);
-    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
-    cam.position.set(0.3, 0.85, 1.85); cam.lookAt(0, 0.45, 0);
-    SPECIES.forEach((_, i) => {
-      const m = buildCreature(i, 0);
-      m.rotation.y = 0.35;
-      sc.add(m); r.render(sc, cam);
-      speciesIcons[i] = r.domElement.toDataURL('image/png');
-      sc.remove(m);
-    });
-    r.dispose(); r.forceContextLoss();
-  } catch (e) { speciesIcons = []; }
-  return speciesIcons;
+    if (!iconR) {
+      iconR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      iconR.setPixelRatio(1); iconR.setSize(96, 96, false); iconR.outputColorSpace = THREE.SRGBColorSpace;
+      iconScene = new THREE.Scene();
+      iconScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.9));
+      const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(2, 3, 3); iconScene.add(l);
+      iconCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+      iconCam.position.set(0.3, 0.85, 1.85); iconCam.lookAt(0, 0.45, 0);
+    }
+    const m = buildCreature(i, c);
+    m.rotation.y = 0.35;
+    iconScene.add(m); iconR.render(iconScene, iconCam);
+    url = iconR.domElement.toDataURL('image/png');
+    iconScene.remove(m);
+  } catch (e) { url = ''; }
+  iconCache.set(key, url);
+  return url;
 }
-const spIcon = (i) => { const u = getSpeciesIcons()[i]; return u ? `<img class="ic" src="${u}" alt=""/>` : ''; };
+// 選んでいる生き物は選んだ色で、ほかは1番目の色で
+const spIcon = (i, c = 0) => { const u = speciesIcon(i, Math.max(0, c)); return u ? `<img class="ic" src="${u}" alt=""/>` : ''; };
 
 // CPU 設定画面のプレビュー
 const aiPvRenderer = new THREE.WebGLRenderer({ canvas: $('aipreview'), antialias: true, alpha: true });
@@ -1551,7 +1553,7 @@ function aiPreviewSet(sp, col) {
 }
 
 function renderPicker() {
-  $('species').innerHTML = SPECIES.map((s, i) => `<button class="sp${i === settings.species ? ' on' : ''}" data-i="${i}">${spIcon(i)}${s.name}</button>`).join('');
+  $('species').innerHTML = SPECIES.map((s, i) => `<button class="sp${i === settings.species ? ' on' : ''}" data-i="${i}">${spIcon(i, i === settings.species ? settings.color : 0)}${s.name}</button>`).join('');
   const sp = SPECIES[settings.species];
   $('colors').innerHTML = sp.colors.map((c, i) =>
     `<button class="sw${i === settings.color ? ' on' : ''}" data-i="${i}" title="${sp.colorNames[i]}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('');
