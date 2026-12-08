@@ -1130,7 +1130,8 @@ function setPips(el, v) {
   el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i${PIP_LAYOUT[v]?.includes(i) ? ` style="background:${PIP_COLORS[v]}"` : ''}></i>`).join('');
   el.classList.toggle('one', v === 1);
 }
-const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// 1時間を超えたら 1:02:03 のように時間も出す
+const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(Math.floor(s % 60)).padStart(2, '0'); return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`; };
 
 // 変わったときだけDOMを書き換える（レイアウトの再計算を減らす）
 const hudCache = {};
@@ -1478,7 +1479,7 @@ $('quality').addEventListener('change', (e) => {
 });
 $('timelimit').addEventListener('input', (e) => { settings.time = Number(e.target.value); syncTitleUI(); });
 for (const [id, d] of [['timeminus', -15], ['timeplus', 15]]) {
-  $(id).addEventListener('click', () => { settings.time = Math.max(0, Math.min(3600, settings.time + d)); audio.sfx('ui'); syncTitleUI(); });
+  $(id).addEventListener('click', () => { settings.time = Math.max(0, Math.min(Number($("timelimit").max), settings.time + d)); audio.sfx('ui'); syncTitleUI(); });
 }
 bgmSel.addEventListener('change', (e) => {
   settings.bgm = e.target.value; audio.init();
