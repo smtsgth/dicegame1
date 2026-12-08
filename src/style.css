@@ -185,3 +185,4 @@ h2 { margin: 0 0 12px; }
 #species .sp, .aisp .sp { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 52px; padding: 4px 6px 5px; }
 .sp .ic { width: 40px; height: 40px; display: block; }
 .sp .ic.q { font-size: 26px; line-height: 40px; font-weight: bold; color: #f0b400; text-align: center; }
+#board .more { font-size: 11px; color: #9fb3d9; text-align: center; line-height: 1.3; }

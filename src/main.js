@@ -32,9 +32,11 @@ const FACES = [
 ];
 const FACE_ORDER = [3, 4, 1, 6, 2, 5];
 const PIP_COLORS = { 1: '#e2403a', 2: '#f08a24', 3: '#d7b20f', 4: '#3aa856', 5: '#2f7fd6', 6: '#8a4fd0' };
-const MAX_PLAYERS = 16;
+const MAX_PLAYERS = 32;
 const SLOT_COLORS = ['#ff5e7a', '#4fb3ff', '#5ed67a', '#ffc83d', '#b07cff', '#ff8a3d', '#3de0d0', '#ff7ad9',
-  '#a3e048', '#7a8cff', '#e0b070', '#ff4d4d', '#40a0a0', '#c070ff', '#90c0ff', '#f0f070'];
+  '#a3e048', '#7a8cff', '#e0b070', '#ff4d4d', '#40a0a0', '#c070ff', '#90c0ff', '#f0f070',
+  // 17人目からは色相をずらして作る
+  ...Array.from({ length: 16 }, (_, k) => `hsl(${Math.round((k * 137.5 + 20) % 360)}, ${k % 2 ? 60 : 80}%, ${k % 3 ? 58 : 68}%)`)];
 
 // ---------------------------------------------------------------------------
 // レンダラー・シーン
@@ -354,8 +356,8 @@ function buildBoard(size, density, setups) {
     let x, z;
     if (n === 1) { x = Math.floor(N / 2); z = Math.floor(N / 2); }
     else {
-      // 人数が多いときは外側と内側の2つの輪に並べる
-      const ring = n > 8 && i % 2 ? 0.16 : 0.3;
+      // 人数が多いときは外側と内側の輪（17人以上は3つの輪）に並べる
+      const ring = n > 16 ? [0.34, 0.22, 0.1][i % 3] : n > 8 && i % 2 ? 0.16 : 0.3;
       const a = (i / n) * Math.PI * 2 + Math.PI / 2, r = N * ring;
       x = Math.round(N / 2 - 0.5 + Math.cos(a) * r); z = Math.round(N / 2 - 0.5 + Math.sin(a) * r);
     }
@@ -1141,11 +1143,22 @@ function updateHUD() {
   if (state === 'title' || !creatures.length) return;
   if ((hudTick & 3) === 0) {
     const sorted = [...creatures].sort((a, b) => b.score - a.score);
-    const html = sorted.map((c, i) => `
+    const row = (c, i) => `
       <div class="row${c === human ? ' me' : ''}${creatures[followIdx] === c ? ' follow' : ''}">
         <span class="rk">${i + 1}</span><span class="dot" style="background:${c.slotColor}"></span>
         <span class="nm">${c.name}${c.isAI && c.aiName ? `<small>${c.aiName}</small>` : ''}</span><span class="sc">${c.score.toLocaleString()}</span>
-      </div>`).join('') + `<div class="lv">LEVEL ${level}</div>`;
+      </div>`;
+    // 17人以上のときは上位15人と、あなた・追っている相手だけを出す（画面からはみ出さないように）
+    let rows;
+    if (sorted.length <= 16) rows = sorted.map(row).join('');
+    else {
+      const TOP = 15;
+      rows = sorted.slice(0, TOP).map(row).join('');
+      const extra = sorted.map((c, i) => [c, i]).filter(([c, i]) => i >= TOP && (c === human || creatures[followIdx] === c));
+      if (extra.length) rows += `<div class="more">⋯</div>` + extra.map(([c, i]) => row(c, i)).join('');
+      rows += `<div class="more">ほか${sorted.length - TOP - extra.length}人</div>`;
+    }
+    const html = rows + `<div class="lv">LEVEL ${level}</div>`;
     setHTML('board', html);
     $('board').classList.toggle('many', creatures.length > 8);
   }
