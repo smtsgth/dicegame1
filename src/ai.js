@@ -15,7 +15,7 @@
 //  flip1      サイコロごとジャンプの頻度：転がす所を1マス隣への跳び転がしで行う割合 (0〜1)
 //  push1      押し飛ばしの頻度：床の上で隣のサイコロ（列）を押せるとき、点にならなくても押す割合 (0〜1)
 //  walkSpeed  歩く速さの倍率 (0.5〜30)
-//  rollSpeed  転がす速さの倍率 (0.5〜10)
+//  rollSpeed  転がす速さの倍率 (0.5〜30)
 //  jumpSpeed  ジャンプ（跳ぶ・飛び降りる・サイコロごとジャンプ）の速さの倍率 (0.5〜10)
 //  jump       ジャンプを使うか
 //  push       床の上でサイコロを押し飛ばすか
@@ -35,7 +35,7 @@ export const AI_PARAM_DEFS = [
   { key: 'flip1', label: 'サイコロごとジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'push1', label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'walkSpeed', label: '歩く速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
-  { key: 'rollSpeed', label: '転がす速さ', min: 0.5, max: 10, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
+  { key: 'rollSpeed', label: '転がす速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'jumpSpeed', label: 'ジャンプの速さ', min: 0.5, max: 10, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'jump', label: 'ジャンプを使う', type: 'bool' },
   { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
