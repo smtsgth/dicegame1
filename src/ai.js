@@ -6,7 +6,7 @@
 //  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜64)
 //  delay      考える時間（秒、0〜）。小さいほど素早く動く。0 なら動き終わったらすぐ次の手
 //  randomness 気まぐれ：でたらめに動く確率 (0〜0.6)
-//  chainLove  チェイン好き：チェインを狙う度合い (0〜2)
+//  chainLove  チェイン好き：チェインを狙う度合い (0〜5)
 //  setup      準備上手：同じ目を寄せ集める度合い (0〜5)
 //  chainOne   連鎖に1つずつ繋ぐ：沈んでいる所へ1個ずつ繋いで連鎖数を伸ばす手を好む度合い (0〜2)
 //  oneLove    1の目を沈んでいる所へ繋ぐ（ワンボーナス）手を狙う度合い (0〜2)
@@ -24,7 +24,7 @@ export const AI_PARAM_DEFS = [
   { key: 'radius', label: '見る範囲', min: 2, max: 64, step: 1, fmt: (v) => `${v}マス` },
   { key: 'delay', label: '考える時間', min: 0, max: 1.2, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', label: '気まぐれ', min: 0, max: 0.6, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'chainLove', label: 'チェイン好き', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'chainLove', label: 'チェイン好き', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'setup', label: '準備上手', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainOne', label: '連鎖に1つずつ繋ぐ', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'oneLove', label: '1の目を連鎖に繋ぐ', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
