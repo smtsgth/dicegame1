@@ -27,7 +27,7 @@
 //  flipChain  続けてサイコロごとジャンプする頻度：サイコロごとジャンプの直後に、もう一度続けて跳ぶ割合 (0〜1)
 //  flipPrefer 消す手でサイコロごとジャンプを選ぶ度合い (0〜5)
 //  flipShow   連鎖を繋ぐ手でサイコロごとジャンプを選ぶ度合い (0〜5)
-//  stackLove  積みたがる：点にならなくても、隣のサイコロへ積む手を選ぶ度合い (0〜5)
+//  stackLove  積みたがる：点にならなくても、隣のサイコロへ積む手を選ぶ度合い (0〜20)
 //  towerLove  高く積みたがる：高い列ほど積みたがる度合い (0〜5)
 //  pushSeek   押せるサイコロを探しに行く頻度：床の上で、押せるサイコロの横まで歩いて行って押す割合 (0〜1)
 //  pushSlide  押し飛ばしで端まで滑らせる割合（残りは1マスだけ押す） (0〜1)
@@ -52,7 +52,7 @@ export const AI_PARAM_DEFS = [
   { key: 'flipChain', label: '続けてサイコロごとジャンプする頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flipPrefer', label: '消す手にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flipShow', label: '連鎖にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'stackLove', label: '積みたがる', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'stackLove', label: '積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'towerLove', label: '高く積みたがる', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'push1', label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'pushSeek', label: '押せるサイコロを探しに行く頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
