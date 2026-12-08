@@ -10,6 +10,7 @@
 //  setup      準備上手：同じ目を寄せ集める度合い (0〜2)
 //  jump1      1マスジャンプの頻度：歩いて移る所を1マスジャンプで跳んで行く割合 (0〜1)
 //  flip1      サイコロごとジャンプの頻度：転がす所を1マス隣への跳び転がしで行う割合 (0〜1)
+//  push1      押し飛ばしの頻度：床の上で隣のサイコロ（列）を押せるとき、点にならなくても押す割合 (0〜1)
 //  jump       ジャンプを使うか
 //  push       床の上でサイコロを押し飛ばすか
 //  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
@@ -22,16 +23,17 @@ export const AI_PARAM_DEFS = [
   { key: 'setup', label: '準備上手', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jump1', label: '1マスジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flip1', label: 'サイコロごとジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'push1', label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jump', label: 'ジャンプを使う', type: 'bool' },
   { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
   { key: 'flip', label: 'サイコロごとジャンプを使う', type: 'bool' },
 ];
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump1: 0, flip1: 0, jump: false, push: false, flip: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump1: 0.1, flip1: 0.1, jump: true, push: false, flip: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump1: 0.2, flip1: 0.25, jump: true, push: true, flip: true },
-  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, jump1: 0.25, flip1: 0.2, jump: true, push: true, flip: true },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump1: 0, flip1: 0, push1: 0, jump: false, push: false, flip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump1: 0.1, flip1: 0.1, push1: 0.05, jump: true, push: false, flip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump1: 0.2, flip1: 0.25, push1: 0.15, jump: true, push: true, flip: true },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, jump1: 0.25, flip1: 0.2, push1: 0.1, jump: true, push: true, flip: true },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
@@ -101,6 +103,20 @@ export function think(G, c, P) {
     const t = G.at(tx, tz);
     if (walking && G.inBounds(tx, tz) && (!t || t.h >= 0.35) && G.surface(tx, tz) - G.surface(c.x, c.z) <= G.jumpH) {
       mv.mode = 'jump'; mv.dist = 1;
+    }
+  }
+  // 床の上では、設定の頻度で隣のサイコロ（押せる段数までの列）を押し飛ばす
+  if (mv && !G.at(c.x, c.z) && (P.push1 ?? 0) > 0 && Math.random() < P.push1) {
+    const dirs = [mv.dir, 0, 1, 2, 3];
+    for (const dir of dirs) {
+      const [dx, dz] = DIRS[dir];
+      const x = c.x + dx, z = c.z + dz, col = G.inBounds(x, z) ? G.colAt(x, z) : [];
+      if (!col.length || col.length > G.pushMax || G.creatureAt(x, z, c) || col.some((d) => d.state !== 'normal' || d.anim)) continue;
+      const bx = x + dx, bz = z + dz;
+      if (!G.inBounds(bx, bz) || G.at(bx, bz) || G.creatureAt(bx, bz, c)) continue;
+      // 端まで滑らせるか、1マスだけ押すかは半々
+      mv.dir = dir; mv.mode = Math.random() < 0.5 ? 'special' : 'flip'; mv.dist = 1;
+      break;
     }
   }
   // 転がす手を、設定の頻度でサイコロごとジャンプ（1マス隣）に置きかえる（行き先と出る目は同じ）
