@@ -131,7 +131,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, chainRate: 1, spawn: 100, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 {
@@ -1287,8 +1287,9 @@ function startGame() {
   cam.yaw = cam.yawTarget = 0; cam.dist = 13; cam.pitchAdj = 0;
   cam.target.copy(creatures[0].mesh.position);
   held.clear();
-  state = 'ready'; readyT = 3;
-  bigText('3', 2); audio.sfx('ui', 0.9);
+  // カウントダウン（設定の秒数。0 ならすぐ始まる）
+  state = 'ready'; readyT = settings.countdown;
+  if (readyT > 0) { bigText(String(Math.ceil(readyT)), 2); audio.sfx('ui', 0.9); }
   for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
   $('hud').classList.remove('hidden');
   $('compass').classList.toggle('hidden', !human);
@@ -1347,6 +1348,7 @@ function syncTitleUI() {
   $('fxlevel').value = settings.fxLevel;
   $('maxstack').value = settings.maxStack; $('maxstackval').textContent = settings.maxStack === 1 ? '積めない' : `${settings.maxStack}段`;
   $('pushmax').value = settings.pushMax; $('pushmaxval').textContent = `${settings.pushMax}段`;
+  $('countdown').value = settings.countdown; $('countdownval').textContent = settings.countdown ? `${settings.countdown}秒` : 'なし';
   $('climb').value = settings.climb; $('climbval').textContent = `${settings.climb}段`;
   $('jump1h').value = settings.jump1H; $('jump1hval').textContent = `${settings.jump1H}段`;
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
@@ -1373,6 +1375,7 @@ playersIn.addEventListener('input', () => { settings.players = Number(playersIn.
 $('fxlevel').addEventListener('change', (e) => { settings.fxLevel = e.target.value; saveSettings(); });
 $('maxstack').addEventListener('input', (e) => { settings.maxStack = Number(e.target.value); syncTitleUI(); });
 $('pushmax').addEventListener('input', (e) => { settings.pushMax = Number(e.target.value); syncTitleUI(); });
+$('countdown').addEventListener('input', (e) => { settings.countdown = Number(e.target.value); syncTitleUI(); });
 $('climb').addEventListener('input', (e) => { settings.climb = Number(e.target.value); syncTitleUI(); });
 $('jump1h').addEventListener('input', (e) => { settings.jump1H = Number(e.target.value); syncTitleUI(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
