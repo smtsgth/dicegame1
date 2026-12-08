@@ -8,6 +8,7 @@
 //  randomness 気まぐれ：でたらめに動く確率 (0〜0.6)
 //  chainLove  チェイン好き：チェインを狙う度合い (0〜2)
 //  setup      準備上手：同じ目を寄せ集める度合い (0〜2)
+//  chainOne   連鎖に1つずつ繋ぐ：沈んでいる所へ1個ずつ繋いで連鎖数を伸ばす手を好む度合い (0〜2)
 //  jump1      1マスジャンプの頻度：歩いて移る所を1マスジャンプで跳んで行く割合 (0〜1)
 //  flip1      サイコロごとジャンプの頻度：転がす所を1マス隣への跳び転がしで行う割合 (0〜1)
 //  push1      押し飛ばしの頻度：床の上で隣のサイコロ（列）を押せるとき、点にならなくても押す割合 (0〜1)
@@ -24,6 +25,7 @@ export const AI_PARAM_DEFS = [
   { key: 'randomness', label: '気まぐれ', min: 0, max: 0.6, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'setup', label: '準備上手', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'chainOne', label: '連鎖に1つずつ繋ぐ', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jump1', label: '1マスジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flip1', label: 'サイコロごとジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'push1', label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -36,10 +38,10 @@ export const AI_PARAM_DEFS = [
 ];
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: false, push: false, flip: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: false, flip: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
-  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: false, push: false, flip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: false, flip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
@@ -66,7 +68,7 @@ function evaluate(G, die, x, z, top, P, landLv = 0) {
   }
   const seen = new Set([x + ',' + z]);
   const stack = [[x, z]];
-  let count = 1, sinking = false;
+  let count = 1, sinking = false, chain = 0;
   while (stack.length) {
     const [cx, cz] = stack.pop();
     for (const [dx, dz] of DIRS) {
@@ -75,11 +77,17 @@ function evaluate(G, die, x, z, top, P, landLv = 0) {
       const n = at(nx, nz);
       if (ok(n) && n.top === top) {
         seen.add(key); stack.push([nx, nz]);
-        if (n.state === 'sinking') sinking = true; else count++;
+        if (n.state === 'sinking') { sinking = true; chain = Math.max(chain, n.chain || 1); } else count++;
       }
     }
   }
-  if (sinking) return 60 + (60 + top * 4 + count * 3) * P.chainLove;
+  if (sinking) {
+    let v = 60 + (60 + top * 4 + count * 3) * P.chainLove;
+    // 連鎖に1つずつ繋ぐ：1個だけを繋ぐ手（連鎖数を1つずつ伸ばせる）を好み、連鎖が長いほど続けたがる
+    const one = P.chainOne ?? 0;
+    if (one > 0) v += (count === 1 ? 40 : -15 * (count - 1)) * one + chain * 8 * one;
+    return v;
+  }
   if (count >= top) return 70 + top * count * 2;
   return ((count - 1) / top * 18 + (count > 1 ? 2 : 0)) * P.setup;
 }
