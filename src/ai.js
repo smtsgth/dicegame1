@@ -10,6 +10,7 @@
 //  setup      準備上手：同じ目を寄せ集める度合い (0〜5)
 //  chainOne   連鎖に1つずつ繋ぐ：沈んでいる所へ1個ずつ繋いで連鎖数を伸ばす手を好む度合い (0〜2)
 //  oneLove    1の目を沈んでいる所へ繋ぐ（ワンボーナス）手を狙う度合い (0〜2)
+//  bigLove    大きい目の連鎖好き：大きい目（4〜6）の連鎖を好み、小さい目の連鎖を後回しにする度合い (0〜3)
 //  jump1      1マスジャンプの頻度：歩いて移る所を1マスジャンプで跳んで行く割合 (0〜1)
 //  flip1      サイコロごとジャンプの頻度：転がす所を1マス隣への跳び転がしで行う割合 (0〜1)
 //  push1      押し飛ばしの頻度：床の上で隣のサイコロ（列）を押せるとき、点にならなくても押す割合 (0〜1)
@@ -28,6 +29,7 @@ export const AI_PARAM_DEFS = [
   { key: 'setup', label: '準備上手', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainOne', label: '連鎖に1つずつ繋ぐ', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'oneLove', label: '1の目を連鎖に繋ぐ', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'bigLove', label: '大きい目の連鎖好き', min: 0, max: 3, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jump1', label: '1マスジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flip1', label: 'サイコロごとジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'push1', label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -40,10 +42,10 @@ export const AI_PARAM_DEFS = [
 ];
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: false, push: false, flip: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: false, flip: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
-  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: false, push: false, flip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: false, flip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
@@ -90,9 +92,15 @@ function evaluate(G, die, x, z, top, P, landLv = 0) {
     // 連鎖に1つずつ繋ぐ：1個だけを繋ぐ手（連鎖数を1つずつ伸ばせる）を好み、連鎖が長いほど続けたがる
     const one = P.chainOne ?? 0;
     if (one > 0) v += (count === 1 ? 40 : -15 * (count - 1)) * one + chain * 8 * one;
+    // 大きい目の連鎖好き：6の目なら大きく加点、2の目なら減点（沈んでいる所へ繋ぐ価値は残す）
+    const big = P.bigLove ?? 0;
+    if (big > 0) v = Math.max(v + (top - 3.5) * (16 + count * 2) * big, Math.min(v, 61));
     return v;
   }
-  if (count >= top) return 70 + top * count * 2;
+  if (count >= top) {
+    const big = P.bigLove ?? 0;
+    return 70 + top * count * 2 + (big > 0 ? (top - 3.5) * 6 * big : 0);
+  }
   // 準備の価値は、すぐ消せる手（70〜）を超えないようにする
   return Math.min(65, ((count - 1) / top * 18 + (count > 1 ? 2 : 0)) * P.setup);
 }
