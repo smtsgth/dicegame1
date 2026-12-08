@@ -139,7 +139,14 @@ function decide(G, c, P) {
     const die = G.at(nd.x, nd.z);
     if (!die || die.state !== 'normal' || die.anim) continue;
     const f0 = G.faces(die);
-    const keep = die.id === c.aiTarget ? 5 : 0; // 決めた目標は続けやすく
+    let keep = die.id === c.aiTarget ? 5 : 0; // 決めた目標は続けやすく
+    // 積んだサイコロを転がしてどかすと、下のサイコロが顔を出して消せるようになる
+    if (die.lv > 0) {
+      const lower = G.colAt(die.x, die.z)[die.lv - 1];
+      let u = 4 * P.setup;
+      if (lower && lower.lv === 0 && lower.state === 'normal' && !lower.anim) u += Math.max(0, evaluate(G, lower, lower.x, lower.z, lower.top, P, 0)) * 0.8;
+      keep += u;
+    }
     // 列の高さ（転がしているサイコロ自身は数えない）
     const colH = (x, z) => G.height(x, z) - (x === die.x && z === die.z ? 1 : 0);
     // 転がし方を幅優先で調べる。同じ場所・同じ向きは一度だけ（深い先読みでも爆発しない）
