@@ -946,7 +946,8 @@ function spawnDie() {
   for (let tries = 0; tries < 40; tries++) {
     const x = Math.floor(Math.random() * N), z = Math.floor(Math.random() * N);
     if (at(x, z)) continue;
-    if (creatures.some((c) => Math.abs(x - c.x) <= 1 && Math.abs(z - c.z) <= 1)) continue;
+    // 生き物のすぐ隣にも湧く（生き物がいるマスと、移動中に離れたばかりのマスだけは避ける）
+    if (creatures.some((c) => (c.x === x && c.z === z) || (c.anim && c.anim.type === 'move' && c.anim.fx === x && c.anim.fz === z))) continue;
     createDie(x, z, 0, 'rising');
     const p = new THREE.Vector3(worldX(x), 0.05, worldZ(z));
     fx.ring(p, 0xffffff, 0.9, 0.5);
