@@ -7,7 +7,7 @@
 //  delay      考える時間（秒、0〜）。小さいほど素早く動く。0 なら動き終わったらすぐ次の手
 //  randomness 気まぐれ：でたらめに動く確率 (0〜0.6)
 //  chainLove  チェイン好き：チェインを狙う度合い (0〜2)
-//  setup      準備上手：同じ目を寄せ集める度合い (0〜2)
+//  setup      準備上手：同じ目を寄せ集める度合い (0〜5)
 //  chainOne   連鎖に1つずつ繋ぐ：沈んでいる所へ1個ずつ繋いで連鎖数を伸ばす手を好む度合い (0〜2)
 //  oneLove    1の目を沈んでいる所へ繋ぐ（ワンボーナス）手を狙う度合い (0〜2)
 //  jump1      1マスジャンプの頻度：歩いて移る所を1マスジャンプで跳んで行く割合 (0〜1)
@@ -25,7 +25,7 @@ export const AI_PARAM_DEFS = [
   { key: 'delay', label: '考える時間', min: 0, max: 1.2, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', label: '気まぐれ', min: 0, max: 0.6, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'setup', label: '準備上手', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'setup', label: '準備上手', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainOne', label: '連鎖に1つずつ繋ぐ', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'oneLove', label: '1の目を連鎖に繋ぐ', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jump1', label: '1マスジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -93,7 +93,8 @@ function evaluate(G, die, x, z, top, P, landLv = 0) {
     return v;
   }
   if (count >= top) return 70 + top * count * 2;
-  return ((count - 1) / top * 18 + (count > 1 ? 2 : 0)) * P.setup;
+  // 準備の価値は、すぐ消せる手（70〜）を超えないようにする
+  return Math.min(65, ((count - 1) / top * 18 + (count > 1 ? 2 : 0)) * P.setup);
 }
 
 // 最近いたマスを覚えておき、同じ所を行ったり来たりしないようにする
