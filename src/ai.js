@@ -2,7 +2,7 @@
 // 歩いて（または跳んで）行けるサイコロを探し、そこから数手転がした結果を評価して、最善手の「最初の1歩」を返す。
 
 // パラメータ
-//  depth      先読み：何回先の転がしまで考えるか (1〜20)
+//  depth      先読み：何回先の転がしまで考えるか (1〜50)
 //  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜64)
 //  delay      考える時間（秒、0〜5）。小さいほど素早く動く。0 なら動き終わったらすぐ次の手
 //  randomness 気まぐれ：でたらめに動く確率 (0〜1)
@@ -21,7 +21,7 @@
 //  push       床の上でサイコロを押し飛ばすか
 //  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
 export const AI_PARAM_DEFS = [
-  { key: 'depth', label: '先読み（手数）', min: 1, max: 20, step: 1, fmt: (v) => `${v}手` },
+  { key: 'depth', label: '先読み（手数）', min: 1, max: 50, step: 1, fmt: (v) => `${v}手` },
   { key: 'radius', label: '見る範囲', min: 2, max: 64, step: 1, fmt: (v) => `${v}マス` },
   { key: 'delay', label: '考える時間', min: 0, max: 5, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', label: '気まぐれ', min: 0, max: 1, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -176,7 +176,9 @@ function decide(G, c, P) {
   // 歩いて（跳んで）行けるサイコロを BFS で列挙
   const maxNodes = 10 + Math.min(P.radius, 64) * 6;
   // 1回の思考で調べる局面の上限（先読みが深くても固まらないように）
-  let budget = 6000;
+  // 20手より深いときは、その分だけ少し多めに調べる
+  const extra = Math.max(0, P.depth - 20);
+  let budget = 6000 + extra * 200;
   const nodes = [{ x: c.x, z: c.z, dist: 0, first: null }];
   const seen = new Set([c.x + ',' + c.z]);
   for (let i = 0; i < nodes.length && nodes.length < maxNodes; i++) {
@@ -219,7 +221,7 @@ function decide(G, c, P) {
     const colH = (x, z) => G.height(x, z) - (x === die.x && z === die.z ? 1 : 0);
     // 転がし方を幅優先で調べる。同じ場所・同じ向きは一度だけ（深い先読みでも爆発しない）
     if (budget <= 0) break;
-    const cap = Math.min(budget, 1500);
+    const cap = Math.min(budget, 1500 + extra * 50);
     let used = 0;
     const seenS = new Set([die.x + ',' + die.z + ',' + f0.t + f0.n]);
     let layer = [{ x: die.x, z: die.z, f: f0, lv: die.lv, fr: -1 }];
