@@ -58,7 +58,7 @@
       <li>沈んでいるサイコロに同じ目をくっつけると <b>チェイン</b>。<b>1</b> の目は沈むサイコロに触れると一緒に消える</li>
       <li>サイコロの上なら <b>1マス跳び越せる</b>（Space+方向）。<b>Shift+Space+方向で1マスジャンプ</b>：隣へ跳び、設定した高さ（初期2段）まで跳び乗れる（床からも）。沈むサイコロが半分の高さまで来たら普通に飛び降りられる</li>
       <li><b>X+方向でサイコロごとジャンプ</b>：2マス先にサイコロがあればその上に積み（1回転）、無ければ2回転がって着地。Shiftも押すと隣のマスへ（積むか1回転）。<b>積んだ2段目以上のサイコロは消えない</b>。積めるのは設定した段数（初期3段）まで、歩いて登れるのは設定した段数（初期1段）まで。積んだサイコロも横へ転がせる（低い所へ降りるのは Shift+方向）</li>
-      <li>床の上では Shift+方向 でサイコロを<b>押し飛ばせる</b>（何かに当たるまで滑る）。X+方向なら<b>1マスだけ押す</b>。生き物ごとに転がす速さ・歩く速さが違う</li>
+      <li>床の上では Shift+方向 でサイコロを<b>押し飛ばせる</b>（何かに当たるまで滑る。設定した段数までの列はまるごと押せる）。X+方向なら<b>1マスだけ押す</b>。生き物ごとに転がす速さ・歩く速さが違う</li>
       <li>消したサイコロは、最後に動かした生き物の得点に。盤面が決めた割合（初期80%）まで埋まるか、制限時間で終了</li>
     </ul>
     <div class="titlegrid">
@@ -85,6 +85,8 @@
         <input id="maxstack" type="range" min="1" max="10" step="1" value="3" /><small class="hint">サイコロごとジャンプで積める高さ（1＝積めない）</small></label>
       <label>歩いて登れる段数 <span id="climbval">1段</span>
         <input id="climb" type="range" min="1" max="10" step="1" value="1" /><small class="hint">隣の列へ歩いて登れる高さ</small></label>
+      <label>押し飛ばせる段数 <span id="pushmaxval">1段</span>
+        <input id="pushmax" type="range" min="1" max="10" step="1" value="1" /><small class="hint">この高さまでの列をまるごと押せる</small></label>
       <label>1マスジャンプの高さ <span id="jump1hval">2段</span>
         <input id="jump1h" type="range" min="1" max="10" step="1" value="2" /><small class="hint">Shift+Space+方向で跳び乗れる高さ</small></label>
       <label>連鎖倍率 <span id="chainval">×1</span>

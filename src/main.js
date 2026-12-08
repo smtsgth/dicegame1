@@ -131,7 +131,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, chainRate: 1, spawn: 100, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, chainRate: 1, spawn: 100, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 {
@@ -602,8 +602,10 @@ function act(c, dir, mode = 'normal', dist = 2) {
   // 床の上
   if (!there) { startMove(c, nx, nz, 'walk'); return true; }
   if (mode === 'special' || mode === 'push1') {
-    // 押し飛ばし：何かに当たるまで滑っていく（積んでいない1個だけのサイコロ）。push1 は1マスだけ押す
-    if (there.state !== 'normal' || there.anim || heightAt(nx, nz) !== 1) return bump();
+    // 押し飛ばし：何かに当たるまで滑っていく。push1 は1マスだけ押す
+    // 設定の段数までなら、積んだ列をまるごと押せる
+    const col = [...colAt(nx, nz)];
+    if (col.length > settings.pushMax || col.some((d) => d.state !== 'normal' || d.anim)) return bump();
     let dist = 0;
     while (true) {
       const bx = nx + dx * (dist + 1), bz = nz + dz * (dist + 1);
@@ -612,7 +614,8 @@ function act(c, dir, mode = 'normal', dist = 2) {
     }
     if (dist === 0) return bump();
     if (mode === 'push1') dist = 1;
-    startSlide(c, there, dir, dist); startMove(c, nx, nz, 'walk', c.walkT); audio.sfx('push', vol);
+    for (const d of col) startSlide(c, d, dir, dist); // 下から順に動かすと同じ段に積まれる
+    startMove(c, nx, nz, 'walk', c.walkT); audio.sfx('push', vol);
     return true;
   }
   if (Sn > walkClimb()) return bump(); // 積み上がっていて登れない
@@ -881,7 +884,7 @@ function update(dt) {
           audio.sfx('land', v);
           shake = Math.max(shake, 0.1 * v);
         }
-        if (d.anim.type === 'slide' && d.anim.dist > 1) {
+        if (d.anim.type === 'slide' && d.anim.dist > 1 && d.lv === 0) {
           const p = new THREE.Vector3(worldX(d.x), 0.1, worldZ(d.z));
           fx.dust(p, 8); shake = Math.max(shake, 0.06 * volAt(p));
           audio.sfx('land', volAt(p));
@@ -997,7 +1000,7 @@ function diePose(d, pos, quat) {
   } else if (a && a.type === 'slide') {
     const k = Math.min(a.t, 1), t = a.dist > 1 ? 1 - Math.pow(1 - k, 2) : ease(k);
     quat.copy(d.q);
-    pos.set(THREE.MathUtils.lerp(worldX(a.fx), worldX(d.x), t), 0.5, THREE.MathUtils.lerp(worldZ(a.fz), worldZ(d.z), t));
+    pos.set(THREE.MathUtils.lerp(worldX(a.fx), worldX(d.x), t), d.lv + 0.5, THREE.MathUtils.lerp(worldZ(a.fz), worldZ(d.z), t));
     if (a.dist > 1 && k < 1 && Math.random() < 0.25) fx.spark(pos.x, 0.05, pos.z, 0, 0.6, 0, 0xf2ead8, 0.3, 0.4, 0);
   } else {
     quat.copy(d.q);
@@ -1339,6 +1342,7 @@ function syncTitleUI() {
   $('playersval').textContent = `${settings.players}人`;
   $('fxlevel').value = settings.fxLevel;
   $('maxstack').value = settings.maxStack; $('maxstackval').textContent = settings.maxStack === 1 ? '積めない' : `${settings.maxStack}段`;
+  $('pushmax').value = settings.pushMax; $('pushmaxval').textContent = `${settings.pushMax}段`;
   $('climb').value = settings.climb; $('climbval').textContent = `${settings.climb}段`;
   $('jump1h').value = settings.jump1H; $('jump1hval').textContent = `${settings.jump1H}段`;
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
@@ -1364,6 +1368,7 @@ $('endfill').addEventListener('input', (e) => {
 playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
 $('fxlevel').addEventListener('change', (e) => { settings.fxLevel = e.target.value; saveSettings(); });
 $('maxstack').addEventListener('input', (e) => { settings.maxStack = Number(e.target.value); syncTitleUI(); });
+$('pushmax').addEventListener('input', (e) => { settings.pushMax = Number(e.target.value); syncTitleUI(); });
 $('climb').addEventListener('input', (e) => { settings.climb = Number(e.target.value); syncTitleUI(); });
 $('jump1h').addEventListener('input', (e) => { settings.jump1H = Number(e.target.value); syncTitleUI(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
