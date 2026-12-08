@@ -373,7 +373,8 @@ function buildBoard(size, density, setups) {
       id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
       x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0, cheer: 0,
       thinkT: 0.5 + Math.random() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
-      rollT: ROLL_TIME * SPECIES[s.species].roll / (s.isAI ? (s.ai?.rollSpeed || 1) : 1), walkT: WALK_TIME * SPECIES[s.species].walk / (s.isAI ? (s.ai?.walkSpeed || 1) : 1), jumpT: JUMP_TIME * SPECIES[s.species].jump,
+      rollT: ROLL_TIME * SPECIES[s.species].roll / (s.isAI ? (s.ai?.rollSpeed || 1) : 1), walkT: WALK_TIME * SPECIES[s.species].walk / (s.isAI ? (s.ai?.walkSpeed || 1) : 1), jumpT: JUMP_TIME * SPECIES[s.species].jump / (s.isAI ? (s.ai?.jumpSpeed || 1) : 1),
+      jumpSpd: s.isAI ? (s.ai?.jumpSpeed || 1) : 1,
     };
     creatures.push(c);
     if (!at(x, z)) createDie(x, z);
@@ -588,7 +589,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
     // 沈むサイコロが半分の高さまで来たら、普通の移動でも床へ飛び降りられる
     if (mode === 'special' || (!there && here.state === 'sinking' && here.h <= 0.5)) {
       if (there && Sn - Sc > walkClimb()) return bump();
-      startMove(c, nx, nz, 'hop', HOP_TIME); audio.sfx('hop', vol); return true;
+      startMove(c, nx, nz, 'hop', HOP_TIME / (c.jumpSpd || 1)); audio.sfx('hop', vol); return true;
     }
     // 隣の列が今のサイコロと同じ高さ以上：その上へ乗り移る（1段までなら登れる）
     if (hn > here.lv) {
@@ -650,7 +651,7 @@ function startFlip(c, d, dir, tx, tz, rolls) {
   placeDie(d, tx, tz);
   const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
   d.anim = {
-    type: 'flip', t: 0, dur: FLIP_TIME * (SPECIES[c.species]?.jump ?? 1), p0, p1, q0: d.q.clone(),
+    type: 'flip', t: 0, dur: FLIP_TIME * (SPECIES[c.species]?.jump ?? 1) / (c.jumpSpd || 1), p0, p1, q0: d.q.clone(),
     axis: new THREE.Vector3(dz, 0, -dx), angle: rolls * Math.PI / 2, arc: 1.3 + Math.max(0, p1.y - p0.y) * 0.6,
   };
   d.owner = c.id;

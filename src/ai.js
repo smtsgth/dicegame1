@@ -4,7 +4,7 @@
 // パラメータ
 //  depth      先読み：何回先の転がしまで考えるか (1〜20)
 //  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜64)
-//  delay      考える時間（秒）。小さいほど素早く動く
+//  delay      考える時間（秒、0〜）。小さいほど素早く動く。0 なら動き終わったらすぐ次の手
 //  randomness 気まぐれ：でたらめに動く確率 (0〜0.6)
 //  chainLove  チェイン好き：チェインを狙う度合い (0〜2)
 //  setup      準備上手：同じ目を寄せ集める度合い (0〜2)
@@ -13,13 +13,14 @@
 //  push1      押し飛ばしの頻度：床の上で隣のサイコロ（列）を押せるとき、点にならなくても押す割合 (0〜1)
 //  walkSpeed  歩く速さの倍率 (0.5〜3)
 //  rollSpeed  転がす速さの倍率 (0.5〜3)
+//  jumpSpeed  ジャンプ（跳ぶ・飛び降りる・サイコロごとジャンプ）の速さの倍率 (0.5〜3)
 //  jump       ジャンプを使うか
 //  push       床の上でサイコロを押し飛ばすか
 //  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 20, step: 1, fmt: (v) => `${v}手` },
   { key: 'radius', label: '見る範囲', min: 2, max: 64, step: 1, fmt: (v) => `${v}マス` },
-  { key: 'delay', label: '考える時間', min: 0.05, max: 1.2, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
+  { key: 'delay', label: '考える時間', min: 0, max: 1.2, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', label: '気まぐれ', min: 0, max: 0.6, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'setup', label: '準備上手', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -28,16 +29,17 @@ export const AI_PARAM_DEFS = [
   { key: 'push1', label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'walkSpeed', label: '歩く速さ', min: 0.5, max: 3, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'rollSpeed', label: '転がす速さ', min: 0.5, max: 3, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
+  { key: 'jumpSpeed', label: 'ジャンプの速さ', min: 0.5, max: 3, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'jump', label: 'ジャンプを使う', type: 'bool' },
   { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
   { key: 'flip', label: 'サイコロごとジャンプを使う', type: 'bool' },
 ];
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jump: false, push: false, flip: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jump: true, push: false, flip: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jump: true, push: true, flip: true },
-  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jump: true, push: true, flip: true },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: false, push: false, flip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: false, flip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
