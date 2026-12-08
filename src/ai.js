@@ -2,8 +2,8 @@
 // 歩いて（または跳んで）行けるサイコロを探し、そこから数手転がした結果を評価して、最善手の「最初の1歩」を返す。
 
 // パラメータ
-//  depth      先読み：何回先の転がしまで考えるか (1〜4)
-//  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜16)
+//  depth      先読み：何回先の転がしまで考えるか (1〜20)
+//  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜64)
 //  delay      考える時間（秒）。小さいほど素早く動く
 //  randomness 気まぐれ：でたらめに動く確率 (0〜0.6)
 //  chainLove  チェイン好き：チェインを狙う度合い (0〜2)
@@ -12,8 +12,8 @@
 //  push       床の上でサイコロを押し飛ばすか
 //  flip       サイコロごとジャンプ（2マス先へ。サイコロがあれば積む）を使うか
 export const AI_PARAM_DEFS = [
-  { key: 'depth', label: '先読み（手数）', min: 1, max: 4, step: 1, fmt: (v) => `${v}手` },
-  { key: 'radius', label: '見る範囲', min: 2, max: 16, step: 1, fmt: (v) => `${v}マス` },
+  { key: 'depth', label: '先読み（手数）', min: 1, max: 20, step: 1, fmt: (v) => `${v}手` },
+  { key: 'radius', label: '見る範囲', min: 2, max: 64, step: 1, fmt: (v) => `${v}マス` },
   { key: 'delay', label: '考える時間', min: 0.05, max: 1.2, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', label: '気まぐれ', min: 0, max: 0.6, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -27,8 +27,9 @@ export const AI_LEVELS = {
   easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump: false, push: false, flip: false },
   normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump: true, push: false, flip: false },
   hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump: true, push: true, flip: true },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, jump: true, push: true, flip: true },
 };
-export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', custom: 'カスタム' };
+export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
@@ -105,7 +106,9 @@ function decide(G, c, P) {
   if (!here) return floorMove(G, c, blocked, P, backPenalty);
 
   // 歩いて（跳んで）行けるサイコロを BFS で列挙
-  const maxNodes = 10 + P.radius * 6;
+  const maxNodes = 10 + Math.min(P.radius, 64) * 6;
+  // 1回の思考で調べる局面の上限（先読みが深くても固まらないように）
+  let budget = 6000;
   const nodes = [{ x: c.x, z: c.z, dist: 0, first: null }];
   const seen = new Set([c.x + ',' + c.z]);
   for (let i = 0; i < nodes.length && nodes.length < maxNodes; i++) {
@@ -139,36 +142,45 @@ function decide(G, c, P) {
     const keep = die.id === c.aiTarget ? 5 : 0; // 決めた目標は続けやすく
     // 列の高さ（転がしているサイコロ自身は数えない）
     const colH = (x, z) => G.height(x, z) - (x === die.x && z === die.z ? 1 : 0);
-    const search = (x, z, f, depth, firstRoll, path, lv = die.lv) => {
-      for (let dir = 0; dir < 4; dir++) {
-        const nx = x + DIRS[dir][0], nz = z + DIRS[dir][1];
-        if (!G.inBounds(nx, nz)) continue;
-        const hn = colH(nx, nz);
-        if (hn > lv) continue; // 横がふさがっている
-        if (hn > 0 && !(nx === die.x && nz === die.z)) {
-          const t = G.at(nx, nz);
-          if (t.state !== 'normal' || t.anim) continue;
-        }
-        if (G.creatureAt(nx, nz, c)) continue;
-        if (path.has(nx + ',' + nz)) continue;
-        const f2 = rollFaces(f, dir);
-        const v = evaluate(G, die, nx, nz, f2.t, P, hn);
-        const fr = firstRoll < 0 ? dir : firstRoll;
-        let total = v - (nd.dist + depth) * 2.2 + keep;
-        let first;
-        if (nd.dist > 0) first = nd.first;
-        else first = { dir: fr, mode: 'normal', x: die.x + DIRS[fr][0], z: die.z + DIRS[fr][1] };
-        if (v < 30) total -= backPenalty(first.x, first.z); // まだ消えない手なら、戻る動きを嫌う
-        if (total > bestV) { bestV = total; best = { ...first, target: die.id }; }
-        if (v > 30) continue;
-        if (depth + 1 < P.depth) {
-          path.add(nx + ',' + nz);
-          search(nx, nz, f2, depth + 1, fr, path, hn);
-          path.delete(nx + ',' + nz);
+    // 転がし方を幅優先で調べる。同じ場所・同じ向きは一度だけ（深い先読みでも爆発しない）
+    if (budget <= 0) break;
+    const cap = Math.min(budget, 1500);
+    let used = 0;
+    const seenS = new Set([die.x + ',' + die.z + ',' + f0.t + f0.n]);
+    let layer = [{ x: die.x, z: die.z, f: f0, lv: die.lv, fr: -1 }];
+    for (let depth = 0; depth < P.depth && layer.length && used < cap; depth++) {
+      const next = [];
+      for (const st of layer) {
+        for (let dir = 0; dir < 4 && used < cap; dir++) {
+          const nx = st.x + DIRS[dir][0], nz = st.z + DIRS[dir][1];
+          if (!G.inBounds(nx, nz)) continue;
+          const hn = colH(nx, nz);
+          if (hn > st.lv) continue; // 横がふさがっている
+          if (hn > 0 && !(nx === die.x && nz === die.z)) {
+            const t = G.at(nx, nz);
+            if (t.state !== 'normal' || t.anim) continue;
+          }
+          if (G.creatureAt(nx, nz, c)) continue;
+          const f2 = rollFaces(st.f, dir);
+          const key = nx + ',' + nz + ',' + f2.t + f2.n;
+          if (seenS.has(key)) continue;
+          seenS.add(key);
+          used++;
+          const v = evaluate(G, die, nx, nz, f2.t, P, hn);
+          const fr = st.fr < 0 ? dir : st.fr;
+          let total = v - (nd.dist + depth) * 2.2 + keep;
+          let first;
+          if (nd.dist > 0) first = nd.first;
+          else first = { dir: fr, mode: 'normal', x: die.x + DIRS[fr][0], z: die.z + DIRS[fr][1] };
+          if (v < 30) total -= backPenalty(first.x, first.z); // まだ消えない手なら、戻る動きを嫌う
+          if (total > bestV) { bestV = total; best = { ...first, target: die.id }; }
+          if (v > 30) continue; // 消える手の先は読まない
+          next.push({ x: nx, z: nz, f: f2, lv: hn, fr });
         }
       }
-    };
-    search(die.x, die.z, f0, 0, -1, new Set([die.x + ',' + die.z]));
+      layer = next;
+    }
+    budget -= used;
 
     // サイコロごとジャンプ
     if (P.flip) {
