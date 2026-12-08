@@ -8,16 +8,18 @@ import { buildScenery } from './scenery.js';
 // ---------------------------------------------------------------------------
 // 定数
 // ---------------------------------------------------------------------------
-const ROLL_TIME = 0.2;
-const SLIDE_TIME = 0.18;
+// 転がし・押し・跳びの速さ（1.5倍速）
+const ACT_SPEED = 1.5;
+const ROLL_TIME = 0.2 / ACT_SPEED;
+const SLIDE_TIME = 0.18 / ACT_SPEED;
 const WALK_TIME = 0.16;
-const JUMP_TIME = 0.34;
-const HOP_TIME = 0.22;
+const JUMP_TIME = 0.34 / ACT_SPEED;
+const HOP_TIME = 0.22 / ACT_SPEED;
 const SINK_TIME = 5.0;
 const RISE_TIME = 2.0;
 const GAMEOVER_FILL = 0.8;
 const MAX_STACK = 3;       // サイコロは3段まで積める
-const FLIP_TIME = 0.46;     // サイコロごとジャンプの時間
+const FLIP_TIME = 0.46 / ACT_SPEED;     // サイコロごとジャンプの時間
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const FACES = [
@@ -581,7 +583,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
     }
     if (dist === 0) return bump();
     if (mode === 'push1') dist = 1;
-    startSlide(c, there, dir, dist); startMove(c, nx, nz, 'walk', c.walkT); audio.sfx('push', vol);
+    startSlide(c, there, dir, dist); startMove(c, nx, nz, 'walk', c.walkT / ACT_SPEED); audio.sfx('push', vol);
     return true;
   }
   if (Sn > CLIMB) return bump(); // 積み上がっていて登れない
@@ -628,7 +630,7 @@ function startSlide(c, d, dir, dist = 1) {
   const fx0 = d.x, fz0 = d.z;
   liftDie(d);
   placeDie(d, fx0 + dx * dist, fz0 + dz * dist);
-  d.anim = { type: 'slide', t: 0, dur: SLIDE_TIME * 0.6 + dist * 0.07, fx: fx0, fz: fz0, dist };
+  d.anim = { type: 'slide', t: 0, dur: SLIDE_TIME * 0.6 + dist * 0.07 / ACT_SPEED, fx: fx0, fz: fz0, dist };
   d.owner = c.id;
 }
 
