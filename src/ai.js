@@ -123,7 +123,7 @@ function decide(G, c, P) {
         // 歩いて登れるのは1段まで。ジャンプを使うなら1マスジャンプで2段まで跳び乗れる
         const rise = G.surface(nx, nz) - G.surface(nd.x, nd.z);
         const hi = step === 1 && rise > 1.05;
-        if (rise > 1.05 && !(hi && P.jump && rise <= 2.1)) continue;
+        if (rise > 1.05 && !(hi && P.jump && rise <= G.jumpH)) continue;
         if (step === 2 && G.at(nd.x + DIRS[dir][0], nd.z + DIRS[dir][1])) continue;
         seen.add(key);
         // 低い列へ普通に進むとサイコロを転がしてしまうので、降りるときは Shift（special）
@@ -278,7 +278,7 @@ function floorMove(G, c, blocked, P, backPenalty) {
       const first = nd.first < 0 ? dir : nd.first;
       const d = G.at(nx, nz);
       if (d && d.state !== 'sinking' && G.surface(nx, nz) <= 1.05) return { dir: first, mode: 'normal' };
-      if (P.jump && nd.first < 0 && d && d.state !== 'sinking' && d.h > 0.35 && G.surface(nx, nz) <= 2.1) return { dir: first, mode: 'jump', dist: 1 };
+      if (P.jump && nd.first < 0 && d && d.state !== 'sinking' && d.h > 0.35 && G.surface(nx, nz) <= G.jumpH) return { dir: first, mode: 'jump', dist: 1 };
       if (d) continue; // 沈んでいるサイコロは目標にも通り道にもしない
       nodes.push({ x: nx, z: nz, first });
     }

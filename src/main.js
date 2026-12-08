@@ -131,7 +131,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', chainRate: 1, spawn: 100, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, chainRate: 1, spawn: 100, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 {
@@ -252,7 +252,7 @@ function removeDie(d) {
 }
 
 // AI に渡す盤面の窓口
-const G = { at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, MAX_STACK, get N() { return N; } };
+const G = { get jumpH() { return settings.jump1H * CLIMB; }, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, MAX_STACK, get N() { return N; } };
 
 // ---------------------------------------------------------------------------
 // 名札
@@ -558,7 +558,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
     if (dist === 1) {
       // 1マスジャンプ：隣へ跳ぶ。2段上まで跳び乗れる（床からでも）
       const jx = c.x + dx, jz = c.z + dz;
-      if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > CLIMB * 2) return bump();
+      if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > CLIMB * settings.jump1H) return bump();
       const t = at(jx, jz);
       if (t && t.h < 0.35) return bump();
       startMove(c, jx, jz, 'jump1', c.jumpT * 0.8);
@@ -1337,6 +1337,7 @@ function syncTitleUI() {
   $('endtxt').textContent = `${settings.endFill}%`;
   $('playersval').textContent = `${settings.players}人`;
   $('fxlevel').value = settings.fxLevel;
+  $('jump1h').value = settings.jump1H; $('jump1hval').textContent = `${settings.jump1H}段`;
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
   $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
@@ -1359,6 +1360,7 @@ $('endfill').addEventListener('input', (e) => {
 });
 playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
 $('fxlevel').addEventListener('change', (e) => { settings.fxLevel = e.target.value; saveSettings(); });
+$('jump1h').addEventListener('input', (e) => { settings.jump1H = Number(e.target.value); syncTitleUI(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
 $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
