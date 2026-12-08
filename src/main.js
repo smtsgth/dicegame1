@@ -855,7 +855,10 @@ function update(dt) {
     const before = Math.ceil(readyT);
     readyT -= dt;
     const now = Math.ceil(readyT);
-    if (readyT <= 0) { state = 'play'; bigText('GO!', 3); audio.sfx('ui', 1); audio.sfx('match', 0.8, 6, 1); }
+    if (readyT <= 0) {
+      // GO! と同時に全員動ける（CPU もすぐ考え始める）
+      state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = Math.random() * 0.05;
+      bigText('GO!', 3); audio.sfx('ui', 1); audio.sfx('match', 0.8, 6, 1); }
     else if (now !== before) { bigText(String(now), 2); audio.sfx('ui', 0.9); }
     return;
   }
