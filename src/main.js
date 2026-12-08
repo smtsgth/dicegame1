@@ -18,7 +18,7 @@ const HOP_TIME = 0.22 / ACT_SPEED;
 const SINK_TIME = 5.0;
 const RISE_TIME = 2.0;
 const endFill = () => settings.endFill / 100; // 盤面がこれだけ埋まると終了
-const MAX_STACK = 3;       // サイコロは3段まで積める
+const maxStack = () => settings.maxStack; // サイコロを積める段数（設定）
 const FLIP_TIME = 0.46 / ACT_SPEED;     // サイコロごとジャンプの時間
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -131,7 +131,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, chainRate: 1, spawn: 100, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, chainRate: 1, spawn: 100, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 {
@@ -252,7 +252,7 @@ function removeDie(d) {
 }
 
 // AI に渡す盤面の窓口
-const G = { get jumpH() { return settings.jump1H * CLIMB; }, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, MAX_STACK, get N() { return N; } };
+const G = { get jumpH() { return settings.jump1H * CLIMB; }, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
 
 // ---------------------------------------------------------------------------
 // 名札
@@ -329,7 +329,7 @@ function buildBoard(size, density, setups) {
   scenery = buildScenery(renderer, N, qcfg().scenery);
   boardGroup.add(scenery.group);
 
-  diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, N * N * MAX_STACK);
+  diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, N * N * Math.max(1, maxStack()));
   diceMesh.castShadow = true; diceMesh.receiveShadow = true;
   diceMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   diceMesh.setColorAt(0, new THREE.Color(1, 1, 1));
@@ -546,7 +546,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
     const th = heightAt(tx, tz), tt = at(tx, tz);
     let rolls = dist;
     if (th > 0) {
-      if (th >= MAX_STACK || th > here.lv + 1 || tt.state !== 'normal' || tt.anim) return bump();
+      if (th >= maxStack() || th > here.lv + 1 || tt.state !== 'normal' || tt.anim) return bump();
       rolls = 1;
     }
     startFlip(c, here, dir, tx, tz, rolls);
@@ -1337,6 +1337,7 @@ function syncTitleUI() {
   $('endtxt').textContent = `${settings.endFill}%`;
   $('playersval').textContent = `${settings.players}人`;
   $('fxlevel').value = settings.fxLevel;
+  $('maxstack').value = settings.maxStack; $('maxstackval').textContent = settings.maxStack === 1 ? '積めない' : `${settings.maxStack}段`;
   $('jump1h').value = settings.jump1H; $('jump1hval').textContent = `${settings.jump1H}段`;
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
   $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
@@ -1360,6 +1361,7 @@ $('endfill').addEventListener('input', (e) => {
 });
 playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
 $('fxlevel').addEventListener('change', (e) => { settings.fxLevel = e.target.value; saveSettings(); });
+$('maxstack').addEventListener('input', (e) => { settings.maxStack = Number(e.target.value); syncTitleUI(); });
 $('jump1h').addEventListener('input', (e) => { settings.jump1H = Number(e.target.value); syncTitleUI(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
 $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
