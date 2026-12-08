@@ -127,8 +127,7 @@ export function think(G, c, P) {
     const walking = here
       ? (mv.mode === 'special' || (mv.mode === 'normal' && G.height(tx, tz) > here.lv))
       : mv.mode === 'normal';
-    const t = G.at(tx, tz);
-    if (walking && G.inBounds(tx, tz) && (!t || t.h >= 0.35) && G.surface(tx, tz) - G.surface(c.x, c.z) <= G.jumpH) {
+    if (walking && G.inBounds(tx, tz) && G.surface(tx, tz) - G.surface(c.x, c.z) <= G.jumpH) {
       mv.mode = 'jump'; mv.dist = 1;
     }
   }

@@ -563,8 +563,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
       // 1マスジャンプ：隣へ跳ぶ。2段上まで跳び乗れる（床からでも）
       const jx = c.x + dx, jz = c.z + dz;
       if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > Math.max(CLIMB * settings.jump1H, walkClimb())) return bump();
-      const t = at(jx, jz);
-      if (t && t.h < 0.35) return bump();
+      // 沈みかけのサイコロの上へも跳び乗れる
       startMove(c, jx, jz, 'jump1', c.jumpT * 0.8);
       audio.sfx('jump', vol);
       return true;
