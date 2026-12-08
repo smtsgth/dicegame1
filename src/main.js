@@ -126,6 +126,7 @@ let creatures = [];
 let human = null;          // 操作中の生き物（観戦時は null）
 let followIdx = 0;
 let state = 'title';       // title | ready | play | pause | over
+const COUNT_STEP = 0.4; // カウントダウン1つの長さ（秒）
 let elapsed = 0, readyT = 0, spawnTimer = 0, level = 1, fill = 0;
 let shake = 0;
 
@@ -852,9 +853,9 @@ const ease = (t) => t * t * (3 - 2 * t);
 function update(dt) {
   if (state === 'ready') {
     // 3, 2, 1 とカウントダウンしてから GO!
-    const before = Math.ceil(readyT);
+    const before = Math.ceil(readyT / COUNT_STEP);
     readyT -= dt;
-    const now = Math.ceil(readyT);
+    const now = Math.ceil(readyT / COUNT_STEP);
     if (readyT <= 0) {
       // GO! と同時に全員動ける（CPU もすぐ考え始める）
       state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = Math.random() * 0.05;
@@ -1293,8 +1294,8 @@ function startGame() {
   cam.target.copy(creatures[0].mesh.position);
   held.clear();
   // カウントダウン（設定の秒数。0 ならすぐ始まる）
-  state = 'ready'; readyT = settings.countdown;
-  if (readyT > 0) { bigText(String(Math.ceil(readyT)), 2); audio.sfx('ui', 0.9); }
+  state = 'ready'; readyT = settings.countdown * COUNT_STEP;
+  if (readyT > 0) { bigText(String(settings.countdown), 2); audio.sfx('ui', 0.9); }
   for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
   $('hud').classList.remove('hidden');
   $('compass').classList.toggle('hidden', !human);
@@ -1353,7 +1354,7 @@ function syncTitleUI() {
   $('fxlevel').value = settings.fxLevel;
   $('maxstack').value = settings.maxStack; $('maxstackval').textContent = settings.maxStack === 1 ? '積めない' : `${settings.maxStack}段`;
   $('pushmax').value = settings.pushMax; $('pushmaxval').textContent = `${settings.pushMax}段`;
-  $('countdown').value = settings.countdown; $('countdownval').textContent = settings.countdown ? `${settings.countdown}秒` : 'なし';
+  $('countdown').value = settings.countdown; $('countdownval').textContent = settings.countdown ? `${settings.countdown}カウント（${+(settings.countdown * COUNT_STEP).toFixed(1)}秒）` : 'なし';
   $('climb').value = settings.climb; $('climbval').textContent = `${settings.climb}段`;
   $('jump1h').value = settings.jump1H; $('jump1hval').textContent = `${settings.jump1H}段`;
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
