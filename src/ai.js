@@ -4,7 +4,7 @@
 // パラメータ
 //  depth      先読み：何回先の転がしまで考えるか (1〜100)
 //  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜240。120で60×60の盤面の端から端まで届き、それ以上は調べるマスの数が増える)
-//  delay      考える時間（秒、0〜5）。小さいほど素早く動く。0 なら動き終わったらすぐ次の手
+//  delay      考える時間（秒、0〜20）。小さいほど素早く動く。0 なら動き終わったらすぐ次の手
 //  randomness 気まぐれ：でたらめに動く確率 (0〜1)
 //  chainLove  チェイン好き：チェインを狙う度合い (0〜10)
 //  setup      準備上手：同じ目を寄せ集める度合い (0〜20)
@@ -23,7 +23,7 @@
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 100, step: 1, fmt: (v) => `${v}手` },
   { key: 'radius', label: '見る範囲', min: 2, max: 240, step: 1, fmt: (v) => `${v}マス` },
-  { key: 'delay', label: '考える時間', min: 0, max: 5, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
+  { key: 'delay', label: '考える時間', min: 0, max: 20, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', label: '気まぐれ', min: 0, max: 1, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 10, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'setup', label: '準備上手', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
