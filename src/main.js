@@ -131,7 +131,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', chainRate: 1, spawn: 100, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', chainRate: 1, spawn: 100, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 {
@@ -286,6 +286,9 @@ function clearCreatures() {
 
 function buildBoard(size, density, setups) {
   N = size;
+  // 広い盤面でも端まで見えるように霧と描画距離を広げる
+  scene.fog.near = 60 + Math.max(0, N - 30) * 1.2; scene.fog.far = 165 + Math.max(0, N - 30) * 2.5;
+  camera.far = Math.max(400, scene.fog.far + 60); camera.updateProjectionMatrix();
   if (boardGroup) {
     scene.remove(boardGroup);
     // 前の盤面・景色のメモリを解放
@@ -456,14 +459,16 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   const col = new THREE.Color(PIP_COLORS[v]);
   const vol = volAt(center, owner);
   const near = vol > 0.05 || owner === human;
-  const per = Math.max(4, Math.min(16, Math.floor(260 / list.length)));
+  const calm = settings.fxLevel === 'calm'; // 控えめ：光の粒と輪だけ、揺れ・フラッシュ・花火なし
+  const per = calm ? Math.max(2, Math.min(6, Math.floor(80 / list.length))) : Math.max(4, Math.min(16, Math.floor(260 / list.length)));
   let spread = 0;
   for (const d of list) spread = Math.max(spread, Math.hypot(d.x - cx, d.z - cz));
 
   // サイコロごとに：光の粒・光の柱・十字のきらめき（少しずつ時間をずらす）
   list.forEach((d, i) => {
     const p = new THREE.Vector3(worldX(d.x), d.lv + 1.0, worldZ(d.z));
-    fx.burst(p, col, per, 3 + chain * 0.5, 0.4);
+    fx.burst(p, col, per, calm ? 2 : 3 + chain * 0.5, calm ? 0.3 : 0.4);
+    if (calm) return;
     fx.burst(p, 0xffffff, Math.ceil(per / 3), 2, 0.25);
     if (!near) return;
     fx.beam(new THREE.Vector3(p.x, d.lv + 0.02, p.z), col, 2.5 + chain * 0.8, 0.9 + chain * 0.1, 0.62);
@@ -471,13 +476,14 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   });
   // 足元に広がる光と衝撃波（二重）
   const ground = new THREE.Vector3(center.x, topY + 0.04, center.z);
-  fx.glow(ground, col, (spread + 1.2) * 1.8, 0.9);
-  fx.ring(ground, col, spread + 1.8 + chain * 0.6, 0.8);
-  fx.ring(new THREE.Vector3(ground.x, ground.y + 0.01, ground.z), 0xffffff, spread + 1.2 + chain * 0.4, 0.5);
-  if (chain >= 2) fx.ring(new THREE.Vector3(center.x, topY + 0.08, center.z), 0xffe27a, spread + 3 + chain, 1.1);
+  if (calm) fx.ring(ground, col, spread + 1.4, 0.6);
+  if (!calm) fx.glow(ground, col, (spread + 1.2) * 1.8, 0.9);
+  if (!calm) fx.ring(ground, col, spread + 1.8 + chain * 0.6, 0.8);
+  if (!calm) fx.ring(new THREE.Vector3(ground.x, ground.y + 0.01, ground.z), 0xffffff, spread + 1.2 + chain * 0.4, 0.5);
+  if (chain >= 2 && !calm) fx.ring(new THREE.Vector3(center.x, topY + 0.08, center.z), 0xffe27a, spread + 3 + chain, 1.1);
   // 得点の光が消した生き物へ飛んでいく
-  if (owner && near) fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2));
-  if (owner) owner.cheer = 0.7;
+  if (owner && near && !calm) fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2));
+  if (owner && !calm) owner.cheer = 0.7;
 
   const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
   const mul = chainMul(chain);
@@ -485,14 +491,14 @@ function celebrate(list, v, chain, pts, isOne, owner) {
     popup(center, `${who}${chain} CHAIN! ×${fmtMul(mul)} +${pts}`, 'chain', owner?.slotColor);
     audio.sfx('match', vol, v, chain);
     audio.sfx('chain', Math.max(vol, owner === human ? 1 : 0.4), chain);
-    shake = Math.max(shake, Math.min(0.5, 0.08 * chain) * Math.max(vol, 0.3));
+    if (!calm) shake = Math.max(shake, Math.min(0.5, 0.08 * chain) * Math.max(vol, 0.3));
     if (owner === human || vol > 0.5) {
-      bigText(`${chain} CHAIN!!`, chain, `×${fmtMul(mul)}`);
-      flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
+      bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${fmtMul(mul)}`);
+      if (!calm) flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
     }
-    if (chain >= 3) fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
+    if (chain >= 3 && !calm) fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
     // 3連鎖以上は花火を打ち上げる（連鎖が増えるほど多く）
-    if (chain >= 3 && near) {
+    if (chain >= 3 && near && !calm) {
       const n = Math.min(6, chain - 1), cols = [col.getHex(), 0xffe27a, 0xff7aa8, 0x7ad8ff, 0xb68cff, 0x8cff9e];
       for (let k = 0; k < n; k++) {
         setTimeout(() => {
@@ -506,7 +512,7 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   } else {
     popup(center, isOne ? `${who}ワンボーナス +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
     audio.sfx(isOne ? 'one' : 'match', vol, v, 1);
-    if (list.length >= 6) { fx.confetti(center, 30); shake = Math.max(shake, 0.1 * vol); }
+    if (list.length >= 6 && !calm) { fx.confetti(center, 30); shake = Math.max(shake, 0.1 * vol); }
   }
 }
 
@@ -720,7 +726,7 @@ window.addEventListener('pointerdown', () => audio.init());
 
 function rotateCam(s) { cam.yawTarget = (Math.round(cam.yawTarget / (Math.PI / 2)) + s) * Math.PI / 2; }
 function tiltCam(d) { cam.pitchAdj = THREE.MathUtils.clamp(cam.pitchAdj + d, -0.6, 0.6); }
-function zoom(d) { cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, 45); }
+function zoom(d) { cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(45, N * 1.5)); }
 
 // ---- マウス / タッチ：ドラッグで視点回転、クリックで移動 ----
 const canvasEl = renderer.domElement;
@@ -887,7 +893,7 @@ function update(dt) {
       if (d.h <= 0) {
         // 消える瞬間：かけらと小さなきらめき
         const p = new THREE.Vector3(worldX(d.x), d.lv + 0.1, worldZ(d.z));
-        if (volAt(p) > 0.05) { fx.shards(p, PIP_COLORS[d.top], 5); fx.star(p, PIP_COLORS[d.top], 1.2, 0.35); }
+        if (volAt(p) > 0.05 && settings.fxLevel !== 'calm') { fx.shards(p, PIP_COLORS[d.top], 5); fx.star(p, PIP_COLORS[d.top], 1.2, 0.35); }
         removeDie(d);
       }
     } else if (d.state === 'rising') {
@@ -1011,7 +1017,7 @@ function render(dt) {
       if (d.state === 'sinking') {
         const pulse = 0.5 + 0.5 * Math.sin(clockT * 10 + d.x + d.z);
         _col.copy(_pipCols[d.top]).lerp(_white, 0.55).multiplyScalar(1.0 + pulse * 0.35 + Math.min(d.chain, 5) * 0.05);
-        if (Math.random() < dt * 3) fx.rise(new THREE.Vector3(worldX(d.x), d.h, worldZ(d.z)), _pipCols[d.top]);
+        if (Math.random() < dt * (settings.fxLevel === 'calm' ? 1 : 3)) fx.rise(new THREE.Vector3(worldX(d.x), d.h, worldZ(d.z)), _pipCols[d.top]);
       } else if (d.state === 'rising') {
         _col.setRGB(0.7, 0.72, 0.8);
       } else _col.setRGB(1, 1, 1);
@@ -1329,6 +1335,7 @@ function syncTitleUI() {
   $('endfill').value = settings.endFill; $('endfillval').textContent = `${settings.endFill}%`;
   $('endtxt').textContent = `${settings.endFill}%`;
   $('playersval').textContent = `${settings.players}人`;
+  $('fxlevel').value = settings.fxLevel;
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
   $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
@@ -1350,6 +1357,7 @@ $('endfill').addEventListener('input', (e) => {
   syncTitleUI();
 });
 playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
+$('fxlevel').addEventListener('change', (e) => { settings.fxLevel = e.target.value; saveSettings(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
 $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
