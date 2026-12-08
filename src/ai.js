@@ -20,6 +20,7 @@
 //  jump       ジャンプを使うか
 //  push       床の上でサイコロを押し飛ばすか
 //  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
+//  randWalk / randJump / randPush / randFlip  気まぐれで動くときに使う動き（歩く・転がす／ジャンプ／押し飛ばし／サイコロごとジャンプ）
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 100, step: 1, fmt: (v) => `${v}手` },
   { key: 'radius', label: '見る範囲', min: 2, max: 240, step: 1, fmt: (v) => `${v}マス` },
@@ -39,13 +40,17 @@ export const AI_PARAM_DEFS = [
   { key: 'jump', label: 'ジャンプを使う', type: 'bool' },
   { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
   { key: 'flip', label: 'サイコロごとジャンプを使う', type: 'bool' },
+  { key: 'randWalk', label: '気まぐれで歩く・転がす', type: 'bool' },
+  { key: 'randJump', label: '気まぐれでジャンプ', type: 'bool' },
+  { key: 'randPush', label: '気まぐれで押し飛ばし', type: 'bool' },
+  { key: 'randFlip', label: '気まぐれでサイコロごとジャンプ', type: 'bool' },
 ];
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: false, push: false, flip: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: false, flip: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
-  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: false, push: false, flip: false, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: false, flip: false, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
@@ -170,7 +175,7 @@ function decide(G, c, P) {
   const blocked = (x, z) => !G.inBounds(x, z) || G.creatureAt(x, z, c);
   const backPenalty = (x, z) => visits(c, x, z) * 7;
 
-  if (Math.random() < P.randomness) return explore(G, c, here, blocked, backPenalty);
+  if (Math.random() < P.randomness) return whim(G, c, here, blocked, backPenalty, P);
   if (!here) return floorMove(G, c, blocked, P, backPenalty);
 
   // 歩いて（跳んで）行けるサイコロを BFS で列挙
@@ -295,6 +300,50 @@ function decide(G, c, P) {
     }
   }
   return explore(G, c, here, blocked, backPenalty);
+}
+
+// 気まぐれ：設定で選んだ動き（歩く・転がす／ジャンプ／押し飛ばし／サイコロごとジャンプ）の中から、でたらめに1つ選ぶ
+function whim(G, c, here, blocked, backPenalty, P) {
+  const groups = [];
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  if (P.randWalk ?? true) { const mv = explore(G, c, here, blocked, backPenalty); if (mv) groups.push([mv]); }
+  if (P.randJump) {
+    const a = [];
+    const Sc = G.surface(c.x, c.z);
+    for (let dir = 0; dir < 4; dir++) {
+      const [dx, dz] = DIRS[dir];
+      const x1 = c.x + dx, z1 = c.z + dz;
+      if (!blocked(x1, z1) && G.surface(x1, z1) - Sc <= G.jumpH) a.push({ dir, mode: 'jump', dist: 1 });
+      const x2 = c.x + dx * 2, z2 = c.z + dz * 2;
+      if (here && !blocked(x2, z2) && G.surface(x2, z2) - Sc <= G.climbH) a.push({ dir, mode: 'jump', dist: 2 });
+    }
+    if (a.length) groups.push(a);
+  }
+  if (P.randPush && !here) {
+    const a = [];
+    for (let dir = 0; dir < 4; dir++) {
+      const [dx, dz] = DIRS[dir];
+      const x = c.x + dx, z = c.z + dz, col = G.inBounds(x, z) ? G.colAt(x, z) : [];
+      if (!col.length || col.length > G.pushMax || G.creatureAt(x, z, c) || col.some((d) => d.state !== 'normal' || d.anim)) continue;
+      const bx = x + dx, bz = z + dz;
+      if (!G.inBounds(bx, bz) || G.at(bx, bz) || G.creatureAt(bx, bz, c)) continue;
+      a.push({ dir, mode: 'special' }, { dir, mode: 'flip', dist: 1 });
+    }
+    if (a.length) groups.push(a);
+  }
+  if (P.randFlip && here && here.state === 'normal' && !here.anim) {
+    const a = [];
+    for (let dir = 0; dir < 4; dir++) for (const dist of [1, 2]) {
+      const tx = c.x + DIRS[dir][0] * dist, tz = c.z + DIRS[dir][1] * dist;
+      if (blocked(tx, tz)) continue;
+      const th = G.height(tx, tz), tt = G.at(tx, tz);
+      if (th > 0 && (th >= G.MAX_STACK || th > here.lv + 1 || tt.state !== 'normal' || tt.anim)) continue;
+      a.push({ dir, mode: 'flip', dist });
+    }
+    if (a.length) groups.push(a);
+  }
+  if (!groups.length) return explore(G, c, here, blocked, backPenalty);
+  return { ...pick(pick(groups)) };
 }
 
 // 良い手がないとき：まだ行っていない方へ。サイコロが多い方へ転がしたり歩いたりして状況を変える
