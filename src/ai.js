@@ -120,10 +120,10 @@ function decide(G, c, P) {
         if (seen.has(key) || blocked(nx, nz)) continue;
         const d = G.at(nx, nz);
         if (!d || d.h < 0.35) continue;
-        // 歩いて登れるのは1段まで。ジャンプを使うなら1マスジャンプで2段まで跳び乗れる
+        // 歩いて登れるのは設定の段数まで。ジャンプを使うなら1マスジャンプで2段まで跳び乗れる
         const rise = G.surface(nx, nz) - G.surface(nd.x, nd.z);
-        const hi = step === 1 && rise > 1.05;
-        if (rise > 1.05 && !(hi && P.jump && rise <= G.jumpH)) continue;
+        const hi = step === 1 && rise > G.climbH;
+        if (rise > G.climbH && !(hi && P.jump && rise <= G.jumpH)) continue;
         if (step === 2 && G.at(nd.x + DIRS[dir][0], nd.z + DIRS[dir][1])) continue;
         seen.add(key);
         // 低い列へ普通に進むとサイコロを転がしてしまうので、降りるときは Shift（special）
@@ -226,7 +226,7 @@ function explore(G, c, here, blocked, backPenalty) {
     const nx = c.x + DIRS[dir][0], nz = c.z + DIRS[dir][1];
     if (blocked(nx, nz)) continue;
     const there = G.at(nx, nz);
-    if (there && G.surface(nx, nz) - G.surface(c.x, c.z) > 1.05) continue;
+    if (there && G.surface(nx, nz) - G.surface(c.x, c.z) > G.climbH) continue;
     let s = Math.random() * 4 - backPenalty(nx, nz) * 1.5;
     let mode = 'normal';
     if (here && !there) {
@@ -277,7 +277,7 @@ function floorMove(G, c, blocked, P, backPenalty) {
       seen.add(key);
       const first = nd.first < 0 ? dir : nd.first;
       const d = G.at(nx, nz);
-      if (d && d.state !== 'sinking' && G.surface(nx, nz) <= 1.05) return { dir: first, mode: 'normal' };
+      if (d && d.state !== 'sinking' && G.surface(nx, nz) <= G.climbH) return { dir: first, mode: 'normal' };
       if (P.jump && nd.first < 0 && d && d.state !== 'sinking' && d.h > 0.35 && G.surface(nx, nz) <= G.jumpH) return { dir: first, mode: 'jump', dist: 1 };
       if (d) continue; // 沈んでいるサイコロは目標にも通り道にもしない
       nodes.push({ x: nx, z: nz, first });

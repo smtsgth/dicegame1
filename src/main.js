@@ -131,7 +131,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, chainRate: 1, spawn: 100, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, chainRate: 1, spawn: 100, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 {
@@ -252,7 +252,7 @@ function removeDie(d) {
 }
 
 // AI に渡す盤面の窓口
-const G = { get jumpH() { return settings.jump1H * CLIMB; }, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
+const G = { get jumpH() { return Math.max(settings.jump1H, settings.climb) * CLIMB; }, get climbH() { return walkClimb(); }, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
 
 // ---------------------------------------------------------------------------
 // 名札
@@ -527,6 +527,7 @@ function volAt(pos, owner) {
 // ---------------------------------------------------------------------------
 // mode: normal | special(Shift: 飛び降り/押す) | jump(1マス跳ぶ) | flip(サイコロごとジャンプ)
 const CLIMB = 1.05; // 一度に登れる高さ（サイコロ1個分）
+const walkClimb = () => settings.climb * CLIMB; // 歩いて登れる高さ（設定の段数）
 function act(c, dir, mode = 'normal', dist = 2) {
   if (state !== 'play' || c.anim) return false;
   const [dx, dz] = DIRS[dir];
@@ -558,7 +559,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
     if (dist === 1) {
       // 1マスジャンプ：隣へ跳ぶ。2段上まで跳び乗れる（床からでも）
       const jx = c.x + dx, jz = c.z + dz;
-      if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > CLIMB * settings.jump1H) return bump();
+      if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > Math.max(CLIMB * settings.jump1H, walkClimb())) return bump();
       const t = at(jx, jz);
       if (t && t.h < 0.35) return bump();
       startMove(c, jx, jz, 'jump1', c.jumpT * 0.8);
@@ -567,7 +568,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
     }
     if (!here) return act(c, dir, 'normal'); // 床の上では普通に移動
     const jx = c.x + dx * 2, jz = c.z + dz * 2;
-    if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > CLIMB) return bump();
+    if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > walkClimb()) return bump();
     startMove(c, jx, jz, 'jump', c.jumpT);
     audio.sfx('jump', vol);
     return true;
@@ -584,12 +585,12 @@ function act(c, dir, mode = 'normal', dist = 2) {
     // Shift：隣へ降りる（床でも、低いサイコロの上でも）
     // 沈むサイコロが半分の高さまで来たら、普通の移動でも床へ飛び降りられる
     if (mode === 'special' || (!there && here.state === 'sinking' && here.h <= 0.5)) {
-      if (there && Sn - Sc > CLIMB) return bump();
+      if (there && Sn - Sc > walkClimb()) return bump();
       startMove(c, nx, nz, 'hop', HOP_TIME); audio.sfx('hop', vol); return true;
     }
     // 隣の列が今のサイコロと同じ高さ以上：その上へ乗り移る（1段までなら登れる）
     if (hn > here.lv) {
-      if (Sn - Sc > CLIMB) return bump();
+      if (Sn - Sc > walkClimb()) return bump();
       startMove(c, nx, nz, 'walk'); audio.sfx('step', vol * 0.7); return true;
     }
     // 横が空いている：サイコロを転がす（積んだサイコロも横へ。下が低ければ落ちる）
@@ -614,7 +615,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
     startSlide(c, there, dir, dist); startMove(c, nx, nz, 'walk', c.walkT); audio.sfx('push', vol);
     return true;
   }
-  if (Sn > CLIMB) return bump(); // 積み上がっていて登れない
+  if (Sn > walkClimb()) return bump(); // 積み上がっていて登れない
   startMove(c, nx, nz, 'climb', (c.walkT ?? WALK_TIME) * 1.2); audio.sfx('climb', vol);
   return true;
 }
@@ -1338,6 +1339,7 @@ function syncTitleUI() {
   $('playersval').textContent = `${settings.players}人`;
   $('fxlevel').value = settings.fxLevel;
   $('maxstack').value = settings.maxStack; $('maxstackval').textContent = settings.maxStack === 1 ? '積めない' : `${settings.maxStack}段`;
+  $('climb').value = settings.climb; $('climbval').textContent = `${settings.climb}段`;
   $('jump1h').value = settings.jump1H; $('jump1hval').textContent = `${settings.jump1H}段`;
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
   $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
@@ -1362,6 +1364,7 @@ $('endfill').addEventListener('input', (e) => {
 playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
 $('fxlevel').addEventListener('change', (e) => { settings.fxLevel = e.target.value; saveSettings(); });
 $('maxstack').addEventListener('input', (e) => { settings.maxStack = Number(e.target.value); syncTitleUI(); });
+$('climb').addEventListener('input', (e) => { settings.climb = Number(e.target.value); syncTitleUI(); });
 $('jump1h').addEventListener('input', (e) => { settings.jump1H = Number(e.target.value); syncTitleUI(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
 $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
