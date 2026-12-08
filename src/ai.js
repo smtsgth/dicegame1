@@ -20,23 +20,48 @@
 //  jump       ジャンプを使うか
 //  push       床の上でサイコロを押し飛ばすか
 //  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
+//  whimBurst  気まぐれが続く手数：気まぐれが出たら何手続けてでたらめに動くか (1〜20)
+//  jumpFar    2マス跳び越しの頻度：サイコロの上を歩いて移る所を、2マス先へ跳び越して行く割合 (0〜1)
+//  flipFar    2マス先への跳び転がしの頻度：転がす所を、2マス先へのサイコロごとジャンプにする割合 (0〜1。出る目は変わる)
+//  flipWalk   歩く代わりにサイコロごと跳ぶ頻度：隣の列へ歩いて移る所を、乗っているサイコロごと跳んで積む割合 (0〜1)
+//  flipChain  続けてサイコロごとジャンプする頻度：サイコロごとジャンプの直後に、もう一度続けて跳ぶ割合 (0〜1)
+//  flipPrefer 消す手でサイコロごとジャンプを選ぶ度合い (0〜5)
+//  flipShow   連鎖を繋ぐ手でサイコロごとジャンプを選ぶ度合い (0〜5)
+//  stackLove  積みたがる：点にならなくても、隣のサイコロへ積む手を選ぶ度合い (0〜5)
+//  towerLove  高く積みたがる：高い列ほど積みたがる度合い (0〜5)
+//  pushSeek   押せるサイコロを探しに行く頻度：床の上で、押せるサイコロの横まで歩いて行って押す割合 (0〜1)
+//  pushSlide  押し飛ばしで端まで滑らせる割合（残りは1マスだけ押す） (0〜1)
+//  jumpArc / flipArc  ジャンプ・サイコロごとジャンプの跳ぶ高さ（見た目だけ） (×0.5〜×5)
 //  randWalk / randJump / randPush / randFlip  気まぐれで動くときに使う動き（歩く・転がす／ジャンプ／押し飛ばし／サイコロごとジャンプ）
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 100, step: 1, fmt: (v) => `${v}手` },
   { key: 'radius', label: '見る範囲', min: 2, max: 240, step: 1, fmt: (v) => `${v}マス` },
   { key: 'delay', label: '考える時間', min: 0, max: 20, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', label: '気まぐれ', min: 0, max: 1, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'whimBurst', label: '気まぐれが続く手数', min: 1, max: 20, step: 1, fmt: (v) => `${v}手` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 10, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'setup', label: '準備上手', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainOne', label: '連鎖に1つずつ繋ぐ', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'oneLove', label: '1の目を連鎖に繋ぐ', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'bigLove', label: '大きい目の連鎖好き', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jump1', label: '1マスジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'jumpFar', label: '2マス跳び越しの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flip1', label: 'サイコロごとジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipFar', label: '2マス先への跳び転がしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipWalk', label: '歩く代わりにサイコロごと跳ぶ頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipChain', label: '続けてサイコロごとジャンプする頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipPrefer', label: '消す手にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipShow', label: '連鎖にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'stackLove', label: '積みたがる', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'towerLove', label: '高く積みたがる', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'push1', label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'pushSeek', label: '押せるサイコロを探しに行く頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'pushSlide', label: '押し飛ばしで端まで滑らせる割合', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'walkSpeed', label: '歩く速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'rollSpeed', label: '転がす速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'jumpSpeed', label: 'ジャンプの速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
+  { key: 'jumpArc', label: 'ジャンプの高さ（見た目）', min: 0.5, max: 5, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
+  { key: 'flipArc', label: 'サイコロごと跳ぶ高さ（見た目）', min: 0.5, max: 5, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'jump', label: 'ジャンプを使う', type: 'bool' },
   { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
   { key: 'flip', label: 'サイコロごとジャンプを使う', type: 'bool' },
@@ -47,10 +72,10 @@ export const AI_PARAM_DEFS = [
 ];
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: false, push: false, flip: false, randWalk: true, randJump: false, randPush: false, randFlip: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: false, flip: false, randWalk: true, randJump: false, randPush: false, randFlip: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
-  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: false, push: false, flip: false, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: false, flip: false, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
@@ -67,14 +92,17 @@ function rollFaces(f, dir) {
 
 // 位置 (x,z) に上面 top のサイコロ（元は die の位置）が来たときの価値
 // landLv：着地する段（1以上＝積んだサイコロは消えないので価値なし）
+// 直前の evaluate が「沈んでいる所へ繋ぐ（連鎖）」手だったか
+let lastEvalSinking = false;
 function evaluate(G, die, x, z, top, P, landLv = 0) {
+  lastEvalSinking = false;
   if (landLv > 0) return -1;
   const at = (ax, az) => ((ax === die.x && az === die.z) || (ax === x && az === z) ? null : G.at(ax, az));
   const ok = (d) => d && !d.anim && d.lv === 0 && (d.state === 'normal' || d.state === 'sinking');
   if (top === 1) {
     // 1の目を沈んでいる所へ繋ぐ（ワンボーナス）。どれだけ狙うかは設定の度合いで
     const o = P.oneLove ?? 1;
-    if (o > 0) for (const [dx, dz] of DIRS) { const n = at(x + dx, z + dz); if (n && n.lv === 0 && n.state === 'sinking' && !n.anim) return 40 * o; }
+    if (o > 0) for (const [dx, dz] of DIRS) { const n = at(x + dx, z + dz); if (n && n.lv === 0 && n.state === 'sinking' && !n.anim) { lastEvalSinking = true; return 40 * o; } }
     return -1;
   }
   const seen = new Set([x + ',' + z]);
@@ -93,6 +121,7 @@ function evaluate(G, die, x, z, top, P, landLv = 0) {
     }
   }
   if (sinking) {
+    lastEvalSinking = true;
     let v = 60 + (60 + top * 4 + count * 3) * P.chainLove;
     // 連鎖に1つずつ繋ぐ：1個だけを繋ぐ手（連鎖数を1つずつ伸ばせる）を好み、連鎖が長いほど続けたがる
     const one = P.chainOne ?? 0;
@@ -124,7 +153,33 @@ function visits(c, x, z) {
 }
 
 export function think(G, c, P) {
+  const here0 = G.at(c.x, c.z);
+  // 続けてサイコロごとジャンプ：直前にサイコロごと跳んでいたら、設定の頻度でもう一度跳ぶ
+  if (c.aiLastFlip && (P.flipChain ?? 0) > 0 && Math.random() < P.flipChain) {
+    const a = flipCands(G, c, here0, [1, 2]);
+    if (a.length) return finish(G, c, { ...a[Math.floor(Math.random() * a.length)] });
+  }
   const mv = decide(G, c, P);
+  if (mv) {
+    const here = here0;
+    const tx = c.x + DIRS[mv.dir][0], tz = c.z + DIRS[mv.dir][1];
+    // サイコロの上で隣の列へ歩いて移る手か
+    const walkOnDice = here && mv.mode === 'normal' && G.inBounds(tx, tz) && G.height(tx, tz) > here.lv;
+    const rolls = here && mv.mode === 'normal' && G.inBounds(tx, tz) && G.height(tx, tz) <= here.lv;
+    // 2マス跳び越し：歩いて移る所を、2マス先へ跳び越して行く
+    if ((walkOnDice || (here && mv.mode === 'special')) && (P.jumpFar ?? 0) > 0 && Math.random() < P.jumpFar) {
+      const jx = c.x + DIRS[mv.dir][0] * 2, jz = c.z + DIRS[mv.dir][1] * 2;
+      if (G.inBounds(jx, jz) && !G.creatureAt(jx, jz, c) && G.surface(jx, jz) - G.surface(c.x, c.z) <= G.climbH) { mv.mode = 'jump'; mv.dist = 2; }
+    }
+    // 歩く代わりにサイコロごと跳ぶ：隣の列へ、乗っているサイコロごと跳んで積む
+    else if (walkOnDice && (P.flipWalk ?? 0) > 0 && Math.random() < P.flipWalk) {
+      if (flipCands(G, c, here, [1]).some((f) => f.dir === mv.dir)) { mv.mode = 'flip'; mv.dist = 1; }
+    }
+    // 2マス先への跳び転がし：転がす所を、2マス先へのサイコロごとジャンプにする
+    else if (rolls && (P.flipFar ?? 0) > 0 && Math.random() < P.flipFar) {
+      if (flipCands(G, c, here, [2]).some((f) => f.dir === mv.dir)) { mv.mode = 'flip'; mv.dist = 2; }
+    }
+  }
   // 歩いて移る手を、設定の頻度で1マスジャンプに置きかえる
   if (mv && (P.jump1 ?? 0) > 0 && Math.random() < P.jump1) {
     const here = G.at(c.x, c.z);
@@ -145,8 +200,8 @@ export function think(G, c, P) {
       if (!col.length || col.length > G.pushMax || G.creatureAt(x, z, c) || col.some((d) => d.state !== 'normal' || d.anim)) continue;
       const bx = x + dx, bz = z + dz;
       if (!G.inBounds(bx, bz) || G.at(bx, bz) || G.creatureAt(bx, bz, c)) continue;
-      // 端まで滑らせるか、1マスだけ押すかは半々
-      mv.dir = dir; mv.mode = Math.random() < 0.5 ? 'special' : 'flip'; mv.dist = 1;
+      // 端まで滑らせるか、1マスだけ押すかは「端まで滑らせる割合」で
+      mv.dir = dir; mv.mode = slideMode(P); mv.dist = 1;
       break;
     }
   }
@@ -160,10 +215,15 @@ export function think(G, c, P) {
       if (rolls && th < G.MAX_STACK && (!tt || (tt.state === 'normal' && !tt.anim))) { mv.mode = 'flip'; mv.dist = 1; }
     }
   }
+  return finish(G, c, mv);
+}
+function finish(G, c, mv) {
+  const onDie = !!G.at(c.x, c.z);
+  c.aiLastFlip = !!(mv && mv.mode === 'flip' && onDie);
   if (mv) {
     // 行き先を履歴へ（転がす・歩く・跳ぶのいずれでも移動先のマス）
     const [dx, dz] = DIRS[mv.dir];
-    const k = (mv.mode === 'jump' || mv.mode === 'flip') && G.at(c.x, c.z) ? (mv.dist ?? 2) : 1;
+    const k = (mv.mode === 'jump' || mv.mode === 'flip') && onDie ? (mv.dist ?? 2) : 1;
     remember(c, c.x, c.z);
     c.aiNext = [c.x + dx * k, c.z + dz * k];
   }
@@ -175,7 +235,9 @@ function decide(G, c, P) {
   const blocked = (x, z) => !G.inBounds(x, z) || G.creatureAt(x, z, c);
   const backPenalty = (x, z) => visits(c, x, z) * 7;
 
-  if (Math.random() < P.randomness) return whim(G, c, here, blocked, backPenalty, P);
+  // 気まぐれ：一度出ると「気まぐれが続く手数」だけ続けてでたらめに動く
+  if (c.whimLeft > 0) { c.whimLeft--; return whim(G, c, here, blocked, backPenalty, P); }
+  if (Math.random() < P.randomness) { c.whimLeft = Math.max(0, (P.whimBurst ?? 1) - 1); return whim(G, c, here, blocked, backPenalty, P); }
   if (!here) return floorMove(G, c, blocked, P, backPenalty);
 
   // 歩いて（跳んで）行けるサイコロを BFS で列挙
@@ -286,6 +348,10 @@ function decide(G, c, P) {
           total = v - nd.dist * 2.2 + keep - 0.01;
         }
         if (v < 30) total -= backPenalty(first.x, first.z) + (dist === 1 && th === 0 ? 0 : 3); // 積むだけの手はあまり選ばない
+        // 性格：積みたがる・高く積みたがる・消す手や連鎖を繋ぐ手でサイコロごとジャンプを選ぶ
+        if (th > 0) total += (P.stackLove ?? 0) * 12 + (P.towerLove ?? 0) * (th + 1) * 6;
+        if (v > 30) total += (P.flipPrefer ?? 0) * 4;
+        if (lastEvalSinking) total += (P.flipShow ?? 0) * 6;
         if (total > bestV) { bestV = total; best = { ...first, target: die.id }; }
       }
     }
@@ -301,6 +367,34 @@ function decide(G, c, P) {
   }
   return explore(G, c, here, blocked, backPenalty);
 }
+
+// (x,z) に立ったとき、押し飛ばせる列がある向き（押せる段数まで・後ろが空いている）
+function pushDirs(G, c, px, pz) {
+  const out = [];
+  for (let dir = 0; dir < 4; dir++) {
+    const [dx, dz] = DIRS[dir];
+    const x = px + dx, z = pz + dz, col = G.inBounds(x, z) ? G.colAt(x, z) : [];
+    if (!col.length || col.length > G.pushMax || G.creatureAt(x, z, c) || col.some((d) => d.state !== 'normal' || d.anim)) continue;
+    const bx = x + dx, bz = z + dz;
+    if (!G.inBounds(bx, bz) || G.at(bx, bz) || G.creatureAt(bx, bz, c)) continue;
+    out.push(dir);
+  }
+  return out;
+}
+// 今乗っているサイコロごと跳べる手（dists マス先。跳び先にサイコロがあれば積める高さか）
+function flipCands(G, c, here, dists) {
+  const a = [];
+  if (!here || here.state !== 'normal' || here.anim) return a;
+  for (let dir = 0; dir < 4; dir++) for (const dist of dists) {
+    const tx = c.x + DIRS[dir][0] * dist, tz = c.z + DIRS[dir][1] * dist;
+    if (!G.inBounds(tx, tz) || G.creatureAt(tx, tz, c)) continue;
+    const th = G.height(tx, tz), tt = G.at(tx, tz);
+    if (th > 0 && (th >= G.MAX_STACK || th > here.lv + 1 || tt.state !== 'normal' || tt.anim)) continue;
+    a.push({ dir, mode: 'flip', dist });
+  }
+  return a;
+}
+const slideMode = (P) => (Math.random() < (P.pushSlide ?? 0.5) ? 'special' : 'flip');
 
 // 気まぐれ：設定で選んだ動き（歩く・転がす／ジャンプ／押し飛ばし／サイコロごとジャンプ）の中から、でたらめに1つ選ぶ
 function whim(G, c, here, blocked, backPenalty, P) {
@@ -321,25 +415,11 @@ function whim(G, c, here, blocked, backPenalty, P) {
   }
   if (P.randPush && !here) {
     const a = [];
-    for (let dir = 0; dir < 4; dir++) {
-      const [dx, dz] = DIRS[dir];
-      const x = c.x + dx, z = c.z + dz, col = G.inBounds(x, z) ? G.colAt(x, z) : [];
-      if (!col.length || col.length > G.pushMax || G.creatureAt(x, z, c) || col.some((d) => d.state !== 'normal' || d.anim)) continue;
-      const bx = x + dx, bz = z + dz;
-      if (!G.inBounds(bx, bz) || G.at(bx, bz) || G.creatureAt(bx, bz, c)) continue;
-      a.push({ dir, mode: 'special' }, { dir, mode: 'flip', dist: 1 });
-    }
+    for (const dir of pushDirs(G, c, c.x, c.z)) a.push({ dir, mode: 'special' }, { dir, mode: 'flip', dist: 1 });
     if (a.length) groups.push(a);
   }
-  if (P.randFlip && here && here.state === 'normal' && !here.anim) {
-    const a = [];
-    for (let dir = 0; dir < 4; dir++) for (const dist of [1, 2]) {
-      const tx = c.x + DIRS[dir][0] * dist, tz = c.z + DIRS[dir][1] * dist;
-      if (blocked(tx, tz)) continue;
-      const th = G.height(tx, tz), tt = G.at(tx, tz);
-      if (th > 0 && (th >= G.MAX_STACK || th > here.lv + 1 || tt.state !== 'normal' || tt.anim)) continue;
-      a.push({ dir, mode: 'flip', dist });
-    }
+  if (P.randFlip) {
+    const a = flipCands(G, c, here, [1, 2]);
     if (a.length) groups.push(a);
   }
   if (!groups.length) return explore(G, c, here, blocked, backPenalty);
@@ -385,6 +465,23 @@ function randomMove(G, c) {
 
 // 床にいる：押し飛ばしでそろうなら押す。そうでなければ近くのサイコロまで歩いてよじ登る
 function floorMove(G, c, blocked, P, backPenalty) {
+  // 押せるサイコロを探しに行く：横に押せる列があれば押し、無ければ近くの押せる場所まで歩く
+  if ((P.pushSeek ?? 0) > 0 && Math.random() < P.pushSeek) {
+    const now = pushDirs(G, c, c.x, c.z);
+    if (now.length) return { dir: now[Math.floor(Math.random() * now.length)], mode: slideMode(P), dist: 1 };
+    const q = [{ x: c.x, z: c.z, first: -1 }], seen = new Set([c.x + ',' + c.z]);
+    for (let i = 0; i < q.length && i < 400; i++) {
+      const nd = q[i];
+      for (let dir = 0; dir < 4; dir++) {
+        const nx = nd.x + DIRS[dir][0], nz = nd.z + DIRS[dir][1], key = nx + ',' + nz;
+        if (seen.has(key) || blocked(nx, nz) || G.at(nx, nz)) continue;
+        seen.add(key);
+        const first = nd.first < 0 ? dir : nd.first;
+        if (pushDirs(G, c, nx, nz).length) return { dir: first, mode: 'normal' };
+        q.push({ x: nx, z: nz, first });
+      }
+    }
+  }
   if (P.push) {
     for (let dir = 0; dir < 4; dir++) {
       const [dx, dz] = DIRS[dir];
@@ -414,8 +511,8 @@ function floorMove(G, c, blocked, P, backPenalty) {
     }
     if (opts.length && Math.random() < 0.6) {
       opts.sort((a, b) => a.back - b.back);
-      // 遠くまで滑らせるか、1マスだけ押すかはその時の気分で
-      return { dir: opts[0].dir, mode: Math.random() < 0.6 ? 'special' : 'flip' };
+      // 遠くまで滑らせるか、1マスだけ押すかは「端まで滑らせる割合」で
+      return { dir: opts[0].dir, mode: slideMode(P) };
     }
   }
   const nodes = [{ x: c.x, z: c.z, first: -1 }];

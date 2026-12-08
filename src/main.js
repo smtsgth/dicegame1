@@ -374,6 +374,7 @@ function buildBoard(size, density, setups) {
       thinkT: 0.5 + Math.random() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
       rollT: ROLL_TIME * SPECIES[s.species].roll / (s.isAI ? (s.ai?.rollSpeed || 1) : 1), walkT: WALK_TIME * SPECIES[s.species].walk / (s.isAI ? (s.ai?.walkSpeed || 1) : 1), jumpT: JUMP_TIME * SPECIES[s.species].jump / (s.isAI ? (s.ai?.jumpSpeed || 1) : 1),
       jumpSpd: s.isAI ? (s.ai?.jumpSpeed || 1) : 1,
+      jumpArc: s.isAI ? (s.ai?.jumpArc || 1) : 1, flipArc: s.isAI ? (s.ai?.flipArc || 1) : 1,
     };
     creatures.push(c);
     if (!at(x, z)) createDie(x, z);
@@ -650,7 +651,7 @@ function startFlip(c, d, dir, tx, tz, rolls) {
   const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
   d.anim = {
     type: 'flip', t: 0, dur: FLIP_TIME * (SPECIES[c.species]?.jump ?? 1) / (c.jumpSpd || 1), p0, p1, q0: d.q.clone(),
-    axis: new THREE.Vector3(dz, 0, -dx), angle: rolls * Math.PI / 2, arc: 1.3 + Math.max(0, p1.y - p0.y) * 0.6,
+    axis: new THREE.Vector3(dz, 0, -dx), angle: rolls * Math.PI / 2, arc: (1.3 + Math.max(0, p1.y - p0.y) * 0.6) * (c.flipArc || 1),
   };
   d.owner = c.id;
   c.x = tx; c.z = tz;
@@ -1095,7 +1096,8 @@ function poseCreature(c, dt) {
     px = THREE.MathUtils.lerp(worldX(a.fx), worldX(a.tx), t);
     pz = THREE.MathUtils.lerp(worldZ(a.fz), worldZ(a.tz), t);
     const y0 = surfaceY(a.fx, a.fz), y1 = surfaceY(a.tx, a.tz);
-    const arc = a.kind === 'jump' ? 1.1 : a.kind === 'jump1' ? 0.8 + Math.max(0, y1 - y0) * 0.3 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
+    let arc = a.kind === 'jump' ? 1.1 : a.kind === 'jump1' ? 0.8 + Math.max(0, y1 - y0) * 0.3 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
+    if (a.kind === 'jump' || a.kind === 'jump1' || a.kind === 'hop') arc *= c.jumpArc || 1; // CPU の「ジャンプの高さ（見た目）」
     py = THREE.MathUtils.lerp(y0, y1, t) + Math.sin(Math.PI * k) * arc;
     hop = Math.sin(Math.PI * k);
     if (a.kind === 'jump') body.rotation.x = Math.sin(Math.PI * 2 * k) * 0.3;
