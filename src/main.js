@@ -1329,7 +1329,7 @@ bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><optio
 
 function syncTitleUI() {
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
-  $('control').value = settings.control; $('timelimit').value = settings.time; $('quality').value = settings.quality; syncAiSummary();
+  $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; syncAiSummary();
   bgmSel.value = settings.bgm; $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
   $('sizeval').textContent = `${settings.size} × ${settings.size}`;
   $('densval').textContent = `${settings.dens}%`;
@@ -1440,7 +1440,10 @@ $('quality').addEventListener('change', (e) => {
   settings.quality = e.target.value; saveSettings(); applyQuality();
   if (state === 'title') setupTitleScene();
 });
-$('timelimit').addEventListener('change', (e) => { settings.time = Number(e.target.value); });
+$('timelimit').addEventListener('input', (e) => { settings.time = Number(e.target.value); syncTitleUI(); });
+for (const [id, d] of [['timeminus', -15], ['timeplus', 15]]) {
+  $(id).addEventListener('click', () => { settings.time = Math.max(0, Math.min(3600, settings.time + d)); audio.sfx('ui'); syncTitleUI(); });
+}
 bgmSel.addEventListener('change', (e) => {
   settings.bgm = e.target.value; audio.init();
   if (settings.bgm !== 'auto' && settings.bgm !== 'shuffle') audio.play(Number(settings.bgm));
