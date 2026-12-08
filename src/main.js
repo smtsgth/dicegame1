@@ -17,7 +17,7 @@ const JUMP_TIME = 0.34 / ACT_SPEED;
 const HOP_TIME = 0.22 / ACT_SPEED;
 const SINK_TIME = 5.0;
 const RISE_TIME = 2.0;
-const GAMEOVER_FILL = 0.8;
+const endFill = () => settings.endFill / 100; // 盤面がこれだけ埋まると終了
 const MAX_STACK = 3;       // サイコロは3段まで積める
 const FLIP_TIME = 0.46 / ACT_SPEED;     // サイコロごとジャンプの時間
 
@@ -129,7 +129,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', chainRate: 1, spawn: 100,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', chainRate: 1, spawn: 100, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 if (!Array.isArray(settings.aiSlots) || settings.aiSlots.length !== 6) {
@@ -354,8 +354,11 @@ function buildBoard(size, density, setups) {
     creatures.push(c);
     if (!at(x, z)) createDie(x, z);
   });
+  // 最初から終了ラインに届かないよう、置く数に上限を設ける
+  const maxDice = Math.floor(N * N * (endFill() - 0.04));
+  let count = dice.size;
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    if (!at(x, z) && Math.random() < density) createDie(x, z);
+    if (count < maxDice && !at(x, z) && Math.random() < density) { createDie(x, z); count++; }
   }
 }
 
@@ -910,7 +913,7 @@ function update(dt) {
   let filled = 0;
   for (const c of grid) if (c.some((d) => d.state !== 'sinking')) filled++;
   fill = filled / (N * N);
-  if (fill >= GAMEOVER_FILL) endGame('fill');
+  if (fill >= endFill()) endGame('fill');
   else if (settings.time > 0 && elapsed >= settings.time) endGame('time');
 }
 
@@ -1094,7 +1097,7 @@ function updateHUD() {
     setHTML('board', html);
   }
   setText('timer', settings.time > 0 ? `残り ${fmtTime(Math.max(0, settings.time - elapsed))}` : fmtTime(elapsed));
-  const fw = `${Math.min(100, (fill / GAMEOVER_FILL) * 100).toFixed(1)}%`;
+  const fw = `${Math.min(100, (fill / endFill()) * 100).toFixed(1)}%`;
   if (hudCache.fw !== fw) { hudCache.fw = fw; $('fill').style.width = fw; }
   setText('fillpct', `${Math.round(fill * 100)}%`);
 
@@ -1242,6 +1245,7 @@ function startGame() {
   saveSettings();
   fx.clear();
   buildBoard(settings.size, settings.dens / 100, makeSetups());
+  $('endtxt').textContent = `${settings.endFill}%`;
   human = creatures.find((c) => !c.isAI) || null;
   followIdx = 0;
   elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
@@ -1302,6 +1306,8 @@ function syncTitleUI() {
   bgmSel.value = settings.bgm; $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
   $('sizeval').textContent = `${settings.size} × ${settings.size}`;
   $('densval').textContent = `${settings.dens}%`;
+  $('endfill').value = settings.endFill; $('endfillval').textContent = `${settings.endFill}%`;
+  $('endtxt').textContent = `${settings.endFill}%`;
   $('playersval').textContent = `${settings.players}人`;
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
   $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
@@ -1312,7 +1318,17 @@ function syncTitleUI() {
   renderPicker();
 }
 sizeIn.addEventListener('input', () => { settings.size = Number(sizeIn.value); syncTitleUI(); });
-densIn.addEventListener('input', () => { settings.dens = Number(densIn.value); syncTitleUI(); });
+densIn.addEventListener('input', () => {
+  settings.dens = Number(densIn.value);
+  // 初期量は終わる量より少なくしておく
+  if (settings.endFill < settings.dens + 5) settings.endFill = Math.min(95, settings.dens + 5);
+  syncTitleUI();
+});
+$('endfill').addEventListener('input', (e) => {
+  settings.endFill = Number(e.target.value);
+  if (settings.dens > settings.endFill - 5) settings.dens = Math.max(10, settings.endFill - 5);
+  syncTitleUI();
+});
 playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
 $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
