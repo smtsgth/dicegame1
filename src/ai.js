@@ -271,6 +271,24 @@ function floorMove(G, c, blocked, P, backPenalty) {
       // 1マスだけ押す（X+方向）
       if (dist > 1 && evaluate(G, die, die.x + dx, die.z + dz, die.top, P) > 30) return { dir, mode: 'flip' };
     }
+    // 登れない高い列（押し飛ばせる段数まで）は、押してどかして道を開ける
+    const opts = [];
+    for (let dir = 0; dir < 4; dir++) {
+      const [dx, dz] = DIRS[dir];
+      const x = c.x + dx, z = c.z + dz, h = G.height(x, z);
+      if (h < 2 || h > G.pushMax || G.surface(x, z) <= G.climbH || G.creatureAt(x, z, c)) continue;
+      let ok = true;
+      for (let lv = 0; lv < h; lv++) { const d = G.colAt(x, z)[lv]; if (d.state !== 'normal' || d.anim) ok = false; }
+      if (!ok) continue;
+      const bx = x + dx, bz = z + dz;
+      if (!G.inBounds(bx, bz) || G.at(bx, bz) || G.creatureAt(bx, bz, c)) continue;
+      opts.push({ dir, back: backPenalty(x, z) });
+    }
+    if (opts.length && Math.random() < 0.6) {
+      opts.sort((a, b) => a.back - b.back);
+      // 遠くまで滑らせるか、1マスだけ押すかはその時の気分で
+      return { dir: opts[0].dir, mode: Math.random() < 0.6 ? 'special' : 'flip' };
+    }
   }
   const nodes = [{ x: c.x, z: c.z, first: -1 }];
   const seen = new Set([c.x + ',' + c.z]);
