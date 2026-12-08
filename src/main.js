@@ -332,12 +332,8 @@ function buildBoard(size, density, setups) {
   scenery = buildScenery(renderer, N, qcfg().scenery);
   boardGroup.add(scenery.group);
 
-  diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, N * N * Math.max(1, maxStack()));
-  diceMesh.castShadow = true; diceMesh.receiveShadow = true;
-  diceMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  diceMesh.setColorAt(0, new THREE.Color(1, 1, 1));
-  diceMesh.frustumCulled = false;
-  scene.add(diceMesh);
+  // サイコロの入れ物は小さめに用意し、足りなくなったら大きく作り直す（広い盤面・高く積む設定でも重くならないように）
+  makeDiceMesh(N * N * Math.min(2, Math.max(1, maxStack())));
 
   grid = Array.from({ length: N * N }, () => []);
   dice = new Set();
@@ -1020,9 +1016,22 @@ function diePose(d, pos, quat) {
 }
 function surfaceY(x, z) { const d = at(x, z); return d ? d.lv + Math.max(0, d.h) : 0; }
 
+function makeDiceMesh(cap) {
+  if (diceMesh) { scene.remove(diceMesh); diceMesh.dispose(); }
+  diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, cap);
+  diceMesh.castShadow = true; diceMesh.receiveShadow = true;
+  diceMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  diceMesh.setColorAt(0, new THREE.Color(1, 1, 1));
+  diceMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  diceMesh.frustumCulled = false;
+  diceMesh.userData.cap = cap;
+  scene.add(diceMesh);
+}
+
 let clockT = 0;
 function render(dt) {
   clockT += dt;
+  if (diceMesh && dice.size > diceMesh.userData.cap) makeDiceMesh(Math.max(dice.size + 64, diceMesh.userData.cap * 2));
   if (diceMesh) {
     let i = 0;
     for (const d of dice) {
@@ -1040,8 +1049,10 @@ function render(dt) {
       i++;
     }
     diceMesh.count = i;
+    // 使っている所だけ GPU へ送る
+    diceMesh.instanceMatrix.clearUpdateRanges(); diceMesh.instanceMatrix.addUpdateRange(0, Math.max(1, i) * 16);
     diceMesh.instanceMatrix.needsUpdate = true;
-    if (diceMesh.instanceColor) diceMesh.instanceColor.needsUpdate = true;
+    if (diceMesh.instanceColor) { diceMesh.instanceColor.clearUpdateRanges(); diceMesh.instanceColor.addUpdateRange(0, Math.max(1, i) * 3); diceMesh.instanceColor.needsUpdate = true; }
   }
 
   for (const c of creatures) poseCreature(c, dt);
