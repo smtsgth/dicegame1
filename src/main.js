@@ -8,11 +8,11 @@ import { buildScenery } from './scenery.js';
 // ---------------------------------------------------------------------------
 // 定数
 // ---------------------------------------------------------------------------
-// 転がし・押し・跳びの速さ（1.5倍速）
+// 転がし・押し・跳び・歩きの速さ（1.5倍速）
 const ACT_SPEED = 1.5;
 const ROLL_TIME = 0.2 / ACT_SPEED;
 const SLIDE_TIME = 0.18 / ACT_SPEED;
-const WALK_TIME = 0.16;
+const WALK_TIME = 0.16 / ACT_SPEED;
 const JUMP_TIME = 0.34 / ACT_SPEED;
 const HOP_TIME = 0.22 / ACT_SPEED;
 const SINK_TIME = 5.0;
@@ -583,7 +583,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
     }
     if (dist === 0) return bump();
     if (mode === 'push1') dist = 1;
-    startSlide(c, there, dir, dist); startMove(c, nx, nz, 'walk', c.walkT / ACT_SPEED); audio.sfx('push', vol);
+    startSlide(c, there, dir, dist); startMove(c, nx, nz, 'walk', c.walkT); audio.sfx('push', vol);
     return true;
   }
   if (Sn > CLIMB) return bump(); // 積み上がっていて登れない
