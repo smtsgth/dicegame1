@@ -57,7 +57,7 @@ canvas { display: block; }
 #popups { position: fixed; inset: 0; pointer-events: none; }
 .popup { position: absolute; transform: translate(-50%, -50%); font-weight: bold; font-size: 22px; white-space: nowrap;
   color: #fff; text-shadow: 0 2px 0 var(--c, #000), 0 0 10px var(--c, rgba(0,0,0,.6)); animation: rise 1.5s ease-out forwards; }
-.popup.chain { font-size: 30px; color: #ffe27a; }
+.popup.chain { font-size: 24px; color: #ffe27a; }
 .popup.one { color: #ffb3c0; }
 @keyframes rise { 0% { opacity: 0; scale: .4; } 12% { opacity: 1; scale: 1.25; } 25% { scale: 1; } 100% { opacity: 0; margin-top: -70px; } }
 #bigtext { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); pointer-events: none; font-weight: 900;

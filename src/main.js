@@ -496,7 +496,7 @@ function celebrate(list, v, chain, pts, isOne, owner) {
     audio.sfx('chain', Math.max(vol, owner === human ? 1 : 0.4), chain);
     if (!calm) shake = Math.max(shake, Math.min(0.5, 0.08 * chain) * Math.max(vol, 0.3));
     if (owner === human || vol > 0.5) {
-      bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${fmtMul(mul)}`);
+      bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${fmtMul(mul)}`, 0.72); // 連鎖の表示は少し小さめ
       if (!calm) flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
     }
     if (chain >= 3 && !calm) fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
@@ -1229,12 +1229,12 @@ function popup(pos, text, cls = '', color) {
   $('popups').appendChild(el);
   setTimeout(() => el.remove(), 1500);
 }
-function bigText(text, power = 1, sub = '') {
+function bigText(text, power = 1, sub = '', scale = 1) {
   const el = $('bigtext');
   el.textContent = text;
   if (sub) { const sm = document.createElement('small'); sm.textContent = sub; el.appendChild(sm); }
   el.classList.toggle('hot', power >= 4);
-  el.style.fontSize = `${Math.min(110, 56 + power * 8)}px`;
+  el.style.fontSize = `${Math.round(Math.min(110, 56 + power * 8) * scale)}px`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 function flash(color) {
