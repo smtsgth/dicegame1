@@ -176,3 +176,7 @@ h2 { margin: 0 0 12px; }
 #aipanel .sw.rnd { background: #e3eaf5; color: #ff8a00; }
 #aipanel #aipresets .custom { border-color: #c9d3e3; color: #7a86a6; }
 #title .settings .hint { display: block; font-size: 11px; color: #8a94b0; margin-top: 2px; }
+
+/* 人数が多いときは順位表を詰める */
+#board.many .row { font-size: 12px; line-height: 1.38; gap: 6px; }
+#board.many .nm small { display: none; }

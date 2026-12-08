@@ -32,7 +32,9 @@ const FACES = [
 ];
 const FACE_ORDER = [3, 4, 1, 6, 2, 5];
 const PIP_COLORS = { 1: '#e2403a', 2: '#f08a24', 3: '#d7b20f', 4: '#3aa856', 5: '#2f7fd6', 6: '#8a4fd0' };
-const SLOT_COLORS = ['#ff5e7a', '#4fb3ff', '#5ed67a', '#ffc83d', '#b07cff', '#ff8a3d'];
+const MAX_PLAYERS = 16;
+const SLOT_COLORS = ['#ff5e7a', '#4fb3ff', '#5ed67a', '#ffc83d', '#b07cff', '#ff8a3d', '#3de0d0', '#ff7ad9',
+  '#a3e048', '#7a8cff', '#e0b070', '#ff4d4d', '#40a0a0', '#c070ff', '#90c0ff', '#f0f070'];
 
 // ---------------------------------------------------------------------------
 // レンダラー・シーン
@@ -132,8 +134,11 @@ const settings = {
   bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', chainRate: 1, spawn: 100, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
-if (!Array.isArray(settings.aiSlots) || settings.aiSlots.length !== 6) {
-  settings.aiSlots = Array.from({ length: 6 }, () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'] }));
+{
+  const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'] });
+  if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
+  while (settings.aiSlots.length < MAX_PLAYERS) settings.aiSlots.push(settings.aiSlots.length ? { ...settings.aiSlots[settings.aiSlots.length - 1] } : def());
+  settings.players = Math.min(MAX_PLAYERS, settings.players);
 }
 
 // ---------------------------------------------------------------------------
@@ -333,13 +338,27 @@ function buildBoard(size, density, setups) {
 
   clearCreatures();
   const n = setups.length;
+  const taken = new Set();
+  // 他の生き物と重ならない近くの空きマス
+  const freeNear = (x0, z0) => {
+    for (let r = 0; r < N; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      const x = x0 + dx, z = z0 + dz;
+      if (inBounds(x, z) && !taken.has(x + ',' + z)) return [x, z];
+    }
+    return [x0, z0];
+  };
   setups.forEach((s, i) => {
     let x, z;
     if (n === 1) { x = Math.floor(N / 2); z = Math.floor(N / 2); }
     else {
-      const a = (i / n) * Math.PI * 2 + Math.PI / 2, r = N * 0.28;
+      // 人数が多いときは外側と内側の2つの輪に並べる
+      const ring = n > 8 && i % 2 ? 0.16 : 0.3;
+      const a = (i / n) * Math.PI * 2 + Math.PI / 2, r = N * ring;
       x = Math.round(N / 2 - 0.5 + Math.cos(a) * r); z = Math.round(N / 2 - 0.5 + Math.sin(a) * r);
     }
+    [x, z] = freeNear(Math.max(0, Math.min(N - 1, x)), Math.max(0, Math.min(N - 1, z)));
+    taken.add(x + ',' + z);
     const mesh = buildCreature(s.species, s.color);
     scene.add(mesh);
     const label = makeLabel(s.name, SLOT_COLORS[i]);
@@ -1095,6 +1114,7 @@ function updateHUD() {
         <span class="nm">${c.name}${c.isAI && c.aiName ? `<small>${c.aiName}</small>` : ''}</span><span class="sc">${c.score.toLocaleString()}</span>
       </div>`).join('') + `<div class="lv">LEVEL ${level}</div>`;
     setHTML('board', html);
+    $('board').classList.toggle('many', creatures.length > 8);
   }
   setText('timer', settings.time > 0 ? `残り ${fmtTime(Math.max(0, settings.time - elapsed))}` : fmtTime(elapsed));
   const fw = `${Math.min(100, (fill / endFill()) * 100).toFixed(1)}%`;
@@ -1210,7 +1230,7 @@ function startGameMusic() {
 // ---------------------------------------------------------------------------
 // 画面遷移
 // ---------------------------------------------------------------------------
-const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
+const CPU_NAMES = Array.from({ length: MAX_PLAYERS }, (_, i) => `CPU${i + 1}`);
 function makeSetups() {
   const list = [];
   const used = new Set();
@@ -1228,7 +1248,7 @@ function makeSetups() {
       do {
         s2 = sp >= 0 ? sp : Math.floor(Math.random() * SPECIES.length);
         c2 = col >= 0 ? col : Math.floor(Math.random() * 5);
-      } while (used.has(s2 * 10 + c2) && ++tries < 60);
+      } while (used.has(s2 * 10 + c2) && ++tries < 120);
       sp = s2; col = c2;
     }
     used.add(sp * 10 + col);
