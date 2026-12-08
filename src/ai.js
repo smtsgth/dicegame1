@@ -8,6 +8,7 @@
 //  randomness 気まぐれ：でたらめに動く確率 (0〜0.6)
 //  chainLove  チェイン好き：チェインを狙う度合い (0〜2)
 //  setup      準備上手：同じ目を寄せ集める度合い (0〜2)
+//  jump1      1マスジャンプの頻度：歩いて移る所を1マスジャンプで跳んで行く割合 (0〜1)
 //  jump       ジャンプを使うか
 //  push       床の上でサイコロを押し飛ばすか
 //  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
@@ -18,16 +19,17 @@ export const AI_PARAM_DEFS = [
   { key: 'randomness', label: '気まぐれ', min: 0, max: 0.6, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'setup', label: '準備上手', min: 0, max: 2, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'jump1', label: '1マスジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jump', label: 'ジャンプを使う', type: 'bool' },
   { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
   { key: 'flip', label: 'サイコロごとジャンプを使う', type: 'bool' },
 ];
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump: false, push: false, flip: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump: true, push: false, flip: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump: true, push: true, flip: true },
-  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, jump: true, push: true, flip: true },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, jump1: 0, jump: false, push: false, flip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, jump1: 0.1, jump: true, push: false, flip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, jump1: 0.2, jump: true, push: true, flip: true },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, jump1: 0.25, jump: true, push: true, flip: true },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
@@ -87,6 +89,18 @@ function visits(c, x, z) {
 
 export function think(G, c, P) {
   const mv = decide(G, c, P);
+  // 歩いて移る手を、設定の頻度で1マスジャンプに置きかえる
+  if (mv && (P.jump1 ?? 0) > 0 && Math.random() < P.jump1) {
+    const here = G.at(c.x, c.z);
+    const tx = c.x + DIRS[mv.dir][0], tz = c.z + DIRS[mv.dir][1];
+    const walking = here
+      ? (mv.mode === 'special' || (mv.mode === 'normal' && G.height(tx, tz) > here.lv))
+      : mv.mode === 'normal';
+    const t = G.at(tx, tz);
+    if (walking && G.inBounds(tx, tz) && (!t || t.h >= 0.35) && G.surface(tx, tz) - G.surface(c.x, c.z) <= G.jumpH) {
+      mv.mode = 'jump'; mv.dist = 1;
+    }
+  }
   if (mv) {
     // 行き先を履歴へ（転がす・歩く・跳ぶのいずれでも移動先のマス）
     const [dx, dz] = DIRS[mv.dir];

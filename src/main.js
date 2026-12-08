@@ -139,6 +139,8 @@ try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings
   if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
   while (settings.aiSlots.length < MAX_PLAYERS) settings.aiSlots.push(settings.aiSlots.length ? { ...settings.aiSlots[settings.aiSlots.length - 1] } : def());
   settings.players = Math.min(MAX_PLAYERS, settings.players);
+  // 新しく増えたCPU設定の項目は、プリセットの値で補う
+  for (const sl of settings.aiSlots) for (const d of AI_PARAM_DEFS) if (sl[d.key] === undefined) sl[d.key] = (AI_LEVELS[sl.preset] || AI_LEVELS.normal)[d.key];
 }
 
 // ---------------------------------------------------------------------------
