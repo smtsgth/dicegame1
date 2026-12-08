@@ -10,7 +10,7 @@
 //  setup      準備上手：同じ目を寄せ集める度合い (0〜2)
 //  jump       ジャンプを使うか
 //  push       床の上でサイコロを押し飛ばすか
-//  flip       サイコロごとジャンプ（2マス先へ。サイコロがあれば積む）を使うか
+//  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 20, step: 1, fmt: (v) => `${v}手` },
   { key: 'radius', label: '見る範囲', min: 2, max: 64, step: 1, fmt: (v) => `${v}マス` },
@@ -90,7 +90,7 @@ export function think(G, c, P) {
   if (mv) {
     // 行き先を履歴へ（転がす・歩く・跳ぶのいずれでも移動先のマス）
     const [dx, dz] = DIRS[mv.dir];
-    const k = (mv.mode === 'jump' || mv.mode === 'flip') && G.at(c.x, c.z) ? 2 : 1;
+    const k = (mv.mode === 'jump' || mv.mode === 'flip') && G.at(c.x, c.z) ? (mv.dist ?? 2) : 1;
     remember(c, c.x, c.z);
     c.aiNext = [c.x + dx * k, c.z + dz * k];
   }
@@ -184,20 +184,25 @@ function decide(G, c, P) {
 
     // サイコロごとジャンプ
     if (P.flip) {
-      for (let dir = 0; dir < 4; dir++) {
-        const tx = die.x + DIRS[dir][0] * 2, tz = die.z + DIRS[dir][1] * 2;
+      // 2マス先と、1マス隣（Shift+X）の両方を考える
+      for (const dist of [2, 1]) for (let dir = 0; dir < 4; dir++) {
+        const tx = die.x + DIRS[dir][0] * dist, tz = die.z + DIRS[dir][1] * dist;
         if (!G.inBounds(tx, tz) || G.creatureAt(tx, tz, c)) continue;
         const th = G.height(tx, tz), tt = G.at(tx, tz);
         let top;
-        if (th === 0) top = rollFaces(rollFaces(f0, dir), dir).t;
+        if (th === 0) top = dist === 2 ? rollFaces(rollFaces(f0, dir), dir).t : rollFaces(f0, dir).t;
         else {
           if (th >= G.MAX_STACK || th > die.lv + 1 || tt.state !== 'normal' || tt.anim) continue;
           top = rollFaces(f0, dir).t;
         }
         const v = evaluate(G, die, tx, tz, top, P, th);
-        const first = nd.dist > 0 ? nd.first : { dir, mode: 'flip', x: tx, z: tz };
+        const first = nd.dist > 0 ? nd.first : { dir, mode: 'flip', dist, x: tx, z: tz };
         let total = v - (nd.dist + 1) * 2.2 - 1.5 + keep;
-        if (v < 30) total -= backPenalty(first.x, first.z) + 3; // 積むだけの手はあまり選ばない
+        if (dist === 1 && th === 0) {
+          // 1マス隣への跳び転がしは普通に転がすのと同じ結果。同じ価値なら半分くらいの確率でこちらを選ぶ
+          total = v - nd.dist * 2.2 + keep + (Math.random() < 0.5 ? 0.01 : -0.01);
+        }
+        if (v < 30) total -= backPenalty(first.x, first.z) + (dist === 1 && th === 0 ? 0 : 3); // 積むだけの手はあまり選ばない
         if (total > bestV) { bestV = total; best = { ...first, target: die.id }; }
       }
     }
