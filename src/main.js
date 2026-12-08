@@ -373,7 +373,7 @@ function buildBoard(size, density, setups) {
       id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
       x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0, cheer: 0,
       thinkT: 0.5 + Math.random() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
-      rollT: ROLL_TIME * SPECIES[s.species].roll, walkT: WALK_TIME * SPECIES[s.species].walk, jumpT: JUMP_TIME * SPECIES[s.species].jump,
+      rollT: ROLL_TIME * SPECIES[s.species].roll, walkT: WALK_TIME * SPECIES[s.species].walk / (s.isAI ? (s.ai?.walkSpeed || 1) : 1), jumpT: JUMP_TIME * SPECIES[s.species].jump,
     };
     creatures.push(c);
     if (!at(x, z)) createDie(x, z);
