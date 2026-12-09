@@ -30,7 +30,7 @@
   <div id="songtoast"></div>
   <div id="help">
     <div>矢印/WASD: 移動・転がす　Space+方向: 2マス跳ぶ　X+方向: サイコロごとジャンプ（床では1マス押し）　Shift+方向: 飛び降りる / 押し飛ばす　Shift+Space・Shift+X: 1マス</div>
-    <div>クリック: 移動（右: 跳ぶ / 中: サイコロごと・隣なら1マス）　ドラッグ/Q・E・R・F: 視点　ホイール: ズーム　Tab: 追う相手　N: 次の曲　M: 消音　P: ポーズ</div>
+    <div>クリック: 移動（右: 跳ぶ / 中: サイコロごと・隣なら1マス）　ドラッグ/Q・E・R・F: 視点　ホイール: ズーム　Tab: 追う相手　G: 視点固定　N: 次の曲　M: 消音　P: ポーズ</div>
   </div>
   <div id="pad">
     <button data-dir="0" class="pbtn up">▲</button>
@@ -44,6 +44,7 @@
     <button id="shiftbtn" class="pbtn">押</button>
     <button id="rotL" class="pbtn">⟲</button>
     <button id="rotR" class="pbtn">⟳</button>
+    <button id="camfixbtn" class="pbtn" title="視点固定（G）">📌</button>
     <button id="pausebtn" class="pbtn">Ⅱ</button>
   </div>
 </div>
@@ -105,6 +106,8 @@
         <span class="row2"><button id="timeminus" type="button" class="mini">−15秒</button><input id="timelimit" type="range" min="0" max="10800" step="15" value="180" style="flex:1" /><button id="timeplus" type="button" class="mini">＋15秒</button></span><small class="hint">0 にすると時間制限なし（15秒刻み・最大3時間）</small></label>
       <label>開始のカウントダウン <span id="countdownval">3カウント（1.2秒）</span>
         <input id="countdown" type="range" min="0" max="10" step="1" value="3" /><small class="hint">0 にするとすぐ始まる</small></label>
+      <label>視点
+        <select id="camfix"><option value="follow">生き物を追いかける</option><option value="fix">固定（盤面全体を見渡す）</option></select><small class="hint">ゲーム中も G キー / 📌 で切り替え</small></label>
       <label>消える時の演出
         <select id="fxlevel"><option value="full">はなやか</option><option value="calm">控えめ</option></select></label>
       <label>画質

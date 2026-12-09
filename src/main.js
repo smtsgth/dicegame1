@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { AudioSys, SONGS } from './audio.js';
 import { FX } from './fx.js';
-import { think, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES } from './ai.js';
+import { think, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto } from './ai.js';
 import { SPECIES, buildCreature } from './creatures.js';
 import { buildScenery } from './scenery.js';
 
@@ -134,7 +134,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, riseTime: 2, sinkTime: 5, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, riseTime: 2, sinkTime: 5, camFix: false, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 // 旧％設定からの移行
@@ -718,6 +718,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyV') { cam.pitchAdj = 0; cam.yawTarget = Math.round(cam.yawTarget / (Math.PI / 2)) * (Math.PI / 2); }
   else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   else if (e.code === 'Tab') { e.preventDefault(); followIdx = (followIdx + 1) % creatures.length; }
+  else if (e.code === 'KeyG') toggleCamFix();
   else if (e.code === 'KeyN') nextSong();
   else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
   else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') zoom(-2);
@@ -733,6 +734,15 @@ window.addEventListener('blur', () => { held.clear(); shiftHeld = spaceHeld = fl
 window.addEventListener('wheel', (e) => { if (state !== 'title') zoom(Math.sign(e.deltaY) * 1.5); }, { passive: true });
 window.addEventListener('pointerdown', () => audio.init());
 
+// 視点固定：盤面の真ん中を見たまま、全体が入る距離にする（回転・傾き・ズームはそのまま使える）
+const fixDist = () => Math.min(Math.max(45, N * 1.5), N * 1.15 + 6);
+function toggleCamFix() {
+  settings.camFix = !settings.camFix; saveSettings();
+  cam.dist = settings.camFix ? fixDist() : 13;
+  $('camfixbtn').classList.toggle('on', settings.camFix);
+  toast(settings.camFix ? '📌 視点固定' : '🎥 視点：生き物を追う');
+  if ($('camfix')) $('camfix').value = settings.camFix ? 'fix' : 'follow';
+}
 function rotateCam(s) { cam.yawTarget = (Math.round(cam.yawTarget / (Math.PI / 2)) + s) * Math.PI / 2; }
 function tiltCam(d) { cam.pitchAdj = THREE.MathUtils.clamp(cam.pitchAdj + d, -0.6, 0.6); }
 function zoom(d) { cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(45, N * 1.5)); }
@@ -834,6 +844,7 @@ $('shiftbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); shift
 $('jumpbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); jumpToggle = !jumpToggle; $('jumpbtn').classList.toggle('on', jumpToggle); });
 $('flipbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); flipToggle = !flipToggle; $('flipbtn').classList.toggle('on', flipToggle); });
 $('rotL').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(-1); });
+$('camfixbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleCamFix(); });
 $('rotR').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(1); });
 $('pausebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); togglePause(); });
 let pinch = null;
@@ -1065,7 +1076,10 @@ function render(dt) {
 
   // カメラ
   const fc = creatures[followIdx];
-  if (fc && state !== 'title') cam.target.lerp(_v.copy(fc.mesh.position), Math.min(1, dt * 6));
+  if (state !== 'title') {
+    if (settings.camFix) cam.target.lerp(_v.set(0, 0, 0), Math.min(1, dt * 6));
+    else if (fc) cam.target.lerp(_v.copy(fc.mesh.position), Math.min(1, dt * 6));
+  }
   cam.yaw += (cam.yawTarget - cam.yaw) * Math.min(1, dt * 10);
   cam.pitch = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(cam.dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -1304,7 +1318,7 @@ function makeSetups() {
     }
     used.add(sp * 10 + col);
     list.push({ name: settings.control === 'human' ? CPU_NAMES[k] : `${SPECIES[sp].name}`, isAI: true, species: sp, color: col,
-      ai: { ...slot }, aiName: AI_LEVEL_NAMES[slot.preset] });
+      ai: resolveAuto(slot, settings), aiName: AI_LEVEL_NAMES[slot.preset] });
     k++;
   }
   return list;
@@ -1320,8 +1334,9 @@ function startGame() {
   human = creatures.find((c) => !c.isAI) || null;
   followIdx = 0;
   elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
-  cam.yaw = cam.yawTarget = 0; cam.dist = 13; cam.pitchAdj = 0;
-  cam.target.copy(creatures[0].mesh.position);
+  cam.yaw = cam.yawTarget = 0; cam.dist = settings.camFix ? fixDist() : 13; cam.pitchAdj = 0;
+  if (settings.camFix) cam.target.set(0, 0, 0); else cam.target.copy(creatures[0].mesh.position);
+  $('camfixbtn').classList.toggle('on', settings.camFix);
   held.clear();
   // カウントダウン（設定の秒数。0 ならすぐ始まる）
   state = 'ready'; readyT = settings.countdown * COUNT_STEP;
@@ -1374,6 +1389,7 @@ bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><optio
 
 const fmtSec = (t) => t < 60 ? `${t.toFixed(1)}秒` : t < 3600 ? `${Math.floor(t / 60)}分${(t % 60).toFixed(1)}秒` : `${Math.floor(t / 3600)}時間${Math.floor(t % 3600 / 60)}分${(t % 60).toFixed(1)}秒`;
 function syncTitleUI() {
+  $('camfix').value = settings.camFix ? 'fix' : 'follow';
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
   $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; syncAiSummary();
   bgmSel.value = settings.bgm; $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
@@ -1456,9 +1472,11 @@ function renderAiPanel() {
   $('aipresets').innerHTML = n === 0 ? '' : Object.keys(AI_LEVELS).map((k) =>
     `<button class="sp${slot.preset === k ? ' on' : ''}" data-p="${k}">${AI_LEVEL_NAMES[k]}</button>`).join('') +
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
+  const auto = Array.isArray(slot.auto) ? slot.auto : [];
+  const eff = resolveAuto(slot, settings);
   $('aisliders').innerHTML = n === 0 ? '' : AI_PARAM_DEFS.map((d) => d.type === 'bool'
     ? `<label class="chk"><input type="checkbox" data-k="${d.key}" ${slot[d.key] ? 'checked' : ''}/> ${d.label}</label>`
-    : `<label>${d.label} <span>${d.fmt(slot[d.key])}</span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${slot[d.key]}"/></label>`).join('');
+    : `<${d.auto ? 'div class="albl"' : 'label'}>${d.label}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
   $('aicopy').hidden = n < 2;
   // キャラクター
   if (n === 0) { $('aichar').innerHTML = ''; return; }
@@ -1489,21 +1507,37 @@ $('aipresets').addEventListener('click', (e) => {
   renderAiPanel();
 });
 $('aisliders').addEventListener('input', (e) => {
-  const k = e.target.dataset.k; if (!k) return;
   const slot = settings.aiSlots[aiTab];
+  const ak = e.target.dataset.auto;
+  if (ak) {
+    // 「自動」の切り替え：他の自動の値にも影響するので描き直す
+    const auto = (Array.isArray(slot.auto) ? slot.auto : []).filter((x) => x !== ak);
+    if (e.target.checked) auto.push(ak);
+    slot.auto = auto; slot.preset = 'custom'; renderAiPanel(); return;
+  }
+  const k = e.target.dataset.k; if (!k) return;
   slot[k] = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
   slot.preset = 'custom';
   const def = AI_PARAM_DEFS.find((d) => d.key === k);
   if (def.fmt) e.target.previousElementSibling.textContent = def.fmt(slot[k]);
+  // 自動の項目は他の設定に合わせて変わるので表示を更新
+  if (Array.isArray(slot.auto) && slot.auto.length) {
+    const eff = resolveAuto(slot, settings);
+    for (const a of slot.auto) {
+      const d = AI_PARAM_DEFS.find((x) => x.key === a), v = $('aisliders').querySelector(`[data-v="${a}"]`), r = $('aisliders').querySelector(`input[data-k="${a}"]`);
+      if (d && v) v.textContent = `自動・${d.fmt(eff[a])}`; if (r) r.value = eff[a];
+    }
+  }
   $('aitabs').querySelector('.on small').textContent = AI_LEVEL_NAMES.custom;
   $('aipresets').querySelectorAll('button').forEach((b) => b.classList.remove('on'));
   $('aipresets').querySelector('.custom').classList.add('on');
 });
 $('aicopy').addEventListener('click', () => {
   const src = settings.aiSlots[aiTab];
-  settings.aiSlots = settings.aiSlots.map((o) => ({ ...src, species: o.species ?? -1, color: o.color ?? -1 }));
+  settings.aiSlots = settings.aiSlots.map((o) => ({ ...src, auto: [...(src.auto || [])], species: o.species ?? -1, color: o.color ?? -1 }));
   audio.sfx('ui'); renderAiPanel();
 });
+$('camfix').addEventListener('change', (e) => { settings.camFix = e.target.value === 'fix'; saveSettings(); });
 $('quality').addEventListener('change', (e) => {
   settings.quality = e.target.value; saveSettings(); applyQuality();
   if (state === 'title') setupTitleScene();

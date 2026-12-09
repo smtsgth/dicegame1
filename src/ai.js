@@ -38,7 +38,7 @@ export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 100, step: 1, fmt: (v) => `${v}手` },
   { key: 'radius', label: '見る範囲', min: 2, max: 240, step: 1, fmt: (v) => `${v}マス` },
   { key: 'delay', label: '考える時間', min: 0, max: 20, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
-  { key: 'randomness', label: '気まぐれ', min: 0, max: 1, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'randomness', auto: true, label: '気まぐれ', min: 0, max: 1, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'whimBurst', label: '気まぐれが続く手数', min: 1, max: 20, step: 1, fmt: (v) => `${v}手` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 10, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'setup', label: '準備上手', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -46,19 +46,19 @@ export const AI_PARAM_DEFS = [
   { key: 'oneLove', label: '1の目を連鎖に繋ぐ', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'bigLove', label: '大きい目の連鎖好き', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainLong', label: '長連鎖狙い', min: 0, max: 30, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'jump1', label: '1マスジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'jumpFar', label: '2マス跳び越しの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'flip1', label: 'サイコロごとジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'flipFar', label: '2マス先への跳び転がしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'flipWalk', label: '歩く代わりにサイコロごと跳ぶ頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'flipChain', label: '続けてサイコロごとジャンプする頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'jump1', auto: true, label: '1マスジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'jumpFar', auto: true, label: '2マス跳び越しの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flip1', auto: true, label: 'サイコロごとジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipFar', auto: true, label: '2マス先への跳び転がしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipWalk', auto: true, label: '歩く代わりにサイコロごと跳ぶ頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipChain', auto: true, label: '続けてサイコロごとジャンプする頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flipPrefer', label: '消す手にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flipShow', label: '連鎖にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'stackLove', label: '積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'towerLove', label: '高く積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'push1', label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'pushSeek', label: '押せるサイコロを探しに行く頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'pushSlide', label: '押し飛ばしで端まで滑らせる割合', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'push1', auto: true, label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'pushSeek', auto: true, label: '押せるサイコロを探しに行く頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'pushSlide', auto: true, label: '押し飛ばしで端まで滑らせる割合', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'walkSpeed', label: '歩く速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'rollSpeed', label: '転がす速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'jumpSpeed', label: 'ジャンプの速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
@@ -72,6 +72,43 @@ export const AI_PARAM_DEFS = [
   { key: 'randPush', label: '気まぐれで押し飛ばし', type: 'bool' },
   { key: 'randFlip', label: '気まぐれでサイコロごとジャンプ', type: 'bool' },
 ];
+
+// 割合の設定の「自動」：ゲームの設定（盤面の広さ・サイコロ量・湧く速さ・ジャンプの高さ・積める段数・押せる段数）と
+// その CPU の他の設定（先読み・速さ・ジャンプ/押し飛ばし/サイコロごとジャンプを使うか・積みたがる度合い）から決める
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const AUTO_FN = {
+  // 先読みが浅いほど気まぐれ（1手→30%、2手→8%、3手→3%、深いほど0に近づく）
+  randomness: (P) => 0.3 / (P.depth * P.depth),
+  // 混んだ盤面・高く跳べる・ジャンプが歩きより速いほど跳ぶ
+  jump1: (P, S, c) => !P.jump ? 0 : (0.08 + 0.04 * Math.min(S.jump1H - 1, 5) + 0.25 * c.crowd) * c.jumpVsWalk,
+  // 広い・混んだ盤面ほど跳び越す
+  jumpFar: (P, S, c) => !P.jump ? 0 : (0.05 + 0.15 * c.crowd + 0.1 * c.big) * c.jumpVsWalk,
+  // 高く積めるほど・跳ぶのが転がすより速いほど
+  flip1: (P, S, c) => !P.flip ? 0 : (0.08 + 0.04 * Math.min(S.maxStack - 1, 5)) * c.jumpVsRoll,
+  flipFar: (P) => !P.flip ? 0 : 0.5 * P.flip1,
+  // 積める段数が多いほど・積みたがるほど
+  flipWalk: (P, S) => !P.flip || S.maxStack <= 1 ? 0 : 0.03 * Math.min(S.maxStack - 1, 10) + 0.03 * (P.stackLove + P.towerLove),
+  flipChain: (P, S) => !P.flip || S.maxStack <= 1 ? 0 : 0.05 * Math.min(S.maxStack - 1, 10) + 0.05 * P.towerLove,
+  // 押せる段数が多いほど・混んだ盤面ほど押す
+  push1: (P, S, c) => !P.push ? 0 : 0.05 + 0.03 * Math.min(S.pushMax - 1, 10) + 0.2 * c.crowd,
+  pushSeek: (P) => !P.push ? 0 : 0.5 * P.push1,
+  // 広い盤面ほど端まで滑らせず1マスだけ押す
+  pushSlide: (P, S) => Math.max(0.2, Math.min(0.8, 0.8 - (S.size - 8) / 120)),
+};
+// 自動にした項目の値を計算して返す（P はコピーして返す）
+export function resolveAuto(slot, S) {
+  const P = { ...slot };
+  const auto = Array.isArray(slot.auto) ? slot.auto : [];
+  if (!auto.length) return P;
+  const c = {
+    crowd: clamp01((S.dens - 25) / 75 + (S.spawn - 100) / 900),
+    big: clamp01((S.size - 24) / 40),
+    jumpVsWalk: Math.max(0.5, Math.min(2, P.jumpSpeed / P.walkSpeed)),
+    jumpVsRoll: Math.max(0.5, Math.min(2, P.jumpSpeed / P.rollSpeed)),
+  };
+  for (const k of Object.keys(AUTO_FN)) if (auto.includes(k)) P[k] = Math.round(clamp01(AUTO_FN[k](P, S, c)) * 100) / 100;
+  return P;
+}
 
 export const AI_LEVELS = {
   easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, chainLong: 0, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: false, push: false, flip: false, randWalk: true, randJump: false, randPush: false, randFlip: false },
