@@ -134,7 +134,7 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, riseSpeed: 100, sinkSpeed: 100, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 {
@@ -902,7 +902,7 @@ function update(dt) {
         checkMatch(d);
       }
     } else if (d.state === 'sinking') {
-      d.h -= dt / SINK_TIME;
+      d.h -= dt * (settings.sinkSpeed ?? 100) / 100 / SINK_TIME;
       if (d.h <= 0) {
         // 消える瞬間：かけらと小さなきらめき
         const p = new THREE.Vector3(worldX(d.x), d.lv + 0.1, worldZ(d.z));
@@ -910,7 +910,7 @@ function update(dt) {
         removeDie(d);
       }
     } else if (d.state === 'rising') {
-      d.h += dt / RISE_TIME;
+      d.h += dt * (settings.riseSpeed ?? 100) / 100 / RISE_TIME;
       if (d.h >= 1) { d.h = 1; d.state = 'normal'; checkMatch(d); }
     }
   }
@@ -1388,6 +1388,10 @@ function syncTitleUI() {
   $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
   $('spawnval').textContent = `${settings.spawn}%`;
+  $('riseSpeed').value = settings.riseSpeed; $('riseval').textContent = settings.riseSpeed + '%';
+  $('risehint').textContent = `約${(RISE_TIME * 100 / settings.riseSpeed).toFixed(1)}秒で湧き上がる`;
+  $('sinkSpeed').value = settings.sinkSpeed; $('sinkval').textContent = settings.sinkSpeed + '%';
+  $('sinkhint').textContent = `約${(SINK_TIME * 100 / settings.sinkSpeed).toFixed(1)}秒で沈みきる（その間は上に乗って連鎖できる）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100; audio.applyVolume();
   renderPicker();
@@ -1413,6 +1417,8 @@ $('climb').addEventListener('input', (e) => { settings.climb = Number(e.target.v
 $('jump1h').addEventListener('input', (e) => { settings.jump1H = Number(e.target.value); syncTitleUI(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
 $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
+$('riseSpeed').addEventListener('input', (e) => { settings.riseSpeed = Number(e.target.value); syncTitleUI(); });
+$('sinkSpeed').addEventListener('input', (e) => { settings.sinkSpeed = Number(e.target.value); syncTitleUI(); });
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
 $('ailevel').addEventListener('change', (e) => {
   const p = e.target.value;
