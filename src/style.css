@@ -301,3 +301,4 @@ body.maplarge #songtoast { top: 324px; }
 #title #tutbtn { --bc: #7fb6ff; --tc: #2d6cc0; }
 #title #pzbtn { --bc: #7fd6a2; --tc: #1f8a52; }
 #title #startbtn:hover, #title #tutbtn:hover, #title #pzbtn:hover { filter: none; background: #fffaf0; }
+#pauseaibtn { margin: 0 0 12px; }

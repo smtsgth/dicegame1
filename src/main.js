@@ -743,7 +743,9 @@ window.addEventListener('keydown', (e) => {
   if (state === 'title') return;
   // 一時停止中のキー：P/Esc/Enter/Space 再開・N/→ 次の曲・B/← 前の曲・T タイトルへ
   if (state === 'pause') {
+    if (!$('aipanel').classList.contains('hidden')) { if (e.code === 'Escape') $('aiclose').click(); return; } // CPU設定を開いている間
     if (['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); togglePause(); }
+    else if (e.code === 'KeyC' && !tut && !pz) $('pauseaibtn').click();
     else if (e.code === 'KeyN' || e.code === 'ArrowRight') nextSong();
     else if (e.code === 'KeyB' || e.code === 'ArrowLeft') prevSong();
     else if (e.code === 'KeyT') toTitle();
@@ -1925,7 +1927,7 @@ function endGame(reason) {
 }
 
 function togglePause() {
-  if (state === 'play') { state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); }
+  if (state === 'play') { state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); $('pauseaibtn').classList.toggle('hidden', !!(tut || pz || !creatures.some((c) => c.isAI))); }
   else if (state === 'pause') { state = 'play'; $('pause').classList.add('hidden'); }
 }
 function toTitle() {
@@ -2055,7 +2057,27 @@ $('aichar').addEventListener('click', (e) => {
   audio.sfx('ui'); renderAiPanel();
 });
 $('aibtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
-$('aiclose').addEventListener('click', () => { $('aipanel').classList.add('hidden'); saveSettings(); syncAiSummary(); });
+$('aiclose').addEventListener('click', () => { $('aipanel').classList.add('hidden'); saveSettings(); syncAiSummary(); if (state === 'pause') applyAiToGame(); });
+// 一時停止中に CPU設定 を開く。閉じたら、いま遊んでいる CPU にすぐ反映する
+$('pauseaibtn').addEventListener('click', () => { audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
+function applyAiToGame() {
+  if (tut || pz) return;
+  creatures.filter((c) => c.isAI).forEach((c, k) => {
+    const slot = settings.aiSlots[k]; if (!slot) return;
+    const ai = resolveAuto(slot, settings);
+    const sp = slot.species >= 0 ? slot.species : c.species, col = slot.color >= 0 ? slot.color : c.color;
+    if (sp !== c.species || col !== c.color) {
+      scene.remove(c.mesh); c.mesh = buildCreature(sp, col); scene.add(c.mesh);
+      c.species = sp; c.color = col;
+      if (settings.control !== 'human') { c.name = SPECIES[sp].name; scene.remove(c.label); c.label = makeLabel(c.name, c.slotColor); scene.add(c.label); }
+    }
+    const S = SPECIES[sp];
+    Object.assign(c, { ai, aiName: AI_LEVEL_NAMES[slot.preset], rollT: ROLL_TIME * S.roll / (ai.rollSpeed || 1), walkT: WALK_TIME * S.walk / (ai.walkSpeed || 1),
+      jumpT: JUMP_TIME * S.jump / (ai.jumpSpeed || 1), jumpSpd: ai.jumpSpeed || 1, jumpArc: ai.jumpArc || 1, flipArc: ai.flipArc || 1 });
+    c.thinkT = Math.min(c.thinkT, 0.3);
+  });
+  toast('CPUの設定を反映しました');
+}
 $('aitabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { aiTab = Number(b.dataset.i); renderAiPanel(); } });
 $('aipresets').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -2273,6 +2295,7 @@ function loop(now) {
       aiPvRenderer.render(aiPvScene, pvCam);
     }
   }
+  else if (!$('aipanel').classList.contains('hidden') && aiPvMesh) { aiPvMesh.rotation.y += dt * 0.9; aiPvRenderer.render(aiPvScene, pvCam); } // 一時停止中のCPU設定
   update(dt);
   render(dt);
   requestAnimationFrame(loop);
