@@ -285,3 +285,12 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
   border: none; background: rgba(255,255,255,.93); box-shadow: 0 4px 14px rgba(30,40,70,.18); cursor: pointer; }
 #mapbtn.hidden { display: none; }
 body.maplarge #songtoast { top: 324px; }
+/* 時間切れ（終わり）の窓：白基調 */
+#over { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
+#over .panel { background: rgba(255,255,255,.97); color: #2c3550; box-shadow: 0 10px 40px rgba(30,40,70,.25); }
+#over .big.alt { background: #e3eaf5; color: #3a4566; }
+#over #ranking th { color: #8a93ab; }
+#over #ranking td { border-top-color: #e3e8f2; }
+#over #ranking tr.me td { background: #fff3c4; }
+#over #ranking tr:nth-child(2) td:first-child { color: #e08a00; }
+#over #fdetail { color: #6b7590; }
