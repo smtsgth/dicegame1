@@ -139,7 +139,7 @@ const settings = {
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 // 旧％設定からの移行
 if (settings.riseSpeed) { settings.riseTime = Math.min(20, Math.round(RISE_TIME * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
-if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(50, Math.round(SINK_TIME * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
+if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(600, Math.round(SINK_TIME * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
 {
   const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'] });
   if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
@@ -1372,6 +1372,7 @@ const bgmSel = $('bgmsel');
 bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><option value="shuffle">シャッフル</option>' +
   SONGS.map((s, i) => `<option value="${i}">${i + 1}. ${s.title}</option>`).join('');
 
+const fmtSec = (t) => t < 60 ? `${t.toFixed(1)}秒` : `${Math.floor(t / 60)}分${(t % 60).toFixed(1)}秒`;
 function syncTitleUI() {
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
   $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; syncAiSummary();
@@ -1393,8 +1394,8 @@ function syncTitleUI() {
   $('spawnval').textContent = `${settings.spawn}%`;
   $('riseTime').value = settings.riseTime; $('riseval').textContent = settings.riseTime.toFixed(1) + '秒';
   $('risehint').textContent = settings.riseTime === 0 ? '一瞬で湧き上がる' : `${settings.riseTime.toFixed(1)}秒かけて湧き上がる（初期2.0秒）`;
-  $('sinkTime').value = settings.sinkTime; $('sinkval').textContent = settings.sinkTime.toFixed(1) + '秒';
-  $('sinkhint').textContent = `${settings.sinkTime.toFixed(1)}秒かけて沈みきる・その間は上に乗って連鎖できる（初期5.0秒）`;
+  $('sinkTime').value = settings.sinkTime; $('sinkval').textContent = fmtSec(settings.sinkTime);
+  $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期5.0秒）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100; audio.applyVolume();
   renderPicker();
