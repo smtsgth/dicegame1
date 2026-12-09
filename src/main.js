@@ -2231,8 +2231,9 @@ function renderPicker() {
   $('colors').innerHTML = sp.colors.map((c, i) =>
     `<button class="sw${i === settings.color ? ' on' : ''}" data-i="${i}" title="${sp.colorNames[i]}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('');
   $('pickname').textContent = `${sp.name}（${sp.colorNames[settings.color]}）`;
-  const stars = (m) => { const n = Math.max(1, Math.min(5, Math.round(5 - (m - 0.7) / 0.15))); return '★'.repeat(n) + '☆'.repeat(5 - n); };
-  $('pickstats').innerHTML = `<span>ころがし</span>${stars(sp.roll)}<span>あるき</span>${stars(sp.walk)}<span>ジャンプ</span>${stars(sp.jump)}`;
+  // 能力値（10段階）：10マスのバーと数字で
+  const bar = (n) => `<i class="ab">${'<b></b>'.repeat(n)}${'<u></u>'.repeat(10 - n)}</i><em>${n}</em>`;
+  $('pickstats').innerHTML = ['ころがし', 'あるき', 'ジャンプ'].map((t, k) => `<span>${t}</span>${bar(sp.ab[k])}`).join('');
   if (pvMesh) pvScene.remove(pvMesh);
   pvMesh = buildCreature(settings.species, settings.color);
   pvMesh.scale.setScalar(1);

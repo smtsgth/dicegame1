@@ -106,7 +106,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）
 - `src/puzzle-sim.js` お題解き用のルールシミュレーター
 - `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` 問題の生成・まとめ（`node scripts/gen-puzzles.mjs`）
-- `src/creatures.js` 生き物のモデル（11種類 × 5色）
+- `src/creatures.js` 生き物のモデル（11種類 × 5色）（能力値 ころがし・あるき・ジャンプ は1〜10の10段階）
 - `src/audio.js` 効果音と BGM 20曲（WebAudio でその場で自動作曲・演奏するオリジナル曲）
 - `src/fx.js` 演出（光の粒・紙吹雪・衝撃波・土ぼこり）
 - `src/scenery.js` 盤面の外の景色（風にそよぐ草・広葉樹/針葉樹/白樺・茂み・花・岩・空）
