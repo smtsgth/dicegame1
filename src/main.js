@@ -1434,7 +1434,7 @@ function tutKey(text) {
 }
 // レッスンの盤面：左半分でお手本の CPU が技を見せ続け、右半分で自分が同じ盤面を練習する
 // レッスンで使うマスの範囲（置くサイコロ・始めの位置・お手本の動き）から、左右の盤面をできるだけ近づけて並べる
-function tutLayout(L) {
+function tutExtent(L) {
   const xs = [L.start[0], ...L.dice.map((d) => d.x)], zs = [L.start[1], ...L.dice.map((d) => d.z)];
   let [x, z] = L.start;
   for (const st of L.steps) {
@@ -1444,9 +1444,15 @@ function tutLayout(L) {
   }
   const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
   const span = maxX - minX + 1, zspan = maxZ - minZ + 1;
-  const N = Math.max(2 * span + 3, zspan + 2);
-  const ox = 1 - minX; // お手本の側：左端を1列目に
-  return { N, ox: [ox, ox + span + 1], oz: Math.floor((N - zspan) / 2) - minZ, split: ox + maxX + 1 };
+  return { minX, maxX, minZ, span, zspan, N: Math.max(2 * span + 1, zspan + 2) };
+}
+// チュートリアルの盤面の広さ：全レッスンが入る大きさで固定（レッスンが変わっても盤面は作り直さない）
+const TUT_BOARD = Math.max(...LESSONS.map((L) => tutExtent(L).N));
+// お手本の側と自分の側を1列あけて並べ、盤面の真ん中に置く
+function tutLayout(L) {
+  const e = tutExtent(L);
+  const ox = Math.floor((TUT_BOARD - (2 * e.span + 1)) / 2) - e.minX;
+  return { ox: [ox, ox + e.span + 1], oz: Math.floor((TUT_BOARD - e.zspan) / 2) - e.minZ, split: ox + e.maxX + 1 };
 }
 const tutSide = (x) => (x > tut.lay.split ? 1 : 0);
 function tutPlace(side) {
@@ -1468,18 +1474,11 @@ function tutSetup(i) {
   settings.sinkTime = L.sink ?? TUT_SETTINGS.sinkTime;
   fx.clear(); $('popups').innerHTML = '';
   tut.lay = tutLayout(L);
-  buildBoard(tut.lay.N, 0, [
-    { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 },
-    { name: 'あなた', isAI: false, species: settings.species, color: settings.color },
-  ]);
+  // 盤面・景色・視点はそのまま。サイコロと生き物だけ置き直す
   for (const d of [...dice]) { liftDie(d); dice.delete(d); }
-  const cpu = creatures[0];
-  cpu.scripted = true; cpu.walkT *= 1.3; cpu.rollT *= 1.3; cpu.jumpT *= 1.3;
-  for (const c of creatures) c.label.visible = true;
   tutPlace(0); tutPlace(1);
   human = creatures[1];
   followIdx = 1; elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
-  cam.yaw = cam.yawTarget = 0; cam.dist = 0; cam.eff = 0; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
   held.clear();
   $('compass').classList.remove('hidden');
   state = 'play';
@@ -1538,6 +1537,15 @@ function startTutorial(i = 0) {
   $('hud').classList.remove('hidden');
   document.body.classList.add('tutorial');
   $('tutpanel').classList.remove('hidden');
+  // 盤面はチュートリアルの最初に1回だけ作る
+  buildBoard(TUT_BOARD, 0, [
+    { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 },
+    { name: 'あなた', isAI: false, species: settings.species, color: settings.color },
+  ]);
+  const cpu = creatures[0];
+  cpu.scripted = true; cpu.walkT *= 1.3; cpu.rollT *= 1.3; cpu.jumpT *= 1.3;
+  for (const c of creatures) c.label.visible = true;
+  cam.yaw = cam.yawTarget = 0; cam.dist = 0; cam.eff = 0; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
   tutSetup(i);
   startGameMusic();
 }
