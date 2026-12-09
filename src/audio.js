@@ -418,9 +418,12 @@ export class AudioSys {
   _lead(f, t, dur, v) {
     const L = this.leadBus, type = this.def.lead;
     if (type === 'bell') {
-      this.tone(L, f, t, Math.max(dur, 0.5), { type: 'sine', vol: 0.11 * v });
-      this.tone(L, f * 2.76, t, 0.25, { type: 'sine', vol: 0.03 * v });
-      this.tone(L, f * 2, t, 0.4, { type: 'triangle', vol: 0.02 * v });
+      // 木琴（マリンバ）のような音：金属的な倍音をやめ、丸い基音＋ごく短い4倍音、
+      // やや遅い立ち上がりとこもらせたフィルタ、短めの減衰で柔らかく
+      const body = Math.min(0.9, Math.max(0.35, dur * 1.2));
+      this.tone(L, f, t, body, { type: 'sine', vol: 0.12 * v, a: 0.012, filt: Math.min(1800, f * 3), q: 0.5 });
+      this.tone(L, f * 3.9, t, 0.07, { type: 'sine', vol: 0.012 * v, a: 0.006, filt: 2600, q: 0.5 });
+      this.tone(L, f * 0.5, t, Math.min(0.25, body), { type: 'sine', vol: 0.025 * v, a: 0.01 });
     } else if (type === 'sawtooth') {
       this.tone(L, f, t, dur, { type: 'sawtooth', vol: 0.05 * v, filt: 2400, detune: 8, hold: true, r: 0.05 });
       this.tone(L, f, t, dur, { type: 'sawtooth', vol: 0.05 * v, filt: 2400, detune: -8, hold: true, r: 0.05 });
