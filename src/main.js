@@ -134,9 +134,12 @@ let shake = 0;
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, riseSpeed: 100, sinkSpeed: 100, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, riseTime: 2, sinkTime: 5, endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
+// 旧％設定からの移行
+if (settings.riseSpeed) { settings.riseTime = Math.min(20, Math.round(RISE_TIME * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
+if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(50, Math.round(SINK_TIME * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
 {
   const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'] });
   if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
@@ -902,7 +905,7 @@ function update(dt) {
         checkMatch(d);
       }
     } else if (d.state === 'sinking') {
-      d.h -= dt * (settings.sinkSpeed ?? 100) / 100 / SINK_TIME;
+      d.h -= dt / Math.max(0.01, settings.sinkTime ?? SINK_TIME);
       if (d.h <= 0) {
         // 消える瞬間：かけらと小さなきらめき
         const p = new THREE.Vector3(worldX(d.x), d.lv + 0.1, worldZ(d.z));
@@ -910,7 +913,7 @@ function update(dt) {
         removeDie(d);
       }
     } else if (d.state === 'rising') {
-      d.h += dt * (settings.riseSpeed ?? 100) / 100 / RISE_TIME;
+      d.h += dt / Math.max(0.001, settings.riseTime ?? RISE_TIME);
       if (d.h >= 1) { d.h = 1; d.state = 'normal'; checkMatch(d); }
     }
   }
@@ -1388,10 +1391,10 @@ function syncTitleUI() {
   $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
   $('spawnval').textContent = `${settings.spawn}%`;
-  $('riseSpeed').value = settings.riseSpeed; $('riseval').textContent = settings.riseSpeed + '%';
-  { const t = RISE_TIME * 100 / settings.riseSpeed; $('risehint').textContent = t < 0.05 ? 'ほぼ一瞬で湧き上がる' : `約${t.toFixed(t < 1 ? 2 : 1)}秒で湧き上がる`; }
-  $('sinkSpeed').value = settings.sinkSpeed; $('sinkval').textContent = settings.sinkSpeed + '%';
-  $('sinkhint').textContent = `約${(SINK_TIME * 100 / settings.sinkSpeed).toFixed(1)}秒で沈みきる（その間は上に乗って連鎖できる）`;
+  $('riseTime').value = settings.riseTime; $('riseval').textContent = settings.riseTime.toFixed(1) + '秒';
+  $('risehint').textContent = settings.riseTime === 0 ? '一瞬で湧き上がる' : `${settings.riseTime.toFixed(1)}秒かけて湧き上がる（初期2.0秒）`;
+  $('sinkTime').value = settings.sinkTime; $('sinkval').textContent = settings.sinkTime.toFixed(1) + '秒';
+  $('sinkhint').textContent = `${settings.sinkTime.toFixed(1)}秒かけて沈みきる・その間は上に乗って連鎖できる（初期5.0秒）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100; audio.applyVolume();
   renderPicker();
@@ -1417,8 +1420,14 @@ $('climb').addEventListener('input', (e) => { settings.climb = Number(e.target.v
 $('jump1h').addEventListener('input', (e) => { settings.jump1H = Number(e.target.value); syncTitleUI(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
 $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
-$('riseSpeed').addEventListener('input', (e) => { settings.riseSpeed = Number(e.target.value); syncTitleUI(); });
-$('sinkSpeed').addEventListener('input', (e) => { settings.sinkSpeed = Number(e.target.value); syncTitleUI(); });
+$('riseTime').addEventListener('input', (e) => { settings.riseTime = Number(e.target.value); syncTitleUI(); });
+$('sinkTime').addEventListener('input', (e) => { settings.sinkTime = Number(e.target.value); syncTitleUI(); });
+for (const [id, key, d] of [['riseminus', 'riseTime', -0.1], ['riseplus', 'riseTime', 0.1], ['sinkminus', 'sinkTime', -0.1], ['sinkplus', 'sinkTime', 0.1]]) {
+  $(id).addEventListener('click', () => {
+    const el = $(key); settings[key] = Math.round(Math.max(Number(el.min), Math.min(Number(el.max), settings[key] + d)) * 10) / 10;
+    audio.sfx('ui'); syncTitleUI();
+  });
+}
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
 $('ailevel').addEventListener('change', (e) => {
   const p = e.target.value;
