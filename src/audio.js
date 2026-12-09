@@ -418,21 +418,31 @@ export class AudioSys {
   _lead(f, t, dur, v) {
     const L = this.leadBus, type = this.def.lead;
     if (type === 'bell') {
-      // 木琴（マリンバ）のような音：金属的な倍音をやめ、丸い基音＋ごく短い4倍音、
-      // やや遅い立ち上がりとこもらせたフィルタ、短めの減衰で柔らかく
+      // 木琴（マリンバ）のような音を5つ重ねて厚みを出す：
+      // 丸い基音／少しずらした基音（うなりで広がり）／こもった三角波の胴鳴り／ごく短い4倍音の打音／1オクターブ下の響き
       const body = Math.min(0.9, Math.max(0.35, dur * 1.2));
-      this.tone(L, f, t, body, { type: 'sine', vol: 0.12 * v, a: 0.012, filt: Math.min(1800, f * 3), q: 0.5 });
-      this.tone(L, f * 3.9, t, 0.07, { type: 'sine', vol: 0.012 * v, a: 0.006, filt: 2600, q: 0.5 });
-      this.tone(L, f * 0.5, t, Math.min(0.25, body), { type: 'sine', vol: 0.025 * v, a: 0.01 });
+      const lp = Math.min(1800, f * 3);
+      this.tone(L, f, t, body, { type: 'sine', vol: 0.065 * v, a: 0.012, filt: lp, q: 0.5 });
+      this.tone(L, f, t, body * 0.85, { type: 'sine', vol: 0.032 * v, a: 0.014, detune: 6, filt: lp, q: 0.5 });
+      this.tone(L, f, t, body * 0.6, { type: 'triangle', vol: 0.028 * v, a: 0.01, detune: -5, filt: Math.min(1200, f * 2), q: 0.5 });
+      this.tone(L, f * 3.9, t, 0.07, { type: 'sine', vol: 0.011 * v, a: 0.006, filt: 2600, q: 0.5 });
+      this.tone(L, f * 0.5, t, Math.min(0.3, body), { type: 'sine', vol: 0.03 * v, a: 0.012 });
     } else if (type === 'sawtooth') {
       this.tone(L, f, t, dur, { type: 'sawtooth', vol: 0.05 * v, filt: 2400, detune: 8, hold: true, r: 0.05 });
       this.tone(L, f, t, dur, { type: 'sawtooth', vol: 0.05 * v, filt: 2400, detune: -8, hold: true, r: 0.05 });
-    } else if (type === 'square') {
-      // 笛のような音：高い倍音を削り、立ち上がりをゆっくりにして柔らかく
-      this.tone(L, f, t, dur, { type: 'square', vol: 0.04 * v, filt: Math.min(1900, f * 3.2), a: 0.03, hold: true, r: 0.1, vib: 8 });
     } else {
-      // 三角波・サイン波の笛：ふわっと吹き始めて、こもった柔らかい音に
-      this.tone(L, f, t, dur, { type, vol: 0.095 * v, filt: Math.min(2200, f * 4), a: 0.06, hold: true, r: 0.14, vib: 10 });
+      // 笛の音を5つ重ねて厚みを出す（どれも高い倍音を削り、ふわっと吹き始める）：
+      // 主の音（四角波／三角波／サイン波）／上下に少しずらしたサイン波2本（合奏のような広がり）／
+      // 1オクターブ下のやわらかい支え／1オクターブ上のかすかな息の響き
+      const main = type === 'square'
+        ? { type: 'square', vol: 0.026 * v, filt: Math.min(1900, f * 3.2) }
+        : { type, vol: 0.045 * v, filt: Math.min(2200, f * 4) };
+      const base = { a: 0.06, hold: true, r: 0.14, vib: 10 };
+      this.tone(L, f, t, dur, { ...base, ...main, a: type === 'square' ? 0.03 : 0.06 });
+      this.tone(L, f, t, dur, { ...base, type: 'sine', vol: 0.022 * v, detune: 7, a: 0.08, vib: 9 });
+      this.tone(L, f, t, dur, { ...base, type: 'sine', vol: 0.022 * v, detune: -7, a: 0.08, vib: 11 });
+      this.tone(L, f * 0.5, t, dur, { ...base, type: 'triangle', vol: 0.018 * v, filt: Math.min(900, f * 1.5), a: 0.09, vib: 0 });
+      this.tone(L, f * 2, t, dur, { ...base, type: 'sine', vol: 0.006 * v, a: 0.12, vib: 6 });
     }
   }
 }
