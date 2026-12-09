@@ -1359,7 +1359,7 @@ function quatFor(top, next) {
   return ALL_QUATS.find((q) => topValue(q) === top && (!next || faceToward(q, -DIRS[next[0]][0], -DIRS[next[0]][1]) === next[1])) || ALL_QUATS[0];
 }
 function tutEvent(c, e) {
-  if (!tut || tut.phase !== 'try' || c !== human || tut.cleared) return;
+  if (!tut || c !== human || tut.cleared) return;
   if (LESSONS[tut.i].goal(e)) {
     tut.cleared = true; tut.done.add(tut.i);
     setTimeout(() => { if (tut && tut.cleared) { bigText('できた！', 2.5); audio.sfx('win', 0.8); tutUI(); } }, 700);
@@ -1375,60 +1375,70 @@ function tutKey(text) {
   const el = $('tutkey');
   el.textContent = text || ''; el.classList.toggle('show', !!text);
 }
-// レッスンの盤面を作る。phase: 'demo'（お手本）| 'try'（やってみる）
-function tutSetup(i, phase) {
-  const L = LESSONS[i];
-  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // Space で押したボタンがまた押されないように
-  tut.i = i; tut.phase = phase; tut.step = 0; tut.wait = 1.2; tut.cleared = false; tut.demoDone = false;
-  settings.sinkTime = L.sink ?? TUT_SETTINGS.sinkTime;
-  fx.clear(); $('popups').innerHTML = '';
-  const who = phase === 'demo'
-    ? { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 }
-    : { name: 'あなた', isAI: false, species: settings.species, color: settings.color };
-  buildBoard(7, 0, [who]);
-  for (const d of [...dice]) { liftDie(d); dice.delete(d); }
-  const c = creatures[0];
-  [c.x, c.z] = L.start; c.facing = 1; c.label.visible = true;
-  if (phase === 'demo') { c.scripted = true; c.walkT *= 1.3; c.rollT *= 1.3; c.jumpT *= 1.3; }
+// レッスンの盤面：左半分でお手本の CPU が技を見せ続け、右半分で自分が同じ盤面を練習する
+const TUT_N = 15, TUT_OFF = 8, TUT_Z = 4; // 左右に7×7の盤面、間に1列あける
+function tutPlace(side) {
+  const L = LESSONS[tut.i], ox = side ? TUT_OFF : 0;
+  // その側のサイコロを片付けて置き直す
+  for (const d of [...dice]) if ((d.x >= TUT_OFF) === !!side) { liftDie(d); dice.delete(d); }
   for (const s of L.dice) {
-    const d = createDie(s.x, s.z);
+    const d = createDie(s.x + ox, s.z + TUT_Z);
     d.q.copy(quatFor(s.top, s.next)); d.top = topValue(d.q);
     if (s.sinking) { d.state = 'sinking'; d.chain = 1; }
   }
-  human = phase === 'try' ? c : null;
-  followIdx = 0; elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
-  cam.yaw = cam.yawTarget = 0; cam.dist = 12.5; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
+  const c = creatures[side ? 1 : 0];
+  c.x = L.start[0] + ox; c.z = L.start[1] + TUT_Z; c.facing = 1; c.anim = null;
+}
+function tutSetup(i) {
+  const L = LESSONS[i];
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // Space で押したボタンがまた押されないように
+  tut.i = i; tut.step = 0; tut.wait = 1.2; tut.cleared = false; tut.cap = 'お手本を見てみよう';
+  settings.sinkTime = L.sink ?? TUT_SETTINGS.sinkTime;
+  fx.clear(); $('popups').innerHTML = '';
+  buildBoard(TUT_N, 0, [
+    { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 },
+    { name: 'あなた', isAI: false, species: settings.species, color: settings.color },
+  ]);
+  for (const d of [...dice]) { liftDie(d); dice.delete(d); }
+  const cpu = creatures[0];
+  cpu.scripted = true; cpu.walkT *= 1.3; cpu.rollT *= 1.3; cpu.jumpT *= 1.3;
+  for (const c of creatures) c.label.visible = true;
+  tutPlace(0); tutPlace(1);
+  human = creatures[1];
+  followIdx = 1; elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
+  cam.yaw = cam.yawTarget = 0; cam.dist = 17; cam.pitchAdj = 0; cam.target.set(0, 0, 0.6);
   held.clear();
-  $('compass').classList.toggle('hidden', !human);
+  $('compass').classList.remove('hidden');
   state = 'play';
   tutKey('');
   tutUI();
 }
+// お手本をもう一度（左半分だけ置き直す）
+function tutReplay() { tutPlace(0); tut.step = 0; tut.wait = 1.0; tut.cap = 'お手本を見てみよう'; tutKey(''); tutUI(); }
+// 自分の側をやり直す（右半分だけ置き直す）
+function tutRetry() { tutPlace(1); tut.cleared = false; held.clear(); tutUI(); }
 function tutUpdate(dt) {
-  if (tut.phase !== 'demo' || tut.demoDone) return;
   const c = creatures[0];
-  if (c.anim || [...dice].some((d) => d.anim)) return;
+  if (c.anim || [...dice].some((d) => d.anim && d.x < TUT_OFF)) return;
   tut.wait -= dt;
   if (tut.wait > 0) return;
   const L = LESSONS[tut.i];
-  if (tut.step >= L.steps.length) { tut.demoDone = true; tutKey(''); tutUI(); return; }
+  if (tut.step >= L.steps.length) { tutReplay(); return; } // 終わったら少し待って最初から繰り返す
   const st = L.steps[tut.step++];
-  $('tutcap').textContent = st.cap;
+  tut.cap = st.cap;
   tutKey(st.key || '');
   if (st.dir != null) act(c, st.dir, st.mode || 'normal', st.dist ?? 2);
   tut.wait = st.wait ?? 1.2;
+  if (tut.step >= L.steps.length) tut.wait += 1.5;
+  tutUI();
 }
 function tutUI() {
   if (!tut) return;
   const L = LESSONS[tut.i];
   $('tutlesson').innerHTML = LESSONS.map((l, k) => `<option value="${k}"${k === tut.i ? ' selected' : ''}>${tut.done.has(k) ? '✔ ' : ''}${k + 1}. ${l.title}</option>`).join('');
-  $('tutphase').textContent = tut.phase === 'demo' ? '👀 お手本' : '✋ やってみよう';
-  if (tut.phase === 'try') $('tutcap').textContent = tut.cleared ? `できた！ ${tut.i + 1 < LESSONS.length ? '次のレッスンへ進もう' : 'これで全部のレッスンが終わり！'}` : L.task;
-  else if (tut.step === 0) $('tutcap').textContent = 'お手本を見てみよう';
-  $('tutdemo').textContent = tut.phase === 'demo' ? 'もう一度見る' : 'お手本を見る';
-  $('tuttry').textContent = tut.phase === 'try' ? 'やり直す' : 'やってみる';
-  $('tuttry').classList.toggle('glow', tut.phase === 'demo' && tut.demoDone);
-  $('tutnext').hidden = !(tut.phase === 'try' && tut.cleared) && !tut.done.has(tut.i);
+  $('tutcap').innerHTML = `<span class="who cpu">👀 お手本（左）</span>${tut.cap}<br><span class="who me">✋ あなた（右）</span>` +
+    (tut.cleared ? `<b class="ok">できた！ ${tut.i + 1 < LESSONS.length ? '次のレッスンへ進もう' : 'これで全部のレッスンが終わり！'}</b>` : L.task);
+  $('tutnext').hidden = !tut.cleared && !tut.done.has(tut.i);
   $('tutnext').textContent = tut.i + 1 < LESSONS.length ? '次のレッスン ▶' : 'おわる';
   $('tutnext').classList.toggle('glow', tut.cleared);
   $('tutskip').hidden = tut.i + 1 >= LESSONS.length;
@@ -1444,7 +1454,7 @@ function startTutorial(i = 0) {
   $('hud').classList.remove('hidden');
   document.body.classList.add('tutorial');
   $('tutpanel').classList.remove('hidden');
-  tutSetup(i, 'demo');
+  tutSetup(i);
   startGameMusic();
 }
 function endTutorial() {
@@ -1455,11 +1465,11 @@ function endTutorial() {
   tutKey('');
   saveSettings();
 }
-$('tutdemo').addEventListener('click', () => { audio.sfx('ui'); tutSetup(tut.i, 'demo'); });
-$('tuttry').addEventListener('click', () => { audio.sfx('ui'); tutSetup(tut.i, 'try'); });
-$('tutnext').addEventListener('click', () => { audio.sfx('ui'); if (tut.i + 1 < LESSONS.length) tutSetup(tut.i + 1, 'demo'); else toTitle(); });
-$('tutskip').addEventListener('click', () => { audio.sfx('ui'); tutSetup(tut.i + 1, 'demo'); });
-$('tutlesson').addEventListener('change', (e) => { audio.sfx('ui'); tutSetup(Number(e.target.value), 'demo'); e.target.blur(); });
+$('tutdemo').addEventListener('click', () => { audio.sfx('ui'); tutReplay(); document.activeElement.blur(); });
+$('tuttry').addEventListener('click', () => { audio.sfx('ui'); tutRetry(); document.activeElement.blur(); });
+$('tutnext').addEventListener('click', () => { audio.sfx('ui'); if (tut.i + 1 < LESSONS.length) tutSetup(tut.i + 1); else toTitle(); });
+$('tutskip').addEventListener('click', () => { audio.sfx('ui'); tutSetup(tut.i + 1); });
+$('tutlesson').addEventListener('change', (e) => { audio.sfx('ui'); tutSetup(Number(e.target.value)); e.target.blur(); });
 $('tutquit').addEventListener('click', () => { audio.sfx('ui'); toTitle(); });
 $('tutbtn').addEventListener('click', () => startTutorial(0));
 

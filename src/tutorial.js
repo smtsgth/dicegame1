@@ -1,4 +1,4 @@
-// チュートリアル：お手本の CPU が技を見せてから、同じ盤面で自分でやってみる
+// チュートリアル：左半分でお手本の CPU が技を見せ続け、右半分の同じ盤面で自分も一緒にやってみる
 // 方向：0=↑（奥）, 1=→, 2=↓（手前）, 3=←
 // dice：{ x, z, top, next: [方向, 目]（その方向へ転がすと上に来る目）, sinking: 沈んでいる途中 }。同じマスに並べると積む
 // steps：{ cap: 説明, key: 押すキーの表示, dir, mode, dist, wait: 次までの秒数 }。dir が無いものは説明だけ
@@ -102,7 +102,7 @@ export const LESSONS = [
   {
     title: '押し飛ばし',
     start: [1, 3],
-    dice: [{ x: 2, z: 3, top: 5 }, { x: 2, z: 2, top: 2 }],
+    dice: [{ x: 2, z: 3, top: 5 }, { x: 2, z: 2, top: 2 }, { x: 6, z: 3, top: 6 }],
     steps: [
       { cap: '床の上で Shift＋方向 を押すと、隣のサイコロを押し飛ばす。何かに当たるまで滑っていく', key: 'Shift ＋ →', dir: 1, mode: 'special', wait: 1.8 },
       { cap: '床の上で X＋方向 なら、1 マスだけ押す', key: 'X ＋ ↑', dir: 0, mode: 'flip', dist: 2, wait: 1.8 },
