@@ -1419,8 +1419,7 @@ function quatFor(top, next) {
 function tutEvent(c, e) {
   if (!tut || c !== human || tut.cleared) return;
   if (LESSONS[tut.i].goal(e)) {
-    tut.cleared = true; tut.done.add(tut.i);
-    setTimeout(() => { if (tut && tut.cleared) { bigText('できた！', 2.5); audio.sfx('win', 0.8); tutUI(); } }, 700);
+    tut.cleared = true; tut.done.add(tut.i); tut.doneT = 0; tut.shown = false;
   }
 }
 function tutRecord(c) {
@@ -1465,7 +1464,7 @@ function tutPlace(side) {
 function tutSetup(i) {
   const L = LESSONS[i];
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // Space で押したボタンがまた押されないように
-  tut.i = i; tut.step = 0; tut.wait = 1.2; tut.cleared = false; tut.cap = 'お手本を見てみよう';
+  tut.i = i; tut.step = 0; tut.wait = 1.2; tut.cleared = false; tut.shown = false; tut.left = 0; tut.cap = 'お手本を見てみよう';
   settings.sinkTime = L.sink ?? TUT_SETTINGS.sinkTime;
   fx.clear(); $('popups').innerHTML = '';
   tut.lay = tutLayout(L);
@@ -1491,7 +1490,18 @@ function tutSetup(i) {
 function tutReplay() { tutPlace(0); tut.step = 0; tut.wait = 1.0; tut.cap = 'お手本を見てみよう'; tutKey(''); tutUI(); }
 // 自分の側をやり直す（右半分だけ置き直す）
 function tutRetry() { tutPlace(1); tut.cleared = false; held.clear(); tutUI(); }
+const TUT_NEXT_DELAY = 3.2; // できてから次のレッスンへ進むまで（秒）
 function tutUpdate(dt) {
+  if (tut.cleared) {
+    // できた！ → 少し見せてから自動で次のレッスンへ
+    tut.doneT += dt;
+    if (!tut.shown && tut.doneT >= 0.7) { tut.shown = true; bigText('できた！', 2.5); audio.sfx('win', 0.8); tutUI(); }
+    if (tut.shown && tut.i + 1 < LESSONS.length) {
+      const left = Math.ceil(TUT_NEXT_DELAY - tut.doneT);
+      if (left !== tut.left) { tut.left = left; tutUI(); }
+      if (tut.doneT >= TUT_NEXT_DELAY) { tutSetup(tut.i + 1); return; }
+    }
+  }
   const c = creatures[0];
   if (c.anim || [...dice].some((d) => d.anim && tutSide(d.x) === 0)) return;
   tut.wait -= dt;
@@ -1511,7 +1521,7 @@ function tutUI() {
   const L = LESSONS[tut.i];
   $('tutlesson').innerHTML = LESSONS.map((l, k) => `<option value="${k}"${k === tut.i ? ' selected' : ''}>${tut.done.has(k) ? '✔ ' : ''}${k + 1}. ${l.title}</option>`).join('');
   $('tutcap').innerHTML = `<span class="who cpu">👀 お手本（左）</span>${tut.cap}<br><span class="who me">✋ あなた（右）</span>` +
-    (tut.cleared ? `<b class="ok">できた！ ${tut.i + 1 < LESSONS.length ? '次のレッスンへ進もう' : 'これで全部のレッスンが終わり！'}</b>` : L.task);
+    (tut.cleared ? `<b class="ok">できた！ ${tut.i + 1 < LESSONS.length ? (tut.shown ? `${Math.max(1, tut.left)}秒後に次のレッスンへ…` : '') : 'これで全部のレッスンが終わり！'}</b>` : L.task);
   $('tutnext').hidden = !tut.cleared && !tut.done.has(tut.i);
   $('tutnext').textContent = tut.i + 1 < LESSONS.length ? '次のレッスン ▶' : 'おわる';
   $('tutnext').classList.toggle('glow', tut.cleared);
