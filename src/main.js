@@ -3,6 +3,7 @@ import { AudioSys, SONGS } from './audio.js';
 import { FX } from './fx.js';
 import { think, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto } from './ai.js';
 import { LESSONS, TUT_SETTINGS } from './tutorial.js';
+import { PUZZLES } from './puzzles.js';
 import { SPECIES, buildCreature } from './creatures.js';
 import { buildScenery } from './scenery.js';
 
@@ -133,6 +134,7 @@ const COUNT_STEP = 0.4; // カウントダウン1つの長さ（秒）
 let elapsed = 0, readyT = 0, spawnTimer = 0, level = 1, fill = 0;
 let shake = 0;
 let tut = null; // チュートリアル中の状態
+let pz = null; // お題解き中の状態
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
@@ -196,7 +198,7 @@ function autoResolution(realDt) {
   }
 }
 
-const saveSettings = () => { try { localStorage.setItem('korokoro-settings', JSON.stringify(tut ? { ...settings, ...tut.saved } : settings)); } catch (e) { /* なし */ } };
+const saveSettings = () => { try { localStorage.setItem('korokoro-settings', JSON.stringify(tut ? { ...settings, ...tut.saved } : pz ? { ...settings, ...pz.saved } : settings)); } catch (e) { /* なし */ } };
 
 const cam = { yaw: 0, yawTarget: 0, dist: 13, pitch: 0.95, pitchAdj: 0, target: new THREE.Vector3() };
 // 入力方向の基準にする、カメラに一番近い 90° の向き
@@ -441,6 +443,7 @@ function startSinking(list, chain, isOne, area, ownerId) {
   for (const d of list) { d.state = 'sinking'; d.chain = chain; d.owner = ownerId; }
   const v = list[0].top;
   if (tut && ownerId != null) tutEvent(creatures[ownerId], { type: 'clear', chain, isOne, n: list.length });
+  if (pz) pz.check = true;
   const pts = Math.round(v * list.length * 10 * chainMul(chain) * (isOne ? 2 : 1));
   if (owner) {
     owner.score += pts;
@@ -538,6 +541,7 @@ function volAt(pos, owner) {
 const CLIMB = 1.05; // 一度に登れる高さ（サイコロ1個分）
 const walkClimb = () => settings.climb * CLIMB; // 歩いて登れる高さ（設定の段数）
 function act(c, dir, mode = 'normal', dist = 2) {
+  if (pz) return pzAct(c, dir, mode, dist);
   const ok = actRaw(c, dir, mode, dist);
   if (ok && tut) tutRecord(c);
   return ok;
@@ -727,6 +731,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   else if (e.code === 'Tab') { e.preventDefault(); followIdx = (followIdx + 1) % creatures.length; }
   else if (e.code === 'KeyG') toggleCamFix();
+  else if (pz && (e.code === 'KeyU' || e.code === 'Backspace')) { e.preventDefault(); pzUndo(); }
   else if (e.code === 'KeyN') nextSong();
   else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
   else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') zoom(-2);
@@ -886,6 +891,7 @@ function update(dt) {
   }
   if (state !== 'play') return;
   if (tut) tutUpdate(dt);
+  if (pz) pzUpdate(dt);
   elapsed += dt;
   level = 1 + Math.floor(elapsed / 45);
 
@@ -924,6 +930,8 @@ function update(dt) {
         d.anim = null;
         checkMatch(d);
       }
+    } else if (d.state === 'sinking' && pz) {
+      d.h = Math.max(0.55, d.h - dt / 0.8); // お題では沈みかけのまま残る
     } else if (d.state === 'sinking') {
       d.h -= dt / Math.max(0.01, settings.sinkTime ?? SINK_TIME);
       if (d.h <= 0) {
@@ -975,7 +983,7 @@ function update(dt) {
   let filled = 0;
   for (const c of grid) if (c.some((d) => d.state !== 'sinking')) filled++;
   fill = filled / (N * N);
-  if (tut) return;
+  if (tut || pz) return;
   if (fill >= endFill()) endGame('fill');
   else if (settings.time > 0 && elapsed >= settings.time) endGame('time');
 }
@@ -1455,6 +1463,191 @@ $('tutlesson').addEventListener('change', (e) => { audio.sfx('ui'); tutSetup(Num
 $('tutquit').addEventListener('click', () => { audio.sfx('ui'); toTitle(); });
 $('tutbtn').addEventListener('click', () => startTutorial(0));
 
+// ---------------------------------------------------------------------------
+// お題解き
+// ---------------------------------------------------------------------------
+// 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
+// 沈んだサイコロは沈みかけのまま残る（チェインはいつでも繋げる）
+const PZ_LEVELS = [['easy', 'かんたん'], ['normal', 'ふつう'], ['hard', 'むずかしい'], ['oni', 'おに']];
+const PZ_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, countdown: 0, camFix: true };
+let pzDone = {};
+try { pzDone = JSON.parse(localStorage.getItem('korokoro-puzzles') || '{}'); } catch (e) { pzDone = {}; }
+const pzIsDone = (lv, i) => (pzDone[lv] || []).includes(i);
+const pzGoalText = (P) => P.g === 'all' ? '全部のサイコロを沈めよう'
+  : P.g.startsWith('chain') ? `${P.g.slice(5)}チェインを出そう` : `サイコロを${P.g.slice(5)}個以上沈めよう`;
+function pzGoalMet(P) {
+  const list = [...dice];
+  if (P.g === 'all') return list.every((d) => d.state === 'sinking');
+  if (P.g.startsWith('chain')) return list.reduce((m, d) => Math.max(m, d.state === 'sinking' ? d.chain : 0), 0) >= Number(P.g.slice(5));
+  return list.filter((d) => d.state === 'sinking').length >= Number(P.g.slice(5));
+}
+function pzSnapshot() {
+  const c = creatures[0];
+  return { cx: c.x, cz: c.z, facing: c.facing, score: c.score, maxChain: c.maxChain, cleared: c.cleared, moves: pz.moves,
+    dice: [...dice].map((d) => ({ x: d.x, z: d.z, lv: d.lv, q: d.q.clone(), state: d.state, chain: d.chain, h: d.h, owner: d.owner })) };
+}
+function pzRestore(sn) {
+  grid = Array.from({ length: N * N }, () => []); dice = new Set();
+  for (const s of [...sn.dice].sort((a, b) => a.lv - b.lv)) {
+    const d = createDie(s.x, s.z, s.h, s.state);
+    d.q.copy(s.q); d.top = topValue(d.q); d.chain = s.chain; d.owner = s.owner;
+  }
+  const c = creatures[0];
+  c.x = sn.cx; c.z = sn.cz; c.facing = sn.facing; c.anim = null; c.score = sn.score; c.maxChain = sn.maxChain; c.cleared = sn.cleared;
+  pz.moves = sn.moves; pz.check = true; pz.solved = false;
+}
+// 答えの手順を1手ずつに分ける（u↑ r→ d↓ l←、s:Shift j:Space J:Shift+Space x:X X:Shift+X）
+const PZ_KEY = { '': ['normal', 2, ''], s: ['special', 2, 'Shift ＋ '], j: ['jump', 2, 'Space ＋ '], J: ['jump', 1, 'Shift ＋ Space ＋ '], x: ['flip', 2, 'X ＋ '], X: ['flip', 1, 'Shift ＋ X ＋ '] };
+const pzSteps = (a) => a.split(' ').filter(Boolean).map((t) => {
+  const dir = 'urdl'.indexOf(t[0]), [mode, dist, k] = PZ_KEY[t.slice(1).replace('*', '')];
+  return { dir, mode, dist, key: k + '↑→↓←'[dir], dice: t.endsWith('*') };
+});
+function pzSetup(lv, i, phase = 'try') {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const P = PUZZLES[lv][i];
+  Object.assign(pz, { lv, i, P, phase, moves: 0, solved: false, failed: false, check: false, history: [], step: 0, wait: 1.0, demoDone: false });
+  fx.clear(); $('popups').innerHTML = '';
+  const who = phase === 'demo'
+    ? { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 }
+    : { name: 'あなた', isAI: false, species: settings.species, color: settings.color };
+  buildBoard(P.N, 0, [who]);
+  for (const d of [...dice]) { liftDie(d); dice.delete(d); }
+  const c = creatures[0];
+  [c.x, c.z] = P.s; c.facing = 2; c.label.visible = phase === 'demo';
+  if (phase === 'demo') c.scripted = true;
+  for (const t of P.d.split(' ')) {
+    const d = createDie(Number(t[0]), Number(t[1]));
+    d.q.copy(ALL_QUATS.find((q) => topValue(q) === Number(t[2]) && faceToward(q, 0, -1) === Number(t[3])));
+    d.top = topValue(d.q);
+  }
+  human = phase === 'try' ? c : null;
+  followIdx = 0; elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
+  cam.yaw = cam.yawTarget = 0; cam.dist = P.N * 1.1 + 6.5; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
+  held.clear(); tutKey('');
+  $('compass').classList.toggle('hidden', !human);
+  state = 'play';
+  pzUI();
+}
+const diceBusy = () => { for (const d of dice) if (d.anim) return true; return false; };
+function pzAct(c, dir, mode, dist) {
+  if (diceBusy()) return false; // サイコロが止まってから次の手
+  const before = pz.phase === 'try' ? pzSnapshot() : null;
+  const ok = actRaw(c, dir, mode, dist);
+  if (!ok) return false;
+  const moved = (c.anim && c.anim.type === 'ride') || diceBusy();
+  if (!moved) return true;
+  if (pz.phase === 'try') {
+    if (pz.solved || pz.moves >= pz.P.m) {
+      // もう動かせない：元に戻す
+      pzRestore(before); audio.sfx('bump', 0.6);
+      toast(pz.solved ? 'クリア済み！次の問題へ' : 'もう動かせない（もどす・やり直し）');
+      return false;
+    }
+    pz.history.push(before);
+    pz.moves++;
+    pzUI();
+  }
+  return true;
+}
+function pzUpdate(dt) {
+  if (pz.phase === 'demo') {
+    if (pz.demoDone) return;
+    const c = creatures[0];
+    if (c.anim || diceBusy()) return;
+    pz.wait -= dt;
+    if (pz.wait > 0) return;
+    const steps = pzSteps(pz.P.a);
+    if (pz.step >= steps.length) { pz.demoDone = true; tutKey(''); pzUI(); return; }
+    const st = steps[pz.step++];
+    tutKey(st.key);
+    act(c, st.dir, st.mode, st.dist);
+    pz.wait = st.dice ? 0.9 : 0.12;
+    return;
+  }
+  if (pz.check && !diceBusy() && !creatures[0].anim) {
+    pz.check = false;
+    if (!pz.solved && pzGoalMet(pz.P)) {
+      pz.solved = true;
+      const L = pzDone[pz.lv] || (pzDone[pz.lv] = []);
+      if (!L.includes(pz.i)) { L.push(pz.i); try { localStorage.setItem('korokoro-puzzles', JSON.stringify(pzDone)); } catch (e) { /* なし */ } }
+      bigText('クリア！', 2.5, `${pz.moves}手`); audio.sfx('win', 0.8);
+      fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
+      pzUI();
+    }
+  }
+  if (!pz.solved && !pz.failed && pz.moves >= pz.P.m && !diceBusy() && !creatures[0].anim && !pz.check) { pz.failed = true; pzUI(); }
+}
+function pzUI() {
+  const P = pz.P, name = PZ_LEVELS.find((l) => l[0] === pz.lv)[1];
+  $('pzname').textContent = `${name} No.${pz.i + 1}${pzIsDone(pz.lv, pz.i) ? ' ✔' : ''}`;
+  $('pzgoal').textContent = pzGoalText(P);
+  $('pzmoves').innerHTML = pz.phase === 'demo' ? `👀 お手本（答え）を見せています` :
+    `サイコロを動かせるのは <b>${P.m}回</b>まで　あと <b class="${P.m - pz.moves <= 0 ? 'zero' : ''}">${Math.max(0, P.m - pz.moves)}回</b>`;
+  $('pzmsg').textContent = pz.phase === 'demo' ? (pz.demoDone ? 'これで達成！自分でもやってみよう' : '')
+    : pz.solved ? `クリア！（${pz.moves}手）` : pz.failed ? '回数を使い切った……「1手もどす」か「やり直す」で' : '歩く・跳ぶ・飛び降りるは回数に入らない';
+  $('pzmsg').className = pz.solved ? 'ok' : pz.failed ? 'ng' : '';
+  $('pzundo').hidden = pz.phase !== 'try';
+  $('pzundo').disabled = !pz.history.length;
+  $('pzretry').textContent = pz.phase === 'try' ? 'やり直す' : '自分でやる';
+  $('pzretry').classList.toggle('glow', pz.phase === 'demo' && pz.demoDone || pz.failed);
+  $('pzans').textContent = pz.phase === 'demo' ? 'もう一度見る' : '答えを見る';
+  const last = pz.i + 1 >= PUZZLES[pz.lv].length;
+  $('pznext').textContent = last ? '一覧へ' : '次の問題 ▶';
+  $('pznext').classList.toggle('glow', pz.solved);
+}
+function pzUndo() {
+  if (!pz || pz.phase !== 'try' || !pz.history.length || diceBusy() || creatures[0].anim) return;
+  pzRestore(pz.history.pop()); pz.failed = false; audio.sfx('ui'); pzUI();
+}
+function renderPzList() {
+  const lv = pzTab;
+  $('pztabs').innerHTML = PZ_LEVELS.map(([k, n]) => `<button class="sp${k === lv ? ' on' : ''}" data-l="${k}">${n}<small>${(pzDone[k] || []).length}/${PUZZLES[k].length}</small></button>`).join('');
+  $('pzgrid').innerHTML = PUZZLES[lv].map((P, i) => `<button class="pzb${pzIsDone(lv, i) ? ' done' : ''}" data-i="${i}" title="${pzGoalText(P)}（${P.m}回）">${i + 1}<small>${P.m}手</small></button>`).join('');
+}
+let pzTab = 'easy';
+function openPzList() {
+  audio.init(); audio.sfx('ui');
+  renderPzList();
+  $('pzlist').classList.remove('hidden');
+}
+function startPuzzle(lv, i) {
+  $('pzlist').classList.add('hidden');
+  if (!pz) {
+    saveSettings();
+    const saved = {};
+    for (const k of Object.keys(PZ_SETTINGS)) saved[k] = settings[k];
+    Object.assign(settings, PZ_SETTINGS);
+    pz = { saved };
+    for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
+    $('hud').classList.remove('hidden');
+    document.body.classList.add('tutorial');
+    $('pzpanel').classList.remove('hidden');
+    startGameMusic();
+  }
+  pzSetup(lv, i, 'try');
+}
+function endPuzzle() {
+  Object.assign(settings, pz.saved);
+  pz = null;
+  document.body.classList.remove('tutorial');
+  $('pzpanel').classList.add('hidden');
+  tutKey('');
+  saveSettings();
+}
+$('pzbtn').addEventListener('click', openPzList);
+$('pzlistclose').addEventListener('click', () => { audio.sfx('ui'); $('pzlist').classList.add('hidden'); if (pz) { /* お題の途中なら続ける */ } });
+$('pztabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pzTab = b.dataset.l; audio.sfx('ui'); renderPzList(); } });
+$('pzgrid').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.sfx('ui'); startPuzzle(pzTab, Number(b.dataset.i)); } });
+$('pzundo').addEventListener('click', pzUndo);
+$('pzretry').addEventListener('click', () => { audio.sfx('ui'); pzSetup(pz.lv, pz.i, 'try'); });
+$('pzans').addEventListener('click', () => { audio.sfx('ui'); pzSetup(pz.lv, pz.i, 'demo'); });
+$('pznext').addEventListener('click', () => {
+  audio.sfx('ui');
+  if (pz.i + 1 < PUZZLES[pz.lv].length) pzSetup(pz.lv, pz.i + 1, 'try'); else { pzTab = pz.lv; openPzList(); }
+});
+$('pzmenu').addEventListener('click', () => { pzTab = pz.lv; openPzList(); });
+$('pzquit').addEventListener('click', () => { audio.sfx('ui'); toTitle(); });
+
 function startGame() {
   audio.init();
   audio.sfx('ui');
@@ -1506,6 +1699,7 @@ function togglePause() {
 }
 function toTitle() {
   if (tut) endTutorial();
+  if (pz) endPuzzle();
   state = 'title';
   for (const id of ['over', 'pause', 'hud']) $(id).classList.add('hidden');
   $('title').classList.remove('hidden');
@@ -1848,5 +2042,5 @@ requestAnimationFrame(loop);
 window.__game = { renderer, scene, camera,
   get state() { return state; }, get creatures() { return creatures; }, get human() { return human; },
   at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
-  settings, audio, startTutorial, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
+  settings, audio, startTutorial, get pz() { return pz; }, startPuzzle, PUZZLES, pzSteps, pzUndo, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
 };

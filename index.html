@@ -54,6 +54,13 @@
   <div class="tutbtns"><button id="tutdemo" class="mini"></button><button id="tuttry" class="mini"></button><button id="tutskip" class="mini">とばす</button><button id="tutnext" class="mini"></button></div>
 </div>
 <div id="tutkey"></div>
+<div id="pzpanel" class="hidden">
+  <div class="tuthead"><span id="pzname"></span><span class="sp1"></span><button id="pzmenu" class="mini">一覧</button><button id="pzquit" class="mini">やめる</button></div>
+  <p id="pzgoal"></p>
+  <p id="pzmoves"></p>
+  <p id="pzmsg"></p>
+  <div class="tutbtns"><button id="pzundo" class="mini">1手もどす (U)</button><button id="pzretry" class="mini"></button><button id="pzans" class="mini"></button><button id="pznext" class="mini"></button></div>
+</div>
 <div id="popups"></div>
 <div id="bigtext"></div>
 
@@ -126,8 +133,17 @@
     </div>
     <button id="startbtn" class="big">スタート</button>
     <button id="tutbtn" class="big alt">チュートリアル</button>
+    <button id="pzbtn" class="big alt">お題解き</button>
   </div>
 </div>
+
+<div id="pzlist" class="overlay hidden"><div class="panel">
+  <h2>お題解き</h2>
+  <p class="note">決められた回数だけサイコロを動かして、お題を達成しよう。歩く・跳ぶ・飛び降りるは回数に入らない。沈んだサイコロは沈みかけのまま残るので、いつでもチェインを繋げられる。</p>
+  <div id="pztabs"></div>
+  <div id="pzgrid"></div>
+  <button id="pzlistclose" class="big alt">閉じる</button>
+</div></div>
 
 <div id="aipanel" class="overlay hidden"><div class="panel">
   <h2>CPUの設定</h2>
