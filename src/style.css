@@ -294,3 +294,10 @@ body.maplarge #songtoast { top: 324px; }
 #over #ranking tr.me td { background: #fff3c4; }
 #over #ranking tr:nth-child(2) td:first-child { color: #e08a00; }
 #over #fdetail { color: #6b7590; }
+/* 最初の画面のスタート・チュートリアル・お題解き：白基調（色は縁と文字で見分ける） */
+#title #startbtn, #title #tutbtn, #title #pzbtn { background: #fff; border: 2px solid var(--bc); border-bottom-width: 4px; color: var(--tc);
+  box-shadow: 0 3px 10px rgba(30,40,70,.12); }
+#title #startbtn { --bc: #ffbf20; --tc: #b06a00; font-weight: 900; }
+#title #tutbtn { --bc: #7fb6ff; --tc: #2d6cc0; }
+#title #pzbtn { --bc: #7fd6a2; --tc: #1f8a52; }
+#title #startbtn:hover, #title #tutbtn:hover, #title #pzbtn:hover { filter: none; background: #fffaf0; }
