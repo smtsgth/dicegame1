@@ -589,7 +589,9 @@ function actRaw(c, dir, mode = 'normal', dist = 2) {
     if (!here) return actRaw(c, dir, 'normal'); // 床の上では普通に移動
     const jx = c.x + dx * 2, jz = c.z + dz * 2;
     if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > walkClimb()) return bump();
-    startMove(c, jx, jz, 'jump', c.jumpT);
+    const arcMin = jumpArcMin(c, c.x, c.z, jx, jz);
+    startMove(c, jx, jz, 'jump', c.jumpT * (arcMin > 1.1 ? Math.min(1.5, Math.sqrt(arcMin / 1.1)) : 1));
+    c.anim.arcMin = arcMin;
     audio.sfx('jump', vol);
     return true;
   }
@@ -643,6 +645,21 @@ function actRaw(c, dir, mode = 'normal', dist = 2) {
   return true;
 }
 
+// 跳び越えるマスのいちばん高い所（積んだサイコロの上・そこにいる生き物の頭）
+const CREATURE_H = 0.95;
+const obstacleTop = (x, z, self) => (inBounds(x, z) ? surfaceY(x, z) + (creatureAt(x, z, self) ? CREATURE_H : 0) : 0);
+// 2マス跳ぶとき、間のマスの上を飛び越えるのに要る弧の高さ（生き物の足が間のマスの上にいるあいだ、障害物より上を通る）
+function jumpArcMin(c, fx0, fz0, tx, tz) {
+  const mx = (fx0 + tx) / 2, mz = (fz0 + tz) / 2, top = obstacleTop(mx, mz, c);
+  const y0 = surfaceY(fx0, fz0), y1 = surfaceY(tx, tz);
+  let need = 0;
+  for (let k = 0.02; k < 1; k += 0.02) {
+    const t = ease(k);
+    if (Math.abs(t - 0.5) > 0.25) continue;
+    need = Math.max(need, (top + 0.1 - THREE.MathUtils.lerp(y0, y1, t)) / Math.sin(Math.PI * k));
+  }
+  return need;
+}
 function startMove(c, nx, nz, kind, dur = c.walkT ?? WALK_TIME) {
   c.anim = { type: 'move', kind, fx: c.x, fz: c.z, tx: nx, tz: nz, t: 0, dur };
   c.x = nx; c.z = nz;
@@ -663,13 +680,22 @@ function startRoll(c, d, dir) {
 
 function startFlip(c, d, dir, tx, tz, rolls) {
   const [dx, dz] = DIRS[dir];
+  const far = Math.abs(tx - d.x) + Math.abs(tz - d.z) >= 2, mx = d.x + dx, mz = d.z + dz;
   const p0 = new THREE.Vector3(worldX(d.x), d.lv + 0.5, worldZ(d.z));
   liftDie(d);
   placeDie(d, tx, tz);
   const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
+  let arc = (1.3 + Math.max(0, p1.y - p0.y) * 0.6) * (c.flipArc || 1), dur = FLIP_TIME * (SPECIES[c.species]?.jump ?? 1) / (c.jumpSpd || 1);
+  if (far) {
+    // 2マス先へ跳ぶときは、間のマスに積んだサイコロや生き物をすり抜けないよう、その上を飛び越える高さにする
+    // （サイコロが間のマスの上にいるあいだ = 進み具合 0.25〜0.75 に、サイコロの下側（中心−0.6）が障害物の上を通る）
+    const top = obstacleTop(mx, mz, c);
+    const need = (top + 0.75 - Math.min(THREE.MathUtils.lerp(p0.y, p1.y, 0.25), THREE.MathUtils.lerp(p0.y, p1.y, 0.75))) / Math.SQRT1_2;
+    if (need > arc) { dur *= Math.min(1.6, Math.sqrt(need / arc)); arc = need; }
+  }
   d.anim = {
-    type: 'flip', t: 0, dur: FLIP_TIME * (SPECIES[c.species]?.jump ?? 1) / (c.jumpSpd || 1), p0, p1, q0: d.q.clone(),
-    axis: new THREE.Vector3(dz, 0, -dx), angle: rolls * Math.PI / 2, arc: (1.3 + Math.max(0, p1.y - p0.y) * 0.6) * (c.flipArc || 1),
+    type: 'flip', t: 0, dur, p0, p1, q0: d.q.clone(),
+    axis: new THREE.Vector3(dz, 0, -dx), angle: rolls * Math.PI / 2, arc,
   };
   d.owner = c.id;
   c.x = tx; c.z = tz;
@@ -790,7 +816,8 @@ function fitView(yaw, pitch) {
   const H = window.innerHeight;
   const pan = [$('tutpanel'), $('pzpanel')].find((e) => e && !e.classList.contains('hidden'));
   const top = pan ? pan.getBoundingClientRect().bottom + 8 : 10;
-  const yMax = 1 - 2 * top / H, yMin = -(1 - 2 * 70 / H), xm = 0.94;
+  const help = $('help'), bot = help && help.offsetParent ? H - help.getBoundingClientRect().top + 8 : 10; // 画面下の操作説明（3行）の上まで
+  const yMax = 1 - 2 * top / H, yMin = -(1 - 2 * bot / H), xm = 0.94;
   // 使える範囲の真ん中（yMid）に中心が来るよう、画面の描く範囲をずらす（render で setViewOffset）
   const yMid = (yMax + yMin) / 2, yHalf = (yMax - yMin) / 2;
   let dist = 4;
@@ -1198,6 +1225,7 @@ function poseCreature(c, dt) {
     const y0 = visY(a.fx, a.fz), y1 = visY(a.tx, a.tz);
     let arc = a.kind === 'jump' ? 1.1 : a.kind === 'jump1' ? 0.8 + Math.max(0, y1 - y0) * 0.3 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
     if (a.kind === 'jump' || a.kind === 'jump1' || a.kind === 'hop') arc *= c.jumpArc || 1; // CPU の「ジャンプの高さ（見た目）」
+    if (a.arcMin) arc = Math.max(arc, a.arcMin); // 間のマスの山や生き物を飛び越える
     py = THREE.MathUtils.lerp(y0, y1, t) + Math.sin(Math.PI * k) * arc;
     hop = Math.sin(Math.PI * k);
     if (a.kind === 'jump') body.rotation.x = Math.sin(Math.PI * 2 * k) * 0.3;
@@ -1434,9 +1462,29 @@ function tutRecord(c) {
   else if (a.type === 'ride') tutEvent(c, { type: a.die.anim?.type === 'flip' ? 'flip' : 'roll' });
   for (const d of dice) if (d.anim && d.anim.type === 'slide' && d.anim.t === 0 && d.owner === c.id) { tutEvent(c, { type: 'slide' }); break; }
 }
+// 押すキーの表示：キーごとに明るい色のキーの形で出す（矢印は太い矢印、Shift・Space はアイコン付き）
+const KEY_ARROW = { '↑': 0, '→': 90, '↓': 180, '←': 270 };
+const KEY_SVG = {
+  arrow: (deg) => `<svg viewBox="0 0 24 24" style="transform:rotate(${deg}deg)"><path d="M12 2.5 L21.5 12.5 H15.6 V21.5 H8.4 V12.5 H2.5 Z"/></svg>`,
+  shift: '<svg viewBox="0 0 24 24"><path d="M12 3 L21 12.5 H16 V20.5 H8 V12.5 H3 Z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/></svg>',
+  space: '<svg viewBox="0 0 36 20"><path d="M4 5 V14 H32 V5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+let tutKeyText = '';
 function tutKey(text) {
   const el = $('tutkey');
-  el.textContent = text || ''; el.classList.toggle('show', !!text);
+  if (!text) { el.classList.remove('show'); tutKeyText = ''; return; }
+  if (text !== tutKeyText) {
+    el.innerHTML = text.split('＋').map((k) => k.trim()).filter(Boolean).map((k) => {
+      if (k in KEY_ARROW) return `<span class="kc arrow">${KEY_SVG.arrow(KEY_ARROW[k])}</span>`;
+      if (k === 'Shift') return `<span class="kc shift">${KEY_SVG.shift}<b>Shift</b></span>`;
+      if (k === 'Space') return `<span class="kc space">${KEY_SVG.space}<b>Space</b></span>`;
+      return `<span class="kc letter"><b>${k}</b></span>`;
+    }).join('<span class="kplus">＋</span>');
+  }
+  tutKeyText = text;
+  el.classList.add('show');
+  // キーを押したように小さく弾ませる
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
 }
 // レッスンの盤面：左半分でお手本の CPU が技を見せ続け、右半分で自分が同じ盤面を練習する
 // レッスンで使うマスの範囲（置くサイコロ・始めの位置・お手本の動き）から、左右の盤面をできるだけ近づけて並べる

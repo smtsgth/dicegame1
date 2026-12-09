@@ -65,7 +65,7 @@ export const LESSONS = [
     dice: [{ x: 1, z: 3, top: 2 }, { x: 3, z: 3, top: 6 }],
     steps: [
       { cap: 'サイコロの上で Space＋方向 を押すと、2 マス先へ跳ぶ（間が空いていても跳び越せる）', key: 'Space ＋ →', dir: 1, mode: 'jump', dist: 2, wait: 1.4 },
-      { cap: '床へ跳び降りることもできる', key: 'Space ＋ →', dir: 1, mode: 'jump', dist: 2, wait: 1.4 },
+      { cap: '床へ跳び降りることもできる', key: 'Space ＋ ↓', dir: 2, mode: 'jump', dist: 2, wait: 1.4 },
     ],
     task: 'Space＋→ で、隣のサイコロへ跳ぼう',
     goal: (e) => e.type === 'move' && e.kind === 'jump',
@@ -106,13 +106,13 @@ export const LESSONS = [
   },
   {
     title: '押し飛ばし',
-    start: [1, 3],
-    dice: [{ x: 2, z: 3, top: 5 }, { x: 2, z: 2, top: 2 }, { x: 6, z: 3, top: 6 }],
+    start: [2, 1],
+    dice: [{ x: 2, z: 2, top: 5 }, { x: 3, z: 2, top: 2 }, { x: 2, z: 5, top: 6 }],
     steps: [
-      { cap: '床の上で Shift＋方向 を押すと、隣のサイコロを押し飛ばす。何かに当たるまで滑っていく', key: 'Shift ＋ →', dir: 1, mode: 'special', wait: 1.8 },
-      { cap: '床の上で X＋方向 なら、1 マスだけ押す', key: 'X ＋ ↑', dir: 0, mode: 'flip', dist: 2, wait: 1.8 },
+      { cap: '床の上で Shift＋方向 を押すと、隣のサイコロを押し飛ばす。何かに当たるまで滑っていく', key: 'Shift ＋ ↓', dir: 2, mode: 'special', wait: 1.8 },
+      { cap: '床の上で X＋方向 なら、1 マスだけ押す', key: 'X ＋ →', dir: 1, mode: 'flip', dist: 2, wait: 1.8 },
     ],
-    task: 'Shift＋→ で、サイコロを押し飛ばそう',
+    task: 'Shift＋↓ で、サイコロを押し飛ばそう',
     goal: (e) => e.type === 'slide',
   },
 ];

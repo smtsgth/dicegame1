@@ -210,10 +210,23 @@ h2 { margin: 0 0 12px; }
 #tutpanel .tutbtns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 #tutpanel button.glow { background: #ff9a1f; color: #fff; animation: tutglow 1s ease-in-out infinite alternate; }
 @keyframes tutglow { from { box-shadow: 0 0 0 rgba(255,154,31,.0); } to { box-shadow: 0 0 14px rgba(255,154,31,.9); } }
-#tutkey { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%) scale(.8); opacity: 0; pointer-events: none; z-index: 19;
-  font-size: 30px; font-weight: 900; color: #fff; background: rgba(40,50,80,.82); padding: 8px 22px; border-radius: 14px;
-  border-bottom: 5px solid rgba(0,0,0,.35); transition: opacity .2s, transform .2s; white-space: nowrap; }
+/* 押すキーの表示（チュートリアル・お題の答え）：明るい台の上に、色分けしたキーの形を並べる */
+#tutkey { position: fixed; left: 50%; bottom: 104px; transform: translateX(-50%) scale(.8); opacity: 0; pointer-events: none; z-index: 19;
+  display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 18px; white-space: nowrap;
+  background: linear-gradient(#fffef6, #fff0bd); border: 3px solid #ffbf3a; box-shadow: 0 6px 18px rgba(30,40,70,.28);
+  transition: opacity .2s, transform .2s; }
 #tutkey.show { opacity: 1; transform: translateX(-50%) scale(1); }
+#tutkey .kc { --kc: #1e88ff; --kf: #e6f2ff; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 58px; height: 58px; padding: 0 10px; box-sizing: border-box; border-radius: 12px; background: var(--kf); color: var(--kc);
+  border: 3px solid var(--kc); border-bottom-width: 7px; font: 900 14px/1 system-ui, sans-serif; }
+#tutkey .kc svg { fill: currentColor; display: block; }
+#tutkey .kc.arrow svg { width: 38px; height: 38px; }
+#tutkey .kc.shift { --kc: #12a862; --kf: #e3f9ee; } #tutkey .kc.shift svg { width: 24px; height: 24px; }
+#tutkey .kc.space { --kc: #8a4dff; --kf: #f1eaff; min-width: 112px; } #tutkey .kc.space svg { width: 42px; height: 22px; }
+#tutkey .kc.letter { --kc: #ff5a2e; --kf: #ffece5; font-size: 30px; }
+#tutkey .kplus { font: 900 26px/1 system-ui, sans-serif; color: #ff9a1f; }
+#tutkey.pop .kc { animation: kcpop .35s ease-out; }
+@keyframes kcpop { 0% { transform: translateY(5px) scale(.92); } 60% { transform: translateY(-3px) scale(1.05); } 100% { transform: none; } }
 body.tutorial #topcenter, body.tutorial #minimap { display: none; }
 
 /* お題解き */
@@ -247,3 +260,10 @@ body.tutorial #topcenter, body.tutorial #minimap { display: none; }
 #tutcap .who.cpu { background: #6d7fa8; }
 #tutcap .who.me { background: #ff9a1f; margin-top: 4px; }
 #tutcap b.ok { color: #1f9d55; }
+/* 画面上のプレイヤー表示・画面下の操作説明：白基調 */
+#board { background: rgba(255,255,255,.93); color: #2c3550; box-shadow: 0 4px 14px rgba(30,40,70,.18); }
+#board .row.me { background: #fff3c4; }
+#board .rk, #board .lv, #board .more, #board .nm small { color: #8a93ab; }
+#board .sc { color: #e08a00; }
+#board .dot { border-color: #fff; box-shadow: 0 0 0 1px rgba(44,53,80,.25); }
+#help { background: rgba(255,255,255,.92); color: #3a4566; box-shadow: 0 3px 12px rgba(30,40,70,.16); }
