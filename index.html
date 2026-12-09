@@ -31,7 +31,7 @@
   <div id="help">
     <div>矢印/WASD: 移動・転がす　Space+方向: 2マス跳ぶ　X+方向: サイコロごとジャンプ（床では1マス押し）</div>
     <div>Shift+方向: 飛び降りる / 押し飛ばす　Shift+Space・Shift+X: 1マス　クリック: 移動（右: 跳ぶ / 中: サイコロごと・隣なら1マス）</div>
-    <div>ドラッグ/Q・E・R・F: 視点　ホイール: ズーム　Tab: 追う相手　G: 視点固定　N: 次の曲　M: 消音　P: ポーズ</div>
+    <div>ドラッグ/Q・E・R・F: 視点　ホイール: ズーム　Tab: 追う相手　G: 視点固定　N/B: 次/前の曲　M: 消音　P: ポーズ</div>
   </div>
   <div id="pad">
     <button data-dir="0" class="pbtn up">▲</button>
@@ -161,9 +161,10 @@
 </div></div>
 
 <div id="pause" class="overlay hidden"><div class="panel"><h2>ポーズ</h2>
-  <p id="pausesong"></p>
-  <button id="nextsongbtn" class="big alt">次の曲 ▶</button><br>
-  <button id="resumebtn" class="big">再開</button> <button id="quitbtn" class="big alt">タイトルへ</button></div></div>
+  <p id="pausesong" title="ここでホイールを回すと曲を切り替えられる"></p>
+  <div class="songbtns"><button id="prevsongbtn" class="big alt">◀ 前の曲<kbd>B</kbd></button><button id="nextsongbtn" class="big alt">次の曲 ▶<kbd>N</kbd></button></div>
+  <p class="note">曲名の上でホイールを回しても切り替えられる</p>
+  <button id="resumebtn" class="big">再開<kbd>P</kbd></button> <button id="quitbtn" class="big alt">タイトルへ<kbd>T</kbd></button></div></div>
 
 <div id="over" class="overlay hidden">
   <div class="panel">

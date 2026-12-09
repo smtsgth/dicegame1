@@ -525,7 +525,7 @@ function celebrate(list, v, chain, pts, isOne, owner) {
       }
     }
   } else {
-    popup(center, isOne ? `${who}ワンボーナス +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
+    popup(center, isOne ? `${who}さいころ1の目 Bonus +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
     audio.sfx(isOne ? 'one' : 'match', vol, v, 1);
     if (list.length >= 6 && !calm) { fx.confetti(center, 30); shake = Math.max(shake, 0.1 * vol); }
   }
@@ -741,6 +741,15 @@ const KEYMAP = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS
 window.addEventListener('keydown', (e) => {
   audio.init();
   if (state === 'title') return;
+  // 一時停止中のキー：P/Esc/Enter/Space 再開・N/→ 次の曲・B/← 前の曲・T タイトルへ
+  if (state === 'pause') {
+    if (['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); togglePause(); }
+    else if (e.code === 'KeyN' || e.code === 'ArrowRight') nextSong();
+    else if (e.code === 'KeyB' || e.code === 'ArrowLeft') prevSong();
+    else if (e.code === 'KeyT') toTitle();
+    else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
+    return;
+  }
   if (e.key === 'Shift') shiftHeld = true;
   if (e.code === 'Space') { e.preventDefault(); spaceHeld = true; return; }
   if (e.code === 'KeyX') { flipHeld = true; return; }
@@ -762,6 +771,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyG') toggleCamFix();
   else if (pz && (e.code === 'KeyU' || e.code === 'Backspace')) { e.preventDefault(); pzUndo(); }
   else if (e.code === 'KeyN') nextSong();
+  else if (e.code === 'KeyB') prevSong();
   else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
   else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') zoom(-2);
   else if (e.key === '-' || e.code === 'NumpadSubtract') zoom(2);
@@ -1381,9 +1391,14 @@ function toast(text) {
 // BGM
 // ---------------------------------------------------------------------------
 let songQueuePos = Math.floor(Math.random() * SONGS.length);
+// 聞いた曲の順番（前の曲へ戻るため。シャッフルでも聞いた順に戻る）
+const songHist = [];
+let songBack = false;
 audio.onSongChange = (i, title) => {
+  if (!songBack && songHist[songHist.length - 1] !== i) { songHist.push(i); if (songHist.length > 50) songHist.shift(); }
+  songBack = false;
   toast(`♪ ${i + 1}. ${title}`);
-  $('pausesong').textContent = `♪ ${i + 1}. ${title}`;
+  $('pausesong').innerHTML = `<small>♪ ${i + 1} / ${SONGS.length}</small>${title}`;
 };
 audio.onSongEnd = () => {
   if (settings.bgm === 'auto' || settings.bgm === 'shuffle') nextSong();
@@ -1395,6 +1410,11 @@ function nextSong() {
     let n; do { n = Math.floor(Math.random() * SONGS.length); } while (n === audio.song && SONGS.length > 1);
     audio.play(n);
   } else audio.play(audio.song + 1);
+}
+function prevSong() {
+  if (!audio.ctx) return;
+  if (settings.bgm === 'shuffle' && songHist.length > 1) { songHist.pop(); songBack = true; audio.play(songHist[songHist.length - 1]); }
+  else { songBack = settings.bgm === 'shuffle'; audio.play(audio.song - 1); }
 }
 function startGameMusic() {
   if (!audio.ctx) return;
@@ -2078,6 +2098,16 @@ $('titlebtn').addEventListener('click', toTitle);
 $('resumebtn').addEventListener('click', togglePause);
 $('quitbtn').addEventListener('click', toTitle);
 $('nextsongbtn').addEventListener('click', nextSong);
+$('prevsongbtn').addEventListener('click', prevSong);
+// 曲名の上でホイールを回すと曲を切り替える（下へ = 次の曲・上へ = 前の曲）
+let songWheelT = 0;
+$('pausesong').addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const now = performance.now();
+  if (now - songWheelT < 250 || Math.abs(e.deltaY) < 1) return; // 1回の回転で何曲も飛ばないように
+  songWheelT = now;
+  if (e.deltaY > 0) nextSong(); else prevSong();
+}, { passive: false });
 
 // ---- 生き物選び（プレビュー付き） ----
 const pvCanvas = $('preview');

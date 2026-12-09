@@ -47,7 +47,7 @@ export const LESSONS = [
     goal: (e) => e.type === 'clear' && e.chain >= 2,
   },
   {
-    title: '1 の目（ワンボーナス）',
+    title: 'さいころ1の目 Bonus',
     start: [2, 3],
     sink: 25,
     // 沈んでいるサイコロは、ルールどおり目の数（5個）つながっている
