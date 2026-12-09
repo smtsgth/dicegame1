@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { AudioSys, SONGS } from './audio.js';
 import { FX } from './fx.js';
 import { think, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto } from './ai.js';
+import { LESSONS, TUT_SETTINGS } from './tutorial.js';
 import { SPECIES, buildCreature } from './creatures.js';
 import { buildScenery } from './scenery.js';
 
@@ -131,6 +132,7 @@ let state = 'title';       // title | ready | play | pause | over
 const COUNT_STEP = 0.4; // カウントダウン1つの長さ（秒）
 let elapsed = 0, readyT = 0, spawnTimer = 0, level = 1, fill = 0;
 let shake = 0;
+let tut = null; // チュートリアル中の状態
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
@@ -194,7 +196,7 @@ function autoResolution(realDt) {
   }
 }
 
-const saveSettings = () => { try { localStorage.setItem('korokoro-settings', JSON.stringify(settings)); } catch (e) { /* なし */ } };
+const saveSettings = () => { try { localStorage.setItem('korokoro-settings', JSON.stringify(tut ? { ...settings, ...tut.saved } : settings)); } catch (e) { /* なし */ } };
 
 const cam = { yaw: 0, yawTarget: 0, dist: 13, pitch: 0.95, pitchAdj: 0, target: new THREE.Vector3() };
 // 入力方向の基準にする、カメラに一番近い 90° の向き
@@ -438,6 +440,7 @@ function startSinking(list, chain, isOne, area, ownerId) {
   const owner = ownerId != null ? creatures[ownerId] : null;
   for (const d of list) { d.state = 'sinking'; d.chain = chain; d.owner = ownerId; }
   const v = list[0].top;
+  if (tut && ownerId != null) tutEvent(creatures[ownerId], { type: 'clear', chain, isOne, n: list.length });
   const pts = Math.round(v * list.length * 10 * chainMul(chain) * (isOne ? 2 : 1));
   if (owner) {
     owner.score += pts;
@@ -535,6 +538,11 @@ function volAt(pos, owner) {
 const CLIMB = 1.05; // 一度に登れる高さ（サイコロ1個分）
 const walkClimb = () => settings.climb * CLIMB; // 歩いて登れる高さ（設定の段数）
 function act(c, dir, mode = 'normal', dist = 2) {
+  const ok = actRaw(c, dir, mode, dist);
+  if (ok && tut) tutRecord(c);
+  return ok;
+}
+function actRaw(c, dir, mode = 'normal', dist = 2) {
   if (state !== 'play' || c.anim) return false;
   const [dx, dz] = DIRS[dir];
   c.facing = dir;
@@ -546,7 +554,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
 
   if (mode === 'flip') {
     // サイコロごと dist マス先へ跳ぶ。跳び先にサイコロがあればその上に積み、無ければ dist 回転がって着地
-    if (!here) return act(c, dir, 'push1'); // 床の上では X+方向 でサイコロを1マスだけ押す
+    if (!here) return actRaw(c, dir, 'push1'); // 床の上では X+方向 でサイコロを1マスだけ押す
     if (here.state !== 'normal' || here.anim) return bump();
     const tx = c.x + dx * dist, tz = c.z + dz * dist;
     if (!inBounds(tx, tz) || creatureAt(tx, tz, c)) return bump();
@@ -571,7 +579,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
       audio.sfx('jump', vol);
       return true;
     }
-    if (!here) return act(c, dir, 'normal'); // 床の上では普通に移動
+    if (!here) return actRaw(c, dir, 'normal'); // 床の上では普通に移動
     const jx = c.x + dx * 2, jz = c.z + dz * 2;
     if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > walkClimb()) return bump();
     startMove(c, jx, jz, 'jump', c.jumpT);
@@ -877,6 +885,7 @@ function update(dt) {
     return;
   }
   if (state !== 'play') return;
+  if (tut) tutUpdate(dt);
   elapsed += dt;
   level = 1 + Math.floor(elapsed / 45);
 
@@ -945,6 +954,7 @@ function update(dt) {
       } else if (a.type === 'ride' && !a.die.anim) c.anim = null;
     }
     if (c.anim) continue;
+    if (c.scripted) continue;
     if (c.isAI) {
       c.thinkT -= dt;
       if (c.thinkT <= 0) {
@@ -965,6 +975,7 @@ function update(dt) {
   let filled = 0;
   for (const c of grid) if (c.some((d) => d.state !== 'sinking')) filled++;
   fill = filled / (N * N);
+  if (tut) return;
   if (fill >= endFill()) endGame('fill');
   else if (settings.time > 0 && elapsed >= settings.time) endGame('time');
 }
@@ -1324,6 +1335,126 @@ function makeSetups() {
   return list;
 }
 
+// ---------------------------------------------------------------------------
+// チュートリアル
+// ---------------------------------------------------------------------------
+// 上の目 top、方向 next[0] へ転がすと next[1] が上に来る向き
+const ALL_QUATS = (() => {
+  const out = [], Y = new THREE.Vector3(0, 1, 0);
+  for (const f of FACES) for (let k = 0; k < 4; k++) {
+    const q = new THREE.Quaternion().setFromAxisAngle(Y, k * Math.PI / 2).multiply(new THREE.Quaternion().setFromUnitVectors(f.n, Y));
+    out.push(snapQuat(q));
+  }
+  return out;
+})();
+function quatFor(top, next) {
+  return ALL_QUATS.find((q) => topValue(q) === top && (!next || faceToward(q, -DIRS[next[0]][0], -DIRS[next[0]][1]) === next[1])) || ALL_QUATS[0];
+}
+function tutEvent(c, e) {
+  if (!tut || tut.phase !== 'try' || c !== human || tut.cleared) return;
+  if (LESSONS[tut.i].goal(e)) {
+    tut.cleared = true; tut.done.add(tut.i);
+    setTimeout(() => { if (tut && tut.cleared) { bigText('できた！', 2.5); audio.sfx('win', 0.8); tutUI(); } }, 700);
+  }
+}
+function tutRecord(c) {
+  const a = c.anim; if (!a) return;
+  if (a.type === 'move') tutEvent(c, { type: 'move', kind: a.kind });
+  else if (a.type === 'ride') tutEvent(c, { type: a.die.anim?.type === 'flip' ? 'flip' : 'roll' });
+  for (const d of dice) if (d.anim && d.anim.type === 'slide' && d.anim.t === 0 && d.owner === c.id) { tutEvent(c, { type: 'slide' }); break; }
+}
+function tutKey(text) {
+  const el = $('tutkey');
+  el.textContent = text || ''; el.classList.toggle('show', !!text);
+}
+// レッスンの盤面を作る。phase: 'demo'（お手本）| 'try'（やってみる）
+function tutSetup(i, phase) {
+  const L = LESSONS[i];
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // Space で押したボタンがまた押されないように
+  tut.i = i; tut.phase = phase; tut.step = 0; tut.wait = 1.2; tut.cleared = false; tut.demoDone = false;
+  settings.sinkTime = L.sink ?? TUT_SETTINGS.sinkTime;
+  fx.clear(); $('popups').innerHTML = '';
+  const who = phase === 'demo'
+    ? { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 }
+    : { name: 'あなた', isAI: false, species: settings.species, color: settings.color };
+  buildBoard(7, 0, [who]);
+  for (const d of [...dice]) { liftDie(d); dice.delete(d); }
+  const c = creatures[0];
+  [c.x, c.z] = L.start; c.facing = 1; c.label.visible = true;
+  if (phase === 'demo') { c.scripted = true; c.walkT *= 1.3; c.rollT *= 1.3; c.jumpT *= 1.3; }
+  for (const s of L.dice) {
+    const d = createDie(s.x, s.z);
+    d.q.copy(quatFor(s.top, s.next)); d.top = topValue(d.q);
+    if (s.sinking) { d.state = 'sinking'; d.chain = 1; }
+  }
+  human = phase === 'try' ? c : null;
+  followIdx = 0; elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
+  cam.yaw = cam.yawTarget = 0; cam.dist = 12.5; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
+  held.clear();
+  $('compass').classList.toggle('hidden', !human);
+  state = 'play';
+  tutKey('');
+  tutUI();
+}
+function tutUpdate(dt) {
+  if (tut.phase !== 'demo' || tut.demoDone) return;
+  const c = creatures[0];
+  if (c.anim || [...dice].some((d) => d.anim)) return;
+  tut.wait -= dt;
+  if (tut.wait > 0) return;
+  const L = LESSONS[tut.i];
+  if (tut.step >= L.steps.length) { tut.demoDone = true; tutKey(''); tutUI(); return; }
+  const st = L.steps[tut.step++];
+  $('tutcap').textContent = st.cap;
+  tutKey(st.key || '');
+  if (st.dir != null) act(c, st.dir, st.mode || 'normal', st.dist ?? 2);
+  tut.wait = st.wait ?? 1.2;
+}
+function tutUI() {
+  if (!tut) return;
+  const L = LESSONS[tut.i];
+  $('tutlesson').innerHTML = LESSONS.map((l, k) => `<option value="${k}"${k === tut.i ? ' selected' : ''}>${tut.done.has(k) ? '✔ ' : ''}${k + 1}. ${l.title}</option>`).join('');
+  $('tutphase').textContent = tut.phase === 'demo' ? '👀 お手本' : '✋ やってみよう';
+  if (tut.phase === 'try') $('tutcap').textContent = tut.cleared ? `できた！ ${tut.i + 1 < LESSONS.length ? '次のレッスンへ進もう' : 'これで全部のレッスンが終わり！'}` : L.task;
+  else if (tut.step === 0) $('tutcap').textContent = 'お手本を見てみよう';
+  $('tutdemo').textContent = tut.phase === 'demo' ? 'もう一度見る' : 'お手本を見る';
+  $('tuttry').textContent = tut.phase === 'try' ? 'やり直す' : 'やってみる';
+  $('tuttry').classList.toggle('glow', tut.phase === 'demo' && tut.demoDone);
+  $('tutnext').hidden = !(tut.phase === 'try' && tut.cleared) && !tut.done.has(tut.i);
+  $('tutnext').textContent = tut.i + 1 < LESSONS.length ? '次のレッスン ▶' : 'おわる';
+  $('tutnext').classList.toggle('glow', tut.cleared);
+  $('tutskip').hidden = tut.i + 1 >= LESSONS.length;
+}
+function startTutorial(i = 0) {
+  audio.init(); audio.sfx('ui');
+  saveSettings();
+  const saved = {};
+  for (const k of Object.keys(TUT_SETTINGS)) saved[k] = settings[k];
+  Object.assign(settings, TUT_SETTINGS);
+  tut = { saved, done: new Set(), i };
+  for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  document.body.classList.add('tutorial');
+  $('tutpanel').classList.remove('hidden');
+  tutSetup(i, 'demo');
+  startGameMusic();
+}
+function endTutorial() {
+  Object.assign(settings, tut.saved);
+  tut = null;
+  document.body.classList.remove('tutorial');
+  $('tutpanel').classList.add('hidden');
+  tutKey('');
+  saveSettings();
+}
+$('tutdemo').addEventListener('click', () => { audio.sfx('ui'); tutSetup(tut.i, 'demo'); });
+$('tuttry').addEventListener('click', () => { audio.sfx('ui'); tutSetup(tut.i, 'try'); });
+$('tutnext').addEventListener('click', () => { audio.sfx('ui'); if (tut.i + 1 < LESSONS.length) tutSetup(tut.i + 1, 'demo'); else toTitle(); });
+$('tutskip').addEventListener('click', () => { audio.sfx('ui'); tutSetup(tut.i + 1, 'demo'); });
+$('tutlesson').addEventListener('change', (e) => { audio.sfx('ui'); tutSetup(Number(e.target.value), 'demo'); e.target.blur(); });
+$('tutquit').addEventListener('click', () => { audio.sfx('ui'); toTitle(); });
+$('tutbtn').addEventListener('click', () => startTutorial(0));
+
 function startGame() {
   audio.init();
   audio.sfx('ui');
@@ -1374,6 +1505,7 @@ function togglePause() {
   else if (state === 'pause') { state = 'play'; $('pause').classList.add('hidden'); }
 }
 function toTitle() {
+  if (tut) endTutorial();
   state = 'title';
   for (const id of ['over', 'pause', 'hud']) $(id).classList.add('hidden');
   $('title').classList.remove('hidden');
@@ -1716,5 +1848,5 @@ requestAnimationFrame(loop);
 window.__game = { renderer, scene, camera,
   get state() { return state; }, get creatures() { return creatures; }, get human() { return human; },
   at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
-  settings, audio, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
+  settings, audio, startTutorial, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
 };

@@ -198,3 +198,20 @@ h2 { margin: 0 0 12px; }
 #aisliders .ttl { display: block; }
 #aipanel #aisliders span.ttl { color: #3a4566; font-weight: normal; }
 #aipanel #aisliders span.val { color: #ff8a00; font-weight: bold; }
+
+/* チュートリアル */
+#tutpanel { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); width: min(560px, 94vw); z-index: 20;
+  background: rgba(255,255,255,.94); color: #2c3550; border-radius: 16px; padding: 10px 14px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+#tutpanel.hidden { display: none; }
+#tutpanel .tuthead { display: flex; align-items: center; gap: 8px; }
+#tutphase { font-weight: 900; color: #ff8a00; white-space: nowrap; }
+#tutlesson { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 4px 6px; border-radius: 8px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; }
+#tutcap { margin: 8px 2px; font-size: 16px; font-weight: bold; line-height: 1.5; min-height: 3em; }
+#tutpanel .tutbtns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+#tutpanel button.glow { background: #ff9a1f; color: #fff; animation: tutglow 1s ease-in-out infinite alternate; }
+@keyframes tutglow { from { box-shadow: 0 0 0 rgba(255,154,31,.0); } to { box-shadow: 0 0 14px rgba(255,154,31,.9); } }
+#tutkey { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%) scale(.8); opacity: 0; pointer-events: none; z-index: 19;
+  font-size: 30px; font-weight: 900; color: #fff; background: rgba(40,50,80,.82); padding: 8px 22px; border-radius: 14px;
+  border-bottom: 5px solid rgba(0,0,0,.35); transition: opacity .2s, transform .2s; white-space: nowrap; }
+#tutkey.show { opacity: 1; transform: translateX(-50%) scale(1); }
+body.tutorial #topcenter, body.tutorial #minimap { display: none; }
