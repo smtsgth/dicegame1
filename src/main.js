@@ -758,7 +758,48 @@ function toggleCamFix() {
 }
 function rotateCam(s) { cam.yawTarget = (Math.round(cam.yawTarget / (Math.PI / 2)) + s) * Math.PI / 2; }
 function tiltCam(d) { cam.pitchAdj = THREE.MathUtils.clamp(cam.pitchAdj + d, -0.6, 0.6); }
-function zoom(d) { cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(45, N * 1.5)); }
+function zoom(d) {
+  if (fitMode()) { cam.dist = THREE.MathUtils.clamp(Math.max(cam.dist, fitD) + d, fitD, fitD + 30); return; } // 全部収まる距離より近づかない
+  cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(45, N * 1.5));
+}
+// ---- 全体が収まる視点（チュートリアル・お題） ----
+let fitD = 0;
+const fitMode = () => !!(tut || pz) && state !== 'title';
+const _fp = [], _UP = new THREE.Vector3(0, 1, 0), _fb = new THREE.Vector3(), _fr = new THREE.Vector3(), _fu = new THREE.Vector3(), _fc = new THREE.Vector3();
+// 盤面の四隅・サイコロ・生き物の点が全部、画面（上のパネルと下の説明を除いた所）に入る中心と距離
+function fitView(yaw, pitch) {
+  _fp.length = 0;
+  const h = N / 2 + 0.3;
+  for (const [x, z] of [[-h, -h], [h, -h], [-h, h], [h, h]]) _fp.push([x, 0, z]);
+  for (const d of dice) {
+    const x = worldX(d.x), z = worldZ(d.z), top = d.lv + Math.max(0, d.h);
+    for (const ox of [-0.5, 0.5]) for (const oz of [-0.5, 0.5]) { _fp.push([x + ox, top, z + oz]); }
+  }
+  for (const c of creatures) { const p = c.mesh.position; _fp.push([p.x, p.y + 1.4, p.z]); }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, y, z] of _fp) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  _fc.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const cp = Math.cos(pitch);
+  _fb.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp); // 中心からカメラへ
+  _fr.crossVectors(_UP, _fb).normalize(); _fu.crossVectors(_fb, _fr);
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * camera.aspect;
+  // 上のパネルと下の操作説明の分だけ使える高さを減らす
+  const H = window.innerHeight;
+  const pan = [$('tutpanel'), $('pzpanel')].find((e) => e && !e.classList.contains('hidden'));
+  const top = pan ? pan.getBoundingClientRect().bottom + 8 : 10;
+  const yMax = 1 - 2 * top / H, yMin = -(1 - 2 * 70 / H), xm = 0.94;
+  // 使える範囲の真ん中（yMid）に中心が来るよう、画面の描く範囲をずらす（render で setViewOffset）
+  const yMid = (yMax + yMin) / 2, yHalf = (yMax - yMin) / 2;
+  let dist = 4;
+  for (const [x, y, z] of _fp) {
+    const rx = x - _fc.x, ry = y - _fc.y, rz = z - _fc.z;
+    const px = rx * _fr.x + ry * _fr.y + rz * _fr.z, py = rx * _fu.x + ry * _fu.y + rz * _fu.z, pz2 = rx * _fb.x + ry * _fb.y + rz * _fb.z;
+    // カメラからの奥行き = dist - pz2。|px| <= tanH*xm*(dist-pz2), |py - yMid*tanV*(dist-pz2)| <= yHalf*tanV*(dist-pz2)
+    dist = Math.max(dist, Math.abs(px) / (tanH * xm) + pz2);
+    dist = Math.max(dist, Math.abs(py) / (tanV * yHalf) + pz2);
+  }
+  return { center: _fc, dist, yMid };
+}
 
 // ---- マウス / タッチ：ドラッグで視点回転、クリックで移動 ----
 const canvasEl = renderer.domElement;
@@ -1095,23 +1136,40 @@ function render(dt) {
 
   // カメラ
   const fc = creatures[followIdx];
-  if (state !== 'title') {
-    if (settings.camFix) cam.target.lerp(_v.set(0, 0, 0), Math.min(1, dt * 6));
-    else if (fc) cam.target.lerp(_v.copy(fc.mesh.position), Math.min(1, dt * 6));
-  }
+  const fit = fitMode();
   cam.yaw += (cam.yawTarget - cam.yaw) * Math.min(1, dt * 10);
-  cam.pitch = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(cam.dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
+  let camD = cam.dist;
+  if (fit) {
+    // チュートリアル・お題：盤面・サイコロ・生き物が全部画面に収まる距離より近づかない（回転・傾き・ズームは自由）
+    cam.pitch = THREE.MathUtils.clamp(0.95 + cam.pitchAdj, 0.3, 1.5);
+    const f = fitView(cam.yaw, cam.pitch);
+    cam.target.lerp(f.center, Math.min(1, dt * 6));
+    fitD = f.dist;
+    const W = window.innerWidth, H = window.innerHeight, oy = Math.round(f.yMid * H / 2);
+    const v = camera.view;
+    if (!v || !v.enabled || v.offsetY !== oy || v.fullWidth !== W || v.fullHeight !== H) camera.setViewOffset(W, H, 0, oy, W, H);
+    cam.eff = cam.eff ? cam.eff + (Math.max(cam.dist, fitD) - cam.eff) * Math.min(1, dt * 5) : Math.max(cam.dist, fitD);
+    camD = cam.eff;
+  } else {
+    cam.eff = 0;
+    if (camera.view?.enabled) camera.clearViewOffset();
+    if (state !== 'title') {
+      if (settings.camFix) cam.target.lerp(_v.set(0, 0, 0), Math.min(1, dt * 6));
+      else if (fc) cam.target.lerp(_v.copy(fc.mesh.position), Math.min(1, dt * 6));
+    }
+    cam.pitch = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(cam.dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
+  }
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   shake *= Math.exp(-6 * dt);
   const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
   camera.position.set(
-    cam.target.x + Math.sin(cam.yaw) * cp * cam.dist + sx,
-    cam.target.y + sp * cam.dist + sy,
-    cam.target.z + Math.cos(cam.yaw) * cp * cam.dist,
+    cam.target.x + Math.sin(cam.yaw) * cp * camD + sx,
+    cam.target.y + sp * camD + sy,
+    cam.target.z + Math.cos(cam.yaw) * cp * camD,
   );
-  camera.lookAt(cam.target.x + sx * 0.5, cam.target.y + 0.3 + sy * 0.5, cam.target.z);
+  camera.lookAt(cam.target.x + sx * 0.5, cam.target.y + (fit ? 0 : 0.3) + sy * 0.5, cam.target.z);
 
-  const shadowR = THREE.MathUtils.clamp(cam.dist * 1.3, 12, 40);
+  const shadowR = THREE.MathUtils.clamp(camD * 1.3, 12, 40);
   const sc = sun.shadow.camera;
   if (sc.right !== shadowR) { sc.left = -shadowR; sc.right = shadowR; sc.top = shadowR; sc.bottom = -shadowR; sc.updateProjectionMatrix(); }
   sun.position.set(cam.target.x + 12, 25, cam.target.z + 8);
@@ -1376,18 +1434,33 @@ function tutKey(text) {
   el.textContent = text || ''; el.classList.toggle('show', !!text);
 }
 // レッスンの盤面：左半分でお手本の CPU が技を見せ続け、右半分で自分が同じ盤面を練習する
-const TUT_N = 15, TUT_OFF = 8, TUT_Z = 4; // 左右に7×7の盤面、間に1列あける
+// レッスンで使うマスの範囲（置くサイコロ・始めの位置・お手本の動き）から、左右の盤面をできるだけ近づけて並べる
+function tutLayout(L) {
+  const xs = [L.start[0], ...L.dice.map((d) => d.x)], zs = [L.start[1], ...L.dice.map((d) => d.z)];
+  let [x, z] = L.start;
+  for (const st of L.steps) {
+    if (st.dir == null) continue;
+    const k = st.mode === 'jump' || st.mode === 'flip' ? st.dist ?? 2 : 1;
+    x += DIRS[st.dir][0] * k; z += DIRS[st.dir][1] * k; xs.push(x); zs.push(z);
+  }
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const span = maxX - minX + 1, zspan = maxZ - minZ + 1;
+  const N = Math.max(2 * span + 3, zspan + 2);
+  const ox = 1 - minX; // お手本の側：左端を1列目に
+  return { N, ox: [ox, ox + span + 1], oz: Math.floor((N - zspan) / 2) - minZ, split: ox + maxX + 1 };
+}
+const tutSide = (x) => (x > tut.lay.split ? 1 : 0);
 function tutPlace(side) {
-  const L = LESSONS[tut.i], ox = side ? TUT_OFF : 0;
+  const L = LESSONS[tut.i], ox = tut.lay.ox[side], oz = tut.lay.oz;
   // その側のサイコロを片付けて置き直す
-  for (const d of [...dice]) if ((d.x >= TUT_OFF) === !!side) { liftDie(d); dice.delete(d); }
+  for (const d of [...dice]) if (tutSide(d.x) === side) { liftDie(d); dice.delete(d); }
   for (const s of L.dice) {
-    const d = createDie(s.x + ox, s.z + TUT_Z);
+    const d = createDie(s.x + ox, s.z + oz);
     d.q.copy(quatFor(s.top, s.next)); d.top = topValue(d.q);
     if (s.sinking) { d.state = 'sinking'; d.chain = 1; }
   }
   const c = creatures[side ? 1 : 0];
-  c.x = L.start[0] + ox; c.z = L.start[1] + TUT_Z; c.facing = 1; c.anim = null;
+  c.x = L.start[0] + ox; c.z = L.start[1] + oz; c.facing = 1; c.anim = null;
 }
 function tutSetup(i) {
   const L = LESSONS[i];
@@ -1395,7 +1468,8 @@ function tutSetup(i) {
   tut.i = i; tut.step = 0; tut.wait = 1.2; tut.cleared = false; tut.cap = 'お手本を見てみよう';
   settings.sinkTime = L.sink ?? TUT_SETTINGS.sinkTime;
   fx.clear(); $('popups').innerHTML = '';
-  buildBoard(TUT_N, 0, [
+  tut.lay = tutLayout(L);
+  buildBoard(tut.lay.N, 0, [
     { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 },
     { name: 'あなた', isAI: false, species: settings.species, color: settings.color },
   ]);
@@ -1406,7 +1480,7 @@ function tutSetup(i) {
   tutPlace(0); tutPlace(1);
   human = creatures[1];
   followIdx = 1; elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
-  cam.yaw = cam.yawTarget = 0; cam.dist = 17; cam.pitchAdj = 0; cam.target.set(0, 0, 0.6);
+  cam.yaw = cam.yawTarget = 0; cam.dist = 0; cam.eff = 0; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
   held.clear();
   $('compass').classList.remove('hidden');
   state = 'play';
@@ -1419,7 +1493,7 @@ function tutReplay() { tutPlace(0); tut.step = 0; tut.wait = 1.0; tut.cap = 'お
 function tutRetry() { tutPlace(1); tut.cleared = false; held.clear(); tutUI(); }
 function tutUpdate(dt) {
   const c = creatures[0];
-  if (c.anim || [...dice].some((d) => d.anim && d.x < TUT_OFF)) return;
+  if (c.anim || [...dice].some((d) => d.anim && tutSide(d.x) === 0)) return;
   tut.wait -= dt;
   if (tut.wait > 0) return;
   const L = LESSONS[tut.i];
@@ -1532,7 +1606,7 @@ function pzSetup(lv, i, phase = 'try') {
   }
   human = phase === 'try' ? c : null;
   followIdx = 0; elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
-  cam.yaw = cam.yawTarget = 0; cam.dist = P.N * 1.1 + 6.5; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
+  cam.yaw = cam.yawTarget = 0; cam.dist = 0; cam.eff = 0; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
   held.clear(); tutKey('');
   $('compass').classList.toggle('hidden', !human);
   state = 'play';
