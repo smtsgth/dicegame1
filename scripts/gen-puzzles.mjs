@@ -8,18 +8,25 @@ let seed = Number(process.env.SEED || 20261209);
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 
+// 難易度は10段階。同じ難易度の問題はみな同じ広さの盤面（N）にする（問題を切り替えても盤面を作り直さない）
 const LEVELS = [
-  { key: 'easy', N: [4, 5], dice: [3, 5], moves: 'basic', depth: [1, 2], slack: 1, goals: { clear: 3, all: 2, chain: 1 }, maxNodes: 20000, ok: (g) => g === 'all' || /^clear([2-9])/.test(g) || g === 'chain2' },
-  { key: 'normal', N: [5, 5], dice: [4, 7], moves: 'hop', depth: [2, 3], slack: 0, goals: { clear: 2, all: 3, chain: 3 }, maxNodes: 40000, ok: (g) => g === 'all' || /^clear([3-9])/.test(g) || g.startsWith('chain') },
-  { key: 'hard', N: [5, 6], dice: [6, 8], moves: 'jump', depth: [3, 4], slack: 0, goals: { clear: 1, all: 3, chain: 4 }, maxNodes: 30000, ok: (g) => g === 'all' || /^clear([4-9])/.test(g) || g.startsWith('chain') },
-  { key: 'oni', N: [6, 6], dice: [7, 9], moves: 'all', depth: [4, 4], slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 60000, ok: (g) => g === 'all' || /^clear([6-9]|1\d)/.test(g) || (g.startsWith('chain') && Number(g.slice(5)) >= 3) },
+  { key: 'l1', N: 4, dice: [3, 4], moves: 'basic', depth: [1, 1], slack: 1, goals: { clear: 3, all: 2, chain: 1 }, maxNodes: 20000, ok: (g) => g === 'all' || /^clear([2-9])/.test(g) },
+  { key: 'l2', N: 4, dice: [4, 5], moves: 'basic', depth: [2, 2], slack: 1, goals: { clear: 3, all: 2, chain: 2 }, maxNodes: 20000, ok: (g) => g === 'all' || /^clear([2-9])/.test(g) || g === 'chain2' },
+  { key: 'l3', N: 5, dice: [4, 6], moves: 'basic', depth: [2, 2], slack: 0, goals: { clear: 2, all: 3, chain: 2 }, maxNodes: 30000, ok: (g) => g === 'all' || /^clear([3-9])/.test(g) || g.startsWith('chain') },
+  { key: 'l4', N: 5, dice: [5, 6], moves: 'hop', depth: [2, 2], slack: 0, goals: { clear: 2, all: 3, chain: 3 }, maxNodes: 40000, ok: (g) => g === 'all' || /^clear([3-9])/.test(g) || g.startsWith('chain') },
+  { key: 'l5', N: 5, dice: [5, 7], moves: 'hop', depth: [3, 3], slack: 0, goals: { clear: 2, all: 3, chain: 3 }, maxNodes: 40000, ok: (g) => g === 'all' || /^clear([3-9])/.test(g) || g.startsWith('chain') },
+  { key: 'l6', N: 5, dice: [6, 7], moves: 'jump', depth: [3, 3], slack: 0, goals: { clear: 1, all: 3, chain: 4 }, maxNodes: 40000, ok: (g) => g === 'all' || /^clear([4-9])/.test(g) || g.startsWith('chain') },
+  { key: 'l7', N: 6, dice: [6, 8], moves: 'jump', depth: [3, 4], slack: 0, goals: { clear: 1, all: 3, chain: 4 }, maxNodes: 40000, ok: (g) => g === 'all' || /^clear([4-9])/.test(g) || g.startsWith('chain') },
+  { key: 'l8', N: 6, dice: [6, 7], moves: 'all', depth: [4, 4], slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 60000, ok: (g) => g === 'all' || /^clear([5-9])/.test(g) || g.startsWith('chain') },
+  { key: 'l9', N: 6, dice: [8, 9], moves: 'all', depth: [4, 4], slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 60000, ok: (g) => g === 'all' || /^clear([6-9]|1\d)/.test(g) || (g.startsWith('chain') && Number(g.slice(5)) >= 3) },
+  { key: 'l10', N: 6, dice: [8, 10], moves: 'all', depth: [5, 5], walk: true, slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 100000, ok: (g) => g === 'all' || /^clear([7-9]|1\d)/.test(g) || (g.startsWith('chain') && Number(g.slice(5)) >= 3) },
 ];
 const COUNT = Number(process.env.COUNT || 200);
 const DIRCH = 'urdl'; // ↑→↓←
 const MODECH = { 'normal,2': '', 'special,2': 's', 'jump,2': 'j', 'jump,1': 'J', 'flip,2': 'x', 'flip,1': 'X' };
 
 function randomBoard(L) {
-  const N = ri(L.N[0], L.N[1]);
+  const N = L.N;
   const n = ri(L.dice[0], L.dice[1]);
   const cells = new Set(), dice = [];
   while (dice.length < n) {
@@ -88,22 +95,27 @@ function solveFree(B, L) {
   const record = (g, d, T) => { if (!found[g]) found[g] = { depth: d, state: T }; };
   let nodes = 0;
   for (let depth = 1; depth <= L.depth[1] && frontier.length; depth++) {
-    const next = [];
+    const next = [], last = depth === L.depth[1];
     for (const S of frontier) {
       for (const a of diceActs(S, L)) {
         const P = { ...S, cx: a[0], cz: a[1] };
         const T = act(P, a[2], a[3], a[4]);
         if (!T || !T.moved) continue;
-        const k = diceKey(T);
-        if (seen.has(k)) continue;
-        T.acts = [...S.acts, a];
-        seen.add(k);
+        // いちばん深い手では、この先を探さないので重なりを調べない（速くするため）
+        if (last) {
+          if (T.sunk > S.sunk) { T.acts = [...S.acts, a]; } else continue;
+        } else {
+          const k = diceKey(T);
+          if (seen.has(k)) continue;
+          T.acts = [...S.acts, a];
+          seen.add(k);
+        }
         if (T.sunk > S.sunk) {
           if (allSunk(T)) record('all', depth, T);
           for (let c = 2; c <= T.maxChain; c++) record('chain' + c, depth, T);
           for (let m = 1; m <= T.sunk; m++) record('clear' + m, depth, T);
         }
-        if (!allSunk(T)) next.push(T);
+        if (!last && !allSunk(T)) next.push(T);
       }
       if (++nodes > L.maxNodes) return { found: {}, overflow: true };
     }
@@ -172,8 +184,8 @@ function solve(B, L) {
   return { found, overflow: false };
 }
 
-// 深いお題（おに）：探索しきれないので、サイコロを動かす手をいくつか選んで進め（消える手を優先）、
-// 最後にできたお題を出す。ただし 3手以内（幅優先で確かめる）でできるものは出さない。手数の上限 = 見つけた手順の長さ
+// 深いお題（いちばん上の難易度）：探索しきれないので、サイコロを動かす手をいくつか選んで進め（消える手を優先）、
+// 最後にできたお題を出す。ただし それより少ない手数（幅優先で確かめる）でできるものは出さない。手数の上限 = 見つけた手順の長さ
 function walkGen(B, L) {
   const moves = MOVESETS[L.moves];
   let S = makeState(B.N, B.start, B.dice), path = '';
@@ -203,8 +215,8 @@ function walkGen(B, L) {
   for (const g of Object.keys(found)) if (!L.ok(g) || found[g].depth < L.depth[0]) delete found[g];
   if (process.env.DIAG) console.error('walk', JSON.stringify(Object.keys(found)));
   if (!Object.keys(found).length) return null;
-  // 3手以内でできてしまうお題は外す
-  const shallow = solve(B, { ...L, depth: [99, 3] });
+  // もっと少ない手数でできてしまうお題は外す
+  const shallow = solve(B, { ...L, depth: [99, L.depth[0] - 1] });
   if (process.env.DIAG) console.error('shallow', shallow.overflow, JSON.stringify(Object.keys(shallow.found)));
   if (shallow.overflow) return null;
   for (const g of Object.keys(found)) if (shallow.found[g] || found[g].depth < L.depth[0]) delete found[g];

@@ -1,6 +1,6 @@
 // お題解き用の小さなルールシミュレーター（three.js を使わない）
-// ゲーム本体（main.js の act / checkMatch）と同じ動きを、お題の条件（沈んだサイコロは消えずに残る・湧かない・
-// 歩いて登れる1段・1マスジャンプ2段・押せる1段）で再現する。サイコロの上へのサイコロごとジャンプ（積む）は使わない。
+// ゲーム本体（main.js の act / checkMatch）と同じ動きを、お題の条件（沈み始めたサイコロは、次にサイコロを動かす手のあいだだけ残り
+// （チェインを繋げられる）、その手が終わると最後まで沈んで消える・湧かない・歩いて登れる1段・1マスジャンプ2段・押せる1段）で再現する。サイコロの上へのサイコロごとジャンプ（積む）は使わない。
 // お題の生成（scripts/gen-puzzles.mjs）で最短手順を探すのに使う。
 
 export const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -33,7 +33,7 @@ export const orientOf = (t, n) => ORIENT_IDX.get(`${t}${n}`);
 const ROLL = ORIENT.map((f) => [0, 1, 2, 3].map((d) => ORIENT_IDX.get(keyOf(rollFaces(f, d)))));
 const TOP = ORIENT.map((f) => f.t);
 
-// 盤面：N, cx, cz, cell[N*N] = サイコロ番号+1（0 = 空き）, dx/dz/o/s(1=沈む)/ch：サイコロごと
+// 盤面：N, cx, cz, cell[N*N] = サイコロ番号+1（0 = 空き）, dx/dz/o/s(0=ふつう 1=沈んでいる 2=消えた)/ch：サイコロごと
 export function makeState(N, start, dice) {
   const n = dice.length;
   const S = { N, cx: start[0], cz: start[1], cell: new Int8Array(N * N), x: new Int8Array(n), z: new Int8Array(n), o: new Int8Array(n), s: new Int8Array(n), ch: new Int8Array(n), sunk: 0, maxChain: 0, ones: 0, moved: false };
@@ -87,7 +87,19 @@ function checkMatch(S, i) {
 }
 
 // 操作。mode: normal | special(Shift) | jump(dist 1/2) | flip(dist 1/2)。成功したら新しい盤面（moved = サイコロが動いた）、だめなら null
+// サイコロが動いた手が終わったら、その手より前から沈んでいたサイコロは消える
 export function act(S0, dir, mode = 'normal', dist = 2) {
+  const T = act0(S0, dir, mode, dist);
+  if (T && T.moved) {
+    for (let i = 0; i < S0.s.length; i++) if (S0.s[i] === 1) {
+      T.s[i] = 2;
+      const k = T.z[i] * T.N + T.x[i];
+      if (T.cell[k] === i + 1) T.cell[k] = 0;
+    }
+  }
+  return T;
+}
+function act0(S0, dir, mode, dist) {
   const [dx, dz] = DIRS[dir];
   const here = dieAt(S0, S0.cx, S0.cz);
   if (mode === 'flip') {
@@ -157,4 +169,4 @@ export function diceKey(S) {
   for (let i = 0; i < S.cell.length; i++) { const d = S.cell[i] - 1; k += d < 0 ? '.' : String.fromCharCode(65 + S.o[d] + S.s[d] * 24) + (S.s[d] ? S.ch[d] : ''); }
   return k;
 }
-export const allSunk = (S) => S.s.every((v) => v === 1);
+export const allSunk = (S) => S.s.every((v) => v !== 0);

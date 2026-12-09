@@ -443,7 +443,10 @@ function startSinking(list, chain, isOne, area, ownerId) {
   for (const d of list) { d.state = 'sinking'; d.chain = chain; d.owner = ownerId; }
   const v = list[0].top;
   if (tut && ownerId != null) tutEvent(creatures[ownerId], { type: 'clear', chain, isOne, n: list.length });
-  if (pz) pz.check = true;
+  if (pz) {
+    pz.check = true; pz.cleared += list.length; pz.maxChain = Math.max(pz.maxChain, chain);
+    for (const d of list) d.sinkAt = pz.dm;
+  }
   const pts = Math.round(v * list.length * 10 * chainMul(chain) * (isOne ? 2 : 1));
   if (owner) {
     owner.score += pts;
@@ -970,16 +973,18 @@ function update(dt) {
         }
         d.anim = null;
         checkMatch(d);
+        // お題：サイコロの動きが全部止まったら、その手より前から沈んでいたサイコロはすぐ盤面から外す（見た目は沈みながら消える）
+        if (pz && !diceBusy()) pzVanish(false);
       }
-    } else if (d.state === 'sinking' && pz) {
-      d.h = Math.max(0.55, d.h - dt / 0.8); // お題では沈みかけのまま残る
     } else if (d.state === 'sinking') {
-      d.h -= dt / Math.max(0.01, settings.sinkTime ?? SINK_TIME);
+      // お題では、次にサイコロを動かす手が終わるまで沈みかけで残り（チェインを繋げられる）、その後は最後まで沈んで消える
+      if (pz && !d.vanish) d.h = Math.max(0.55, d.h - dt / 0.8);
+      else d.h -= dt / (pz ? PZ_VANISH : Math.max(0.01, settings.sinkTime ?? SINK_TIME));
       if (d.h <= 0) {
         // 消える瞬間：かけらと小さなきらめき
         const p = new THREE.Vector3(worldX(d.x), d.lv + 0.1, worldZ(d.z));
         if (volAt(p) > 0.05 && settings.fxLevel !== 'calm') { fx.shards(p, PIP_COLORS[d.top], 5); fx.star(p, PIP_COLORS[d.top], 1.2, 0.35); }
-        removeDie(d);
+        if (d.vanish) dice.delete(d); else removeDie(d); // お題で外したサイコロは盤面にもういない
       }
     } else if (d.state === 'rising') {
       d.h += dt / Math.max(0.001, settings.riseTime ?? RISE_TIME);
@@ -1092,6 +1097,7 @@ function diePose(d, pos, quat) {
   return 1;
 }
 function surfaceY(x, z) { const d = at(x, z); return d ? d.lv + Math.max(0, d.h) : 0; }
+const visY = (x, z) => (at(x, z) ? surfaceY(x, z) : ghostY(x, z)); // 見た目の足元（お題の消えかけのサイコロも含む）
 
 function makeDiceMesh(cap) {
   if (diceMesh) { scene.remove(diceMesh); diceMesh.dispose(); }
@@ -1189,7 +1195,7 @@ function poseCreature(c, dt) {
     const k = Math.min(a.t, 1), t = ease(k);
     px = THREE.MathUtils.lerp(worldX(a.fx), worldX(a.tx), t);
     pz = THREE.MathUtils.lerp(worldZ(a.fz), worldZ(a.tz), t);
-    const y0 = surfaceY(a.fx, a.fz), y1 = surfaceY(a.tx, a.tz);
+    const y0 = visY(a.fx, a.fz), y1 = visY(a.tx, a.tz);
     let arc = a.kind === 'jump' ? 1.1 : a.kind === 'jump1' ? 0.8 + Math.max(0, y1 - y0) * 0.3 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
     if (a.kind === 'jump' || a.kind === 'jump1' || a.kind === 'hop') arc *= c.jumpArc || 1; // CPU の「ジャンプの高さ（見た目）」
     py = THREE.MathUtils.lerp(y0, y1, t) + Math.sin(Math.PI * k) * arc;
@@ -1202,7 +1208,7 @@ function poseCreature(c, dt) {
   } else {
     px = worldX(c.x); pz = worldZ(c.z);
     // 足元が下がったときは落ちるように追従
-    const target = surfaceY(c.x, c.z), cur = c.mesh.position.y;
+    const target = visY(c.x, c.z), cur = c.mesh.position.y;
     py = target < cur - 0.01 ? Math.max(target, cur - dt * 6) : target;
   }
   // 得点したときに小さく跳ねて喜ぶ
@@ -1569,34 +1575,39 @@ $('tutbtn').addEventListener('click', () => startTutorial(0));
 // お題解き
 // ---------------------------------------------------------------------------
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
-// 沈んだサイコロは沈みかけのまま残る（チェインはいつでも繋げる）
-const PZ_LEVELS = [['easy', 'かんたん'], ['normal', 'ふつう'], ['hard', 'むずかしい'], ['oni', 'おに']];
+// 沈み始めたサイコロは、次にサイコロを動かす手のあいだだけ残り（チェインを繋げられる）、その手が終わると最後まで沈んで消える
+// 難易度は10段階。同じ難易度の問題は同じ広さの盤面なので、問題を切り替えても盤面は作り直さない
+const PZ_LEVELS = [
+  ['l1', 'はじめて'], ['l2', 'かんたん'], ['l3', 'かんたん＋'], ['l4', 'ふつう'], ['l5', 'ふつう＋'],
+  ['l6', 'ややむず'], ['l7', 'むずかしい'], ['l8', 'むずかしい＋'], ['l9', 'おに'], ['l10', '超おに'],
+].map(([k, sub], i) => [k, `Lv.${i + 1}`, sub]);
 const PZ_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, countdown: 0, camFix: true };
+const PZ_VANISH = 0.7; // 最後まで沈んで消えるまでの秒数
+const PZ_STORE = 'korokoro-puzzles10';
 let pzDone = {};
-try { pzDone = JSON.parse(localStorage.getItem('korokoro-puzzles') || '{}'); } catch (e) { pzDone = {}; }
+try { pzDone = JSON.parse(localStorage.getItem(PZ_STORE) || '{}'); } catch (e) { pzDone = {}; }
 const pzIsDone = (lv, i) => (pzDone[lv] || []).includes(i);
 const pzGoalText = (P) => P.g === 'all' ? '全部のサイコロを沈めよう'
   : P.g.startsWith('chain') ? `${P.g.slice(5)}チェインを出そう` : `サイコロを${P.g.slice(5)}個以上沈めよう`;
 function pzGoalMet(P) {
-  const list = [...dice];
-  if (P.g === 'all') return list.every((d) => d.state === 'sinking');
-  if (P.g.startsWith('chain')) return list.reduce((m, d) => Math.max(m, d.state === 'sinking' ? d.chain : 0), 0) >= Number(P.g.slice(5));
-  return list.filter((d) => d.state === 'sinking').length >= Number(P.g.slice(5));
+  if (P.g === 'all') { for (const d of dice) if (d.state !== 'sinking') return false; return true; }
+  if (P.g.startsWith('chain')) return pz.maxChain >= Number(P.g.slice(5));
+  return pz.cleared >= Number(P.g.slice(5));
 }
 function pzSnapshot() {
   const c = creatures[0];
-  return { cx: c.x, cz: c.z, facing: c.facing, score: c.score, maxChain: c.maxChain, cleared: c.cleared, moves: pz.moves,
-    dice: [...dice].map((d) => ({ x: d.x, z: d.z, lv: d.lv, q: d.q.clone(), state: d.state, chain: d.chain, h: d.h, owner: d.owner })) };
+  return { cx: c.x, cz: c.z, facing: c.facing, score: c.score, maxChain: c.maxChain, cleared: c.cleared, moves: pz.moves, dm: pz.dm, pc: pz.cleared, pm: pz.maxChain,
+    dice: [...dice].filter((d) => !d.vanish).map((d) => ({ x: d.x, z: d.z, lv: d.lv, q: d.q.clone(), state: d.state, chain: d.chain, h: d.h, owner: d.owner, sinkAt: d.sinkAt })) };
 }
 function pzRestore(sn) {
   grid = Array.from({ length: N * N }, () => []); dice = new Set();
   for (const s of [...sn.dice].sort((a, b) => a.lv - b.lv)) {
     const d = createDie(s.x, s.z, s.h, s.state);
-    d.q.copy(s.q); d.top = topValue(d.q); d.chain = s.chain; d.owner = s.owner;
+    d.q.copy(s.q); d.top = topValue(d.q); d.chain = s.chain; d.owner = s.owner; d.sinkAt = s.sinkAt;
   }
   const c = creatures[0];
   c.x = sn.cx; c.z = sn.cz; c.facing = sn.facing; c.anim = null; c.score = sn.score; c.maxChain = sn.maxChain; c.cleared = sn.cleared;
-  pz.moves = sn.moves; pz.check = true; pz.solved = false;
+  pz.moves = sn.moves; pz.dm = sn.dm; pz.cleared = sn.pc; pz.maxChain = sn.pm; pz.check = true; pz.solved = false;
 }
 // 答えの手順を1手ずつに分ける（u↑ r→ d↓ l←、s:Shift j:Space J:Shift+Space x:X X:Shift+X）
 const PZ_KEY = { '': ['normal', 2, ''], s: ['special', 2, 'Shift ＋ '], j: ['jump', 2, 'Space ＋ '], J: ['jump', 1, 'Shift ＋ Space ＋ '], x: ['flip', 2, 'X ＋ '], X: ['flip', 1, 'Shift ＋ X ＋ '] };
@@ -1604,19 +1615,37 @@ const pzSteps = (a) => a.split(' ').filter(Boolean).map((t) => {
   const dir = 'urdl'.indexOf(t[0]), [mode, dist, k] = PZ_KEY[t.slice(1).replace('*', '')];
   return { dir, mode, dist, key: k + '↑→↓←'[dir], dice: t.endsWith('*') };
 });
+// お手本と自分を入れ替える（盤面は作り直さず、見た目と名前だけ替える）
+function pzSetCreature(c, who) {
+  if (c.name !== who.name || c.species !== who.species || c.color !== who.color) {
+    scene.remove(c.mesh); scene.remove(c.label);
+    c.mesh = buildCreature(who.species, who.color); scene.add(c.mesh);
+    c.label = makeLabel(who.name, c.slotColor); scene.add(c.label);
+    const sp = SPECIES[who.species];
+    Object.assign(c, { name: who.name, isAI: who.isAI, species: who.species, color: who.color,
+      rollT: ROLL_TIME * sp.roll, walkT: WALK_TIME * sp.walk, jumpT: JUMP_TIME * sp.jump });
+  }
+  c.isAI = who.isAI;
+}
 function pzSetup(lv, i, phase = 'try') {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   const P = PUZZLES[lv][i];
-  Object.assign(pz, { lv, i, P, phase, moves: 0, solved: false, failed: false, check: false, history: [], step: 0, wait: 1.0, demoDone: false });
+  Object.assign(pz, { lv, i, P, phase, moves: 0, dm: 0, cleared: 0, maxChain: 0, solved: false, failed: false, check: false, history: [], step: 0, wait: 1.0, demoDone: false });
   fx.clear(); $('popups').innerHTML = '';
   const who = phase === 'demo'
     ? { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 }
     : { name: 'あなた', isAI: false, species: settings.species, color: settings.color };
-  buildBoard(P.N, 0, [who]);
+  // 盤面は広さが変わるとき（最初・別の広さの難易度へ移ったとき）だけ作る。視点もそのときだけ戻す
+  if (!pz.built || N !== P.N || !creatures.length) {
+    buildBoard(P.N, 0, [who]);
+    pz.built = true;
+    cam.yaw = cam.yawTarget = 0; cam.dist = 0; cam.eff = 0; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
+  } else pzSetCreature(creatures[0], who);
   for (const d of [...dice]) { liftDie(d); dice.delete(d); }
   const c = creatures[0];
-  [c.x, c.z] = P.s; c.facing = 2; c.label.visible = phase === 'demo';
-  if (phase === 'demo') c.scripted = true;
+  [c.x, c.z] = P.s; c.facing = 2; c.anim = null; c.score = 0; c.maxChain = 0; c.cleared = 0;
+  c.label.visible = phase === 'demo';
+  c.scripted = phase === 'demo';
   for (const t of P.d.split(' ')) {
     const d = createDie(Number(t[0]), Number(t[1]));
     d.q.copy(ALL_QUATS.find((q) => topValue(q) === Number(t[2]) && faceToward(q, 0, -1) === Number(t[3])));
@@ -1624,13 +1653,21 @@ function pzSetup(lv, i, phase = 'try') {
   }
   human = phase === 'try' ? c : null;
   followIdx = 0; elapsed = 0; spawnTimer = 0; level = 1; fill = 0; shake = 0;
-  cam.yaw = cam.yawTarget = 0; cam.dist = 0; cam.eff = 0; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
   held.clear(); tutKey('');
   $('compass').classList.toggle('hidden', !human);
   state = 'play';
   pzUI();
 }
 const diceBusy = () => { for (const d of dice) if (d.anim) return true; return false; };
+// サイコロの動きが止まったら：その手より前から沈んでいたサイコロ（クリア後・お手本の終わりは全部）を盤面から外し、最後まで沈めて消す
+function pzVanish(all) {
+  for (const d of dice) if (d.state === 'sinking' && !d.vanish && (all || d.sinkAt < pz.dm)) { d.vanish = true; liftDie(d); }
+}
+// 消えかけのサイコロの見た目の高さ（生き物が上に乗っていたら一緒に沈む）
+function ghostY(x, z) {
+  if (pz) for (const d of dice) if (d.vanish && d.x === x && d.z === z) return Math.max(0, d.h);
+  return 0;
+}
 function pzAct(c, dir, mode, dist) {
   if (diceBusy()) return false; // サイコロが止まってから次の手
   const before = pz.phase === 'try' ? pzSnapshot() : null;
@@ -1638,6 +1675,8 @@ function pzAct(c, dir, mode, dist) {
   if (!ok) return false;
   const moved = (c.anim && c.anim.type === 'ride') || diceBusy();
   if (!moved) return true;
+  pz.dm++;
+  for (const d of [...dice]) if (d.vanish) dice.delete(d); // 次の手が始まったら、消えかけのサイコロは消し切る
   if (pz.phase === 'try') {
     if (pz.solved || pz.moves >= pz.P.m) {
       // もう動かせない：元に戻す
@@ -1652,9 +1691,11 @@ function pzAct(c, dir, mode, dist) {
   return true;
 }
 function pzUpdate(dt) {
+  const c = creatures[0];
+  const still = !diceBusy() && !c.anim;
   if (pz.phase === 'demo') {
+    if (still) pzVanish(pz.demoDone);
     if (pz.demoDone) return;
-    const c = creatures[0];
     if (c.anim || diceBusy()) return;
     pz.wait -= dt;
     if (pz.wait > 0) return;
@@ -1666,27 +1707,29 @@ function pzUpdate(dt) {
     pz.wait = st.dice ? 0.9 : 0.12;
     return;
   }
-  if (pz.check && !diceBusy() && !creatures[0].anim) {
+  if (pz.check && still) {
     pz.check = false;
     if (!pz.solved && pzGoalMet(pz.P)) {
       pz.solved = true;
       const L = pzDone[pz.lv] || (pzDone[pz.lv] = []);
-      if (!L.includes(pz.i)) { L.push(pz.i); try { localStorage.setItem('korokoro-puzzles', JSON.stringify(pzDone)); } catch (e) { /* なし */ } }
+      if (!L.includes(pz.i)) { L.push(pz.i); try { localStorage.setItem(PZ_STORE, JSON.stringify(pzDone)); } catch (e) { /* なし */ } }
       bigText('クリア！', 2.5, `${pz.moves}手`); audio.sfx('win', 0.8);
       fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
       pzUI();
     }
   }
-  if (!pz.solved && !pz.failed && pz.moves >= pz.P.m && !diceBusy() && !creatures[0].anim && !pz.check) { pz.failed = true; pzUI(); }
+  if (still) pzVanish(pz.solved);
+  if (!pz.solved && !pz.failed && pz.moves >= pz.P.m && !diceBusy() && !c.anim && !pz.check) { pz.failed = true; pzUI(); }
 }
 function pzUI() {
-  const P = pz.P, name = PZ_LEVELS.find((l) => l[0] === pz.lv)[1];
-  $('pzname').textContent = `${name} No.${pz.i + 1}${pzIsDone(pz.lv, pz.i) ? ' ✔' : ''}`;
+  const P = pz.P, [, name, sub] = PZ_LEVELS.find((l) => l[0] === pz.lv);
+  $('pzname').textContent = `${name} ${sub} No.${pz.i + 1}${pzIsDone(pz.lv, pz.i) ? ' ✔' : ''}`;
   $('pzgoal').textContent = pzGoalText(P);
   $('pzmoves').innerHTML = pz.phase === 'demo' ? `👀 お手本（答え）を見せています` :
     `サイコロを動かせるのは <b>${P.m}回</b>まで　あと <b class="${P.m - pz.moves <= 0 ? 'zero' : ''}">${Math.max(0, P.m - pz.moves)}回</b>`;
   $('pzmsg').textContent = pz.phase === 'demo' ? (pz.demoDone ? 'これで達成！自分でもやってみよう' : '')
-    : pz.solved ? `クリア！（${pz.moves}手）` : pz.failed ? '回数を使い切った……「1手もどす」か「やり直す」で' : '歩く・跳ぶ・飛び降りるは回数に入らない';
+    : pz.solved ? `クリア！（${pz.moves}手）` : pz.failed ? '回数を使い切った……「1手もどす」か「やり直す」で'
+    : '歩く・跳ぶ・飛び降りるは回数に入らない。沈んだサイコロは、次にサイコロを動かすと消える';
   $('pzmsg').className = pz.solved ? 'ok' : pz.failed ? 'ng' : '';
   $('pzundo').hidden = pz.phase !== 'try';
   $('pzundo').disabled = !pz.history.length;
@@ -1703,10 +1746,10 @@ function pzUndo() {
 }
 function renderPzList() {
   const lv = pzTab;
-  $('pztabs').innerHTML = PZ_LEVELS.map(([k, n]) => `<button class="sp${k === lv ? ' on' : ''}" data-l="${k}">${n}<small>${(pzDone[k] || []).length}/${PUZZLES[k].length}</small></button>`).join('');
+  $('pztabs').innerHTML = PZ_LEVELS.map(([k, n, sub]) => `<button class="sp${k === lv ? ' on' : ''}" data-l="${k}" title="${sub}">${n}<small>${sub}</small><small>${(pzDone[k] || []).length}/${PUZZLES[k].length}</small></button>`).join('');
   $('pzgrid').innerHTML = PUZZLES[lv].map((P, i) => `<button class="pzb${pzIsDone(lv, i) ? ' done' : ''}" data-i="${i}" title="${pzGoalText(P)}（${P.m}回）">${i + 1}<small>${P.m}手</small></button>`).join('');
 }
-let pzTab = 'easy';
+let pzTab = 'l1';
 function openPzList() {
   audio.init(); audio.sfx('ui');
   renderPzList();

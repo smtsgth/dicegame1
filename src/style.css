@@ -234,8 +234,9 @@ body.tutorial #topcenter, body.tutorial #minimap { display: none; }
 #pzpanel button.glow { background: #ff9a1f; color: #fff; animation: tutglow 1s ease-in-out infinite alternate; }
 #pzpanel button:disabled { opacity: .4; }
 #pzlist .panel { width: min(760px, 96vw); }
-#pztabs { display: flex; gap: 8px; justify-content: center; margin: 8px 0; flex-wrap: wrap; }
-#pztabs .sp small { display: block; font-size: 11px; opacity: .8; }
+#pztabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0; }
+#pztabs .sp { padding: 6px 4px; font-size: 15px; }
+#pztabs .sp small { display: block; font-size: 11px; opacity: .8; white-space: nowrap; }
 #pzgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; max-height: 52vh; overflow-y: auto; padding: 4px; margin-bottom: 12px; }
 .pzb { font: inherit; font-weight: bold; font-size: 15px; padding: 6px 0 4px; border-radius: 10px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; cursor: pointer; }
 .pzb small { display: block; font-size: 10px; font-weight: normal; color: #8a93ab; }
