@@ -3,6 +3,9 @@
 // dice：{ x, z, top, next: [方向, 目]（その方向へ転がすと上に来る目）, sinking: 沈んでいる途中 }。同じマスに並べると積む
 // steps：{ cap: 説明, key: 押すキーの表示, dir, mode, dist, wait: 次までの秒数 }。dir が無いものは説明だけ
 // goal(e)：自分の操作で起きた出来事 e（{type:'move',kind} / {type:'roll'} / {type:'flip'} / {type:'slide'} / {type:'clear',chain,isOne}）で達成になるか
+// 沈んでいる途中のサイコロのかたまり（上の目 top を、目の数以上つなげて置く）
+const sinkGroup = (top, cells) => cells.map(([x, z]) => ({ x, z, top, sinking: true }));
+
 export const LESSONS = [
   {
     title: '歩く・サイコロを転がす',
@@ -33,9 +36,10 @@ export const LESSONS = [
     title: 'チェイン（連鎖）',
     start: [2, 3],
     sink: 25,
-    dice: [{ x: 2, z: 3, top: 2, next: [1, 4] }, { x: 4, z: 3, top: 4, sinking: true }, { x: 4, z: 2, top: 4, sinking: true }],
+    // 沈んでいるサイコロは、ルールどおり目の数（4個）つながっている
+    dice: [{ x: 2, z: 3, top: 2, next: [1, 4] }, ...sinkGroup(4, [[4, 2], [5, 2], [4, 3], [5, 3]])],
     steps: [
-      { cap: '沈んでいるサイコロ（右の 4）に、同じ目をくっつけると「チェイン」', wait: 2.4 },
+      { cap: '4 が 4 個つながって沈んでいる。沈んでいるサイコロに同じ目をくっつけると「チェイン」', wait: 2.8 },
       { cap: '数がそろっていなくても、1 個くっつけるだけで一緒に沈む', key: '→', dir: 1, wait: 2.4 },
       { cap: 'チェインが続くほど得点の倍率が上がる', wait: 2 },
     ],
@@ -46,7 +50,8 @@ export const LESSONS = [
     title: '1 の目（ワンボーナス）',
     start: [2, 3],
     sink: 25,
-    dice: [{ x: 2, z: 3, top: 3, next: [1, 1] }, { x: 4, z: 3, top: 5, sinking: true }, { x: 4, z: 4, top: 5, sinking: true }],
+    // 沈んでいるサイコロは、ルールどおり目の数（5個）つながっている
+    dice: [{ x: 2, z: 3, top: 3, next: [1, 1] }, ...sinkGroup(5, [[4, 2], [5, 2], [4, 3], [5, 3], [4, 4]])],
     steps: [
       { cap: '1 の目は 1 個では消えないけれど……', wait: 2 },
       { cap: '沈んでいるサイコロに触れると、一緒に沈む。得点は 2 倍！', key: '→', dir: 1, wait: 2.6 },
