@@ -1389,7 +1389,7 @@ function syncTitleUI() {
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
   $('spawnval').textContent = `${settings.spawn}%`;
   $('riseSpeed').value = settings.riseSpeed; $('riseval').textContent = settings.riseSpeed + '%';
-  $('risehint').textContent = `約${(RISE_TIME * 100 / settings.riseSpeed).toFixed(1)}秒で湧き上がる`;
+  { const t = RISE_TIME * 100 / settings.riseSpeed; $('risehint').textContent = t < 0.05 ? 'ほぼ一瞬で湧き上がる' : `約${t.toFixed(t < 1 ? 2 : 1)}秒で湧き上がる`; }
   $('sinkSpeed').value = settings.sinkSpeed; $('sinkval').textContent = settings.sinkSpeed + '%';
   $('sinkhint').textContent = `約${(SINK_TIME * 100 / settings.sinkSpeed).toFixed(1)}秒で沈みきる（その間は上に乗って連鎖できる）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
