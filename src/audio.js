@@ -188,16 +188,23 @@ export class AudioSys {
   // ---- 合成の部品 ----
   tone(dest, f, t, dur, o = {}) {
     const ctx = this.ctx;
-    const { type = 'sine', vol = 0.2, a = 0.005, r = 0.06, slide = 0, filt = 0, q = 1, detune = 0, hold = false } = o;
+    const { type = 'sine', vol = 0.2, a = 0.005, r = 0.06, slide = 0, filt = 0, q = 1, detune = 0, hold = false, vib = 0 } = o;
     const osc = ctx.createOscillator();
     osc.type = type; osc.frequency.setValueAtTime(f, t);
     if (detune) osc.detune.value = detune;
+    if (vib && dur > 0.2) {
+      // やわらかいビブラート（少し遅れてかかり始める）
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(vib, t + Math.min(0.3, dur * 0.6));
+      lfo.connect(lg).connect(osc.detune); lfo.start(t); lfo.stop(t + dur + 0.05);
+    }
     if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
     const g = ctx.createGain();
+    const at = Math.min(a, dur * 0.5); // 短い音でも立ち上がりが音の長さを越えないように
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + a);
+    g.gain.linearRampToValueAtTime(vol, t + at);
     if (hold) {
-      g.gain.setValueAtTime(vol, t + Math.max(a, dur - r));
+      g.gain.setValueAtTime(vol, t + Math.max(at, dur - r));
       g.gain.linearRampToValueAtTime(0.0001, t + dur);
     } else {
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -418,9 +425,11 @@ export class AudioSys {
       this.tone(L, f, t, dur, { type: 'sawtooth', vol: 0.05 * v, filt: 2400, detune: 8, hold: true, r: 0.05 });
       this.tone(L, f, t, dur, { type: 'sawtooth', vol: 0.05 * v, filt: 2400, detune: -8, hold: true, r: 0.05 });
     } else if (type === 'square') {
-      this.tone(L, f, t, dur, { type: 'square', vol: 0.055 * v, filt: 3200, hold: true, r: 0.05 });
+      // 笛のような音：高い倍音を削り、立ち上がりをゆっくりにして柔らかく
+      this.tone(L, f, t, dur, { type: 'square', vol: 0.04 * v, filt: Math.min(1900, f * 3.2), a: 0.03, hold: true, r: 0.1, vib: 8 });
     } else {
-      this.tone(L, f, t, dur, { type, vol: 0.12 * v, hold: true, r: 0.06 });
+      // 三角波・サイン波の笛：ふわっと吹き始めて、こもった柔らかい音に
+      this.tone(L, f, t, dur, { type, vol: 0.095 * v, filt: Math.min(2200, f * 4), a: 0.06, hold: true, r: 0.14, vib: 10 });
     }
   }
 }

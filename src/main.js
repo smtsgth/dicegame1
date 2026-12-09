@@ -144,6 +144,11 @@ try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings
 // 旧％設定からの移行
 if (settings.riseSpeed) { settings.riseTime = Math.min(86400, Math.round(RISE_TIME * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
 if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(86400, Math.round(SINK_TIME * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
+// 湧き上がる・消える速さは 60 秒まで 1/8 秒きざみ、連鎖倍率は 1/32 きざみ（前の保存値もそろえる）
+const snap = (v, unit, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) / unit) * unit));
+settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
+settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
+settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
 {
   const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'] });
   if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
@@ -435,7 +440,7 @@ function checkMatch(d) {
 
 // 連鎖倍率：2連鎖目から1連鎖ごとに chainRate ずつ増える（1なら 2連鎖×2, 3連鎖×3 …）
 const chainMul = (chain) => 1 + (chain - 1) * settings.chainRate;
-const fmtMul = (m) => String(Math.round(m * 100) / 100);
+const fmtMul = (m) => String(Math.round(m * 100000) / 100000);
 
 function startSinking(list, chain, isOne, area, ownerId) {
   if (!list.length) return;
@@ -1946,7 +1951,7 @@ const bgmSel = $('bgmsel');
 bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><option value="shuffle">シャッフル</option>' +
   SONGS.map((s, i) => `<option value="${i}">${i + 1}. ${s.title}</option>`).join('');
 
-const fmtSec = (t) => t < 60 ? `${t.toFixed(1)}秒` : t < 3600 ? `${Math.floor(t / 60)}分${(t % 60).toFixed(1)}秒` : `${Math.floor(t / 3600)}時間${Math.floor(t % 3600 / 60)}分${(t % 60).toFixed(1)}秒`;
+const fmtSec = (t) => `${+t.toFixed(3)}秒`; // 1/8 秒きざみ（例 2.125秒）
 function syncTitleUI() {
   $('camfix').value = settings.camFix ? 'fix' : 'follow';
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
@@ -1968,9 +1973,9 @@ function syncTitleUI() {
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
   $('spawnval').textContent = `${settings.spawn}%`;
   $('riseTime').value = settings.riseTime; $('riseval').textContent = fmtSec(settings.riseTime);
-  $('risehint').textContent = settings.riseTime === 0 ? '一瞬で湧き上がる' : `${fmtSec(settings.riseTime)}かけて湧き上がる（初期2.0秒）`;
+  $('risehint').textContent = settings.riseTime === 0 ? '一瞬で湧き上がる' : `${fmtSec(settings.riseTime)}かけて湧き上がる（初期2秒）`;
   $('sinkTime').value = settings.sinkTime; $('sinkval').textContent = fmtSec(settings.sinkTime);
-  $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期5.0秒）`;
+  $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期5秒）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100; audio.applyVolume();
   renderPicker();
@@ -1998,9 +2003,10 @@ $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.
 $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
 $('riseTime').addEventListener('input', (e) => { settings.riseTime = Number(e.target.value); syncTitleUI(); });
 $('sinkTime').addEventListener('input', (e) => { settings.sinkTime = Number(e.target.value); syncTitleUI(); });
-for (const [id, key, d] of [['riseminus', 'riseTime', -0.1], ['riseplus', 'riseTime', 0.1], ['sinkminus', 'sinkTime', -0.1], ['sinkplus', 'sinkTime', 0.1]]) {
+for (const [id, key, el0, d] of [['riseminus', 'riseTime', 'riseTime', -0.125], ['riseplus', 'riseTime', 'riseTime', 0.125], ['sinkminus', 'sinkTime', 'sinkTime', -0.125], ['sinkplus', 'sinkTime', 'sinkTime', 0.125],
+  ['chainminus', 'chainRate', 'chainrate', -1 / 32], ['chainplus', 'chainRate', 'chainrate', 1 / 32]]) {
   $(id).addEventListener('click', () => {
-    const el = $(key); settings[key] = Math.round(Math.max(Number(el.min), Math.min(Number(el.max), settings[key] + d)) * 10) / 10;
+    const el = $(el0); settings[key] = snap(settings[key] + d, Math.abs(d), Number(el.min), Number(el.max));
     audio.sfx('ui'); syncTitleUI();
   });
 }
