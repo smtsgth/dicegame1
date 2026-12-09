@@ -13,7 +13,8 @@
 <!-- HUD -->
 <div id="hud" class="hidden">
   <div id="board"></div>
-  <canvas id="minimap" width="180" height="180"></canvas>
+  <canvas id="minimap" width="180" height="180" title="クリック / L キーで 地図の大きさ・非表示を切り替え"></canvas>
+  <button id="mapbtn" class="hidden" title="地図を出す（L キー）">🗺</button>
   <div id="topcenter">
     <div id="timer">0:00</div>
     <div id="filllabel">盤面の埋まり具合 <span id="fillpct">0%</span>（<span id="endtxt">80%</span>で終了）</div>
@@ -31,7 +32,7 @@
   <div id="help">
     <div>矢印/WASD: 移動・転がす　Space+方向: 2マス跳ぶ　X+方向: サイコロごとジャンプ（床では1マス押し）</div>
     <div>Shift+方向: 飛び降りる / 押し飛ばす　Shift+Space・Shift+X: 1マス　クリック: 移動（右: 跳ぶ / 中: サイコロごと・隣なら1マス）</div>
-    <div>ドラッグ/Q・E・R・F: 視点　ホイール: ズーム　Tab: 追う相手　G: 視点固定　N/B: 次/前の曲　M: 消音　P: ポーズ</div>
+    <div>ドラッグ/Q・E・R・F: 視点　ホイール: ズーム　Tab: 追う相手　G: 視点固定　N/B: 次/前の曲　L: 地図　M: 消音　P: ポーズ</div>
   </div>
   <div id="pad">
     <button data-dir="0" class="pbtn up">▲</button>

@@ -138,7 +138,7 @@ let pz = null; // お題解き中の状態
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, riseTime: 2, sinkTime: 5, camFix: false, endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, riseTime: 2, sinkTime: 5, camFix: false, map: 'small', endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 // 旧％設定からの移行
@@ -772,6 +772,7 @@ window.addEventListener('keydown', (e) => {
   else if (pz && (e.code === 'KeyU' || e.code === 'Backspace')) { e.preventDefault(); pzUndo(); }
   else if (e.code === 'KeyN') nextSong();
   else if (e.code === 'KeyB') prevSong();
+  else if (e.code === 'KeyL') cycleMap();
   else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
   else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') zoom(-2);
   else if (e.key === '-' || e.code === 'NumpadSubtract') zoom(2);
@@ -1266,6 +1267,23 @@ function poseCreature(c, dt) {
 // HUD
 // ---------------------------------------------------------------------------
 const mm = $('minimap'), mmg = mm.getContext('2d');
+// 右上の地図：小 → 大 → 非表示 を切り替える（L キー・地図をクリック・非表示のときは地図ボタン）
+const MAP_MODES = { small: [180, '地図：小'], large: [300, '地図：大'], off: [0, '地図：非表示'] };
+function applyMap() {
+  const m = MAP_MODES[settings.map] ? settings.map : 'small';
+  mm.classList.toggle('hidden', m === 'off');
+  document.body.classList.toggle('maplarge', m === 'large');
+  $('mapbtn').classList.toggle('hidden', m !== 'off');
+  if (m !== 'off' && mm.width !== MAP_MODES[m][0]) { mm.width = mm.height = MAP_MODES[m][0]; mm.style.width = mm.style.height = MAP_MODES[m][0] + 'px'; }
+}
+function cycleMap(to) {
+  const order = ['small', 'large', 'off'];
+  settings.map = to || order[(order.indexOf(settings.map) + 1) % order.length];
+  applyMap(); saveSettings(); toast('🗺 ' + MAP_MODES[settings.map][1]);
+}
+mm.addEventListener('click', () => cycleMap());
+$('mapbtn').addEventListener('click', () => cycleMap('small'));
+applyMap();
 let hudTick = 0, lastCompass = '';
 const PIP_LAYOUT = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 function setPips(el, v) {

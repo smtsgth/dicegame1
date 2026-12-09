@@ -227,7 +227,7 @@ h2 { margin: 0 0 12px; }
 #tutkey .kplus { font: 900 26px/1 system-ui, sans-serif; color: #ff9a1f; }
 #tutkey.pop .kc { animation: kcpop .35s ease-out; }
 @keyframes kcpop { 0% { transform: translateY(5px) scale(.92); } 60% { transform: translateY(-3px) scale(1.05); } 100% { transform: none; } }
-body.tutorial #topcenter, body.tutorial #minimap { display: none; }
+body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { display: none; }
 
 /* お題解き */
 #pzpanel { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); width: min(560px, 94vw); z-index: 20;
@@ -278,3 +278,10 @@ body.tutorial #topcenter, body.tutorial #minimap { display: none; }
 #pause .note { font-size: 12px; color: #8a93ab; margin: 6px 0 14px; }
 #pause kbd { display: inline-block; margin-left: 8px; padding: 1px 6px; font: bold 12px/1.4 system-ui, sans-serif; border-radius: 5px;
   background: rgba(255,255,255,.75); border: 1px solid rgba(0,0,0,.2); border-bottom-width: 2px; vertical-align: 2px; color: #3a4566; }
+/* 右上の地図：クリックで大きさ・非表示を切り替え */
+#minimap { pointer-events: auto; cursor: pointer; }
+#minimap.hidden { display: none; }
+#mapbtn { position: absolute; top: 12px; right: 12px; pointer-events: auto; width: 44px; height: 44px; font-size: 22px; border-radius: 10px;
+  border: none; background: rgba(255,255,255,.93); box-shadow: 0 4px 14px rgba(30,40,70,.18); cursor: pointer; }
+#mapbtn.hidden { display: none; }
+body.maplarge #songtoast { top: 324px; }
