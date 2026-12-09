@@ -139,7 +139,7 @@ const settings = {
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 // 旧％設定からの移行
 if (settings.riseSpeed) { settings.riseTime = Math.min(600, Math.round(RISE_TIME * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
-if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(600, Math.round(SINK_TIME * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
+if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(3600, Math.round(SINK_TIME * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
 {
   const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'] });
   if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
@@ -1372,7 +1372,7 @@ const bgmSel = $('bgmsel');
 bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><option value="shuffle">シャッフル</option>' +
   SONGS.map((s, i) => `<option value="${i}">${i + 1}. ${s.title}</option>`).join('');
 
-const fmtSec = (t) => t < 60 ? `${t.toFixed(1)}秒` : `${Math.floor(t / 60)}分${(t % 60).toFixed(1)}秒`;
+const fmtSec = (t) => t < 60 ? `${t.toFixed(1)}秒` : t < 3600 ? `${Math.floor(t / 60)}分${(t % 60).toFixed(1)}秒` : `${Math.floor(t / 3600)}時間${Math.floor(t % 3600 / 60)}分${(t % 60).toFixed(1)}秒`;
 function syncTitleUI() {
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
   $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; syncAiSummary();
