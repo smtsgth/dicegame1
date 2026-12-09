@@ -188,7 +188,7 @@ export class AudioSys {
   // ---- 合成の部品 ----
   tone(dest, f, t, dur, o = {}) {
     const ctx = this.ctx;
-    const { type = 'sine', vol = 0.2, a = 0.005, r = 0.06, slide = 0, filt = 0, q = 1, detune = 0, hold = false, vib = 0 } = o;
+    const { type = 'sine', vol = 0.2, a = 0.005, r = 0.06, slide = 0, filt = 0, q = 1, detune = 0, hold = false, vib = 0, fenv = 0, fa = 0.08 } = o;
     const osc = ctx.createOscillator();
     osc.type = type; osc.frequency.setValueAtTime(f, t);
     if (detune) osc.detune.value = detune;
@@ -211,7 +211,11 @@ export class AudioSys {
     }
     let node = osc;
     if (filt) {
-      const bq = ctx.createBiquadFilter(); bq.type = 'lowpass'; bq.frequency.value = filt; bq.Q.value = q;
+      const bq = ctx.createBiquadFilter(); bq.type = 'lowpass'; bq.Q.value = q;
+      if (fenv) {
+        // 管楽器のように、吹き始めはこもっていて息が入ると明るく開く
+        bq.frequency.setValueAtTime(fenv, t); bq.frequency.linearRampToValueAtTime(filt, t + Math.min(fa, dur * 0.6));
+      } else bq.frequency.value = filt;
       osc.connect(bq); node = bq;
     }
     node.connect(g).connect(dest);
@@ -393,15 +397,24 @@ export class AudioSys {
     if (def.pad && s === 0) {
       for (const d of triad) {
         const f = mtof(this._deg(d) - 12);
-        this.tone(B, f, t, sd * spb, { type: 'sawtooth', vol: 0.022, a: 0.15, r: 0.25, hold: true, filt: 1100, detune: 7 });
-        this.tone(B, f, t, sd * spb, { type: 'sawtooth', vol: 0.022, a: 0.15, r: 0.25, hold: true, filt: 1100, detune: -7 });
+        const len = sd * spb, hold = { hold: true, r: 0.25 };
+        // オルガンの和音（8'・4'・2 2/3' のドローバーを重ねたような音）
+        this.tone(B, f, t, len, { ...hold, type: 'sine', vol: 0.016, a: 0.03 });
+        this.tone(B, f * 2, t, len, { ...hold, type: 'sine', vol: 0.01, a: 0.03 });
+        this.tone(B, f * 3, t, len, { ...hold, type: 'sine', vol: 0.005, a: 0.03 });
+        // 後ろでやわらかく伸ばすホルンの和音
+        this.tone(B, f, t, len, { ...hold, type: 'sawtooth', vol: 0.012, a: 0.22, filt: 750, fenv: 250, fa: 0.3, vib: 4 });
       }
     }
     // アルペジオ
     if (def.arp && s % 2 === 0) {
       const seq = [triad[0], triad[1], triad[2], triad[0] + 7, triad[2], triad[1]];
       const d = seq[(s / 2) % seq.length];
-      this.tone(B, mtof(this._deg(d) + 12), t, sd * 1.5, { type: 'square', vol: 0.022, filt: 2600 });
+      // オルガンの短い刻み（基音＋オクターブ上＋打鍵の「ポッ」という3倍音）
+      const f = mtof(this._deg(d) + 12);
+      this.tone(B, f, t, sd * 1.5, { type: 'sine', vol: 0.02, a: 0.006 });
+      this.tone(B, f * 2, t, sd * 1.2, { type: 'sine', vol: 0.009, a: 0.006 });
+      this.tone(B, f * 3, t, 0.1, { type: 'sine', vol: 0.008, a: 0.004 });
     }
 
     // メロディ
@@ -428,8 +441,14 @@ export class AudioSys {
       this.tone(L, f * 3.9, t, 0.07, { type: 'sine', vol: 0.011 * v, a: 0.006, filt: 2600, q: 0.5 });
       this.tone(L, f * 0.5, t, Math.min(0.3, body), { type: 'sine', vol: 0.03 * v, a: 0.012 });
     } else if (type === 'sawtooth') {
-      this.tone(L, f, t, dur, { type: 'sawtooth', vol: 0.05 * v, filt: 2400, detune: 8, hold: true, r: 0.05 });
-      this.tone(L, f, t, dur, { type: 'sawtooth', vol: 0.05 * v, filt: 2400, detune: -8, hold: true, r: 0.05 });
+      // 管楽器（トランペット／ホルン）とオルガンの組み合わせ
+      const br = { type: 'sawtooth', hold: true, r: 0.08, a: 0.045, filt: Math.min(3000, f * 4), fenv: f * 1.2, fa: 0.09, q: 0.7, vib: 7 };
+      this.tone(L, f, t, dur, { ...br, vol: 0.032 * v, detune: 4 });
+      this.tone(L, f, t, dur, { ...br, vol: 0.022 * v, detune: -6, filt: Math.min(2000, f * 3), a: 0.06 });
+      const og = { type: 'sine', hold: true, r: 0.05, a: 0.008 };
+      this.tone(L, f, t, dur, { ...og, vol: 0.03 * v });
+      this.tone(L, f * 2, t, dur, { ...og, vol: 0.015 * v });
+      this.tone(L, f * 4, t, dur, { ...og, vol: 0.006 * v });
     } else {
       // 笛の音を5つ重ねて厚みを出す（どれも高い倍音を削り、ふわっと吹き始める）：
       // 主の音（四角波／三角波／サイン波）／上下に少しずらしたサイン波2本（合奏のような広がり）／
