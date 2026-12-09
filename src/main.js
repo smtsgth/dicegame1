@@ -1476,7 +1476,7 @@ function renderAiPanel() {
   const eff = resolveAuto(slot, settings);
   $('aisliders').innerHTML = n === 0 ? '' : AI_PARAM_DEFS.map((d) => d.type === 'bool'
     ? `<label class="chk"><input type="checkbox" data-k="${d.key}" ${slot[d.key] ? 'checked' : ''}/> ${d.label}</label>`
-    : `<${d.auto ? 'div class="albl"' : 'label'}>${d.label}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
+    : `<${d.auto ? 'div class="albl"' : 'label'}><span class="ttl">${d.label}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
   $('aicopy').hidden = n < 2;
   // キャラクター
   if (n === 0) { $('aichar').innerHTML = ''; return; }
@@ -1519,7 +1519,8 @@ $('aisliders').addEventListener('input', (e) => {
   slot[k] = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
   slot.preset = 'custom';
   const def = AI_PARAM_DEFS.find((d) => d.key === k);
-  if (def.fmt) e.target.previousElementSibling.textContent = def.fmt(slot[k]);
+  const vEl = $('aisliders').querySelector(`[data-v="${k}"]`);
+  if (def.fmt && vEl) vEl.textContent = def.fmt(slot[k]);
   // 自動の項目は他の設定に合わせて変わるので表示を更新
   if (Array.isArray(slot.auto) && slot.auto.length) {
     const eff = resolveAuto(slot, settings);

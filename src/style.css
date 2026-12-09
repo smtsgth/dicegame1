@@ -192,3 +192,9 @@ h2 { margin: 0 0 12px; }
 .settings .albl label.auto input { margin: 0; }
 .settings .albl input[type=range]:disabled { opacity: .45; }
 .settings .albl .val { color: #ff8a00; font-weight: bold; }
+/* CPU設定：左右の項目の位置を揃える（見出しは上、スライダーは下に揃える） */
+#aisliders > label:not(.chk), #aisliders > .albl { display: flex; flex-direction: column; justify-content: space-between; }
+#aisliders > label:not(.chk) > input[type=range], #aisliders > .albl > input[type=range] { margin-top: auto; }
+#aisliders .ttl { display: block; }
+#aipanel #aisliders span.ttl { color: #3a4566; font-weight: normal; }
+#aipanel #aisliders span.val { color: #ff8a00; font-weight: bold; }
