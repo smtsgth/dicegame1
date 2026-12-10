@@ -816,6 +816,7 @@ function toggleCamFix() {
 function rotateCam(s) { cam.yawTarget = (Math.round(cam.yawTarget / (Math.PI / 2)) + s) * Math.PI / 2; }
 function tiltCam(d) { cam.pitchAdj = THREE.MathUtils.clamp(cam.pitchAdj + d, -0.6, 0.6); }
 function zoom(d) {
+  if (state === 'pause') return; // 一時停止中は拡大縮小しない（ホイールで曲名や設定を操作しても視点が動かない）
   if (fitMode()) { cam.dist = THREE.MathUtils.clamp(Math.max(cam.dist, fitD) + d, fitD, fitD + 30); return; } // 全部収まる距離より近づかない
   cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(45, N * 1.5));
 }
@@ -2332,7 +2333,7 @@ requestAnimationFrame(loop);
 
 // テスト用
 window.__game = { renderer, scene, camera,
-  get state() { return state; }, get creatures() { return creatures; }, get human() { return human; },
+  get state() { return state; }, get cam() { return cam; }, get creatures() { return creatures; }, get human() { return human; },
   at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
   settings, audio, aiStats, startTutorial, get pz() { return pz; }, startPuzzle, PUZZLES, pzSteps, pzUndo, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
 };
