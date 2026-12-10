@@ -569,9 +569,7 @@ export class AudioSys {
         const f = mtof(this._deg(d) - 12);
         const len = sd * spb, hold = { hold: true, r: 0.25 };
         // オルガンの和音（8'・4'・2 2/3' のドローバーを重ねたような音）
-        this.tone(B, f, t, len, { ...hold, type: 'sine', vol: 0.016, a: 0.03 });
-        this.tone(B, f * 2, t, len, { ...hold, type: 'sine', vol: 0.01, a: 0.03 });
-        this.tone(B, f * 3, t, len, { ...hold, type: 'sine', vol: 0.005, a: 0.03 });
+        this._organ(B, f, t, len, 0.75, 'soft');
         // 後ろでやわらかく伸ばすホルンの和音
         this._horn(B, f, t, len, 0.2, 2);
       }
@@ -594,6 +592,36 @@ export class AudioSys {
       this._lead(mtof(m), t, dur, 1);
       if (secName === 'A2' || loopNo % 2 === 1) this._lead(mtof(this._deg(n.deg - 2) + 12), t, dur, 0.45);
     }
+  }
+
+  // ---- オルガン（パイプ／ドローバー） ----
+  // 足の長さの違うパイプ（16'・8'・4'・2 2/3'・2'）を重ねる。鍵盤を押した瞬間の「カチッ」というキークリック、
+  // 回転スピーカーのようなゆっくりした揺れ（音量と音程がわずかに波打つ）で、電子音ではなくオルガンらしく
+  _organ(B, f, t, dur, v, reg = 'soft') {
+    const ctx = this.ctx, end = t + Math.max(0.08, dur);
+    const bars = reg === 'lead'
+      ? [[0.5, 0.25], [1, 1], [2, 0.6], [3, 0.3], [4, 0.25]]
+      : [[0.5, 0.45], [1, 1], [2, 0.45], [3, 0.15]];
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(0.02 * v, t + 0.008); // オルガンは押した瞬間から鳴る
+    out.gain.setValueAtTime(0.02 * v, Math.max(t + 0.01, end - 0.04));
+    out.gain.linearRampToValueAtTime(0.0001, end);
+    // 回転スピーカーの揺れ
+    const trem = ctx.createGain(); trem.gain.value = 1;
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(), dg = ctx.createGain();
+    lfo.frequency.value = 5.8 + Math.random() * 0.6; lg.gain.value = 0.12; dg.gain.value = 4;
+    lfo.connect(lg).connect(trem.gain); lfo.start(t); lfo.stop(end + 0.03);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = reg === 'lead' ? 5000 : 2500; lp.Q.value = 0.3;
+    trem.connect(lp).connect(out).connect(B);
+    for (const [r, amp] of bars) {
+      const fn = f * r; if (fn < 30 || fn > 9000) continue;
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fn;
+      lfo.connect(dg).connect(o.detune);
+      const g = ctx.createGain(); g.gain.value = amp;
+      o.connect(g).connect(trem); o.start(t); o.stop(end + 0.03);
+    }
+    this.noise(B, t, 0.008, { vol: 0.02 * v, type: 'bandpass', f: 2500, q: 0.8 }); // キークリック
   }
 
   // ---- フルート（息で鳴らす笛） ----
@@ -657,10 +685,7 @@ export class AudioSys {
       // 金管（トランペット＋ホルン）とオルガンの組み合わせ
       this._horn(L, f, t, dur, 0.52 * v, 1, true);
       this._horn(L, f, t, dur, 0.46 * v, 1);
-      const og = { type: 'sine', hold: true, r: 0.05, a: 0.008 };
-      this.tone(L, f, t, dur, { ...og, vol: 0.03 * v });
-      this.tone(L, f * 2, t, dur, { ...og, vol: 0.015 * v });
-      this.tone(L, f * 4, t, dur, { ...og, vol: 0.006 * v });
+      this._organ(L, f, t, dur, 1.33 * v, 'lead');
     } else {
       // 笛（square＝リコーダー・ファイフのような明るい笛、triangle/sine＝フルート）：
       // 2本でわずかにずらして同じ旋律を吹き、1オクターブ下のアルトフルートがそっと支える
