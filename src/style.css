@@ -309,3 +309,6 @@ body.maplarge #songtoast { top: 324px; }
 #pickstats .ab b, #pickstats .ab u { display: inline-block; width: 9px; height: 10px; border-radius: 2px; background: #ffb81c; }
 #pickstats .ab u { background: #e3e8f2; }
 #pickstats em { font-style: normal; font-weight: bold; color: #b06a00; min-width: 1.4em; text-align: left; }
+#partvols { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+#partvols .pv { display: flex; align-items: center; gap: 8px; font-size: .9em; }
+#partvols .pv b { min-width: 3.2em; text-align: right; color: #ff8a00; font-weight: 600; }

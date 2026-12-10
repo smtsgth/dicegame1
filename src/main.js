@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { AudioSys, SONGS } from './audio.js';
+import { AudioSys, SONGS, PARTS, PART_NAMES } from './audio.js';
 import { FX } from './fx.js';
 import { think, aiStats, AUTO_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto } from './ai.js';
 import { LESSONS, TUT_SETTINGS } from './tutorial.js';
@@ -138,7 +138,7 @@ let pz = null; // お題解き中の状態
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 100, riseTime: 2, sinkTime: 5, camFix: false, map: 'small', endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 100, riseTime: 2, sinkTime: 5, camFix: false, map: 'small', endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 // 旧％設定からの移行
@@ -146,6 +146,7 @@ if (settings.riseSpeed) { settings.riseTime = Math.min(86400, Math.round(RISE_TI
 if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(86400, Math.round(SINK_TIME * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
 // 湧き上がる・消える速さは 60 秒まで 1/8 秒きざみ、連鎖倍率は 1/32 きざみ（前の保存値もそろえる）
 const snap = (v, unit, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) / unit) * unit));
+settings.partVol = { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100, ...(settings.partVol || {}) };
 settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
 settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
 settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
@@ -1989,7 +1990,9 @@ function syncTitleUI() {
   $('sinkTime').value = settings.sinkTime; $('sinkval').textContent = fmtSec(settings.sinkTime);
   $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期5秒）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
-  audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100; audio.applyVolume();
+  audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100;
+  for (const k of PARTS) { audio.partVol[k] = (settings.partVol[k] ?? 100) / 100; const el = $('pv_' + k); if (el) { el.value = settings.partVol[k] ?? 100; $('pvv_' + k).textContent = `${settings.partVol[k] ?? 100}%`; } }
+  audio.applyVolume();
   renderPicker();
 }
 sizeIn.addEventListener('input', () => { settings.size = Number(sizeIn.value); syncTitleUI(); });
@@ -2159,6 +2162,10 @@ bgmSel.addEventListener('change', (e) => {
   if (settings.bgm !== 'auto' && settings.bgm !== 'shuffle') audio.play(Number(settings.bgm));
 });
 $('bgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.target.value); syncTitleUI(); });
+// BGMの声部ごとの音量（0〜200%）
+$('partvols').innerHTML = PARTS.map((k) => `<span class="row2 pv">${PART_NAMES[k]} <input id="pv_${k}" type="range" min="0" max="200" step="5" value="100" style="flex:1" /><b id="pvv_${k}">100%</b></span>`).join('');
+$('partvols').addEventListener('input', (e) => { const k = e.target.id.replace('pv_', ''); if (!PARTS.includes(k)) return; settings.partVol[k] = Number(e.target.value); syncTitleUI(); });
+$('partvols').addEventListener('change', () => saveSettings());
 $('sevol').addEventListener('input', (e) => { settings.seVol = Number(e.target.value); syncTitleUI(); audio.sfx('ui'); });
 $('startbtn').addEventListener('click', startGame);
 $('retrybtn').addEventListener('click', startGame);
