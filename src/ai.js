@@ -102,6 +102,9 @@ export const AUTO_ENABLED = false;
 if (!AUTO_ENABLED) for (const d of AI_PARAM_DEFS) delete d.auto;
 // 割合・頻度（%で表す）の項目はすべて「無効」にできる（無効にすると 0 として扱う）
 for (const d of AI_PARAM_DEFS) if (d.fmt && d.type !== 'bool' && String(d.fmt(0.5)).endsWith('%')) d.off = true;
+// 初期値で「無効」にする項目：準備上手・チェイン好き・長連鎖狙い・大きい目の連鎖好き 以外の割合・頻度の項目
+const OFF_KEEP = ['setup', 'chainLove', 'chainLong', 'bigLove'];
+export const OFF_DEFAULT = AI_PARAM_DEFS.filter((d) => d.off && !OFF_KEEP.includes(d.key)).map((d) => d.key);
 
 // 自動にした項目の値を計算して返す（P はコピーして返す）
 export function resolveAuto(slot, S) {

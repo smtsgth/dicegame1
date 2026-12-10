@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { AudioSys, SONGS, PARTS, PART_NAMES } from './audio.js';
 import { FX } from './fx.js';
-import { think, aiStats, AUTO_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto } from './ai.js';
+import { think, aiStats, AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto } from './ai.js';
 import { LESSONS, TUT_SETTINGS } from './tutorial.js';
 import { PUZZLES } from './puzzles.js';
 import { SPECIES, buildCreature } from './creatures.js';
@@ -151,7 +151,7 @@ settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
 settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
 settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
 {
-  const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'], auto: [...AUTO_DEFAULT] });
+  const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] });
   if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
   while (settings.aiSlots.length < MAX_PLAYERS) settings.aiSlots.push(settings.aiSlots.length ? { ...settings.aiSlots[settings.aiSlots.length - 1] } : def());
   settings.players = Math.min(MAX_PLAYERS, settings.players);
@@ -160,6 +160,9 @@ settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
   // 頻度・割合の項目の「自動」は無効に（前の版で自動にした保存値も一度だけ外す）
   if (!settings.aiAutoOff) { for (const sl of settings.aiSlots) sl.auto = [...AUTO_DEFAULT]; settings.aiAutoOff = true; }
   for (const sl of settings.aiSlots) if (!Array.isArray(sl.auto)) sl.auto = [...AUTO_DEFAULT];
+  // 初期値の「無効」（準備上手・チェイン好き・長連鎖狙い・大きい目の連鎖好き 以外）を、前の保存値にも一度だけ当てる
+  if (!settings.aiOffV1) { for (const sl of settings.aiSlots) sl.off = [...OFF_DEFAULT]; settings.aiOffV1 = true; }
+  for (const sl of settings.aiSlots) if (!Array.isArray(sl.off)) sl.off = [...OFF_DEFAULT];
 }
 
 // ---------------------------------------------------------------------------
@@ -2029,7 +2032,7 @@ for (const [id, key, el0, d] of [['riseminus', 'riseTime', 'riseTime', -0.125], 
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
 $('ailevel').addEventListener('change', (e) => {
   const p = e.target.value;
-  if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ preset: p, ...AI_LEVELS[p], auto: [...AUTO_DEFAULT], species: o.species ?? -1, color: o.color ?? -1 }));
+  if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ preset: p, ...AI_LEVELS[p], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: o.species ?? -1, color: o.color ?? -1 }));
   syncAiSummary();
 });
 
@@ -2106,7 +2109,7 @@ $('aitabs').addEventListener('click', (e) => { const b = e.target.closest('butto
 $('aipresets').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const old = settings.aiSlots[aiTab];
-  settings.aiSlots[aiTab] = { preset: b.dataset.p, ...AI_LEVELS[b.dataset.p], auto: [...AUTO_DEFAULT], species: old.species ?? -1, color: old.color ?? -1 };
+  settings.aiSlots[aiTab] = { preset: b.dataset.p, ...AI_LEVELS[b.dataset.p], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: old.species ?? -1, color: old.color ?? -1 };
   renderAiPanel();
 });
 $('aisliders').addEventListener('input', (e) => {
