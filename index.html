@@ -108,6 +108,8 @@
         <input id="jump1h" type="range" min="1" max="50" step="1" value="2" /><small class="hint">Shift+Space+方向で跳び乗れる高さ</small></label>
       <label>連鎖倍率 <span id="chainval">×1</span>
         <span class="row2"><button id="chainminus" type="button" class="mini">−1/32</button><input id="chainrate" type="range" min="0" max="50" step="0.03125" value="1" style="flex:1" /><button id="chainplus" type="button" class="mini">＋1/32</button></span><small class="hint" id="chainhint"></small></label>
+      <label>1の目が消える範囲
+        <select id="onerange"><option value="link">消えるサイコロに繋がった1の目</option><option value="all">盤面の1の目すべて</option></select><small class="hint">床の1段目の1の目だけ。積んだ上の1の目は消えない</small></label>
       <label>サイコロの湧く速さ <span id="spawnval">100%</span>
         <input id="spawn" type="range" min="0" max="5000" step="10" value="100" /><small class="hint" id="spawnhint"></small></label>
       <label>サイコロの湧き上がる速さ <span id="riseval">2秒</span>

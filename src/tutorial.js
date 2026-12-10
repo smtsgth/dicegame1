@@ -118,4 +118,4 @@ export const LESSONS = [
 ];
 
 // チュートリアル中だけ使う設定（終わったら元に戻す）
-export const TUT_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, riseTime: 2, sinkTime: 5, countdown: 0, camFix: true };
+export const TUT_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, oneRange: 'link', riseTime: 2, sinkTime: 5, countdown: 0, camFix: true };

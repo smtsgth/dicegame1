@@ -138,7 +138,7 @@ let pz = null; // お題解き中の状態
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, spawn: 100, riseTime: 2, sinkTime: 5, camFix: false, map: 'small', endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 100, riseTime: 2, sinkTime: 5, camFix: false, map: 'small', endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 // 旧％設定からの移行
@@ -464,8 +464,14 @@ function startSinking(list, chain, isOne, area, ownerId) {
   if (!isOne) {
     const ones = new Set(), stack = [];
     const add = (n) => { if (n.state === 'normal' && !n.anim && n.lv === 0 && n.top === 1 && !ones.has(n)) { ones.add(n); stack.push(n); } };
-    for (const d of area) for (const n of neighborsOf(d)) add(n);
-    while (stack.length) for (const n of neighborsOf(stack.pop())) add(n);
+    if (settings.oneRange === 'all') {
+      // 盤面の1の目（床の1段目）をすべて
+      for (const d of dice) if (isTop(d)) add(d);
+    } else {
+      // 消えるサイコロの隣から、繋がった1の目をたどる
+      for (const d of area) for (const n of neighborsOf(d)) add(n);
+      while (stack.length) for (const n of neighborsOf(stack.pop())) add(n);
+    }
     if (ones.size) startSinking([...ones], chain, true, [...ones], ownerId);
   }
 }
@@ -1675,7 +1681,7 @@ const PZ_LEVELS = [
   ['l1', 'はじめて'], ['l2', 'かんたん'], ['l3', 'かんたん＋'], ['l4', 'ふつう'], ['l5', 'ふつう＋'],
   ['l6', 'ややむず'], ['l7', 'むずかしい'], ['l8', 'むずかしい＋'], ['l9', 'おに'], ['l10', '超おに'],
 ].map(([k, sub], i) => [k, `Lv.${i + 1}`, sub]);
-const PZ_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, countdown: 0, camFix: true };
+const PZ_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, oneRange: 'link', countdown: 0, camFix: true };
 const PZ_VANISH = 0.7; // 最後まで沈んで消えるまでの秒数
 const PZ_STORE = 'korokoro-puzzles10';
 let pzDone = {};
@@ -1964,6 +1970,7 @@ function syncTitleUI() {
   $('endtxt').textContent = `${settings.endFill}%`;
   $('playersval').textContent = `${settings.players}人`;
   $('fxlevel').value = settings.fxLevel;
+  $('onerange').value = settings.oneRange === 'all' ? 'all' : 'link';
   $('maxstack').value = settings.maxStack; $('maxstackval').textContent = settings.maxStack === 1 ? '積めない' : `${settings.maxStack}段`;
   $('pushmax').value = settings.pushMax; $('pushmaxval').textContent = `${settings.pushMax}段`;
   $('countdown').value = settings.countdown; $('countdownval').textContent = settings.countdown ? `${settings.countdown}カウント（${+(settings.countdown * COUNT_STEP).toFixed(1)}秒）` : 'なし';
@@ -1995,6 +2002,7 @@ $('endfill').addEventListener('input', (e) => {
 });
 playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
 $('fxlevel').addEventListener('change', (e) => { settings.fxLevel = e.target.value; saveSettings(); });
+$('onerange').addEventListener('change', (e) => { settings.oneRange = e.target.value; saveSettings(); });
 $('maxstack').addEventListener('input', (e) => { settings.maxStack = Number(e.target.value); syncTitleUI(); });
 $('pushmax').addEventListener('input', (e) => { settings.pushMax = Number(e.target.value); syncTitleUI(); });
 $('countdown').addEventListener('input', (e) => { settings.countdown = Number(e.target.value); syncTitleUI(); });
