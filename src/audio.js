@@ -372,7 +372,7 @@ export class AudioSys {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.4;
     // 強く弾くほど明るく、時間とともに高い倍音から消えてまろやかになる
     lp.frequency.setValueAtTime(Math.min(9000, f * (6 + 4 * v)), t); lp.frequency.setTargetAtTime(Math.max(f * 1.5, Math.min(3000, f * 2.5)), t + 0.02, 0.2);
-    const g = ctx.createGain(), peak = 0.05 * v, dk = Math.min(1.5, 440 / f + 0.5);
+    const g = ctx.createGain(), peak = 0.037 * v, dk = Math.min(1.5, 440 / f + 0.5);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.003);
     g.gain.setTargetAtTime(peak * 0.3, t + 0.004, dk * 0.25); // 叩いた直後に一段落ちる
     g.gain.setTargetAtTime(0.0001, t + 0.004 + dk * 0.6, dk * 0.8); // その後ゆっくり減衰
