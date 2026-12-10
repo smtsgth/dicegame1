@@ -419,7 +419,8 @@ function floodSameTop(start, v) {
 }
 
 function checkMatch(d) {
-  if (!d || d.state !== 'normal' || d.anim || !isTop(d)) return;
+  // 2段目以上に積んだサイコロは、同じ目が揃っても・1の目でも消えない
+  if (!d || d.state !== 'normal' || d.anim || d.lv !== 0 || !isTop(d)) return;
   const v = d.top;
   if (v === 1) {
     const sink = neighborsOf(d).find((n) => n.state === 'sinking' && !n.anim);
@@ -462,7 +463,7 @@ function startSinking(list, chain, isOne, area, ownerId) {
 
   if (!isOne) {
     const ones = new Set(), stack = [];
-    const add = (n) => { if (n.state === 'normal' && !n.anim && n.top === 1 && !ones.has(n)) { ones.add(n); stack.push(n); } };
+    const add = (n) => { if (n.state === 'normal' && !n.anim && n.lv === 0 && n.top === 1 && !ones.has(n)) { ones.add(n); stack.push(n); } };
     for (const d of area) for (const n of neighborsOf(d)) add(n);
     while (stack.length) for (const n of neighborsOf(stack.pop())) add(n);
     if (ones.size) startSinking([...ones], chain, true, [...ones], ownerId);
