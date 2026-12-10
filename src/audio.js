@@ -133,28 +133,28 @@ function loopsFor(def, gen) {
 export const PARTS = ['melody', 'piano', 'chords', 'bass', 'drums'];
 export const PART_NAMES = { melody: 'メロディ', piano: 'ピアノ', chords: '伴奏の和音', bass: 'ベース', drums: 'ドラム' };
 // 曲ごとの声部のつり合い（実際に鳴らして測った音量から決めた倍率。1＝そのまま）
-// 目安：メロディが一番前、ベースとドラムがその下、ピアノと伴奏の和音は後ろで支える（曲の始め14秒を書き出して測定）
+// 目安：メロディが一番前、ベースとドラムがその下、伴奏の和音（弦・オルガン・ホルン）とピアノは後ろで支える（曲の始め14秒を書き出して測定）
 const SONG_MIX = [
-  {melody: 1.63, piano: 1.14, chords: 1.12, bass: 0.7, drums: 0.82}, // 0 はじまりの草原
-  {melody: 1.7, piano: 1, chords: 1, bass: 0.71, drums: 0.7}, // 1 コロコロ行進曲
-  {melody: 1.57, piano: 1, chords: 1.06, bass: 0.8, drums: 0.88}, // 2 モフのおさんぽ
-  {melody: 2.25, piano: 1.04, chords: 1.17, bass: 0.78, drums: 0.67}, // 3 サイコロ・ステップ
-  {melody: 2.46, piano: 1.23, chords: 1.09, bass: 0.94, drums: 0.69}, // 4 ひだまりの午後
-  {melody: 1.52, piano: 1.09, chords: 1.06, bass: 0.79, drums: 0.71}, // 5 よるのダイス工場
-  {melody: 1.72, piano: 1, chords: 1.01, bass: 0.89, drums: 0.99}, // 6 くもの上のワルツ
-  {melody: 2.16, piano: 1.03, chords: 1, bass: 0.78, drums: 0.44}, // 7 チェイン・ラッシュ
-  {melody: 1.54, piano: 1.07, chords: 1.03, bass: 0.68, drums: 0.78}, // 8 ころがる虹
-  {melody: 1.76, piano: 1.23, chords: 1.07, bass: 0.91, drums: 1}, // 9 しずかな湖
-  {melody: 1.82, piano: 1.12, chords: 1, bass: 0.7, drums: 0.74}, // 10 からくり時計
-  {melody: 1.58, piano: 1, chords: 1, bass: 0.78, drums: 0.6}, // 11 おまつりサイコロ
-  {melody: 1.55, piano: 1.19, chords: 1.07, bass: 0.92, drums: 1.08}, // 12 ほしふる平原
-  {melody: 1.51, piano: 1, chords: 1, bass: 0.78, drums: 0.45}, // 13 いそげ！モフ
-  {melody: 2.25, piano: 1.19, chords: 1.17, bass: 0.93, drums: 1.14}, // 14 ゆきのダイス
-  {melody: 1.57, piano: 1, chords: 1.12, bass: 0.76, drums: 0.6}, // 15 ジャングル・ロール
-  {melody: 2.32, piano: 1.06, chords: 1.17, bass: 0.76, drums: 0.71}, // 16 ネオン・キューブ
-  {melody: 2.16, piano: 1, chords: 1.15, bass: 0.7, drums: 0.85}, // 17 さばくの蜃気楼
-  {melody: 1.51, piano: 1.17, chords: 1, bass: 0.7, drums: 0.82}, // 18 ちいさな冒険
-  {melody: 2.5, piano: 1.01, chords: 1.12, bass: 0.67, drums: 0.66}, // 19 フィナーレ・ファンファーレ
+  {melody: 1.76, piano: 1.07, chords: 1.15, bass: 0.7, drums: 0.85}, // 0 はじまりの草原
+  {melody: 1.83, piano: 1.3, chords: 1.73, bass: 0.69, drums: 0.7}, // 1 コロコロ行進曲
+  {melody: 1.68, piano: 1.3, chords: 1.08, bass: 0.78, drums: 0.85}, // 2 モフのおさんぽ
+  {melody: 2.58, piano: 1, chords: 1.24, bass: 0.77, drums: 0.68}, // 3 サイコロ・ステップ
+  {melody: 2.37, piano: 1.19, chords: 1.11, bass: 0.94, drums: 0.65}, // 4 ひだまりの午後
+  {melody: 1.66, piano: 1.06, chords: 1.13, bass: 0.76, drums: 0.69}, // 5 よるのダイス工場
+  {melody: 1.7, piano: 1.3, chords: 1.24, bass: 0.89, drums: 1.02}, // 6 くもの上のワルツ
+  {melody: 2.75, piano: 1.02, chords: 1.79, bass: 0.77, drums: 0.46}, // 7 チェイン・ラッシュ
+  {melody: 1.66, piano: 1.07, chords: 1.12, bass: 0.68, drums: 0.77}, // 8 ころがる虹
+  {melody: 1.75, piano: 1.19, chords: 1.08, bass: 0.91, drums: 1.3}, // 9 しずかな湖
+  {melody: 1.72, piano: 1.07, chords: 1.73, bass: 0.69, drums: 0.7}, // 10 からくり時計
+  {melody: 1.72, piano: 1.3, chords: 1.76, bass: 0.76, drums: 0.61}, // 11 おまつりサイコロ
+  {melody: 1.63, piano: 1.17, chords: 1.1, bass: 0.87, drums: 1.08}, // 12 ほしふる平原
+  {melody: 1.63, piano: 1.3, chords: 1.81, bass: 0.78, drums: 0.44}, // 13 いそげ！モフ
+  {melody: 2.14, piano: 1.19, chords: 1.12, bass: 0.91, drums: 1.15}, // 14 ゆきのダイス
+  {melody: 1.7, piano: 1.3, chords: 1.16, bass: 0.74, drums: 0.6}, // 15 ジャングル・ロール
+  {melody: 2.57, piano: 1.02, chords: 1.24, bass: 0.76, drums: 0.69}, // 16 ネオン・キューブ
+  {melody: 2.56, piano: 1.3, chords: 1.12, bass: 0.7, drums: 0.89}, // 17 さばくの蜃気楼
+  {melody: 1.55, piano: 1.13, chords: 1.68, bass: 0.7, drums: 0.85}, // 18 ちいさな冒険
+  {melody: 2.82, piano: 1, chords: 1.23, bass: 0.69, drums: 0.65}, // 19 フィナーレ・ファンファーレ
 ];
 
 function impulse(ctx, secs, decay) {
@@ -236,6 +236,9 @@ export class AudioSys {
     this.waves = {};
     this.rotary = ctx.createOscillator(); this.rotary.frequency.value = 6; this.rotaryAmt = ctx.createGain(); this.rotaryAmt.gain.value = 0.1;
     this.rotary.connect(this.rotaryAmt); this.rotary.start();
+    // 弦楽器のビブラート（全部の弦の音で共有して軽く）
+    this.strLfo = ctx.createOscillator(); this.strLfo.frequency.value = 5.3; this.strVib = ctx.createGain(); this.strVib.gain.value = 7;
+    this.strLfo.connect(this.strVib); this.strLfo.start();
     this.parts = { melody: this.leadBus };
     for (const k of ['drums', 'bass', 'chords', 'piano']) { const g = ctx.createGain(); this.parts[k] = g; }
     this.songGain = null; this._routeSong();
@@ -668,15 +671,17 @@ export class AudioSys {
     }
 
     // パッド
-    if (def.pad && s === 0) {
-      for (const d of triad) {
+    // 伴奏の和音：弦楽器を土台に、やわらかいオルガンとホルンを重ねる（和音のない曲も弦だけで支える）
+    if (s === 0) {
+      const len = sd * spb;
+      triad.forEach((d, i) => {
         const f = mtof(this._deg(d) - 12);
-        const len = sd * spb, hold = { hold: true, r: 0.25 };
-        // オルガンの和音（8'・4'・2 2/3' のドローバーを重ねたような音）
-        this._organ(P.chords, f, t, len, 0.75, 'soft');
-        // 後ろでやわらかく伸ばすホルンの和音
-        this._horn(P.chords, f, t, len, 0.3, 1);
-      }
+        this._strings(P.chords, f, t, len, def.pad ? 0.8 : 0.6, 0.3);
+        if (def.pad) {
+          this._organ(P.chords, f, t, len, 0.45, 'soft');
+          if (i !== 1) this._horn(P.chords, f, t, len, 0.22, 1); // ホルンは根音と5度だけ（重くならないように）
+        }
+      });
     }
     // アルペジオ
     if (def.arp && s % 2 === 0) {
@@ -695,6 +700,29 @@ export class AudioSys {
       this._lead(mtof(m), t, dur, 1);
       if (secName === 'A2' || loopNo % 2 === 1) this._lead(mtof(this._deg(n.deg - 2) + 12), t, dur, 0.45, true);
     }
+  }
+
+  // ---- 弦楽器（ストリングス合奏） ----
+  // 弓でこする弦の倍音（のこぎり波に近い並び）を、2人ぶん少しずらして重ねる。
+  // 弓が当たって音がふくらむようにゆっくり立ち上がり、明るさも少しずつ開く。ビブラートは共有
+  _strings(B, f, t, dur, v, att = 0.18, voices = 2) {
+    const ctx = this.ctx, end = t + Math.max(0.15, dur);
+    const a = Math.min(att, dur * 0.45), rel = Math.min(0.3, Math.max(0.08, dur * 0.3));
+    const amps = [0]; for (let n = 1; n <= 12; n++) amps.push((n === 1 ? 1.4 : 1) / n);
+    const w = this._wave('strings', amps);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5;
+    const top = Math.min(3200, f * 3.5);
+    lp.frequency.setValueAtTime(top * 0.4, t); lp.frequency.linearRampToValueAtTime(top, t + a * 1.3);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.022 * v, t + a);
+    g.gain.setTargetAtTime(0.0001, end - rel, rel / 3);
+    for (const det of voices > 1 ? [-6, 6] : [(Math.random() - 0.5) * 6]) {
+      const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = f; o.detune.value = det;
+      this.strVib.connect(o.detune);
+      o.connect(lp); o.start(t); o.stop(end + 0.05);
+      o.onended = () => { try { this.strVib.disconnect(o.detune); } catch (e) { /* なし */ } };
+    }
+    lp.connect(g).connect(B);
   }
 
   // ---- オルガン（パイプ／ドローバー） ----
@@ -763,23 +791,24 @@ export class AudioSys {
   _lead(f, t, dur, v, light = false) {
     const L = this.leadBus, type = this.def.lead;
     if (type === 'bell') {
-      // マリンバ：メロディを1オクターブ下でも重ねて叩く（2台で厚みを出す）
+      // マリンバ：1オクターブ下でも重ねて叩き、弦楽器がその音をやわらかく伸ばして支える
       this._marimba(L, f, t, v);
-      if (!light) this._marimba(L, f / 2, t + 0.004, 0.5 * v);
+      if (!light) { this._marimba(L, f / 2, t + 0.004, 0.5 * v); this._strings(L, f, t, Math.max(dur, 0.3), 0.45 * v, 0.12, 1); }
     } else if (type === 'sawtooth') {
-      // 金管（トランペット＋ホルン）とオルガンの組み合わせ
-      if (light) { this._horn(L, f, t, dur, 0.9 * v, 1); return; }
-      this._horn(L, f, t, dur, 0.52 * v, 1, true);
-      this._horn(L, f, t, dur, 0.46 * v, 1);
-      this._organ(L, f, t, dur, 1.33 * v, 'lead');
+      // やわらかい金管（ホルン）に弦楽器を重ね、オルガンがそっと芯を足す
+      if (light) { this._strings(L, f, t, dur, 1.1 * v, 0.1, 1); return; }
+      this._horn(L, f, t, dur, 0.6 * v, 1);
+      this._strings(L, f, t, dur, 1.1 * v, 0.08, 1);
+      this._organ(L, f, t, dur, 0.7 * v, 'soft');
     } else {
       // 笛（square＝リコーダー・ファイフのような明るい笛、triangle/sine＝フルート）：
       // 2本でわずかにずらして同じ旋律を吹き、1オクターブ下のアルトフルートがそっと支える
       const reedy = type === 'square';
       const w = v * (reedy ? 1.35 : 1.5);
-      if (light) { this._flute(L, f, t, dur, 1.4 * w, 0, reedy); return; }
+      if (light) { this._strings(L, f, t, dur, 1.1 * v, 0.1, 1); return; } // ハモリは弦楽器で
       this._flute(L, f, t, dur, 1.1 * w, 3, reedy);
-      this._flute(L, f, t + 0.006, dur, 0.75 * w, -4, reedy);
+      this._flute(L, f, t + 0.006, dur, 0.6 * w, -4, reedy);
+      this._strings(L, f, t, dur, 0.6 * v, 0.1, 1); // 弦楽器がフルートの旋律をやわらかく重ねる
     }
   }
 }
