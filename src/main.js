@@ -149,7 +149,11 @@ const snap = (v, unit, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v)
 settings.partVol = { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100, ...(settings.partVol || {}) };
 // 初期値の見直し（積める段数3・人数4・湧く速さ2000%・湧き上がり0.875秒・消える速さ1秒）を、前の保存値にも一度だけ当てる
 if (!settings.defV2) { Object.assign(settings, { maxStack: 3, players: 4, spawn: 2000, riseTime: RISE_TIME, sinkTime: SINK_TIME }); settings.defV2 = true; }
-settings.maxStack = Math.max(1, Math.min(10, Math.round(settings.maxStack ?? 3))); // 積める段数は 10 段まで
+// 積める・歩いて登れる・押し飛ばせる・1マスジャンプの段数は 10 段まで
+settings.maxStack = Math.max(1, Math.min(10, Math.round(settings.maxStack ?? 3)));
+settings.climb = Math.max(1, Math.min(10, Math.round(settings.climb ?? 1)));
+settings.pushMax = Math.max(1, Math.min(10, Math.round(settings.pushMax ?? 1)));
+settings.jump1H = Math.max(1, Math.min(10, Math.round(settings.jump1H ?? 2)));
 settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
 settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
 settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
