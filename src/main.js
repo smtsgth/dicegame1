@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { AudioSys, SONGS } from './audio.js';
 import { FX } from './fx.js';
-import { think, aiStats, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto } from './ai.js';
+import { think, aiStats, AUTO_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto } from './ai.js';
 import { LESSONS, TUT_SETTINGS } from './tutorial.js';
 import { PUZZLES } from './puzzles.js';
 import { SPECIES, buildCreature } from './creatures.js';
@@ -150,12 +150,14 @@ settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
 settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
 settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
 {
-  const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'] });
+  const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'], auto: [...AUTO_DEFAULT] });
   if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
   while (settings.aiSlots.length < MAX_PLAYERS) settings.aiSlots.push(settings.aiSlots.length ? { ...settings.aiSlots[settings.aiSlots.length - 1] } : def());
   settings.players = Math.min(MAX_PLAYERS, settings.players);
   // 新しく増えたCPU設定の項目は、プリセットの値で補う
   for (const sl of settings.aiSlots) for (const d of AI_PARAM_DEFS) if (sl[d.key] === undefined) sl[d.key] = (AI_LEVELS[sl.preset] || AI_LEVELS.normal)[d.key];
+  // 「自動」を一度も選んでいないCPUは、気まぐれ以外の自動にできる項目を自動に
+  for (const sl of settings.aiSlots) if (!Array.isArray(sl.auto)) sl.auto = [...AUTO_DEFAULT];
 }
 
 // ---------------------------------------------------------------------------
@@ -2022,7 +2024,7 @@ for (const [id, key, el0, d] of [['riseminus', 'riseTime', 'riseTime', -0.125], 
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
 $('ailevel').addEventListener('change', (e) => {
   const p = e.target.value;
-  if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ preset: p, ...AI_LEVELS[p], species: o.species ?? -1, color: o.color ?? -1 }));
+  if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ preset: p, ...AI_LEVELS[p], auto: [...AUTO_DEFAULT], species: o.species ?? -1, color: o.color ?? -1 }));
   syncAiSummary();
 });
 
@@ -2097,7 +2099,7 @@ $('aitabs').addEventListener('click', (e) => { const b = e.target.closest('butto
 $('aipresets').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const old = settings.aiSlots[aiTab];
-  settings.aiSlots[aiTab] = { preset: b.dataset.p, ...AI_LEVELS[b.dataset.p], species: old.species ?? -1, color: old.color ?? -1 };
+  settings.aiSlots[aiTab] = { preset: b.dataset.p, ...AI_LEVELS[b.dataset.p], auto: [...AUTO_DEFAULT], species: old.species ?? -1, color: old.color ?? -1 };
   renderAiPanel();
 });
 $('aisliders').addEventListener('input', (e) => {

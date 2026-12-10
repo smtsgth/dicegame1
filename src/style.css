@@ -128,6 +128,7 @@ h2 { margin: 0 0 12px; }
 .settings label.chk input { width: auto; margin: 0; }
 
 #aipanel .panel { max-width: 640px; }
+#aipanel { z-index: 12; } /* 一時停止の窓より前に出す */
 .aiwrap { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px; margin-bottom: 10px; }
 #aipreview { width: 120px; height: 120px; flex: none; }
 #aichar { flex: 1; min-width: 0; text-align: left; }

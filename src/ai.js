@@ -95,6 +95,9 @@ const AUTO_FN = {
   // 広い盤面ほど端まで滑らせず1マスだけ押す
   pushSlide: (P, S) => Math.max(0.2, Math.min(0.8, 0.8 - (S.size - 8) / 120)),
 };
+// 初期値で「自動」にする項目（気まぐれ以外の、自動にできる項目すべて）
+export const AUTO_DEFAULT = Object.keys(AUTO_FN).filter((k) => k !== 'randomness');
+
 // 自動にした項目の値を計算して返す（P はコピーして返す）
 export function resolveAuto(slot, S) {
   const P = { ...slot };
@@ -116,6 +119,7 @@ export const AI_LEVELS = {
   hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, chainLong: 1.5, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
   oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, chainLong: 3, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
 };
+for (const L of Object.values(AI_LEVELS)) L.auto = AUTO_DEFAULT; // プリセットも同じ項目を自動に
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
