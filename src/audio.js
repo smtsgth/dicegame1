@@ -260,6 +260,45 @@ export class AudioSys {
     this.noise(B, t, upright ? 0.035 : 0.02, { vol: v * (upright ? 0.18 : 0.1), type: 'bandpass', f: upright ? 600 : 1100, q: 1.2 });
   }
 
+  // ---- ホルン（金管楽器） ----
+  // 暗く丸い音：のこぎり波を、ホルンの響く高さ（約450Hz）を持ち上げたフィルタに通す。
+  // 吹き始めは唇で音程を少し下からすくい上げ、息の「フッ」と一緒に音がふくらんで明るくなる。
+  // players 人で少しずつずらして吹く（合奏の厚み）。長い音には遅れてゆるいビブラート
+  _horn(B, f, t, dur, v, players = 1, bright = false) {
+    const ctx = this.ctx, end = t + Math.max(0.12, dur);
+    const att = Math.min(bright ? 0.04 : 0.09, dur * 0.3), rel = Math.min(bright ? 0.1 : 0.18, dur * 0.3);
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(0.022 * v, t + att);
+    out.gain.setTargetAtTime(0.017 * v, t + att, 0.15); // 吹き出しの少し後で落ち着く
+    out.gain.setTargetAtTime(0.0001, end - rel, rel / 3);
+    // 音色：ホルンらしい響き（フォルマント）＋高い成分は削る。吹き始めは閉じていて、息が入ると開く
+    // トランペット（bright）は響く高さが高く（約1.3kHz）、高い成分まで通して輝かしく
+    const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = bright ? 1300 : 460; pk.Q.value = bright ? 1 : 1.2; pk.gain.value = bright ? 6 : 7;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6;
+    const open = bright ? Math.min(4500, Math.max(1800, f * 7)) : Math.min(1600, Math.max(700, f * 3.2));
+    lp.frequency.setValueAtTime(open * 0.35, t); lp.frequency.linearRampToValueAtTime(open, t + att * 1.4); lp.frequency.setTargetAtTime(open * 0.85, t + att * 1.5, 0.3);
+    pk.connect(lp).connect(out).connect(B);
+    for (let i = 0; i < players; i++) {
+      const det = players > 1 ? (i - (players - 1) / 2) * 7 : 0;
+      const o = ctx.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f * 0.985, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05); // 唇ですくい上げる
+      o.detune.value = det + (Math.random() - 0.5) * 3;
+      const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = f; o2.detune.value = det; // 芯の丸さ
+      const g2 = ctx.createGain(); g2.gain.value = bright ? 0.3 : 0.8;
+      if (dur > 0.45) {
+        const lfo = ctx.createOscillator(), lg = ctx.createGain();
+        lfo.frequency.value = 4.6 + Math.random() * 0.6;
+        lg.gain.setValueAtTime(0, t); lg.gain.setValueAtTime(0, t + 0.3); lg.gain.linearRampToValueAtTime(5, t + 0.7);
+        lfo.connect(lg); lg.connect(o.detune); lg.connect(o2.detune); lfo.start(t); lfo.stop(end + 0.05);
+      }
+      o.connect(pk); o2.connect(g2).connect(pk);
+      for (const x of [o, o2]) { x.start(t); x.stop(end + 0.05); }
+    }
+    // 息の「フッ」（吹き始めだけ）
+    this.noise(B, t, Math.max(0.05, att * 1.2), { vol: 0.012 * v, type: 'bandpass', f: Math.min(1400, f * 2.5), q: 1.4 });
+  }
+
   // ---- ピアノ（ハンマーが弦を叩く音） ----
   // 1つの音に弦2本（わずかに音程がずれてうなる）。倍音は高いものほど早く消え、
   // ピアノ特有のわずかに高めにずれた倍音（インハーモニシティ）を持つ。叩いた瞬間のハンマーの「コッ」も入れる
@@ -534,7 +573,7 @@ export class AudioSys {
         this.tone(B, f * 2, t, len, { ...hold, type: 'sine', vol: 0.01, a: 0.03 });
         this.tone(B, f * 3, t, len, { ...hold, type: 'sine', vol: 0.005, a: 0.03 });
         // 後ろでやわらかく伸ばすホルンの和音
-        this.tone(B, f, t, len, { ...hold, type: 'sawtooth', vol: 0.012, a: 0.22, filt: 750, fenv: 250, fa: 0.3, vib: 4 });
+        this._horn(B, f, t, len, 0.2, 2);
       }
     }
     // アルペジオ
@@ -557,40 +596,79 @@ export class AudioSys {
     }
   }
 
+  // ---- フルート（息で鳴らす笛） ----
+  // 基音が中心で倍音は少なめ（reedy＝リコーダー・ファイフのように奇数倍音が多め）。
+  // 吹き始めの「フッ」というタンギングと、鳴っている間もかすかに混じる息の「サー」、遅れてかかるビブラート
+  _flute(B, f, t, dur, v, det = 0, reedy = false) {
+    const ctx = this.ctx, end = t + Math.max(0.1, dur);
+    const att = Math.min(reedy ? 0.03 : 0.05, dur * 0.3), rel = Math.min(0.12, dur * 0.3);
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(0.03 * v, t + att);
+    out.gain.setTargetAtTime(0.025 * v, t + att, 0.1);
+    out.gain.setTargetAtTime(0.0001, end - rel, rel / 3);
+    out.connect(B);
+    const vib = ctx.createGain();
+    if (dur > 0.35) {
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 5 + Math.random() * 0.5;
+      vib.gain.setValueAtTime(0, t); vib.gain.setValueAtTime(0, t + 0.2); vib.gain.linearRampToValueAtTime(9, t + 0.55);
+      lfo.connect(vib); lfo.start(t); lfo.stop(end + 0.05);
+    }
+    const parts = reedy ? [[1, 1], [2, 0.12], [3, 0.22], [5, 0.06]] : [[1, 1], [2, 0.28], [3, 0.09], [4, 0.035]];
+    for (const [n, amp] of parts) {
+      if (f * n > 12000) continue;
+      const o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(f * n * 0.992, t); o.frequency.exponentialRampToValueAtTime(f * n, t + 0.04); // 息が入って音程が定まる
+      o.detune.value = det; vib.connect(o.detune);
+      const g = ctx.createGain(); g.gain.value = amp;
+      o.connect(g).connect(out); o.start(t); o.stop(end + 0.05);
+    }
+    // 息：吹き始めの「フッ」と、鳴っている間の「サー」
+    this.noise(B, t, att * 2 + 0.03, { vol: 0.014 * v, type: 'bandpass', f: Math.min(5000, f * 3), q: 1.2 });
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(6000, f * 2); bp.Q.value = 0.9;
+    const bg = ctx.createGain(); bg.gain.setValueAtTime(0.0001, t); bg.gain.linearRampToValueAtTime(0.004 * v, t + att); bg.gain.setTargetAtTime(0.0001, end - rel, rel / 3);
+    src.connect(bp).connect(bg).connect(B); src.start(t, Math.random() * 0.5); src.stop(end + 0.05);
+  }
+
+  // ---- マリンバ（木の板をマレットで叩く） ----
+  // 板の基音（下の共鳴管で長めに響く）＋約4倍・約10倍の高い響き（すぐ消える）＋マレットの「トッ」
+  _marimba(B, f, t, v) {
+    const ctx = this.ctx;
+    const tau = Math.max(0.12, Math.min(0.6, 0.28 * Math.sqrt(440 / f))); // 低い音ほど長く響く
+    for (const [ratio, amp, k] of [[1, 1, 1], [3.93, 0.3, 0.16], [9.2, 0.08, 0.05]]) {
+      const fn = f * ratio; if (fn > 12000) continue;
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fn;
+      const g = ctx.createGain(), d = tau * k;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.06 * v * amp, t + 0.004);
+      g.gain.setTargetAtTime(0.0001, t + 0.005, d);
+      o.connect(g).connect(B); o.start(t); o.stop(t + 0.01 + d * 7);
+    }
+    this.noise(B, t, 0.012, { vol: 0.03 * v, type: 'lowpass', f: Math.min(2500, f * 3), q: 0.7 }); // マレットの当たり
+  }
+
   _lead(f, t, dur, v) {
     const L = this.leadBus, type = this.def.lead;
     if (type === 'bell') {
-      // 木琴（マリンバ）のような音を5つ重ねて厚みを出す：
-      // 丸い基音／少しずらした基音（うなりで広がり）／こもった三角波の胴鳴り／ごく短い4倍音の打音／1オクターブ下の響き
-      const body = Math.min(0.9, Math.max(0.35, dur * 1.2));
-      const lp = Math.min(1800, f * 3);
-      this.tone(L, f, t, body, { type: 'sine', vol: 0.065 * v, a: 0.012, filt: lp, q: 0.5 });
-      this.tone(L, f, t, body * 0.85, { type: 'sine', vol: 0.032 * v, a: 0.014, detune: 6, filt: lp, q: 0.5 });
-      this.tone(L, f, t, body * 0.6, { type: 'triangle', vol: 0.028 * v, a: 0.01, detune: -5, filt: Math.min(1200, f * 2), q: 0.5 });
-      this.tone(L, f * 3.9, t, 0.07, { type: 'sine', vol: 0.011 * v, a: 0.006, filt: 2600, q: 0.5 });
-      this.tone(L, f * 0.5, t, Math.min(0.3, body), { type: 'sine', vol: 0.03 * v, a: 0.012 });
+      // マリンバ：メロディを1オクターブ下でも重ねて叩く（2台で厚みを出す）
+      this._marimba(L, f, t, v);
+      this._marimba(L, f / 2, t + 0.004, 0.5 * v);
     } else if (type === 'sawtooth') {
-      // 管楽器（トランペット／ホルン）とオルガンの組み合わせ
-      const br = { type: 'sawtooth', hold: true, r: 0.08, a: 0.045, filt: Math.min(3000, f * 4), fenv: f * 1.2, fa: 0.09, q: 0.7, vib: 7 };
-      this.tone(L, f, t, dur, { ...br, vol: 0.032 * v, detune: 4 });
-      this.tone(L, f, t, dur, { ...br, vol: 0.022 * v, detune: -6, filt: Math.min(2000, f * 3), a: 0.06 });
+      // 金管（トランペット＋ホルン）とオルガンの組み合わせ
+      this._horn(L, f, t, dur, 0.52 * v, 1, true);
+      this._horn(L, f, t, dur, 0.46 * v, 1);
       const og = { type: 'sine', hold: true, r: 0.05, a: 0.008 };
       this.tone(L, f, t, dur, { ...og, vol: 0.03 * v });
       this.tone(L, f * 2, t, dur, { ...og, vol: 0.015 * v });
       this.tone(L, f * 4, t, dur, { ...og, vol: 0.006 * v });
     } else {
-      // 笛の音を5つ重ねて厚みを出す（どれも高い倍音を削り、ふわっと吹き始める）：
-      // 主の音（四角波／三角波／サイン波）／上下に少しずらしたサイン波2本（合奏のような広がり）／
-      // 1オクターブ下のやわらかい支え／1オクターブ上のかすかな息の響き
-      const main = type === 'square'
-        ? { type: 'square', vol: 0.026 * v, filt: Math.min(1900, f * 3.2) }
-        : { type, vol: 0.045 * v, filt: Math.min(2200, f * 4) };
-      const base = { a: 0.06, hold: true, r: 0.14, vib: 10 };
-      this.tone(L, f, t, dur, { ...base, ...main, a: type === 'square' ? 0.03 : 0.06 });
-      this.tone(L, f, t, dur, { ...base, type: 'sine', vol: 0.022 * v, detune: 7, a: 0.08, vib: 9 });
-      this.tone(L, f, t, dur, { ...base, type: 'sine', vol: 0.022 * v, detune: -7, a: 0.08, vib: 11 });
-      this.tone(L, f * 0.5, t, dur, { ...base, type: 'triangle', vol: 0.018 * v, filt: Math.min(900, f * 1.5), a: 0.09, vib: 0 });
-      this.tone(L, f * 2, t, dur, { ...base, type: 'sine', vol: 0.006 * v, a: 0.12, vib: 6 });
+      // 笛（square＝リコーダー・ファイフのような明るい笛、triangle/sine＝フルート）：
+      // 2本でわずかにずらして同じ旋律を吹き、1オクターブ下のアルトフルートがそっと支える
+      const reedy = type === 'square';
+      const w = v * (reedy ? 1.35 : 1.5);
+      this._flute(L, f, t, dur, w, 3, reedy);
+      this._flute(L, f, t + 0.006, dur, 0.7 * w, -4, reedy);
+      if (f / 2 > 180) this._flute(L, f / 2, t, dur, 0.35 * w, 0, false);
     }
   }
 }
