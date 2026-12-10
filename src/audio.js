@@ -233,6 +233,54 @@ export class AudioSys {
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
 
+  // ---- ドラム（生の楽器に近い音） ----
+  // バスドラム：皮の胴鳴り（音程が下がりながら響く）＋ビーターの当たる「ドッ」
+  _kick(B, t, v) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.09); o.frequency.exponentialRampToValueAtTime(44, t + 0.4);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.6 * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    o.connect(g).connect(B); o.start(t); o.stop(t + 0.45);
+    this.tone(B, 72, t, 0.25, { type: 'triangle', vol: 0.12 * v, slide: 50 }); // 胴の低い響き
+    this.noise(B, t, 0.018, { vol: 0.12 * v, type: 'lowpass', f: 2800, q: 0.7 }); // ビーターの当たり
+  }
+  // スネア：胴の2つの響き＋裏のスナッピー（響き線）のザーッ
+  _snare(B, t, v) {
+    this.tone(B, 185, t, 0.11, { type: 'triangle', vol: 0.16 * v, slide: 168 });
+    this.tone(B, 330, t, 0.07, { type: 'sine', vol: 0.08 * v, slide: 300 });
+    this.noise(B, t, 0.2, { vol: 0.13 * v, type: 'highpass', f: 1800, q: 0.6 });
+    this.noise(B, t, 0.12, { vol: 0.09 * v, type: 'bandpass', f: 4800, q: 0.9 });
+    this.noise(B, t, 0.012, { vol: 0.1 * v, type: 'bandpass', f: 1200, q: 1 }); // スティックの当たり
+  }
+  // クロススティック（ボサノバのリム）：木と金属の「コッ」
+  _rim(B, t, v) {
+    this.tone(B, 1650, t, 0.035, { type: 'triangle', vol: 0.08 * v });
+    this.tone(B, 520, t, 0.05, { type: 'sine', vol: 0.07 * v });
+    this.noise(B, t, 0.02, { vol: 0.06 * v, type: 'bandpass', f: 3000, q: 2 });
+  }
+  // シンバルの金属音：ずれた高さの四角波を重ね、高い所だけ通す（本物のシンバルの複雑な倍音に近づける）
+  _metal(B, t, dur, vol, hp) {
+    const ctx = this.ctx, mix = ctx.createGain(), bp = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter(), g = ctx.createGain();
+    mix.gain.value = 0.25;
+    bp.type = 'bandpass'; bp.frequency.value = 10000; bp.Q.value = 0.6;
+    hi.type = 'highpass'; hi.frequency.value = hp;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    for (const r of [2, 3, 4.16, 5.43, 6.79, 8.21]) {
+      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = 40 * r * 2.1; o.connect(mix); o.start(t); o.stop(t + dur + 0.02);
+    }
+    mix.connect(bp).connect(hi).connect(g).connect(B);
+  }
+  // ハイハット：閉じた「チッ」と、開いた「シャーン」
+  _hat(B, t, open, v) {
+    this._metal(B, t, open ? 0.32 : 0.05, (open ? 0.05 : 0.055) * v, 7000);
+    this.noise(B, t, open ? 0.28 : 0.04, { vol: (open ? 0.025 : 0.03) * v, type: 'highpass', f: 8000 });
+  }
+  // クラッシュシンバル（ループの頭）
+  _crash(B, t, v) {
+    this._metal(B, t, 1.6, 0.06 * v, 4500);
+    this.noise(B, t, 1.5, { vol: 0.08 * v, type: 'highpass', f: 4000, sweep: 6000 });
+    this.noise(B, t, 0.25, { vol: 0.05 * v, type: 'bandpass', f: 2500, q: 0.7 });
+  }
+
   // ---- 効果音 ----
   _ok() { return this.ctx && !this.muted; }
   sfx(name, v = 1, arg1 = 0, arg2 = 0) {
@@ -372,14 +420,17 @@ export class AudioSys {
     // ドラム
     const dp = DRUMS[def.drums];
     const fill = lastBarOfLoop && s >= spb - 4 && def.drums !== 'none';
-    if (dp.k[s] === 'x') this.tone(B, 150, t, 0.2, { type: 'sine', vol: 0.55, slide: 42 });
+    // 人が叩くように：拍の頭を少し強く、毎回わずかに強さを揺らす
+    const hum = () => 0.88 + Math.random() * 0.24;
+    const acc = s % 4 === 0 ? 1 : 0.8;
+    if (dp.k[s] === 'x') this._kick(B, t, hum() * (s === 0 ? 1 : 0.9));
     if (dp.s[s] === 'x' || fill) {
-      this.noise(B, t, 0.13, { vol: fill ? 0.14 : 0.2, type: 'bandpass', f: 1900, q: 0.8 });
-      this.tone(B, 210, t, 0.08, { type: 'triangle', vol: 0.12, slide: 160 });
+      if (def.drums === 'bossa' && !fill) this._rim(B, t, hum());
+      else this._snare(B, t, hum() * (fill ? 0.7 + 0.3 * ((s % 4) / 3) : 1));
     }
-    if (dp.h[s] === 'x') this.noise(B, t, 0.035, { vol: 0.06, type: 'highpass', f: 8000 });
-    if (dp.h[s] === 'o') this.noise(B, t, 0.16, { vol: 0.06, type: 'highpass', f: 7000 });
-    if (g % loopLen === 0 && g > 0) this.noise(B, t, 1.4, { vol: 0.1, type: 'highpass', f: 5000 });
+    if (dp.h[s] === 'x') this._hat(B, t, false, hum() * acc);
+    if (dp.h[s] === 'o') this._hat(B, t, true, hum() * acc);
+    if (g % loopLen === 0 && g > 0) this._crash(B, t, 1);
 
     // ベース
     const root = this._deg(chord) - 24, fifth = this._deg(chord + 4) - 24;
