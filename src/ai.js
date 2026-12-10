@@ -100,6 +100,8 @@ export const AUTO_DEFAULT = [];
 // 「自動」の機能を使うか（無効：設定画面にも出さない）
 export const AUTO_ENABLED = false;
 if (!AUTO_ENABLED) for (const d of AI_PARAM_DEFS) delete d.auto;
+// 割合・頻度（%で表す）の項目はすべて「無効」にできる（無効にすると 0 として扱う）
+for (const d of AI_PARAM_DEFS) if (d.fmt && d.type !== 'bool' && String(d.fmt(0.5)).endsWith('%')) d.off = true;
 
 // 自動にした項目の値を計算して返す（P はコピーして返す）
 export function resolveAuto(slot, S) {
