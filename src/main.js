@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { AudioSys, SONGS, PARTS, PART_NAMES } from './audio.js';
 import { FX } from './fx.js';
-import { think, aiStats, AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto } from './ai.js';
+import { think, aiStats, AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto, aiTipText } from './ai.js';
 import { LESSONS, TUT_SETTINGS } from './tutorial.js';
 import { PUZZLES } from './puzzles.js';
 import { SPECIES, buildCreature } from './creatures.js';
@@ -2153,6 +2153,29 @@ $('aisliders').addEventListener('input', (e) => {
   $('aipresets').querySelectorAll('button').forEach((b) => b.classList.remove('on'));
   $('aipresets').querySelector('.custom').classList.add('on');
 });
+// 100% を超えられる項目：スライダーを動かしている間、つまみの上に説明の吹き出しを出す
+const aiTip = document.createElement('div'); aiTip.id = 'aitip'; aiTip.hidden = true; document.body.appendChild(aiTip);
+let aiTipTimer = 0;
+function showAiTip(el) {
+  const def = AI_PARAM_DEFS.find((d) => d.key === el.dataset.k);
+  if (!def || !def.tip || def.max <= 1 || el.disabled) return;
+  clearTimeout(aiTipTimer);
+  aiTip.innerHTML = aiTipText(def, Number(el.value)); aiTip.hidden = false;
+  const r = el.getBoundingClientRect(), f = (Number(el.value) - def.min) / (def.max - def.min);
+  const x = r.left + 8 + f * (r.width - 16), w = aiTip.offsetWidth, h = aiTip.offsetHeight;
+  const left = Math.max(6, Math.min(window.innerWidth - w - 6, x - w / 2));
+  const below = r.top - h - 12 < 4; // 上に入らない時は下に出す
+  aiTip.style.left = `${left}px`; aiTip.style.top = `${below ? r.bottom + 12 : r.top - h - 12}px`;
+  aiTip.classList.toggle('below', below);
+  aiTip.style.setProperty('--ax', `${Math.max(12, Math.min(w - 12, x - left))}px`);
+}
+const hideAiTip = (ms = 1200) => { clearTimeout(aiTipTimer); aiTipTimer = setTimeout(() => { aiTip.hidden = true; }, ms); };
+$('aisliders').addEventListener('input', (e) => { if (e.target.type === 'range') showAiTip(e.target); });
+$('aisliders').addEventListener('pointerdown', (e) => { if (e.target.type === 'range') showAiTip(e.target); });
+$('aisliders').addEventListener('focusin', (e) => { if (e.target.type === 'range') showAiTip(e.target); });
+for (const ev of ['pointerup', 'pointercancel', 'focusout']) $('aisliders').addEventListener(ev, () => hideAiTip());
+$('aisliders').addEventListener('scroll', () => hideAiTip(0), true);
+$('aiclose').addEventListener('click', () => hideAiTip(0));
 $('aicopy').addEventListener('click', () => {
   const src = settings.aiSlots[aiTab];
   settings.aiSlots = settings.aiSlots.map((o) => ({ ...src, auto: [...(src.auto || [])], off: [...(src.off || [])], species: o.species ?? -1, color: o.color ?? -1 }));

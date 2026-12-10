@@ -40,22 +40,22 @@ export const AI_PARAM_DEFS = [
   { key: 'delay', label: '考える時間', min: 0, max: 20, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', auto: true, label: '気まぐれ', min: 0, max: 1, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'whimBurst', label: '気まぐれが続く手数', min: 0, max: 20, step: 1, fmt: (v) => `${v}手` },
-  { key: 'chainLove', label: 'チェイン好き', min: 0, max: 10, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'setup', label: '準備上手', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'chainOne', label: '連鎖に1つずつ繋ぐ', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'oneLove', label: '1の目を連鎖に繋ぐ', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'bigLove', label: '大きい目の連鎖好き', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'chainLong', label: '長連鎖狙い', min: 0, max: 30, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'chainLove', tip: '沈んでいるサイコロに同じ目を繋げて消す（チェイン）手をどれだけ好むか', label: 'チェイン好き', min: 0, max: 10, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'setup', tip: '同じ目を寄せ集めて、あとで消せるように準備する手をどれだけ好むか', label: '準備上手', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'chainOne', tip: '連鎖に1個ずつ繋いで、連鎖の数を長く伸ばす手をどれだけ好むか', label: '連鎖に1つずつ繋ぐ', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'oneLove', tip: '1の目を連鎖に巻き込んで一緒に消す手をどれだけ好むか', label: '1の目を連鎖に繋ぐ', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'bigLove', tip: '大きい目（5・6）で消す・連鎖する手をどれだけ好むか（小さい目の手は控えめに）', label: '大きい目の連鎖好き', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'chainLong', tip: '今続いている連鎖を切らさず、長い連鎖を狙う手をどれだけ好むか', label: '長連鎖狙い', min: 0, max: 30, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jump1', auto: true, label: '1マスジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'jumpFar', auto: true, label: '2マス跳び越しの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flip1', auto: true, label: 'サイコロごとジャンプの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flipFar', auto: true, label: '2マス先への跳び転がしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flipWalk', auto: true, label: '歩く代わりにサイコロごと跳ぶ頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flipChain', auto: true, label: '続けてサイコロごとジャンプする頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'flipPrefer', off: true, label: '消す手にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'flipShow', off: true, label: '連鎖にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'stackLove', off: true, label: '積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'towerLove', off: true, label: '高く積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipPrefer', tip: '消す手をサイコロごとジャンプで作ることをどれだけ好むか', off: true, label: '消す手にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipShow', tip: '沈んでいるサイコロへの連鎖をサイコロごとジャンプで繋ぐことをどれだけ好むか', off: true, label: '連鎖にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'stackLove', tip: 'サイコロを積み上げる手をどれだけ好むか', off: true, label: '積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'towerLove', tip: 'サイコロをより高く積む手をどれだけ好むか（高いほど好む）', off: true, label: '高く積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'push1', auto: true, label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'pushSeek', auto: true, label: '押せるサイコロを探しに行く頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'pushSlide', auto: true, label: '押し飛ばしで端まで滑らせる割合', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -97,6 +97,16 @@ const AUTO_FN = {
 };
 // 初期値で「自動」にする項目（頻度・割合の項目は初期値では自動にしない）
 export const AUTO_DEFAULT = [];
+// 100% を超えられる項目のスライダーを動かす時の吹き出し：何を好むかと、いまの値の強さを説明する
+export function aiTipText(d, v) {
+  const pct = Math.round(v * 100);
+  const how = v <= 0 ? 'この手を特に好まない'
+    : v < 1 ? `ふつう（100%）より弱め（${+(v).toFixed(2)}倍）`
+    : v === 1 ? 'ふつうの強さ'
+    : v < 5 ? `ふつうの${+(v).toFixed(1)}倍の強さ。ほかの手より選びやすくなる`
+    : `ふつうの${+(v).toFixed(1)}倍のとても強い好み。ほかの良い手をあきらめてでも、この手を選ぶことが増える`;
+  return `<b>${d.label}</b>：${d.tip}<br><span class="tipv">${pct}%</span> → ${how}<br><small>100%がふつう。${Math.round(d.max * 100)}%まで上げられます</small>`;
+}
 // 「自動」の機能を使うか（無効：設定画面にも出さない）
 export const AUTO_ENABLED = false;
 if (!AUTO_ENABLED) for (const d of AI_PARAM_DEFS) delete d.auto;
