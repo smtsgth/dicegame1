@@ -21,7 +21,7 @@
 //  jump       ジャンプを使うか
 //  push       床の上でサイコロを押し飛ばすか
 //  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
-//  whimBurst  気まぐれが続く手数：気まぐれが出たら何手続けてでたらめに動くか (1〜20)
+//  whimBurst  気まぐれが続く手数：気まぐれが出たら何手続けてでたらめに動くか (0〜20、0なら気まぐれで動かない)
 //  jumpFar    2マス跳び越しの頻度：サイコロの上を歩いて移る所を、2マス先へ跳び越して行く割合 (0〜1)
 //  flipFar    2マス先への跳び転がしの頻度：転がす所を、2マス先へのサイコロごとジャンプにする割合 (0〜1。出る目は変わる)
 //  flipWalk   歩く代わりにサイコロごと跳ぶ頻度：隣の列へ歩いて移る所を、乗っているサイコロごと跳んで積む割合 (0〜1)
@@ -39,7 +39,7 @@ export const AI_PARAM_DEFS = [
   { key: 'radius', label: '見る範囲', min: 2, max: 240, step: 1, fmt: (v) => `${v}マス` },
   { key: 'delay', label: '考える時間', min: 0, max: 20, step: 0.05, fmt: (v) => `${v.toFixed(2)}秒` },
   { key: 'randomness', auto: true, label: '気まぐれ', min: 0, max: 1, step: 0.02, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'whimBurst', label: '気まぐれが続く手数', min: 1, max: 20, step: 1, fmt: (v) => `${v}手` },
+  { key: 'whimBurst', label: '気まぐれが続く手数', min: 0, max: 20, step: 1, fmt: (v) => `${v}手` },
   { key: 'chainLove', label: 'チェイン好き', min: 0, max: 10, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'setup', label: '準備上手', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'chainOne', label: '連鎖に1つずつ繋ぐ', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -97,13 +97,17 @@ const AUTO_FN = {
 };
 // 初期値で「自動」にする項目（頻度・割合の項目は初期値では自動にしない）
 export const AUTO_DEFAULT = [];
+// 「自動」の機能を使うか（無効：設定画面にも出さない）
+export const AUTO_ENABLED = false;
+if (!AUTO_ENABLED) for (const d of AI_PARAM_DEFS) delete d.auto;
 
 // 自動にした項目の値を計算して返す（P はコピーして返す）
 export function resolveAuto(slot, S) {
   const P = { ...slot };
   // 「無効」にした項目は使わない（0 として扱う）
   if (Array.isArray(slot.off)) for (const k of slot.off) P[k] = 0;
-  const auto = Array.isArray(slot.auto) ? slot.auto : [];
+  // 「自動」は無効にした（どの項目も設定した値をそのまま使う）
+  const auto = AUTO_ENABLED && Array.isArray(slot.auto) ? slot.auto : [];
   if (!auto.length) return P;
   const c = {
     crowd: clamp01((S.dens - 25) / 75 + (S.spawn - 100) / 900),
@@ -237,7 +241,7 @@ function visits(c, x, z) {
 }
 
 // 計測用（テストから見る）：考えた回数と、役に立つ手が見つからず歩き回った回数
-export const aiStats = { think: 0, explore: 0, floor: 0, whim: 0 };
+export const aiStats = { think: 0, explore: 0, floor: 0, whim: 0, modes: {} };
 
 export function think(G, c, P) {
   aiStats.think++;
@@ -264,7 +268,8 @@ export function think(G, c, P) {
       if (flipCands(G, c, here, [1]).some((f) => f.dir === mv.dir)) { mv.mode = 'flip'; mv.dist = 1; }
     }
     // 2マス先への跳び転がし：転がす所を、2マス先へのサイコロごとジャンプにする
-    else if (rolls && (P.flipFar ?? 0) > 0 && Math.random() < P.flipFar) {
+    // 転がすだけで済む目的のある手は、そのまま転がす（目的なく歩き回るときだけ跳び転がしにする）
+    else if (rolls && !c.aiPlanned && (P.flipFar ?? 0) > 0 && Math.random() < P.flipFar) {
       if (flipCands(G, c, here, [2]).some((f) => f.dir === mv.dir)) { mv.mode = 'flip'; mv.dist = 2; }
     }
   }
@@ -294,7 +299,8 @@ export function think(G, c, P) {
     }
   }
   // 転がす手を、設定の頻度でサイコロごとジャンプ（1マス隣）に置きかえる（行き先と出る目は同じ）
-  if (mv && mv.mode === 'normal' && (P.flip1 ?? 0) > 0 && Math.random() < P.flip1) {
+  // 転がすだけで済む目的のある手は、そのまま転がす（目的なく歩き回るときだけ）
+  if (mv && mv.mode === 'normal' && !c.aiPlanned && (P.flip1 ?? 0) > 0 && Math.random() < P.flip1) {
     const here = G.at(c.x, c.z);
     const tx = c.x + DIRS[mv.dir][0], tz = c.z + DIRS[mv.dir][1];
     if (here && here.state === 'normal' && !here.anim && G.inBounds(tx, tz) && !G.creatureAt(tx, tz, c)) {
@@ -306,6 +312,7 @@ export function think(G, c, P) {
   return finish(G, c, mv);
 }
 function finish(G, c, mv) {
+  if (mv) { const k = (G.at(c.x, c.z) ? 'die_' : 'floor_') + mv.mode + (mv.mode === 'flip' ? (mv.dist ?? 2) : '') + (c.aiPlanned ? '' : '_wander'); aiStats.modes[k] = (aiStats.modes[k] || 0) + 1; }
   const onDie = !!G.at(c.x, c.z);
   c.aiLastFlip = !!(mv && mv.mode === 'flip' && onDie);
   if (mv) {
@@ -319,13 +326,14 @@ function finish(G, c, mv) {
 }
 
 function decide(G, c, P) {
+  c.aiPlanned = false; // 目的のある手（消す・準備・連鎖）を選んだか
   const here = G.at(c.x, c.z);
   const blocked = (x, z) => !G.inBounds(x, z) || G.creatureAt(x, z, c);
   const backPenalty = (x, z) => visits(c, x, z) * 7;
 
   // 気まぐれ：一度出ると「気まぐれが続く手数」だけ続けてでたらめに動く
   if (c.whimLeft > 0) { c.whimLeft--; return whim(G, c, here, blocked, backPenalty, P); }
-  if (Math.random() < P.randomness) { c.whimLeft = Math.max(0, (P.whimBurst ?? 1) - 1); return whim(G, c, here, blocked, backPenalty, P); }
+  if ((P.whimBurst ?? 1) > 0 && Math.random() < P.randomness) { c.whimLeft = Math.max(0, (P.whimBurst ?? 1) - 1); return whim(G, c, here, blocked, backPenalty, P); }
   if (!here) return floorMove(G, c, blocked, P, backPenalty);
 
   // 歩いて（跳んで）行けるサイコロを BFS で列挙
@@ -462,7 +470,7 @@ function decide(G, c, P) {
       }
     }
   }
-  if (best) { c.aiTarget = best.target; return { dir: best.dir, mode: best.mode, dist: best.dist }; }
+  if (best) { c.aiTarget = best.target; c.aiPlanned = true; return { dir: best.dir, mode: best.mode, dist: best.dist }; }
   c.aiTarget = null;
 
   // 混んだ盤面で役に立つ手が無いとき：でたらめに歩き回らず、空いたマスの隣のサイコロ（転がせる所）へ向かう
