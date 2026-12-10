@@ -52,10 +52,10 @@ export const AI_PARAM_DEFS = [
   { key: 'flipFar', auto: true, label: '2マス先への跳び転がしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flipWalk', auto: true, label: '歩く代わりにサイコロごと跳ぶ頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'flipChain', auto: true, label: '続けてサイコロごとジャンプする頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'flipPrefer', label: '消す手にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'flipShow', label: '連鎖にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'stackLove', label: '積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: 'towerLove', label: '高く積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipPrefer', off: true, label: '消す手にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'flipShow', off: true, label: '連鎖にサイコロごとジャンプ', min: 0, max: 5, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'stackLove', off: true, label: '積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'towerLove', off: true, label: '高く積みたがる', min: 0, max: 20, step: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'push1', auto: true, label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'pushSeek', auto: true, label: '押せるサイコロを探しに行く頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'pushSlide', auto: true, label: '押し飛ばしで端まで滑らせる割合', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
@@ -101,6 +101,8 @@ export const AUTO_DEFAULT = [];
 // 自動にした項目の値を計算して返す（P はコピーして返す）
 export function resolveAuto(slot, S) {
   const P = { ...slot };
+  // 「無効」にした項目は使わない（0 として扱う）
+  if (Array.isArray(slot.off)) for (const k of slot.off) P[k] = 0;
   const auto = Array.isArray(slot.auto) ? slot.auto : [];
   if (!auto.length) return P;
   const c = {

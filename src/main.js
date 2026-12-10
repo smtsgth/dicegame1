@@ -2049,10 +2049,12 @@ function renderAiPanel() {
   $('aipresets').innerHTML = n === 0 ? '' : Object.keys(AI_LEVELS).map((k) =>
     `<button class="sp${slot.preset === k ? ' on' : ''}" data-p="${k}">${AI_LEVEL_NAMES[k]}</button>`).join('') +
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
-  const auto = Array.isArray(slot.auto) ? slot.auto : [];
+  const auto = Array.isArray(slot.auto) ? slot.auto : [], off = Array.isArray(slot.off) ? slot.off : [];
   const eff = resolveAuto(slot, settings);
+  const offRow = (d) => `<div class="albl"><span class="ttl">${d.label} <label class="auto"><input type="checkbox" data-off="${d.key}" ${off.includes(d.key) ? 'checked' : ''}/>無効</label> <span class="val" data-v="${d.key}">${off.includes(d.key) ? '無効' : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${slot[d.key]}" ${off.includes(d.key) ? 'disabled' : ''}/></div>`;
   $('aisliders').innerHTML = n === 0 ? '' : AI_PARAM_DEFS.map((d) => d.type === 'bool'
     ? `<label class="chk"><input type="checkbox" data-k="${d.key}" ${slot[d.key] ? 'checked' : ''}/> ${d.label}</label>`
+    : d.off ? offRow(d)
     : `<${d.auto ? 'div class="albl"' : 'label'}><span class="ttl">${d.label}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
   $('aicopy').hidden = n < 2;
   // キャラクター
@@ -2112,6 +2114,13 @@ $('aisliders').addEventListener('input', (e) => {
     if (e.target.checked) auto.push(ak);
     slot.auto = auto; slot.preset = 'custom'; renderAiPanel(); return;
   }
+  const ok = e.target.dataset.off;
+  if (ok) {
+    // 「無効」の切り替え（積みたがる度合いは自動の頻度にも効くので描き直す）
+    const off = (Array.isArray(slot.off) ? slot.off : []).filter((x) => x !== ok);
+    if (e.target.checked) off.push(ok);
+    slot.off = off; slot.preset = 'custom'; renderAiPanel(); return;
+  }
   const k = e.target.dataset.k; if (!k) return;
   slot[k] = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
   slot.preset = 'custom';
@@ -2132,7 +2141,7 @@ $('aisliders').addEventListener('input', (e) => {
 });
 $('aicopy').addEventListener('click', () => {
   const src = settings.aiSlots[aiTab];
-  settings.aiSlots = settings.aiSlots.map((o) => ({ ...src, auto: [...(src.auto || [])], species: o.species ?? -1, color: o.color ?? -1 }));
+  settings.aiSlots = settings.aiSlots.map((o) => ({ ...src, auto: [...(src.auto || [])], off: [...(src.off || [])], species: o.species ?? -1, color: o.color ?? -1 }));
   audio.sfx('ui'); renderAiPanel();
 });
 $('camfix').addEventListener('change', (e) => { settings.camFix = e.target.value === 'fix'; saveSettings(); });
