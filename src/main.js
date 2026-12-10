@@ -17,8 +17,8 @@ const SLIDE_TIME = 0.18 / ACT_SPEED;
 const WALK_TIME = 0.16 / ACT_SPEED;
 const JUMP_TIME = 0.34 / ACT_SPEED;
 const HOP_TIME = 0.22 / ACT_SPEED;
-const SINK_TIME = 5.0;
-const RISE_TIME = 2.0;
+const SINK_TIME = 1.0;
+const RISE_TIME = 0.875;
 const endFill = () => settings.endFill / 100; // 盤面がこれだけ埋まると終了
 const maxStack = () => settings.maxStack; // サイコロを積める段数（設定）
 const FLIP_TIME = 0.46 / ACT_SPEED;     // サイコロごとジャンプの時間
@@ -138,15 +138,18 @@ let pz = null; // お題解き中の状態
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 100, riseTime: 2, sinkTime: 5, camFix: false, map: 'small', endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 // 旧％設定からの移行
-if (settings.riseSpeed) { settings.riseTime = Math.min(86400, Math.round(RISE_TIME * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
-if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(86400, Math.round(SINK_TIME * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
+if (settings.riseSpeed) { settings.riseTime = Math.min(86400, Math.round(2.0 * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
+if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(86400, Math.round(5.0 * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
 // 湧き上がる・消える速さは 60 秒まで 1/8 秒きざみ、連鎖倍率は 1/32 きざみ（前の保存値もそろえる）
 const snap = (v, unit, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) / unit) * unit));
 settings.partVol = { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100, ...(settings.partVol || {}) };
+// 初期値の見直し（積める段数3・人数4・湧く速さ2000%・湧き上がり0.875秒・消える速さ1秒）を、前の保存値にも一度だけ当てる
+if (!settings.defV2) { Object.assign(settings, { maxStack: 3, players: 4, spawn: 2000, riseTime: RISE_TIME, sinkTime: SINK_TIME }); settings.defV2 = true; }
+settings.maxStack = Math.max(1, Math.min(10, Math.round(settings.maxStack ?? 3))); // 積める段数は 10 段まで
 settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
 settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
 settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
@@ -1989,9 +1992,9 @@ function syncTitleUI() {
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
   $('spawnval').textContent = `${settings.spawn}%`;
   $('riseTime').value = settings.riseTime; $('riseval').textContent = fmtSec(settings.riseTime);
-  $('risehint').textContent = settings.riseTime === 0 ? '一瞬で湧き上がる' : `${fmtSec(settings.riseTime)}かけて湧き上がる（初期2秒）`;
+  $('risehint').textContent = settings.riseTime === 0 ? '一瞬で湧き上がる' : `${fmtSec(settings.riseTime)}かけて湧き上がる（初期0.875秒）`;
   $('sinkTime').value = settings.sinkTime; $('sinkval').textContent = fmtSec(settings.sinkTime);
-  $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期5秒）`;
+  $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期1秒）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100;
   for (const k of PARTS) { audio.partVol[k] = (settings.partVol[k] ?? 100) / 100; const el = $('pv_' + k); if (el) { el.value = settings.partVol[k] ?? 100; $('pvv_' + k).textContent = `${settings.partVol[k] ?? 100}%`; } }
