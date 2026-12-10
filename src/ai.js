@@ -194,6 +194,30 @@ function evaluate(G, die, x, z, top, P, landLv = 0) {
   return Math.min(65, prep);
 }
 
+// 盤面が混んでいるとき用：サイコロが (ox,oz) から (tx,tz) へ動いて空いたマスへ、
+// 隣のサイコロを転がし込むと消せるか（2手先の読み）。消せるならその価値を返す
+// 同じ空きマスは1回の思考の中で一度だけ調べる（memo：空きマス→4方向それぞれの価値）
+function vacateValue(G, P, ox, oz, tx, tz, memo) {
+  const key = ox * 4096 + oz;
+  let vals = memo.get(key);
+  if (!vals) {
+    vals = [0, 0, 0, 0];
+    for (let dir = 0; dir < 4; dir++) {
+      const nx = ox + DIRS[dir][0], nz = oz + DIRS[dir][1];
+      if (!G.inBounds(nx, nz) || G.height(nx, nz) !== 1) continue;
+      const n = G.at(nx, nz);
+      if (!n || n.state !== 'normal' || n.anim || n.h < 1) continue;
+      const top = rollFaces(G.faces(n), (dir + 2) % 4).t; // 空いたマスへ向かって転がす
+      const v = evaluate(G, n, ox, oz, top, P, 0);
+      if (v > 30) vals[dir] = v;
+    }
+    memo.set(key, vals);
+  }
+  let best = 0;
+  for (let dir = 0; dir < 4; dir++) if (vals[dir] > best && !(ox + DIRS[dir][0] === tx && oz + DIRS[dir][1] === tz)) best = vals[dir];
+  return best;
+}
+
 // 最近いたマスを覚えておき、同じ所を行ったり来たりしないようにする
 function remember(c, x, z) {
   if (!c.aiHist) c.aiHist = [];
@@ -207,7 +231,11 @@ function visits(c, x, z) {
   return n;
 }
 
+// 計測用（テストから見る）：考えた回数と、役に立つ手が見つからず歩き回った回数
+export const aiStats = { think: 0, explore: 0, floor: 0, whim: 0 };
+
 export function think(G, c, P) {
+  aiStats.think++;
   const here0 = G.at(c.x, c.z);
   // 続けてサイコロごとジャンプ：直前にサイコロごと跳んでいたら、設定の頻度でもう一度跳ぶ
   if (c.aiLastFlip && (P.flipChain ?? 0) > 0 && Math.random() < P.flipChain) {
@@ -327,6 +355,12 @@ function decide(G, c, P) {
     }
   }
 
+  // 盤面の混み具合（自分の周り）。混んでいるときだけ2手先（どかして空けたマスへ転がし込む）まで読む
+  let near = 0, cells = 0;
+  for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) if (G.inBounds(c.x + dx, c.z + dz)) { cells++; if (G.at(c.x + dx, c.z + dz)) near++; }
+  const dense = near >= cells * 0.6;
+  const vmemo = new Map();
+
   let best = null, bestV = 0.5;
   for (const nd of nodes) {
     const die = G.at(nd.x, nd.z);
@@ -372,7 +406,14 @@ function decide(G, c, P) {
           let first;
           if (nd.dist > 0) first = nd.first;
           else first = { dir: fr, mode: 'normal', x: die.x + DIRS[fr][0], z: die.z + DIRS[fr][1] };
-          if (v < 30) total -= backPenalty(first.x, first.z); // まだ消えない手なら、戻る動きを嫌う
+          if (v < 30) {
+            total -= backPenalty(first.x, first.z); // まだ消えない手なら、戻る動きを嫌う
+            // 混んだ盤面：このサイコロをどかして空いたマスへ、隣のサイコロを転がし込めば消せる手
+            if (depth === 0 && dense && nd.dist <= 8) {
+              const w = vacateValue(G, P, die.x, die.z, nx, nz, vmemo);
+              if (w > 0) total = Math.max(total, w * 0.5 - (nd.dist + 1) * 2.2 - backPenalty(first.x, first.z) + keep);
+            }
+          }
           if (total > bestV) { bestV = total; best = { ...first, target: die.id }; }
           if (v > 30) continue; // 消える手の先は読まない
           next.push({ x: nx, z: nz, f: f2, lv: hn, fr });
@@ -407,12 +448,44 @@ function decide(G, c, P) {
         if (th > 0) total += (P.stackLove ?? 0) * 12 + (P.towerLove ?? 0) * (th + 1) * 6;
         if (v > 30) total += (P.flipPrefer ?? 0) * 4;
         if (lastEvalSinking) total += (P.flipShow ?? 0) * 6;
+        // 混んだ盤面：サイコロごと跳んで空けたマスへ、隣のサイコロを転がし込めば消せる手
+        if (v < 30 && dense && nd.dist <= 8 && die.lv === 0 && G.height(die.x, die.z) === 1) {
+          const w = vacateValue(G, P, die.x, die.z, tx, tz, vmemo);
+          if (w > 0) total = Math.max(total, w * 0.5 - (nd.dist + 1) * 2.2 - 2 - backPenalty(first.x, first.z) + keep);
+        }
         if (total > bestV) { bestV = total; best = { ...first, target: die.id }; }
       }
     }
   }
   if (best) { c.aiTarget = best.target; return { dir: best.dir, mode: best.mode, dist: best.dist }; }
   c.aiTarget = null;
+
+  // 混んだ盤面で役に立つ手が無いとき：でたらめに歩き回らず、空いたマスの隣のサイコロ（転がせる所）へ向かう
+  if (dense && here.state === 'normal') {
+    const holeNext = (x, z) => G.height(x, z) === 1 && DIRS.some(([dx, dz]) => G.inBounds(x + dx, z + dz) && !G.at(x + dx, z + dz) && !G.creatureAt(x + dx, z + dz, c));
+    let goal = null, gs = Infinity;
+    for (const nd of nodes) {
+      if (nd.dist === 0 || !holeNext(nd.x, nd.z)) continue;
+      const d = G.at(nd.x, nd.z);
+      if (!d || d.state !== 'normal' || d.anim) continue;
+      const s = nd.dist + visits(c, nd.x, nd.z) * 3 + backPenalty(nd.first.x, nd.first.z) * 0.3;
+      if (s < gs) { gs = s; goal = nd; }
+    }
+    if (goal) return { dir: goal.first.dir, mode: goal.first.mode, dist: goal.first.dist };
+    // 近くに空いたマスが無い：サイコロごと隣へ跳んで積み、マスを空ける（空いたマスでまた転がせるように）
+    if (P.flip && here.lv === 0 && G.height(c.x, c.z) === 1 && !nodes.some((nd) => holeNext(nd.x, nd.z))) {
+      let fb = null, fs = Infinity;
+      for (let dir = 0; dir < 4; dir++) {
+        const tx = c.x + DIRS[dir][0], tz = c.z + DIRS[dir][1];
+        if (!G.inBounds(tx, tz) || G.creatureAt(tx, tz, c)) continue;
+        const th = G.height(tx, tz), tt = G.at(tx, tz);
+        if (th !== 1 || th >= G.MAX_STACK || !tt || tt.state !== 'normal' || tt.anim) continue;
+        const s = Math.random() + visits(c, tx, tz);
+        if (s < fs) { fs = s; fb = { dir, mode: 'flip', dist: 1 }; }
+      }
+      if (fb) return fb;
+    }
+  }
 
   if (here.state === 'sinking') {
     for (let dir = 0; dir < 4; dir++) {
@@ -483,6 +556,7 @@ function whim(G, c, here, blocked, backPenalty, P) {
 
 // 良い手がないとき：まだ行っていない方へ。サイコロが多い方へ転がしたり歩いたりして状況を変える
 function explore(G, c, here, blocked, backPenalty) {
+  aiStats.explore++;
   let best = null, bestS = -Infinity;
   const density = (x, z) => {
     let n = 0;
