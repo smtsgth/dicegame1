@@ -156,7 +156,8 @@ settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
   settings.players = Math.min(MAX_PLAYERS, settings.players);
   // 新しく増えたCPU設定の項目は、プリセットの値で補う
   for (const sl of settings.aiSlots) for (const d of AI_PARAM_DEFS) if (sl[d.key] === undefined) sl[d.key] = (AI_LEVELS[sl.preset] || AI_LEVELS.normal)[d.key];
-  // 「自動」を一度も選んでいないCPUは、気まぐれ以外の自動にできる項目を自動に
+  // 頻度・割合の項目の「自動」は無効に（前の版で自動にした保存値も一度だけ外す）
+  if (!settings.aiAutoOff) { for (const sl of settings.aiSlots) sl.auto = [...AUTO_DEFAULT]; settings.aiAutoOff = true; }
   for (const sl of settings.aiSlots) if (!Array.isArray(sl.auto)) sl.auto = [...AUTO_DEFAULT];
 }
 
