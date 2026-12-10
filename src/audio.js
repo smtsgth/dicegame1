@@ -233,6 +233,33 @@ export class AudioSys {
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
 
+  // ---- ベース（弦をはじく音） ----
+  // エレキベース：はじいた瞬間は明るく、すぐ丸くなる（フィルタが閉じていく）。音量もはじいた後ゆっくり減る
+  // upright：ウッドベース（ジャズのウォーキング）。こもった「ボン」という胴鳴りで、減りが早い
+  _bass(B, f, t, dur, v, upright = false) {
+    const ctx = this.ctx, end = t + Math.max(0.08, dur);
+    const out = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.Q.value = upright ? 0.5 : 0.9;
+    const top = Math.min(upright ? 900 : 2600, f * (upright ? 5 : 9)), low = Math.max(160, f * (upright ? 1.8 : 2.6));
+    lp.frequency.setValueAtTime(top, t); lp.frequency.setTargetAtTime(low, t + 0.01, upright ? 0.06 : 0.12);
+    const peak = v * (upright ? 1.15 : 0.95), sus = peak * (upright ? 0.22 : 0.45);
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(peak, t + 0.006);
+    out.gain.setTargetAtTime(sus, t + 0.02, upright ? 0.12 : 0.25);
+    out.gain.setValueAtTime(sus, Math.max(t + 0.03, end - 0.05));
+    out.gain.linearRampToValueAtTime(0.0001, end);
+    // 弦の倍音（のこぎり波）＋胴の太さ（サイン波）
+    const saw = ctx.createOscillator(); saw.type = 'sawtooth'; saw.frequency.value = f;
+    const sg = ctx.createGain(); sg.gain.value = upright ? 0.35 : 0.55;
+    const sub = ctx.createOscillator(); sub.type = upright ? 'triangle' : 'sine'; sub.frequency.value = f;
+    const bg = ctx.createGain(); bg.gain.value = upright ? 0.9 : 0.6;
+    saw.connect(sg).connect(lp); sub.connect(bg).connect(lp);
+    lp.connect(out).connect(B);
+    for (const o of [saw, sub]) { o.start(t); o.stop(end + 0.02); }
+    // 指が弦をはじく「ボッ」（ウッドベースは指板に当たる音も少し）
+    this.noise(B, t, upright ? 0.035 : 0.02, { vol: v * (upright ? 0.18 : 0.1), type: 'bandpass', f: upright ? 600 : 1100, q: 1.2 });
+  }
+
   // ---- ドラム（生の楽器に近い音） ----
   // バスドラム：皮の胴鳴り（音程が下がりながら響く）＋ビーターの当たる「ドッ」
   _kick(B, t, v) {
@@ -269,16 +296,39 @@ export class AudioSys {
     }
     mix.connect(bp).connect(hi).connect(g).connect(B);
   }
-  // ハイハット：閉じた「チッ」と、開いた「シャーン」
-  _hat(B, t, open, v) {
-    this._metal(B, t, open ? 0.32 : 0.05, (open ? 0.05 : 0.055) * v, 7000);
-    this.noise(B, t, open ? 0.28 : 0.04, { vol: (open ? 0.025 : 0.03) * v, type: 'highpass', f: 8000 });
+  // シンバルの「シャー」：明るい雑音を、シンバル特有の響く高さ（約7k・10k・13kHz）に寄せる
+  _sizzle(B, t, dur, vol, a = 0.001) {
+    const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5500; hp.Q.value = 0.5;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(hp);
+    for (const [f, q, m] of [[7200, 2.5, 0.8], [10200, 2, 1], [13300, 1.5, 0.7]]) {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      const bg = ctx.createGain(); bg.gain.value = m;
+      hp.connect(bp).connect(bg).connect(g);
+    }
+    const air = ctx.createGain(); air.gain.value = 0.35; hp.connect(air).connect(g); // 全体の「サー」
+    g.connect(B);
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
-  // クラッシュシンバル（ループの頭）
+  // ハイハット：スティックの先が当たる「チッ」＋短い「ツ」（閉じた音）／長く鳴る「シャーン」（開いた音）
+  _hat(B, t, open, v) {
+    this.noise(B, t, 0.006, { vol: 0.05 * v, type: 'bandpass', f: 3800, q: 1.5 }); // スティックの当たり
+    if (open) {
+      this._sizzle(B, t, 0.45, 0.09 * v, 0.004);
+      this._metal(B, t, 0.35, 0.008 * v, 8000); // かすかな金属の鳴り
+    } else {
+      this._sizzle(B, t, 0.045 + Math.random() * 0.015, 0.1 * v);
+      this._metal(B, t, 0.03, 0.006 * v, 9000);
+    }
+  }
+  // クラッシュシンバル（ループの頭）：当たった瞬間の「バシャ」と、長く広がる「シャーン」
   _crash(B, t, v) {
-    this._metal(B, t, 1.6, 0.06 * v, 4500);
-    this.noise(B, t, 1.5, { vol: 0.08 * v, type: 'highpass', f: 4000, sweep: 6000 });
-    this.noise(B, t, 0.25, { vol: 0.05 * v, type: 'bandpass', f: 2500, q: 0.7 });
+    this.noise(B, t, 0.08, { vol: 0.07 * v, type: 'bandpass', f: 2500, q: 0.6 });
+    this._sizzle(B, t, 1.8, 0.11 * v, 0.003);
+    this.noise(B, t, 1.2, { vol: 0.03 * v, type: 'bandpass', f: 4500, q: 0.8 });
+    this._metal(B, t, 1.4, 0.015 * v, 5000);
   }
 
   // ---- 効果音 ----
@@ -434,7 +484,7 @@ export class AudioSys {
 
     // ベース
     const root = this._deg(chord) - 24, fifth = this._deg(chord + 4) - 24;
-    const bs = (m, len, v = 0.2) => this.tone(B, mtof(m), t, sd * len, { type: 'triangle', vol: v, filt: 900, hold: true, r: 0.03 });
+    const bs = (m, len, v = 0.2) => this._bass(B, mtof(m), t, sd * len, v * (0.92 + Math.random() * 0.16), def.bass === 'walk');
     switch (def.bass) {
       case 'pop': if (s === 0) bs(root, 6); else if (s === 6) bs(root, 2); else if (s === 8) bs(fifth, 4); else if (s === 12) bs(root + 12, 3, 0.15); break;
       case 'march': if (s % 4 === 0) bs(s % 8 === 0 ? root : fifth, 3); break;
