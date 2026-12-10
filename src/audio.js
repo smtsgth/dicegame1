@@ -174,6 +174,8 @@ export class AudioSys {
     this.bgmVol = 0.5; this.seVol = 0.8; this.muted = false;
     this.song = -1; this.timer = null; this.onSongChange = null; this.onSongEnd = null;
     this.loops = 2; this.trans = 0;
+    this.stat = { late: 0, skipped: 0, minLead: 1 }; // 計測用（テストから見る）
+    this.lookahead = 1.0; // 1秒先まで予約（画面の処理が重くても途切れない。止める時は曲ごとの音量を絞る）
     this.partVol = { melody: 1, piano: 1, chords: 1, bass: 1, drums: 1 };
   }
 
@@ -198,24 +200,29 @@ export class AudioSys {
       ctx._kRate = true;
     }
     this.master = ctx.createGain();
-    const comp = ctx.createDynamicsCompressor();
+    // BGM と効果音は別々に音量をならしてから混ぜる（効果音が鳴っても BGM が押し下げられないように）
+    const comp = (this.bgmComp = ctx.createDynamicsCompressor());
     comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
-    // 音割れ防止：最後にリミッター（-3dB を超えないように強く抑える）と、念のためのやわらかいクリップ
-    const lim = ctx.createDynamicsCompressor();
-    lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12;
+    const seComp = (this.seComp = ctx.createDynamicsCompressor());
+    seComp.threshold.value = -14; seComp.ratio.value = 4; seComp.attack.value = 0.003; seComp.release.value = 0.15;
+    // 音割れ防止：最後にリミッター（合わせた音が上限近くになった時だけ抑える）と、念のためのやわらかいクリップ
+    const lim = (this.lim = ctx.createDynamicsCompressor());
+    lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
     const clip = ctx.createWaveShaper(); const cv = new Float32Array(1025);
     for (let i = 0; i < cv.length; i++) { const x = (i / 512) - 1; cv[i] = Math.tanh(x * 1.2) / Math.tanh(1.2); }
     clip.curve = cv;
-    this.master.connect(comp).connect(lim).connect(clip).connect(ctx.destination);
+    this.master.connect(lim).connect(clip).connect(ctx.destination);
+    this.bgmIn = ctx.createGain(); this.bgmIn.gain.value = 1.2; this.bgmIn.connect(comp).connect(this.master);
+    this.seIn = ctx.createGain(); this.seIn.gain.value = 0.7; this.seIn.connect(seComp).connect(this.master);
 
     this.rev = ctx.createConvolver(); this.rev.buffer = impulse(ctx, 2.4, 2.6);
     const revOut = ctx.createGain(); revOut.gain.value = 0.5;
     this.rev.connect(revOut).connect(this.master);
 
-    this.se = ctx.createGain(); this.se.connect(this.master);
+    this.se = ctx.createGain(); this.se.connect(this.seIn);
     const seSend = ctx.createGain(); seSend.gain.value = 0.35; this.se.connect(seSend).connect(this.rev);
 
-    this.bgm = ctx.createGain(); this.bgm.connect(this.master);
+    this.bgm = ctx.createGain(); this.bgm.connect(this.bgmIn);
     const bgmSend = ctx.createGain(); bgmSend.gain.value = 0.25; this.bgm.connect(bgmSend).connect(this.rev);
     // リード用のディレイ
     this.dly = ctx.createDelay(1.0);
@@ -223,14 +230,15 @@ export class AudioSys {
     const wet = ctx.createGain(); wet.gain.value = 0.22;
     this.dly.connect(fb).connect(this.dly);
     this.dly.connect(wet).connect(this.bgm);
-    this.leadBus = ctx.createGain(); this.leadBus.connect(this.bgm); this.leadBus.connect(this.dly);
+    this.leadBus = ctx.createGain();
     // 声部ごとの音量（曲ごとのつり合い × 設定の音量）
     // 倍音を1つの発振器にまとめる波形の置き場（音を軽くする）、オルガン全体で共有する回転スピーカーの揺れ
     this.waves = {};
     this.rotary = ctx.createOscillator(); this.rotary.frequency.value = 6; this.rotaryAmt = ctx.createGain(); this.rotaryAmt.gain.value = 0.1;
     this.rotary.connect(this.rotaryAmt); this.rotary.start();
     this.parts = { melody: this.leadBus };
-    for (const k of ['drums', 'bass', 'chords', 'piano']) { const g = ctx.createGain(); g.connect(this.bgm); this.parts[k] = g; }
+    for (const k of ['drums', 'bass', 'chords', 'piano']) { const g = ctx.createGain(); this.parts[k] = g; }
+    this.songGain = null; this._routeSong();
 
     const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const nd = nb.getChannelData(0);
@@ -512,8 +520,8 @@ export class AudioSys {
       this.tone(S, f, t + i * 0.045, 0.45, { type: 'triangle', vol: 0.09 * v });
       this.tone(S, f * 2, t + i * 0.045, 0.3, { type: 'sine', vol: 0.03 * v });
     });
-    for (let i = 0; i < 10; i++) {
-      this.tone(S, 1800 + Math.random() * 3000, t + 0.15 + Math.random() * 0.5, 0.12, { type: 'sine', vol: 0.025 * v });
+    for (let i = 0; i < 5; i++) {
+      this.tone(S, 1800 + Math.random() * 3000, t + 0.15 + Math.random() * 0.5, 0.12, { type: 'sine', vol: 0.03 * v });
     }
     this.noise(S, t, 0.5, { vol: 0.05 * v, type: 'highpass', f: 6000, sweep: 12000 });
   }
@@ -525,8 +533,7 @@ export class AudioSys {
     const root = 60 + Math.min(chain, 10);
     for (const [dt, ivs] of [[0, [0, 4, 7]], [0.14, [0, 4, 7]], [0.28, [5, 9, 12]], [0.42, [7, 12, 16]]]) {
       for (const iv of ivs) {
-        this.tone(S, mtof(root + iv), t + dt, 0.32, { type: 'sawtooth', vol: 0.045 * v, filt: 2600, detune: 6 });
-        this.tone(S, mtof(root + iv), t + dt, 0.32, { type: 'square', vol: 0.025 * v, filt: 2000, detune: -6 });
+        this.tone(S, mtof(root + iv), t + dt, 0.32, { type: 'sawtooth', vol: 0.06 * v, filt: 2400 });
       }
     }
     this.noise(S, t, 1.2, { vol: 0.12 * v, type: 'highpass', f: 5000 });
@@ -558,17 +565,51 @@ export class AudioSys {
     this.timer = setInterval(() => this._tick(), 25);
     if (this.onSongChange) this.onSongChange(this.song, this.def.title);
   }
-  stop() { if (this.timer) clearInterval(this.timer); this.timer = null; }
+  stop() {
+    if (this.timer) clearInterval(this.timer); this.timer = null;
+    // 先まで予約してある音は、曲ごとの音量を素早く絞って消す（曲の切り替えがすぐ聞こえるように）
+    if (this.ctx && this.songGain) { const t = this.ctx.currentTime; this.songGain.gain.setValueAtTime(this.songGain.gain.value, t); this.songGain.gain.linearRampToValueAtTime(0, t + 0.05); this._routeSong(); }
+  }
+  // 曲ごとの音量のつまみを新しく作り、各声部をつなぎ直す（古いつまみは絞ったまま捨てる）
+  _routeSong() {
+    const ctx = this.ctx, old = this.songGain;
+    const g = (this.songGain = ctx.createGain()); g.connect(this.bgm);
+    for (const k of Object.keys(this.parts)) { try { this.parts[k].disconnect(); } catch (e) { /* なし */ } }
+    // 予約済みの音は古い声部につながっているので、声部ごと新しく作り直す
+    const gains = {};
+    for (const k of Object.keys(this.parts)) gains[k] = this.parts[k].gain.value;
+    for (const k of Object.keys(this.parts)) {
+      if (old) {
+        // 古い声部ノードは古いつまみ（絞った）に残す
+        this.parts[k].connect(old);
+        if (k === 'melody') this.parts[k].connect(this.dly);
+        const n = ctx.createGain(); n.gain.value = gains[k]; this.parts[k] = n;
+      }
+      this.parts[k].connect(g);
+      if (k === 'melody') { this.parts[k].connect(this.dly); this.leadBus = this.parts[k]; }
+    }
+    if (old) setTimeout(() => { try { old.disconnect(); } catch (e) { /* なし */ } }, 1500);
+  }
 
   _tick() {
     const ctx = this.ctx;
     const stepDur = 60 / this.def.bpm / 4;
     const loopLen = this.gen.spb * 4 * this.gen.order.length;
-    while (this.nextT < ctx.currentTime + 0.15) {
+    // 画面の処理で時計が遅れても音が途切れないよう、0.3秒先まで予約しておく。
+    // それでも間に合わなかった音は、まとめて鳴らさず飛ばして拍を合わせ直す
+    if (this.nextT < ctx.currentTime - 0.05) {
+      const miss = Math.ceil((ctx.currentTime - this.nextT) / stepDur);
+      this.stat.skipped += miss;
+      this.step += miss; this.nextT += miss * stepDur;
+    }
+    while (this.nextT < ctx.currentTime + this.lookahead) {
       if (this.step >= loopLen * this.loops && this.onSongEnd) {
         this.onSongEnd(this.song);
         return;
       }
+      const lead = this.nextT - ctx.currentTime; // 予約がどれだけ先か（マイナス＝遅れて鳴る）
+      if (lead < this.stat.minLead) this.stat.minLead = lead;
+      if (lead < 0) this.stat.late++;
       this._playStep(this.step, this.nextT, stepDur);
       this.nextT += stepDur;
       this.step++;
