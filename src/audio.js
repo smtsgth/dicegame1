@@ -168,6 +168,11 @@ function impulse(ctx, secs, decay) {
 }
 
 // ---------------------------------------------------------------------------
+// 同じ効果音を続けて鳴らす最短の間（秒）、0.25 秒の間に鳴らす数の上限、上限を超えても鳴らす大事な音
+const SE_GAP = { step: 0.07, roll: 0.06, land: 0.06, jump: 0.08, hop: 0.08, climb: 0.08, spawn: 0.1, push: 0.08, bump: 0.08, match: 0.08, chain: 0.12, one: 0.12 };
+const SE_MAX = 5;
+const SE_PRIO = { over: 1, win: 1, ui: 1, chain: 1, one: 1 };
+
 export class AudioSys {
   constructor() {
     this.ctx = null;
@@ -183,7 +188,9 @@ export class AudioSys {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
-    this._build((this.ctx = new C()));
+    // 音の処理にゆとりを持たせる（0.05 秒の余裕：重い瞬間でも音が途切れにくい。効果音の遅れは気にならない程度）
+    let ctx; try { ctx = new C({ latencyHint: 0.05 }); } catch (e) { ctx = new C(); }
+    this._build((this.ctx = ctx));
   }
 
   // 音の通り道を作る（テストではオフラインの ctx にも作って、曲を書き出して音量を測る）
@@ -213,7 +220,12 @@ export class AudioSys {
     clip.curve = cv;
     this.master.connect(lim).connect(clip).connect(ctx.destination);
     this.bgmIn = ctx.createGain(); this.bgmIn.gain.value = 1.2; this.bgmIn.connect(comp).connect(this.master);
-    this.seIn = ctx.createGain(); this.seIn.gain.value = 0.7; this.seIn.connect(seComp).connect(this.master);
+    // 効果音だけの天井：効果音がいくら重なっても、ここで頭打ちにして BGM 側のリミッターを動かさない
+    // （圧縮器は自動で音を持ち上げてしまうので、波形の形で天井を作る：小さい音はそのまま、大きい音だけ丸める）
+    const seLim = (this.seLim = ctx.createWaveShaper()); const sc = new Float32Array(2049), CEIL = 0.32, KNEE = 0.2;
+    for (let i = 0; i < sc.length; i++) { const x = (i / 1024) - 1, ax = Math.abs(x); sc[i] = Math.sign(x) * (ax <= KNEE ? ax : KNEE + (CEIL - KNEE) * Math.tanh((ax - KNEE) / (CEIL - KNEE))); }
+    seLim.curve = sc;
+    this.seIn = ctx.createGain(); this.seIn.gain.value = 0.7; this.seIn.connect(seComp).connect(seLim).connect(this.master);
 
     this.rev = ctx.createConvolver(); this.rev.buffer = impulse(ctx, 2.4, 2.6);
     const revOut = ctx.createGain(); revOut.gain.value = 0.5;
@@ -467,8 +479,26 @@ export class AudioSys {
 
   // ---- 効果音 ----
   _ok() { return this.ctx && !this.muted; }
+  // 効果音の間引き：同じ音が短い間に何度も鳴る時はまとめて1回にし、同時に鳴る数にも上限をつける
+  // （音の部品を作りすぎると音の処理が追いつかず、BGM が途切れるため）
+  _seGate(name, v) {
+    const now = performance.now() / 1000;
+    const gap = SE_GAP[name] ?? 0.03;
+    const g = (this._seLast ||= {});
+    const last = g[name];
+    if (last && now - last.t < gap) {
+      if (v <= last.v) return false; // 直前の方が大きければ捨てる
+    }
+    const q = (this._seQ ||= []);
+    while (q.length && now - q[0] > 0.25) q.shift();
+    if (q.length >= SE_MAX && !SE_PRIO[name]) return false;
+    q.push(now);
+    g[name] = { t: now, v };
+    return true;
+  }
   sfx(name, v = 1, arg1 = 0, arg2 = 0) {
     if (!this._ok() || v <= 0.02) return;
+    if (!this._seGate(name, v)) return;
     const t = this.ctx.currentTime + 0.005, S = this.se;
     switch (name) {
       case 'step':
@@ -477,7 +507,6 @@ export class AudioSys {
       case 'roll':
         this.noise(S, t, 0.07, { vol: 0.12 * v, type: 'bandpass', f: 700, q: 2 });
         this.tone(S, 150 + Math.random() * 20, t, 0.1, { type: 'sine', vol: 0.18 * v, slide: 80 });
-        this.tone(S, 900 + Math.random() * 100, t, 0.04, { type: 'triangle', vol: 0.03 * v });
         break;
       case 'climb':
         this.tone(S, 420, t, 0.12, { type: 'sine', vol: 0.08 * v, slide: 880 });
