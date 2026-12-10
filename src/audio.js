@@ -260,6 +260,36 @@ export class AudioSys {
     this.noise(B, t, upright ? 0.035 : 0.02, { vol: v * (upright ? 0.18 : 0.1), type: 'bandpass', f: upright ? 600 : 1100, q: 1.2 });
   }
 
+  // ---- ピアノ（ハンマーが弦を叩く音） ----
+  // 1つの音に弦2本（わずかに音程がずれてうなる）。倍音は高いものほど早く消え、
+  // ピアノ特有のわずかに高めにずれた倍音（インハーモニシティ）を持つ。叩いた瞬間のハンマーの「コッ」も入れる
+  _piano(B, f, t, dur, v) {
+    const ctx = this.ctx, end = t + dur;
+    const out = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.Q.value = 0.4;
+    // 強く弾くほど明るく、時間とともに音がまろやかになる
+    lp.frequency.setValueAtTime(Math.min(9000, f * (6 + 4 * v)), t); lp.frequency.setTargetAtTime(Math.min(4000, f * 3), t + 0.02, 0.25);
+    out.gain.value = 1;
+    const B2 = 0.0004; // 倍音のずれ
+    const parts = [[1, 1, 1.6], [2, 0.5, 1.0], [3, 0.28, 0.6], [4, 0.16, 0.4], [5, 0.1, 0.28], [6, 0.06, 0.2]];
+    for (const [n, amp, decay] of parts) {
+      const fn = f * n * Math.sqrt(1 + B2 * n * n);
+      if (fn > 12000) continue;
+      const g = ctx.createGain(), peak = 0.028 * v * amp, dk = decay * Math.min(1.5, 440 / f + 0.5);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.003);
+      g.gain.setTargetAtTime(peak * 0.25, t + 0.004, dk * 0.18); // 叩いた直後に一段落ちる
+      g.gain.setTargetAtTime(0.0001, t + 0.004 + dk * 0.5, dk * 0.6); // その後ゆっくり減衰
+      g.gain.setTargetAtTime(0.00001, Math.max(t + 0.01, end - 0.1), 0.025); // 鍵盤を離すとダンパーで止まる
+      for (const det of n === 1 ? [-1.6, 1.6] : [0]) { // 基音は弦2本ぶん
+        const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fn; o.detune.value = det;
+        o.connect(g); o.start(t); o.stop(end + 0.02);
+      }
+      g.connect(lp);
+    }
+    lp.connect(out).connect(B);
+    this.noise(B, t, 0.015, { vol: 0.03 * v, type: 'bandpass', f: Math.min(3000, f * 2), q: 1.5 }); // ハンマーの「コッ」
+  }
+
   // ---- ドラム（生の楽器に近い音） ----
   // バスドラム：皮の胴鳴り（音程が下がりながら響く）＋ビーターの当たる「ドッ」
   _kick(B, t, v) {
@@ -511,11 +541,9 @@ export class AudioSys {
     if (def.arp && s % 2 === 0) {
       const seq = [triad[0], triad[1], triad[2], triad[0] + 7, triad[2], triad[1]];
       const d = seq[(s / 2) % seq.length];
-      // オルガンの短い刻み（基音＋オクターブ上＋打鍵の「ポッ」という3倍音）
+      // ピアノの分散和音（次の音が鳴るまで少し響きを残す）
       const f = mtof(this._deg(d) + 12);
-      this.tone(B, f, t, sd * 1.5, { type: 'sine', vol: 0.02, a: 0.006 });
-      this.tone(B, f * 2, t, sd * 1.2, { type: 'sine', vol: 0.009, a: 0.006 });
-      this.tone(B, f * 3, t, 0.1, { type: 'sine', vol: 0.008, a: 0.004 });
+      this._piano(B, f, t, Math.max(0.5, sd * 4), 0.85 + Math.random() * 0.15 + (s % 8 === 0 ? 0.1 : 0));
     }
 
     // メロディ
