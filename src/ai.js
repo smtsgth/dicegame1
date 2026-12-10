@@ -312,7 +312,7 @@ export function think(G, c, P) {
   return finish(G, c, mv);
 }
 function finish(G, c, mv) {
-  if (mv) { const k = (G.at(c.x, c.z) ? 'die_' : 'floor_') + mv.mode + (mv.mode === 'flip' ? (mv.dist ?? 2) : '') + (c.aiPlanned ? '' : '_wander'); aiStats.modes[k] = (aiStats.modes[k] || 0) + 1; }
+  if (mv) { if (!aiStats.modes || typeof aiStats.modes !== 'object') aiStats.modes = {}; const k = (G.at(c.x, c.z) ? 'die_' : 'floor_') + mv.mode + (mv.mode === 'flip' ? (mv.dist ?? 2) : '') + (c.aiPlanned ? '' : '_wander'); aiStats.modes[k] = (aiStats.modes[k] || 0) + 1; }
   const onDie = !!G.at(c.x, c.z);
   c.aiLastFlip = !!(mv && mv.mode === 'flip' && onDie);
   if (mv) {
