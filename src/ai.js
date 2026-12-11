@@ -35,6 +35,9 @@
 //  jumpArc / flipArc  ジャンプ・サイコロごとジャンプの跳ぶ高さ（見た目だけ） (×0.5〜×5)
 //  grab       サイコロを持ち上げて投げるを使うか
 //  grabRate   持ち上げて投げる頻度：隣のサイコロを持ち上げて投げる（または隣へ置く）割合 (0〜1。狙いのある投げ（消せそう・下のサイコロが消せる）はこの3倍の割合で選ぶ)
+//  trick      消した後に空中技をするか
+//  trickRate  空中技をする割合：消したときに空中技を決める割合 (0〜1)
+//  trickLv    空中技の難しさ (1〜10。大きな連鎖・たくさん消したときはさらに難しい技に。同じ設定でも少しずつ変わる)
 //  randWalk / randJump / randPush / randFlip  気まぐれで動くときに使う動き（歩く・転がす／ジャンプ／押し飛ばし／サイコロごとジャンプ）
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 100, step: 1, fmt: (v) => `${v}手` },
@@ -62,6 +65,8 @@ export const AI_PARAM_DEFS = [
   { key: 'pushSeek', auto: true, label: '押せるサイコロを探しに行く頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'pushSlide', auto: true, label: '押し飛ばしで端まで滑らせる割合', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'grabRate', label: '持ち上げて投げる頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'trickRate', label: '空中技の頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'trickLv', label: '空中技の難しさ', min: 1, max: 10, step: 1, fmt: (v) => `Lv.${v}` },
   { key: 'walkSpeed', label: '歩く速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'rollSpeed', label: '転がす速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'jumpSpeed', label: 'ジャンプの速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
@@ -71,6 +76,7 @@ export const AI_PARAM_DEFS = [
   { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
   { key: 'flip', label: 'サイコロごとジャンプを使う', type: 'bool' },
   { key: 'grab', label: '持ち上げて投げるを使う', type: 'bool' },
+  { key: 'trick', label: '消した後に空中技をする', type: 'bool' },
   { key: 'randWalk', label: '気まぐれで歩く・転がす', type: 'bool' },
   { key: 'randJump', label: '気まぐれでジャンプ', type: 'bool' },
   { key: 'randPush', label: '気まぐれで押し飛ばし', type: 'bool' },
@@ -116,8 +122,8 @@ export const AUTO_ENABLED = false;
 if (!AUTO_ENABLED) for (const d of AI_PARAM_DEFS) delete d.auto;
 // 割合・頻度（%で表す）の項目はすべて「無効」にできる（無効にすると 0 として扱う）
 for (const d of AI_PARAM_DEFS) if (d.fmt && d.type !== 'bool' && String(d.fmt(0.5)).endsWith('%')) d.off = true;
-// 初期値で「無効」にする項目：準備上手・チェイン好き・長連鎖狙い・大きい目の連鎖好き・持ち上げて投げる頻度 以外の割合・頻度の項目
-const OFF_KEEP = ['setup', 'chainLove', 'chainLong', 'bigLove', 'grabRate'];
+// 初期値で「無効」にする項目：準備上手・チェイン好き・長連鎖狙い・大きい目の連鎖好き・持ち上げて投げる頻度・空中技の頻度 以外の割合・頻度の項目
+const OFF_KEEP = ['setup', 'chainLove', 'chainLong', 'bigLove', 'grabRate', 'trickRate'];
 export const OFF_DEFAULT = AI_PARAM_DEFS.filter((d) => d.off && !OFF_KEEP.includes(d.key)).map((d) => d.key);
 
 // 自動にした項目の値を計算して返す（P はコピーして返す）
@@ -139,10 +145,10 @@ export function resolveAuto(slot, S) {
 }
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, chainLong: 0, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: false, push: false, flip: false, grab: true, grabRate: 0.1, randWalk: true, randJump: false, randPush: false, randFlip: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, chainLong: 0.5, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: false, flip: false, grab: true, grabRate: 0.2, randWalk: true, randJump: false, randPush: false, randFlip: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, chainLong: 1.5, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, randWalk: true, randJump: false, randPush: false, randFlip: false },
-  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, chainLong: 3, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, chainLong: 0, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: false, push: false, flip: false, grab: true, grabRate: 0.1, trick: true, trickRate: 0.5, trickLv: 1, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, chainLong: 0.5, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: false, flip: false, grab: true, grabRate: 0.2, trick: true, trickRate: 0.5, trickLv: 3, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, chainLong: 1.5, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, trick: true, trickRate: 0.5, trickLv: 5, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, chainLong: 3, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, trick: true, trickRate: 0.5, trickLv: 7, randWalk: true, randJump: false, randPush: false, randFlip: false },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 

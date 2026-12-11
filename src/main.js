@@ -492,9 +492,8 @@ function startSinking(list, chain, isOne, area, ownerId) {
 }
 
 // 演出
-const CPU_TRICK_BASE = { よわい: 1, ふつう: 3, つよい: 5, おに: 7, カスタム: 4 };
 function cpuTrickLevel(c, chain, count) {
-  return (CPU_TRICK_BASE[c.aiName] ?? 3) + Math.min(3, chain - 1) + (count >= 6 ? 1 : 0) + Math.floor(Math.random() * 3) - 1;
+  return (c.ai?.trickLv ?? 3) + Math.min(3, chain - 1) + (count >= 6 ? 1 : 0) + Math.floor(Math.random() * 3) - 1;
 }
 function celebrate(list, v, chain, pts, isOne, owner) {
   let cx = 0, cz = 0, topY = 0;
@@ -531,7 +530,7 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   if (owner && near && !calm) fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2));
   if (owner && !calm) owner.cheer = 0.7;
   // CPU は消したら空中技：強さと連鎖数で難しく（技は動きが止まってから決める）
-  if (owner && owner.isAI && !owner.scripted && !calm && !pz && !tut) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length));
+  if (owner && owner.isAI && !owner.scripted && !calm && !pz && !tut && owner.ai?.trick !== false && Math.random() < (owner.ai?.trickRate ?? 0.5)) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length));
 
   const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
   const mul = chainMul(chain);
