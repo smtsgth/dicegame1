@@ -291,19 +291,19 @@ const G = { grabbable: (c, dir) => grabbable(c, dir), throwTarget: (c, dir) => t
 // CPU の思考：JS 版（src/ai.js）か PureScript 版（src/ai-ps.js）か。設定の「CPUの思考ルーチン」で選ぶ
 // ---------------------------------------------------------------------------
 // PureScript 版に渡す盤面（読むだけ）。サイコロは1回の思考の間だけ写しを使い回す（向きの目は使う時に計算）
+let psGen = 0; // 考えるたびに1つ増やす。サイコロごとの変換結果（d._ps）がこの思考のものか見分ける
 function psWorld(c) {
-  const cache = new Map();
+  const gen = ++psGen;
+  // 同じサイコロは1回の思考の中で1度だけ変換する。向き（faces）は使うときに1度だけ求める
   const cv = (d) => {
     if (!d) return null;
-    let o = cache.get(d);
-    if (!o) {
-      o = { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, get faces() { return faces(d); } };
-      cache.set(d, o);
-    }
+    if (d._psGen === gen) return d._ps;
+    const o = { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, _f: null, get faces() { return this._f || (this._f = faces(d)); } };
+    d._psGen = gen; d._ps = o;
     return o;
   };
   return {
-    at: (x) => (z) => cv(at(x, z)), inBounds: (x) => (z) => inBounds(x, z), height: (x) => (z) => heightAt(x, z), surface: (x) => (z) => surfaceY(x, z),
+    size: N, at: (x) => (z) => cv(at(x, z)), inBounds: (x) => (z) => inBounds(x, z), height: (x) => (z) => heightAt(x, z), surface: (x) => (z) => surfaceY(x, z),
     colAt: (x) => (z) => colAt(x, z).map(cv), creatureAt: (x) => (z) => !!creatureAt(x, z, c),
     grabbable: (dir) => cv(grabbable(c, dir)), throwTarget: (dir) => throwTarget(c, dir), placeTarget: (dir) => placeTarget(c, dir),
     climbH: G.climbH, jumpH: G.jumpH, pushMax: G.pushMax, maxStack: G.MAX_STACK,

@@ -37,6 +37,11 @@ import Data.Foldable (any, foldl)
 import Data.Ord (abs)
 import Data.Int (floor, toNumber)
 import Data.Int.Bits (shl, xor, zshr)
+import Control.Monad.ST as ST
+import Control.Monad.ST.Ref as STRef
+import Data.Array.ST as STA
+import Data.Array.ST.Partial as STAP
+import Data.Lazy (Lazy, defer, force)
 import Data.List (List(..), (:))
 import Data.List as L
 import Data.Map as Map
@@ -44,6 +49,7 @@ import Data.Maybe (Maybe(..), fromMaybe, isJust, isNothing)
 import Data.Nullable (Nullable, toMaybe, toNullable)
 import Data.Set as Set
 import Data.Tuple (Tuple(..))
+import Partial.Unsafe (unsafePartial)
 
 -- ---------------------------------------------------------------------------
 -- 型
@@ -63,6 +69,8 @@ type Target = { x :: Int, z :: Int, lv :: Int }
 -- 盤面を読む関数（考えている CPU 自身から見たもの。creatureAt は自分以外の生き物がいるか）
 type World =
   { at :: Int -> Int -> Maybe Die
+  , size :: Int -- 盤面の一辺（マスは 0〜size-1）
+  , sinkers :: Array Die -- 一番上が沈みかけ（lv 0・h > 0.3）のサイコロ（長連鎖狙いで近くを探す用）
   , inBounds :: Int -> Int -> Boolean
   , height :: Int -> Int -> Int
   , surface :: Int -> Int -> Number
@@ -185,12 +193,31 @@ chainOr1 d = if d.chain == 0 then 1 else d.chain
 cellK :: Int -> Int -> Int
 cellK x z = (x + 512) * 1024 + (z + 512)
 
--- 先読みで使う近くのマス（距離 2〜3）と、その距離
-nearOffsets :: Array { ddx :: Int, ddz :: Int, dist :: Int }
-nearOffsets = A.filter (\o -> o.dist >= 2 && o.dist <= 3) do
+-- 調べたマスの集まり。少ないうちはリスト（速い）、増えたら Set（大きな塊でも遅くならない）
+data Seen = Small (List Int) Int | Big (Set.Set Int)
+
+seenHas :: Int -> Seen -> Boolean
+seenHas k = case _ of
+  Small l _ -> hasK k l
+  Big st -> Set.member k st
+
+hasK :: Int -> List Int -> Boolean
+hasK k = case _ of
+  Nil -> false
+  h : t -> if h == k then true else hasK k t
+
+seenAdd :: Int -> Seen -> Seen
+seenAdd k = case _ of
+  Small l n | n < 8 -> Small (k : l) (n + 1)
+  Small l _ -> Big (Set.fromFoldable (k : l))
+  Big st -> Big (Set.insert k st)
+
+-- 距離 2〜3 のマス
+nearOffsets :: Array { ddx :: Int, ddz :: Int }
+nearOffsets = A.filter (\o -> abs o.ddx + abs o.ddz >= 2 && abs o.ddx + abs o.ddz <= 3) do
   ddz <- A.range (-3) 3
   ddx <- A.range (-3) 3
-  pure { ddx, ddz, dist: abs ddx + abs ddz }
+  pure { ddx, ddz }
 
 -- 周り 9×9 マス
 around4 :: Array (Tuple Int Int)
@@ -229,7 +256,7 @@ posKey x z = show x <> "," <> show z
 
 -- 最近いたマスを何回訪れたか（同じ所を行ったり来たりしないように）
 visits :: Mind -> Int -> Int -> Int
-visits m x z = A.length (A.filter (_ == posKey x z) m.hist)
+visits m x z = let k = posKey x z in foldl (\n h -> if h == k then n + 1 else n) 0 m.hist
 
 backPenalty :: Mind -> Int -> Int -> Number
 backPenalty m x z = toNumber (visits m x z * 7)
@@ -260,7 +287,7 @@ evaluate w p ex ez x z top landLv = result
         in if hit then { v: 40.0 * p.oneLove, sinking: true } else { v: -1.0, sinking: false }
     | otherwise =
         let
-          flood = go (Set.singleton (cellK x z)) (Tuple x z : Nil) { count: 1, sinking: false, chain: 0 }
+          flood = go (Small (cellK x z : Nil) 1) Nil x z 0 1 false 0
           count = toNumber flood.count
           topN = toNumber top
         in
@@ -286,37 +313,47 @@ evaluate w p ex ez x z top landLv = result
   at' ax az = if (ax == ex && az == ez) || (ax == x && az == z) then Nothing else w.at ax az
   ok d = not d.anim && d.lv == 0 && (d.state == "normal" || d.state == "sinking")
   -- 同じ目でつながった塊を数える（沈んでいるものがあれば連鎖）
-  go seen stack acc = case stack of
-    Nil -> acc
-    Tuple cx cz : rest ->
-      let
-        step st (Tuple ddx ddz) =
-          let
-            nx = cx + ddx
-            nz = cz + ddz
-            k = cellK nx nz
-          in
-            if Set.member k st.seen then st
-            else case at' nx nz of
-              Just n | ok n && n.top == top ->
-                let acc' = if n.state == "sinking" then st.acc { sinking = true, chain = max st.acc.chain (chainOr1 n) } else st.acc { count = st.acc.count + 1 }
-                in st { seen = Set.insert k st.seen, stack = Tuple nx nz : st.stack, acc = acc' }
-              _ -> st
-        r = foldl step { seen, stack: rest, acc } dirs
-      in go r.seen r.stack r.acc
+  -- (cx,cz) の4方向を dir の順に見て、同じ目なら stack に積む。見終えたら stack の上から次のマスへ
+  go seen stack cx cz dir count sinking chain
+    | dir > 3 = case stack of
+        Nil -> { count, sinking, chain }
+        Tuple ax az : rest -> go seen rest ax az 0 count sinking chain
+    | otherwise =
+        let
+          nx = cx + dx dir
+          nz = cz + dz dir
+        in
+          -- 先に同じ目のサイコロか見て、そうなら調べ済みか見る（順番を変えても結果は同じで速い）
+          case at' nx nz of
+            Just n | ok n && n.top == top && not (seenHas (cellK nx nz) seen) ->
+              let
+                seen' = seenAdd (cellK nx nz) seen
+                stack' = Tuple nx nz : stack
+              in
+                if n.state == "sinking" then go seen' stack' cx cz (dir + 1) count true (max chain (chainOr1 n))
+                else go seen' stack' cx cz (dir + 1) (count + 1) sinking chain
+            _ -> go seen stack cx cz (dir + 1) count sinking chain
   -- 長連鎖狙い：同じ目で沈んでいる所（連鎖中）の近くへ寄せておく
-  nearSinking _ = foldl best 0.0 nearOffsets
-  best b o =
-    case at' (x + o.ddx) (z + o.ddz) of
-      Just n | n.lv == 0 && n.state == "sinking" && n.top == top && n.h > 0.3 -> max b ((10.0 + toNumber (chainOr1 n) * 3.0) / toNumber (o.dist - 1))
-      _ -> b
+  -- 沈みかけのサイコロが少ないときはそれだけを、多いときは周りの距離 2〜3 のマス（24マス）を見る（結果は同じ）
+  nearSinking _ =
+    if A.length w.sinkers <= 24 then foldl best 0.0 w.sinkers
+    else foldl (\b o -> case at' (x + o.ddx) (z + o.ddz) of
+      Just n | n.lv == 0 && n.state == "sinking" && n.h > 0.3 -> best b n
+      _ -> b) 0.0 nearOffsets
+  best b n =
+    let
+      dist = abs (n.x - x) + abs (n.z - z)
+    in
+      if dist < 2 || dist > 3 || n.top /= top || (n.x == ex && n.z == ez) then b
+      else max b ((10.0 + toNumber (chainOr1 n) * 3.0) / toNumber (dist - 1))
 
 evalV :: World -> Params -> Int -> Int -> Int -> Int -> Int -> Int -> Number
 evalV w p ex ez x z top landLv = (evaluate w p ex ez x z top landLv).v
 
 -- サイコロが (ox,oz) から (tx,tz) へ動いて空いたマスへ、隣のサイコロを転がし込むと消せるか（2手先の読み）
-vacateValue :: World -> Params -> Int -> Int -> Int -> Int -> Number
-vacateValue w p ox oz tx tz = foldl pick 0.0 (A.range 0 3)
+-- 4方向それぞれの価値を先にまとめて調べておく（同じサイコロについては1回だけ。JS 版の memo と同じ）
+vacateVals :: World -> Params -> Int -> Int -> Array Number
+vacateVals w p ox oz = map val [ 0, 1, 2, 3 ]
   where
   val dir =
     let
@@ -329,7 +366,16 @@ vacateValue w p ox oz tx tz = foldl pick 0.0 (A.range 0 3)
           let v = evalV w p n.x n.z ox oz (rollFaces n.faces ((dir + 2) `mod` 4)).t 0
           in if v > 30.0 then v else 0.0
         _ -> 0.0
-  pick b dir = let v = val dir in if v > b && not (ox + dx dir == tx && oz + dz dir == tz) then v else b
+
+-- vacateVals の結果から、(tx,tz)（サイコロが動いた先）以外の方向で一番良い価値
+vacatePick :: Array Number -> Int -> Int -> Int -> Int -> Number
+vacatePick vals ox oz tx tz = go 0 0.0
+  where
+  go dir b
+    | dir > 3 = b
+    | otherwise =
+        let v = fromMaybe 0.0 (A.index vals dir)
+        in go (dir + 1) (if v > b && not (ox + dx dir == tx && oz + dz dir == tz) then v else b)
 
 -- ---------------------------------------------------------------------------
 -- 考える
@@ -684,12 +730,22 @@ type Search = { best :: Maybe Cand, bestV :: Number, budget :: Int, stopped :: B
 
 -- 行けるサイコロそれぞれから、転がし方（とサイコロごとジャンプ）を調べて一番良い手を探す（乱数を使わない）
 searchBest :: World -> Params -> Mind -> Array Node -> Boolean -> Maybe Cand
-searchBest w p m nodes dense = (foldl node { best: Nothing, bestV: 0.5, budget: 6000 + extra * 200, stopped: false } nodes).best
+searchBest w p m nodes dense = ST.run do
+  -- 調べた「場所・向き」の印。サイコロごとに印の番号（stamp）を変えるので、1回の思考で1つだけ作る
+  seen <- STA.unsafeThaw (A.replicate (max 1 (w.size * w.size * 36)) 0)
+  stampRef <- STRef.new 0
+  accRef <- STRef.new { best: Nothing, bestV: 0.5, budget: 6000 + extra * 200, stopped: false }
+  ST.foreach nodes \nd -> do
+    acc <- STRef.read accRef
+    acc' <- node seen stampRef acc nd
+    void (STRef.write acc' accRef)
+  _.best <$> STRef.read accRef
   where
   extra = max 0 (floor p.depth - 20)
   offer total first target acc = if total > acc.bestV then acc { bestV = total, best = Just { dir: first.dir, mode: first.mode, dist: first.dist, x: first.x, z: first.z, target } } else acc
-  node acc nd
-    | acc.stopped = acc
+  node :: forall r. STA.STArray r Int -> STRef.STRef r Int -> Search -> Node -> ST.ST r Search
+  node seen stampRef acc nd
+    | acc.stopped = pure acc
     | otherwise = case w.at nd.x nd.z of
         Just die | isNormal die ->
           let
@@ -702,64 +758,79 @@ searchBest w p m nodes dense = (foldl node { best: Nothing, bestV: 0.5, budget: 
               else 0.0
             keep = (if Just die.id == m.target then 5.0 else 0.0) + under
           in
-            if acc.budget <= 0 then acc { stopped = true }
-            else
-              let
-                rolled = rolls nd die keep acc
-                acc2 = rolled.acc { budget = rolled.acc.budget - rolled.used }
-              in if p.flip then flips nd die keep acc2 else acc2
-        _ -> acc
+            if acc.budget <= 0 then pure (acc { stopped = true })
+            else do
+              let vac = defer \_ -> vacateVals w p die.x die.z
+              stamp <- STRef.modify (_ + 1) stampRef
+              rolled <- rolls seen stamp nd die keep vac acc
+              let acc2 = rolled.acc { budget = rolled.acc.budget - rolled.used }
+              pure (if p.flip then flips nd die keep vac acc2 else acc2)
+        _ -> pure acc
   -- 転がし方を幅優先で調べる。同じ場所・同じ向きは一度だけ
-  rolls nd die keep acc0 =
+  rolls :: forall r. STA.STArray r Int -> Int -> Node -> Die -> Number -> Lazy (Array Number) -> Search -> ST.ST r { acc :: Search, used :: Int }
+  rolls seen stamp nd die keep vac acc0 = do
     let
       cap = min acc0.budget (1500 + extra * 50)
       colH x z = w.height x z - (if x == die.x && z == die.z then 1 else 0)
-      layerLoop depth layer st =
-        if not (toNumber depth < p.depth) || L.null layer || st.used >= cap then st
-        else
-          let r = foldl (stLoop depth) (st { next = Nil }) layer
-          in layerLoop (depth + 1) (L.reverse r.next) r
-      stLoop depth st0 s = dirLoop 0 st0
-        where
-        dirLoop dir st
-          | dir > 3 || st.used >= cap = st
-          | otherwise =
-              let
-                nx = s.x + dx dir
-                nz = s.z + dz dir
-                hn = colH nx nz
-                blockedHere = hn > 0 && not (nx == die.x && nz == die.z) && not (maybeNormal (w.at nx nz))
-              in
-                if not (w.inBounds nx nz) || hn > s.lv || blockedHere || w.creatureAt nx nz then dirLoop (dir + 1) st
-                else
+      seenIx x z f = (z * w.size + x) * 36 + (f.t - 1) * 6 + (f.n - 1)
+      mark i = unsafePartial (STAP.poke i stamp seen)
+    mark (seenIx die.x die.z die.faces)
+    accRef <- STRef.new acc0
+    usedRef <- STRef.new 0
+    layerRef <- STRef.new [ { x: die.x, z: die.z, f: die.faces, lv: die.lv, fr: -1 } ]
+    depthRef <- STRef.new 0
+    let
+      more = do
+        layer <- STRef.read layerRef
+        depth <- STRef.read depthRef
+        used <- STRef.read usedRef
+        pure (toNumber depth < p.depth && not (A.null layer) && used < cap)
+    ST.while more do
+      layer <- STRef.read layerRef
+      depth <- STRef.read depthRef
+      nextRef <- STRef.new Nil
+      ST.foreach layer \s -> ST.for 0 4 \dir -> do
+        used <- STRef.read usedRef
+        let
+          nx = s.x + dx dir
+          nz = s.z + dz dir
+          hn = colH nx nz
+          blockedHere = hn > 0 && not (nx == die.x && nz == die.z) && not (maybeNormal (w.at nx nz))
+        if used >= cap || not (w.inBounds nx nz) || hn > s.lv || blockedHere || w.creatureAt nx nz then pure unit
+        else do
+          let
+            f2 = rollFaces s.f dir
+            i = seenIx nx nz f2
+          sv <- unsafePartial (STAP.peek i seen)
+          if sv == stamp then pure unit
+          else do
+            mark i
+            let
+              v = evalV w p die.x die.z nx nz f2.t hn
+              fr = if s.fr < 0 then dir else s.fr
+              first = case nd.first of
+                Just f | nd.dist > 0 -> f
+                _ -> { dir: fr, mode: "normal", dist: Nothing, x: die.x + dx fr, z: die.z + dz fr }
+              total0 = v - toNumber (nd.dist + depth) * 2.2 + keep
+              total =
+                if v < 30.0 then
                   let
-                    f2 = rollFaces s.f dir
-                    key = cellK nx nz * 100 + f2.t * 10 + f2.n
-                  in
-                    if Set.member key st.seenS then dirLoop (dir + 1) st
-                    else
-                      let
-                        v = evalV w p die.x die.z nx nz f2.t hn
-                        fr = if s.fr < 0 then dir else s.fr
-                        first = case nd.first of
-                          Just f | nd.dist > 0 -> f
-                          _ -> { dir: fr, mode: "normal", dist: Nothing, x: die.x + dx fr, z: die.z + dz fr }
-                        total0 = v - toNumber (nd.dist + depth) * 2.2 + keep
-                        total =
-                          if v < 30.0 then
-                            let
-                              t1 = total0 - backPenalty m first.x first.z
-                              wv = if depth == 0 && dense && nd.dist <= 8 then vacateValue w p die.x die.z nx nz else 0.0
-                            in if wv > 0.0 then max t1 (wv * 0.5 - toNumber (nd.dist + 1) * 2.2 - backPenalty m first.x first.z + keep) else t1
-                          else total0
-                        st1 = st { seenS = Set.insert key st.seenS, used = st.used + 1, acc = offer total first die.id st.acc }
-                        st2 = if v > 30.0 then st1 else st1 { next = { x: nx, z: nz, f: f2, lv: hn, fr } : st1.next }
-                      in dirLoop (dir + 1) st2
-      start = { acc: acc0, used: 0, seenS: Set.singleton (cellK die.x die.z * 100 + die.faces.t * 10 + die.faces.n), next: Nil }
-      res = layerLoop 0 ({ x: die.x, z: die.z, f: die.faces, lv: die.lv, fr: -1 } : Nil) start
-    in { acc: res.acc, used: res.used }
+                    t1 = total0 - backPenalty m first.x first.z
+                    wv = if depth == 0 && dense && nd.dist <= 8 then vacatePick (force vac) die.x die.z nx nz else 0.0
+                  in if wv > 0.0 then max t1 (wv * 0.5 - toNumber (nd.dist + 1) * 2.2 - backPenalty m first.x first.z + keep) else t1
+                else total0
+            void (STRef.write (used + 1) usedRef)
+            void (STRef.modify (offer total first die.id) accRef)
+            if v > 30.0 then pure unit
+            else void (STRef.modify ({ x: nx, z: nz, f: f2, lv: hn, fr } : _) nextRef)
+      nxt <- STRef.read nextRef
+      void (STRef.write (A.reverse (A.fromFoldable nxt)) layerRef)
+      void (STRef.write (depth + 1) depthRef)
+    acc <- STRef.read accRef
+    used <- STRef.read usedRef
+    pure { acc, used }
   -- サイコロごとジャンプ（2マス先と、1マス隣）
-  flips nd die keep acc0 = foldl one acc0 flipSteps
+  flips nd die keep vac acc0 = foldl one acc0 flipSteps
     where
     f0 = die.faces
     one acc (Tuple dist dir) =
@@ -791,7 +862,7 @@ searchBest w p m nodes dense = (foldl node { best: Nothing, bestV: 0.5, budget: 
               t4 = if ev.sinking then t3 + p.flipShow * 6.0 else t3
               t5 =
                 if v < 30.0 && dense && nd.dist <= 8 && die.lv == 0 && w.height die.x die.z == 1 then
-                  let wv = vacateValue w p die.x die.z tx tz
+                  let wv = vacatePick (force vac) die.x die.z tx tz
                   in if wv > 0.0 then max t4 (wv * 0.5 - toNumber (nd.dist + 1) * 2.2 - 2.0 - bp + keep) else t4
                 else t4
             in offer t5 first die.id acc
@@ -1024,7 +1095,8 @@ type JsMove = { dir :: Int, mode :: String, dist :: Nullable Int }
 
 -- 盤面を読む関数（無いときは null を返す版）
 type JsWorld =
-  { at :: Int -> Int -> Nullable Die
+  { size :: Int -- 盤面の一辺（マスは 0〜size-1）
+  , at :: Int -> Int -> Nullable Die
   , inBounds :: Int -> Int -> Boolean
   , height :: Int -> Int -> Int
   , surface :: Int -> Int -> Number
@@ -1043,12 +1115,16 @@ type JsCreature = { x :: Int, z :: Int, held :: Nullable Die }
 
 worldFromJs :: JsWorld -> World
 worldFromJs j =
-  { at: \x z -> toMaybe (j.at x z)
-  , inBounds: j.inBounds
-  , height: j.height
+  { at: \x z -> if inB x z then unsafePartial (A.unsafeIndex cells (z * n + x)) else Nothing
+  , size: n
+  , sinkers: A.mapMaybe (\c -> case c of
+      Just d | d.lv == 0 && d.state == "sinking" && d.h > 0.3 -> Just d
+      _ -> Nothing) cells
+  , inBounds: inB
+  , height: \x z -> if inB x z then unsafePartial (A.unsafeIndex heights (z * n + x)) else 0
   , surface: j.surface
   , colAt: j.colAt
-  , creatureAt: j.creatureAt
+  , creatureAt: \x z -> inB x z && unsafePartial (A.unsafeIndex creatures (z * n + x))
   , grabbable: \d -> toMaybe (j.grabbable d)
   , throwTarget: \d -> toMaybe (j.throwTarget d)
   , placeTarget: \d -> toMaybe (j.placeTarget d)
@@ -1057,6 +1133,14 @@ worldFromJs j =
   , pushMax: j.pushMax
   , maxStack: j.maxStack
   }
+  where
+  -- 考えている間は盤面が変わらないので、最初に一度だけ全部のマスを読んでおく（毎回 JS を呼ぶより速い）
+  n = max 0 j.size
+  inB x z = x >= 0 && z >= 0 && x < n && z < n
+  ids = if n > 0 then A.range 0 (n * n - 1) else []
+  cells = map (\i -> toMaybe (j.at (i `mod` n) (i / n))) ids
+  heights = map (\i -> j.height (i `mod` n) (i / n)) ids
+  creatures = map (\i -> j.creatureAt (i `mod` n) (i / n)) ids
 
 -- 考えて { move, ctx } を返す（move は無ければ null、dist は無ければ null）
 thinkJs :: JsWorld -> JsCreature -> Params -> Ctx -> { move :: Nullable JsMove, ctx :: Ctx }

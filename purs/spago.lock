@@ -9,6 +9,7 @@
             "control",
             "foldable-traversable",
             "integers",
+            "lazy",
             "lists",
             "maybe",
             "nullable",
@@ -16,6 +17,7 @@
             "ordered-collections",
             "partial",
             "prelude",
+            "st",
             "strings",
             "transformers",
             "tuples"

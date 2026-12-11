@@ -93,7 +93,7 @@ function makeWorld() {
 // PureScript 版に渡す形へ
 const conv = (d) => d && { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, faces: d.f };
 const jsWorld = (G, me) => ({
-  at: (x) => (z) => conv(G.at(x, z)), inBounds: (x) => (z) => G.inBounds(x, z), height: (x) => (z) => G.height(x, z), surface: (x) => (z) => G.surface(x, z),
+  size: G.N, at: (x) => (z) => conv(G.at(x, z)), inBounds: (x) => (z) => G.inBounds(x, z), height: (x) => (z) => G.height(x, z), surface: (x) => (z) => G.surface(x, z),
   colAt: (x) => (z) => G.colAt(x, z).map(conv), creatureAt: (x) => (z) => !!G.creatureAt(x, z, me),
   grabbable: (d) => conv(G.grabbable(me, d)), throwTarget: (d) => G.throwTarget(me, d), placeTarget: (d) => G.placeTarget(me, d),
   climbH: G.climbH, jumpH: G.jumpH, pushMax: G.pushMax, maxStack: G.MAX_STACK,

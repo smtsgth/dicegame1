@@ -5,6 +5,7 @@ package:
     - control
     - foldable-traversable
     - integers
+    - lazy
     - lists
     - maybe
     - nullable
@@ -12,6 +13,7 @@ package:
     - ordered-collections
     - partial
     - prelude
+    - st
     - strings
     - transformers
     - tuples
