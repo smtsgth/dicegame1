@@ -1,9 +1,10 @@
--- CPU の思考ルーチン（src/ai.js の think とその下の関数を PureScript に移したもの）
+-- CPU の思考ルーチン（もとは src/ai.js の think とその下の関数。JavaScript 版は削除し、ゲームはこれで考える）
 -- 歩いて（または跳んで）行けるサイコロを探し、そこから数手転がした結果を評価して、最善手の「最初の1歩」を返す。
 --
 -- 盤面（World）は読むだけ。CPU ごとの覚えておくこと（Mind）・計測（Stats）・乱数の種は Ctx にまとめ、
--- think は「新しい Ctx」を返す（JS 版のように生き物や aiStats を書き換えない）。
--- 乱数は xorshift32。JS 版の Math.random を同じ乱数にすると、引く順番まで同じなので結果も同じになる。
+-- think は「新しい Ctx」を返す（生き物や aiStats を書き換えない）。
+-- 乱数は xorshift32。もとの JS 版の Math.random を同じ乱数にすると、引く順番まで同じで結果も同じだった
+-- （その答えを purs/test/ai-golden.json に記録し、purs/test/check-ai.mjs で確かめる）。
 module AI
   ( Faces
   , Die

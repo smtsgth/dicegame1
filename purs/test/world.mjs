@@ -1,27 +1,17 @@
-// JS 版（src/ai.js の think）と PureScript 版（purs/src/AI.purs の think）が同じ手を選ぶかを確かめる
-//   node purs/test/compare-ai.mjs [試す盤面の数]
-// 乱数の盤面・生き物・性格を作り、両方に同じ乱数（xorshift32）で考えさせて、
-// 選んだ手・覚えていること（履歴・目標・気まぐれの残りなど）・計測・乱数を引いた回数がすべて同じかを比べる。
-import * as J from '../../src/ai.js';
-import * as P from '../output/AI/index.js';
+// CPU の思考ルーチンのテスト用：乱数の盤面・生き物・性格を作る（check-ai.mjs が使う）
+import { AI_LEVELS, AI_PARAM_DEFS } from '../../src/ai.js';
 import { ORIENT } from '../../src/puzzle-sim.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-let fails = 0;
-const fail = (msg) => { if (fails++ < 10) console.log('NG', msg); };
 
 // テストの盤面づくり用の乱数（考える方の乱数とは別）
 let ts = 987654321;
+export const resetTestRandom = () => { ts = 987654321; };
 const trnd = () => { ts = (ts + 0x6d2b79f5) | 0; let t = Math.imul(ts ^ (ts >>> 15), 1 | ts); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const ri = (n) => Math.floor(trnd() * n);
-
-// 考える方の乱数：xorshift32（PureScript 版の nextRandom と同じ）
-let rs = 1;
-const xorshift = () => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return (rs >>> 0) / 4294967296; };
-Math.random = xorshift;
+export const ri = (n) => Math.floor(trnd() * n);
 
 // ゲーム本体の G と同じ形の盤面
-function makeWorld() {
+export function makeWorld() {
   const N = process.env.AI_BIG ? 16 + ri(9) : 4 + ri(10); // AI_BIG=1：ゲームに近い広い盤面（速さを測るとき）
   const settings = { climb: 1 + ri(3), jump1H: 1 + ri(4), pushMax: 1 + ri(4), maxStack: 1 + ri(5), throwMax: 1 + ri(5) };
   const grid = Array.from({ length: N * N }, () => []);
@@ -91,8 +81,8 @@ function makeWorld() {
 }
 
 // PureScript 版に渡す形へ
-const conv = (d) => d && { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, faces: d.f };
-const jsWorld = (G, me) => ({
+export const conv = (d) => d && { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, faces: d.f };
+export const jsWorld = (G, me) => ({
   size: G.N, at: (x) => (z) => conv(G.at(x, z)), inBounds: (x) => (z) => G.inBounds(x, z), height: (x) => (z) => G.height(x, z), surface: (x) => (z) => G.surface(x, z),
   colAt: (x) => (z) => G.colAt(x, z).map(conv), creatureAt: (x) => (z) => !!G.creatureAt(x, z, me),
   grabbable: (d) => conv(G.grabbable(me, d)), throwTarget: (d) => G.throwTarget(me, d), placeTarget: (d) => G.placeTarget(me, d),
@@ -100,11 +90,11 @@ const jsWorld = (G, me) => ({
 });
 
 // 性格：プリセットから始めて、各項目を範囲の中でばらつかせる
-const LEVELS = Object.values(J.AI_LEVELS);
-function makeParams() {
-  if (process.env.AI_LEVEL) return { ...J.AI_LEVELS[process.env.AI_LEVEL] }; // AI_LEVEL=oni など：プリセットそのまま（速さを測るとき）
+const LEVELS = Object.values(AI_LEVELS);
+export function makeParams() {
+  if (process.env.AI_LEVEL) return { ...AI_LEVELS[process.env.AI_LEVEL] }; // AI_LEVEL=oni など：プリセットそのまま（速さを測るとき）
   const p = { ...LEVELS[ri(LEVELS.length)] };
-  for (const d of J.AI_PARAM_DEFS) {
+  for (const d of AI_PARAM_DEFS) {
     if (trnd() > 0.5) continue;
     if (d.type === 'bool') p[d.key] = trnd() < 0.5;
     else {
@@ -117,47 +107,3 @@ function makeParams() {
   if (trnd() < 0.3) p.randomness = trnd(); // 気まぐれも試す
   return p;
 }
-
-const normMove = (m) => m && { dir: m.dir, mode: m.mode, dist: m.dist ?? null };
-const normMind = (m) => ({ hist: m.hist, target: m.target ?? null, planned: m.planned, lastFlip: m.lastFlip, whimLeft: m.whimLeft, next: m.next ?? null });
-const normMindJ = (c) => normMind({ hist: c.aiHist || [], target: c.aiTarget, planned: !!c.aiPlanned, lastFlip: !!c.aiLastFlip, whimLeft: c.whimLeft ?? 0, next: c.aiNext });
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-const RUNS = +(process.argv[2] || 2000);
-const DEBUG = process.env.AI_DEBUG ? +process.env.AI_DEBUG : -1;
-let thinks = 0, moves = 0, whims = 0, tJS = 0, tPS = 0;
-const modeCount = {};
-const t0 = Date.now();
-for (let r = 0; r < RUNS; r++) {
-  const { G, me } = makeWorld();
-  const p = makeParams();
-  const seed = 1 + ri(0x7ffffffe);
-  rs = seed;
-  let ctx = { seed, mind: P.emptyMind, stats: P.emptyStats };
-  // 続けて何手か考える（覚えていることを持ち越す）。行き先が盤面の中なら、そこへ移って次を考える
-  for (let k = 0; k < 6; k++) {
-    J.aiStats.think = 0; J.aiStats.explore = 0; J.aiStats.modes = {};
-    ctx = { ...ctx, stats: P.emptyStats };
-    if (r === DEBUG) console.log('P', JSON.stringify(p), 'me', me.x, me.z, 'held', !!me.held);
-    let t = performance.now();
-    const a = J.think(G, me, p);
-    tJS += performance.now() - t;
-    t = performance.now();
-    const res = P.thinkJs(jsWorld(G, me))({ x: me.x, z: me.z, held: conv(me.held) })(p)(ctx);
-    tPS += performance.now() - t;
-    ctx = res.ctx;
-    if (r === DEBUG) console.log('JS', JSON.stringify(a), JSON.stringify(J.aiStats), 'PS', JSON.stringify(res.move), JSON.stringify(ctx.stats), P.modesJs(ctx));
-    thinks++;
-    const tag = `盤面${r} ${k}手目`;
-    if (!same(normMove(a), normMove(res.move))) { fail(`${tag} 手 JS=${JSON.stringify(normMove(a))} PS=${JSON.stringify(normMove(res.move))}`); break; }
-    if (!same(normMindJ(me), normMind(P.mindJs(ctx)))) { fail(`${tag} 覚えていること JS=${JSON.stringify(normMindJ(me))} PS=${JSON.stringify(normMind(P.mindJs(ctx)))}`); break; }
-    const pm = Object.fromEntries(P.modesJs(ctx).map((o) => [o.key, o.n]));
-    if (!same(Object.entries(J.aiStats.modes).sort(), Object.entries(pm).sort()) || J.aiStats.think !== ctx.stats.think || J.aiStats.explore !== ctx.stats.explore) { fail(`${tag} 計測`); break; }
-    if (rs !== ctx.seed) { fail(`${tag} 乱数を引いた回数が違う`); break; }
-    if (a) { moves++; modeCount[a.mode] = (modeCount[a.mode] || 0) + 1; }
-    if (me.whimLeft > 0) whims++;
-    if (me.aiNext && G.inBounds(me.aiNext[0], me.aiNext[1]) && !G.creatureAt(me.aiNext[0], me.aiNext[1], me)) { me.x = me.aiNext[0]; me.z = me.aiNext[1]; }
-  }
-}
-console.log(JSON.stringify({ boards: RUNS, thinks, moves, whims, modes: modeCount, sec: (Date.now() - t0) / 1000, msPerThinkJS: +(tJS / thinks).toFixed(3), msPerThinkPS: +(tPS / thinks).toFixed(3), fails }));
-process.exit(fails ? 1 : 0);
