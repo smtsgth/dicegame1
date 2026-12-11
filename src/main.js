@@ -571,7 +571,7 @@ function volAt(pos, owner) {
 const CLIMB = 1.05; // 一度に登れる高さ（サイコロ1個分）
 const walkClimb = () => settings.climb * CLIMB; // 歩いて登れる高さ（設定の段数）
 function act(c, dir, mode = 'normal', dist = 2) {
-  if (mode === 'grab' && (pz || tut)) return false; // お題・チュートリアルでは持ち上げない
+  if ((mode === 'grab' || mode === 'place') && (pz || tut)) return false; // お題・チュートリアルでは持ち上げない
   if (pz) return pzAct(c, dir, mode, dist);
   const ok = actRaw(c, dir, mode, dist);
   if (ok && tut) tutRecord(c);
@@ -589,6 +589,7 @@ function actRaw(c, dir, mode = 'normal', dist = 2) {
 
   // 持ち上げる／投げる（K＋方向）
   if (mode === 'grab') return c.held ? throwDie(c, dir) : grabDie(c, dir);
+  if (mode === 'place') return c.held ? placeHeld(c, dir) : grabDie(c, dir); // Shift+K：持っていればそっと置く
   // サイコロを持っている間は、サイコロごとジャンプ・押し飛ばしはできない（歩く・跳ぶ・乗っているサイコロを転がすのはできる）
   if (c.held && (mode === 'flip' || ((mode === 'special' || mode === 'push1') && !here))) return bump();
 
@@ -718,6 +719,27 @@ function grabDie(c, dir) {
   audio.sfx('climb', vol);
   return true;
 }
+// 持っているサイコロを隣のマスへそっと置く（向きはそのまま＝上の目は変わらない）。サイコロがあればその上に積む
+function placeHeld(c, dir) {
+  const d = c.held; if (!d) return false;
+  const [dx, dz] = DIRS[dir], tx = c.x + dx, tz = c.z + dz;
+  const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
+  c.facing = dir;
+  const t = at(tx, tz), h = heightAt(tx, tz);
+  // 置けるのは：盤面の中・生き物がいない・積める段数まで・止まっているサイコロの上・足元から上下1段の高さ
+  if (!inBounds(tx, tz) || creatureAt(tx, tz, c) || h >= maxStack() || (t && (t.state !== 'normal' || t.anim)) || Math.abs(h - surfaceY(c.x, c.z)) > 1.01) {
+    audio.sfx('bump', vol * 0.6); return false;
+  }
+  const p0 = new THREE.Vector3(), q = new THREE.Quaternion();
+  diePose(d, p0, q);
+  c.held = null;
+  placeDie(d, tx, tz);
+  const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
+  d.anim = { type: 'flip', t: 0, dur: 0.28, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: 0, arc: 0.25, soft: true };
+  d.owner = c.id;
+  audio.sfx('hop', vol);
+  return true;
+}
 function throwDie(c, dir) {
   const d = c.held; if (!d) return false;
   const [dx, dz] = DIRS[dir];
@@ -816,7 +838,7 @@ let grabHeld = false, grabUsed = false;
 let shiftHeld = false, spaceHeld = false, flipHeld = false, shiftToggle = false, jumpToggle = false, flipToggle = false;
 const screenToWorldDir = (i) => (i - camQuadrant() + 8) % 4;
 function humanMode() {
-  if (grabHeld) { grabUsed = true; return 'grab'; }
+  if (grabHeld) { grabUsed = true; return shiftHeld || shiftToggle ? 'place' : 'grab'; } // Shift+K＋方向：その向きへ置く
   if (flipHeld || flipToggle) return 'flip';
   if (spaceHeld || jumpToggle) return 'jump';
   if (shiftHeld || shiftToggle) return 'special';
@@ -883,7 +905,7 @@ window.addEventListener('keyup', (e) => {
   if (e.key === 'Shift') shiftHeld = false;
   if (e.code === 'Space') spaceHeld = false;
   if (e.code === 'KeyX') flipHeld = false;
-  if (e.code === 'KeyK') { if (grabHeld && !grabUsed && human) act(human, human.facing, 'grab'); grabHeld = false; }
+  if (e.code === 'KeyK') { if (grabHeld && !grabUsed && human) act(human, human.facing, e.shiftKey || shiftToggle ? 'place' : 'grab'); grabHeld = false; }
   if (e.code in KEYMAP) held.delete(KEYMAP[e.code]);
 });
 window.addEventListener('blur', () => { held.clear(); shiftHeld = spaceHeld = flipHeld = grabHeld = false; });
@@ -1042,6 +1064,7 @@ const $ = (id) => document.getElementById(id);
 $('shiftbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); shiftToggle = !shiftToggle; $('shiftbtn').classList.toggle('on', shiftToggle); });
 $('jumpbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); jumpToggle = !jumpToggle; $('jumpbtn').classList.toggle('on', jumpToggle); });
 $('grabbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (human) act(human, human.facing, 'grab'); });
+$('placebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (human) act(human, human.facing, 'place'); });
 $('flipbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); flipToggle = !flipToggle; $('flipbtn').classList.toggle('on', flipToggle); });
 $('rotL').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(-1); });
 $('camfixbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleCamFix(); });
@@ -1106,10 +1129,10 @@ function update(dt) {
         }
         if (A.type === 'flip' || A.type === 'fall') {
           const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
-          fx.dust(p, A.type === 'flip' ? 10 : 6);
-          const v = volAt(p, creatures[d.owner]);
+          fx.dust(p, A.soft ? 3 : A.type === 'flip' ? 10 : 6);
+          const v = volAt(p, creatures[d.owner]) * (A.soft ? 0.5 : 1);
           audio.sfx('land', v);
-          shake = Math.max(shake, 0.1 * v);
+          if (!A.soft) shake = Math.max(shake, 0.1 * v);
         }
         if (d.anim.type === 'slide' && d.anim.dist > 1 && d.lv === 0) {
           const p = new THREE.Vector3(worldX(d.x), 0.1, worldZ(d.z));
