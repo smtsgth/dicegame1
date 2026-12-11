@@ -2276,8 +2276,31 @@ function syncPauseVol() {
 $('pbgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.target.value); syncTitleUI(); syncPauseVol(); });
 $('psevol').addEventListener('input', (e) => { settings.seVol = Number(e.target.value); syncTitleUI(); syncPauseVol(); audio.sfx('ui'); });
 for (const id of ['pbgmvol', 'psevol']) $(id).addEventListener('change', (e) => { saveSettings(); e.target.blur(); });
+// 再開ボタンの絵：止めた瞬間のゲームの1場面（自分の生き物のまわり）を小さく切り取る
+const shotCam = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+let shotCv = null;
+function pauseShot() {
+  const img = $('resumeshot');
+  try {
+    const c = human || creatures[0];
+    const t = c ? c.mesh.position : cam.target;
+    const yaw = cam.yaw + 0.5, el = 0.62, D = 6.2;
+    shotCam.position.set(t.x + Math.sin(yaw) * Math.cos(el) * D, t.y + Math.sin(el) * D, t.z + Math.cos(yaw) * Math.cos(el) * D);
+    shotCam.lookAt(t.x, t.y + 0.5, t.z);
+    const pr = renderer.getPixelRatio(), H = window.innerHeight, S = Math.min(180, H, window.innerWidth);
+    renderer.setViewport(0, 0, S, S); renderer.setScissor(0, 0, S, S); renderer.setScissorTest(true);
+    renderer.render(scene, shotCam);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, window.innerWidth, H);
+    if (!shotCv) shotCv = document.createElement('canvas');
+    const P = Math.round(S * pr); shotCv.width = shotCv.height = P;
+    shotCv.getContext('2d').drawImage(renderer.domElement, 0, Math.round((H - S) * pr), P, P, 0, 0, P, P);
+    img.src = shotCv.toDataURL('image/jpeg', 0.9);
+    renderer.render(scene, camera);
+    $('resumebtn').classList.add('shot');
+  } catch (e) { $('resumebtn').classList.remove('shot'); }
+}
 function togglePause() {
-  if (state === 'play') { syncPauseVol(); syncShuffleBtn(); state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); $('pauseaibtn').classList.toggle('hidden', !!(tut || pz || !creatures.some((c) => c.isAI))); }
+  if (state === 'play') { pauseShot(); syncPauseVol(); syncShuffleBtn(); state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); $('pauseaibtn').classList.toggle('hidden', !!(tut || pz || !creatures.some((c) => c.isAI))); }
   else if (state === 'pause') { state = 'play'; $('pause').classList.add('hidden'); }
 }
 function toTitle() {
