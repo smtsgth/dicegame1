@@ -888,6 +888,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyX') { flipHeld = true; return; }
   // K：向いている方のサイコロを持ち上げる／持っていれば投げる（K を押しながら方向でその向きへ）
   if (e.code === 'KeyK') { if (!e.repeat) { grabHeld = true; grabUsed = false; } return; }
+  // J：その場で空中技（Shift+J：大技）
+  if (e.code === 'KeyJ') { if (!e.repeat) humanTrick(e.shiftKey || shiftToggle); return; }
   if (e.code in KEYMAP) {
     e.preventDefault();
     const d = KEYMAP[e.code];
@@ -1076,6 +1078,7 @@ $('shiftbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); shift
 $('jumpbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); jumpToggle = !jumpToggle; $('jumpbtn').classList.toggle('on', jumpToggle); });
 $('grabbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (human) act(human, human.facing, 'grab'); });
 $('placebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (human) act(human, human.facing, 'place'); });
+$('trickbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); humanTrick(shiftToggle); });
 $('flipbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); flipToggle = !flipToggle; $('flipbtn').classList.toggle('on', flipToggle); });
 $('rotL').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(-1); });
 $('camfixbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleCamFix(); });
@@ -1433,6 +1436,14 @@ function makeTrick(style, L) {
   return tr;
 }
 // 難しさ L で技を続けて決める（L が上がるほど続ける数も増える）。n を渡すと続ける数はそれで
+// 自分の生き物が好きな時に出す空中技（J：Lv.2〜4、Shift+J：大技 Lv.7〜9）。動いている間・持っている間・技の最中は出せない
+function humanTrick(big = false) {
+  const c = human;
+  if (!c || state !== 'play' || tut || c.anim || c.tricks || c.held || c.faint) return false;
+  const L = (big ? 8 : 3) + Math.floor(Math.random() * 3) - 1;
+  startTricks(c, L, big ? 2 : 1);
+  return true;
+}
 function startTricks(c, L, n) {
   const style = TRICK_STYLE[SPECIES[c.species]?.id] || { axes: ['front', 'back', 'side'], tw: 0.5 };
   L = Math.max(1, Math.min(10, L));
@@ -2725,5 +2736,5 @@ requestAnimationFrame(loop);
 window.__game = { renderer, scene, camera,
   get state() { return state; }, get cam() { return cam; }, get creatures() { return creatures; }, get human() { return human; },
   at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
-  settings, audio, aiStats, startTutorial, get pz() { return pz; }, startPuzzle, PUZZLES, pzSteps, pzUndo, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
+  settings, audio, aiStats, startTutorial, get pz() { return pz; }, startPuzzle, humanTrick, PUZZLES, pzSteps, pzUndo, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
 };
