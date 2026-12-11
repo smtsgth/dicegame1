@@ -138,7 +138,7 @@ let pz = null; // お題解き中の状態
 
 const settings = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, throwMax: 3, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 // 旧％設定からの移行
@@ -154,6 +154,7 @@ settings.maxStack = Math.max(1, Math.min(10, Math.round(settings.maxStack ?? 3))
 settings.climb = Math.max(1, Math.min(10, Math.round(settings.climb ?? 1)));
 settings.pushMax = Math.max(1, Math.min(10, Math.round(settings.pushMax ?? 1)));
 settings.jump1H = Math.max(1, Math.min(10, Math.round(settings.jump1H ?? 2)));
+settings.throwMax = Math.max(1, Math.min(20, Math.round(settings.throwMax ?? 3))); // 投げて届くマス数
 settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
 settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
 settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
@@ -678,7 +679,6 @@ function actRaw(c, dir, mode = 'normal', dist = 2) {
 }
 
 // ---- サイコロを持ち上げる・投げる ----
-const THROW_MAX = 3; // 投げて届くマス数
 const HOLD_Y = 1.25; // 頭の上に持つ高さ（足元から）
 // 隣の列のいちばん上のサイコロ（止まっている・誰も乗っていない・足元から上下1段の高さ）だけ持てる
 function grabbable(c, dir) {
@@ -692,7 +692,7 @@ function grabbable(c, dir) {
 function throwTarget(c, dir) {
   const [dx, dz] = DIRS[dir];
   let res = null, top = surfaceY(c.x, c.z) + HOLD_Y;
-  for (let k = 1; k <= THROW_MAX; k++) {
+  for (let k = 1; k <= settings.throwMax; k++) {
     const x = c.x + dx * k, z = c.z + dz * k;
     if (!inBounds(x, z)) break;
     top = Math.max(top, obstacleTop(x, z, c));
@@ -733,8 +733,8 @@ function throwDie(c, dir) {
   const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
   const k = Math.abs(tx - c.x) + Math.abs(tz - c.z);
   // 間の列や生き物の上を越える高さの弧。くるくる回って落ち、出る目は回った数で変わる
-  const arc = Math.max(0.8, top + 0.9 - Math.min(p0.y, p1.y));
-  d.anim = { type: 'flip', t: 0, dur: 0.32 + 0.09 * k, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: (2 + Math.floor(Math.random() * 4)) * Math.PI / 2, arc,
+  const arc = Math.max(0.8 + 0.12 * k, top + 0.9 - Math.min(p0.y, p1.y)); // 遠くへ投げるほど高く
+  d.anim = { type: 'flip', t: 0, dur: 0.3 + 0.07 * k, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: (2 + Math.floor(Math.random() * 4)) * Math.PI / 2, arc,
     twAxis: new THREE.Vector3(dx, 0, dz), twist: Math.floor(Math.random() * 4) * Math.PI / 2 }; // 横向きのひねりも入れて、6つの目のどれも出るように
   d.owner = c.id;
   audio.sfx('jump', vol);
@@ -2097,6 +2097,7 @@ function syncTitleUI() {
   $('countdown').value = settings.countdown; $('countdownval').textContent = settings.countdown ? `${settings.countdown}カウント（${+(settings.countdown * COUNT_STEP).toFixed(1)}秒）` : 'なし';
   $('climb').value = settings.climb; $('climbval').textContent = `${settings.climb}段`;
   $('jump1h').value = settings.jump1H; $('jump1hval').textContent = `${settings.jump1H}段`;
+  $('throwmax').value = settings.throwMax; $('throwmaxval').textContent = `${settings.throwMax}マス`;
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
   $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
@@ -2131,6 +2132,7 @@ $('pushmax').addEventListener('input', (e) => { settings.pushMax = Number(e.targ
 $('countdown').addEventListener('input', (e) => { settings.countdown = Number(e.target.value); syncTitleUI(); });
 $('climb').addEventListener('input', (e) => { settings.climb = Number(e.target.value); syncTitleUI(); });
 $('jump1h').addEventListener('input', (e) => { settings.jump1H = Number(e.target.value); syncTitleUI(); });
+$('throwmax').addEventListener('input', (e) => { settings.throwMax = Number(e.target.value); syncTitleUI(); });
 $('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
 $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
 $('riseTime').addEventListener('input', (e) => { settings.riseTime = Number(e.target.value); syncTitleUI(); });
