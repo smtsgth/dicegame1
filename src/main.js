@@ -584,7 +584,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
   return ok;
 }
 function actRaw(c, dir, mode = 'normal', dist = 2) {
-  if (state !== 'play' || c.anim || c.tricks) return false; // 技を決めている間は動かない
+  if (state !== 'play' || c.anim || c.tricks || c.faint) return false; // 技を決めている間・倒れている間は動かない
   const [dx, dz] = DIRS[dir];
   c.facing = dir;
   const here = at(c.x, c.z);
@@ -874,6 +874,7 @@ window.addEventListener('keydown', (e) => {
   // 一時停止中のキー：P/Esc/Enter/Space 再開・N/→ 次の曲・B/← 前の曲・T タイトルへ
   if (state === 'pause') {
     if (!$('aipanel').classList.contains('hidden')) { if (e.code === 'Escape') $('aiclose').click(); return; } // CPU設定を開いている間
+    if (document.activeElement && document.activeElement.type === 'range' && !['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) return; // 音量のつまみを動かしている間は矢印で曲を変えない
     if (['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); togglePause(); }
     else if (e.code === 'KeyC' && !tut && !pz) $('pauseaibtn').click();
     else if (e.code === 'KeyN' || e.code === 'ArrowRight') nextSong();
@@ -1478,6 +1479,33 @@ function applyTrick(c) {
   return null;
 }
 
+// 魂（解けなかったときに体から抜けて昇っていく）
+let soul = null;
+function makeSoul() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), mat); head.position.y = 0.12; g.add(head);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.42, 14), mat); tail.rotation.x = Math.PI; tail.position.y = -0.16; g.add(tail);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x5a6a90, transparent: true, opacity: 0.8, depthWrite: false });
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), eyeMat); e.position.set(sx * 0.07, 0.16, 0.18); g.add(e); }
+  g.userData.mats = [mat, eyeMat];
+  g.visible = false; scene.add(g);
+  return g;
+}
+function poseSoul(c) {
+  if (!soul) soul = makeSoul();
+  const t = c.faint.t - 0.45; // 倒れてから少しして抜け出す
+  if (t < 0) { soul.visible = false; return; }
+  const k = Math.min(1, t / 2.2);
+  soul.visible = k < 1;
+  const p = _tc.set(0, TRICK_CENTER, 0).applyQuaternion(c.mesh.quaternion).add(c.mesh.position); // 倒れた体のまん中から
+  soul.position.set(p.x + Math.sin(t * 4) * 0.2 * k, p.y + 0.2 + k * 2.0, p.z);
+  soul.rotation.set(0, c.yawS + Math.sin(t * 3) * 0.3, Math.sin(t * 4) * 0.25);
+  soul.scale.setScalar(1.0 + k * 0.7);
+  const op = 0.92 * (k < 0.12 ? k / 0.12 : 1 - Math.max(0, (k - 0.65) / 0.35));
+  for (const m of soul.userData.mats) m.opacity = op;
+}
+
 function poseCreature(c, dt) {
   const a = c.anim, body = c.mesh.userData.body;
   let px, py, pz, hop = 0;
@@ -1511,7 +1539,15 @@ function poseCreature(c, dt) {
   c.yawS += dy * Math.min(1, dt * 18);
   c.baseY = py;
   const tr = applyTrick(c);
-  if (tr) {
+  if (c.faint) {
+    // 仰向けに倒れる（足元を軸に後ろへ）。体が床に埋まらないよう少し持ち上げる
+    const k = Math.min(1, c.faint.t / 0.35), e = k * k * (3 - 2 * k);
+    const bounce = c.faint.t > 0.35 && c.faint.t < 0.6 ? Math.sin((c.faint.t - 0.35) / 0.25 * Math.PI) * 0.08 : 0;
+    _te.set(-Math.PI / 2 * e, c.yawS, 0); _tq.setFromEuler(_te);
+    c.mesh.quaternion.copy(_tq);
+    c.mesh.position.set(px, py + 0.32 * e + bounce, pz);
+    poseSoul(c);
+  } else if (tr) {
     // 体のまん中を中心に回るよう、回した分だけ位置をずらす
     _te.set(tr.rx, c.yawS + tr.ry, tr.rz);
     _tq.setFromEuler(_te);
@@ -1524,6 +1560,7 @@ function poseCreature(c, dt) {
     c.mesh.position.set(px, py, pz);
     c.mesh.rotation.set(0, c.yawS, 0);
   }
+  if (!c.faint && soul && soul.visible && c === creatures[0]) soul.visible = false;
   const breath = 1 + Math.sin(clockT * 3 + c.id) * 0.03;
   body.scale.set(1 + hop * 0.08, breath * (1 - hop * 0.1), 1 + hop * 0.08);
   if (!(a && a.type === 'move' && a.kind === 'jump')) body.rotation.x = (a && a.type === 'ride') ? -0.25 : 0;
@@ -1983,7 +2020,7 @@ function pzSetCreature(c, who) {
 function pzSetup(lv, i, phase = 'try') {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   const P = PUZZLES[lv][i];
-  Object.assign(pz, { lv, i, P, phase, autoNext: 0, moves: 0, dm: 0, cleared: 0, maxChain: 0, solved: false, failed: false, check: false, history: [], step: 0, wait: 1.0, demoDone: false });
+  Object.assign(pz, { lv, i, P, phase, autoNext: 0, retryT: 0, moves: 0, dm: 0, cleared: 0, maxChain: 0, solved: false, failed: false, check: false, history: [], step: 0, wait: 1.0, demoDone: false });
   fx.clear(); $('popups').innerHTML = '';
   const who = phase === 'demo'
     ? { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 }
@@ -1996,7 +2033,7 @@ function pzSetup(lv, i, phase = 'try') {
   } else pzSetCreature(creatures[0], who);
   for (const d of [...dice]) { liftDie(d); dice.delete(d); }
   const c = creatures[0];
-  [c.x, c.z] = P.s; c.facing = 2; c.anim = null; c.tricks = null; c.score = 0; c.maxChain = 0; c.cleared = 0;
+  [c.x, c.z] = P.s; c.facing = 2; c.anim = null; c.tricks = null; c.faint = null; c.score = 0; c.maxChain = 0; c.cleared = 0;
   c.label.visible = phase === 'demo';
   c.scripted = phase === 'demo';
   for (const t of P.d.split(' ')) {
@@ -2043,7 +2080,8 @@ function pzAct(c, dir, mode, dist) {
   }
   return true;
 }
-const PZ_AUTO_NEXT = 3.2; // クリアしてから次の問題へ進むまでの秒数
+const PZ_AUTO_NEXT = 3.2;
+const PZ_RETRY = 3.0; // 解けなかったとき、倒れてからやり直すまでの秒数 // クリアしてから次の問題へ進むまでの秒数
 function pzUpdate(dt) {
   const c = creatures[0];
   const still = !diceBusy() && !c.anim;
@@ -2081,7 +2119,13 @@ function pzUpdate(dt) {
     }
   }
   if (still) pzVanish(pz.solved);
-  if (!pz.solved && !pz.failed && pz.moves >= pz.P.m && !diceBusy() && !c.anim && !pz.check) { pz.failed = true; pzUI(); }
+  if (!pz.solved && !pz.failed && pz.moves >= pz.P.m && !diceBusy() && !c.anim && !pz.check) {
+    // 解けなかった：仰向けに倒れて魂が抜け、少ししたら自動でやり直す
+    pz.failed = true; c.tricks = null; c.faint = { t: 0 }; pz.retryT = PZ_RETRY;
+    audio.sfx('over'); pzUI();
+  }
+  if (c.faint) c.faint.t += dt;
+  if (pz.retryT > 0 && pz.failed) { pz.retryT -= dt; if (pz.retryT <= 0) { pz.retryT = 0; pzSetup(pz.lv, pz.i, 'try'); } }
 }
 function pzUI() {
   const P = pz.P, [, name, sub] = PZ_LEVELS.find((l) => l[0] === pz.lv);
@@ -2090,7 +2134,7 @@ function pzUI() {
   $('pzmoves').innerHTML = pz.phase === 'demo' ? `👀 お手本（答え）を見せています` :
     `サイコロを動かせるのは <b>${P.m}回</b>まで　あと <b class="${P.m - pz.moves <= 0 ? 'zero' : ''}">${Math.max(0, P.m - pz.moves)}回</b>`;
   $('pzmsg').textContent = pz.phase === 'demo' ? (pz.demoDone ? 'これで達成！自分でもやってみよう' : '')
-    : pz.solved ? `クリア！（${pz.moves}手）${pz.autoNext > 0 ? '　まもなく次の問題へ…' : ''}` : pz.failed ? '回数を使い切った……「1手もどす」か「やり直す」で'
+    : pz.solved ? `クリア！（${pz.moves}手）${pz.autoNext > 0 ? '　まもなく次の問題へ…' : ''}` : pz.failed ? (pz.retryT > 0 ? '回数を使い切った……まもなくやり直し（「1手もどす」で続きから）' : '回数を使い切った……「1手もどす」か「やり直す」で')
     : '歩く・跳ぶ・飛び降りるは回数に入らない。沈んだサイコロは、次にサイコロを動かすと消える';
   $('pzmsg').className = pz.solved ? 'ok' : pz.failed ? 'ng' : '';
   $('pzundo').hidden = pz.phase !== 'try';
@@ -2118,7 +2162,7 @@ function pzGo(dir) {
 }
 function pzUndo() {
   if (!pz || pz.phase !== 'try' || !pz.history.length || diceBusy() || creatures[0].anim) return;
-  pzRestore(pz.history.pop()); pz.failed = false; pz.autoNext = 0; audio.sfx('ui'); pzUI();
+  pzRestore(pz.history.pop()); pz.failed = false; pz.autoNext = 0; pz.retryT = 0; creatures[0].faint = null; audio.sfx('ui'); pzUI();
 }
 function renderPzList() {
   const lv = pzTab;
@@ -2212,8 +2256,16 @@ function endGame(reason) {
   } else audio.sfx('over');
 }
 
+// 一時停止中の音量（タイトルの設定と同じ値）
+function syncPauseVol() {
+  $('pbgmvol').value = settings.bgmVol; $('pbgmval').textContent = `${settings.bgmVol}%`;
+  $('psevol').value = settings.seVol; $('pseval').textContent = `${settings.seVol}%`;
+}
+$('pbgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.target.value); syncTitleUI(); syncPauseVol(); });
+$('psevol').addEventListener('input', (e) => { settings.seVol = Number(e.target.value); syncTitleUI(); syncPauseVol(); audio.sfx('ui'); });
+for (const id of ['pbgmvol', 'psevol']) $(id).addEventListener('change', (e) => { saveSettings(); e.target.blur(); });
 function togglePause() {
-  if (state === 'play') { state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); $('pauseaibtn').classList.toggle('hidden', !!(tut || pz || !creatures.some((c) => c.isAI))); }
+  if (state === 'play') { syncPauseVol(); state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); $('pauseaibtn').classList.toggle('hidden', !!(tut || pz || !creatures.some((c) => c.isAI))); }
   else if (state === 'pause') { state = 'play'; $('pause').classList.add('hidden'); }
 }
 function toTitle() {

@@ -128,7 +128,8 @@ h2 { margin: 0 0 12px; }
 .settings label.chk input { width: auto; margin: 0; }
 
 #aipanel .panel { max-width: 640px; }
-#aipanel { z-index: 12; } /* 一時停止の窓より前に出す */
+#pause { z-index: 21; } /* お題・チュートリアルのパネルより前に出す */
+#aipanel { z-index: 22; } /* 一時停止の窓より前に出す */
 .aiwrap { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px; margin-bottom: 10px; }
 #aipreview { width: 120px; height: 120px; flex: none; }
 #aichar { flex: 1; min-width: 0; text-align: left; }
@@ -279,6 +280,12 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
   background: linear-gradient(#fffef6, #fff3c8); border: 2px solid #ffd36a; cursor: ns-resize; user-select: none; line-height: 1.3; }
 #pausesong small { display: block; font-size: 14px; font-weight: bold; color: #c08a10; margin-bottom: 2px; }
 #pause .songbtns { display: flex; gap: 10px; justify-content: center; }
+#pause .pvols { display: flex; flex-direction: column; gap: 6px; margin: 0 auto 14px; max-width: 320px; }
+#pause .pvols label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #3a4566; }
+#pause .pvols label > :first-child { margin-left: 0; }
+#pause .pvols b { width: 4em; text-align: left; font-weight: normal; }
+#pause .pvols input { flex: 1; }
+#pause .pvols span { width: 3.2em; text-align: right; font-weight: bold; color: #ff8a00; }
 #pause .note { font-size: 12px; color: #8a93ab; margin: 6px 0 14px; }
 #pause kbd { display: inline-block; margin-left: 8px; padding: 1px 6px; font: bold 12px/1.4 system-ui, sans-serif; border-radius: 5px;
   background: rgba(255,255,255,.75); border: 1px solid rgba(0,0,0,.2); border-bottom-width: 2px; vertical-align: 2px; color: #3a4566; }
