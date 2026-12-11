@@ -143,6 +143,10 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/fx.js` 演出（光の粒・紙吹雪・衝撃波・土ぼこり）
 - `src/scenery.js` 盤面の外の景色（風にそよぐ草・広葉樹/針葉樹/白樺・茂み・花・岩・空）
 - `src/merge.js` 部品を材質ごとに1つにまとめて描画回数を減らす処理
+- `purs/` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）を PureScript に移した試作（ゲーム本体はまだ JS 版を使う）
+  - `purs/src/PuzzleSim.purs` 本体。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す
+  - `purs/test/compare.mjs` JS 版と比べるテスト（全お題 2,000問の答えの手順と、乱数の盤面 3,000面 × 40手で、盤面・沈んだ数・連鎖・キーがすべて同じか）
+  - `cd purs && npm install && npm test` でビルドとテスト。依存パッケージは `deps.json` の版を GitHub から取ってくる（`npx spago build` でも可）
 
 ## 起動方法
 

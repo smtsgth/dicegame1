@@ -1,0 +1,158 @@
+{
+ "arrays": {
+  "repo": "purescript/purescript-arrays",
+  "ref": "v7.3.1"
+ },
+ "bifunctors": {
+  "repo": "purescript/purescript-bifunctors",
+  "ref": "v6.1.1"
+ },
+ "console": {
+  "repo": "purescript/purescript-console",
+  "ref": "v6.1.1"
+ },
+ "const": {
+  "repo": "purescript/purescript-const",
+  "ref": "v6.0.1"
+ },
+ "contravariant": {
+  "repo": "purescript/purescript-contravariant",
+  "ref": "v6.0.1"
+ },
+ "control": {
+  "repo": "purescript/purescript-control",
+  "ref": "v6.0.1"
+ },
+ "distributive": {
+  "repo": "purescript/purescript-distributive",
+  "ref": "v6.0.1"
+ },
+ "effect": {
+  "repo": "purescript/purescript-effect",
+  "ref": "v4.0.1"
+ },
+ "either": {
+  "repo": "purescript/purescript-either",
+  "ref": "v6.1.1"
+ },
+ "enums": {
+  "repo": "purescript/purescript-enums",
+  "ref": "v6.0.2"
+ },
+ "exists": {
+  "repo": "purescript/purescript-exists",
+  "ref": "v6.0.1"
+ },
+ "foldable-traversable": {
+  "repo": "purescript/purescript-foldable-traversable",
+  "ref": "v6.0.1"
+ },
+ "functions": {
+  "repo": "purescript/purescript-functions",
+  "ref": "v6.0.1"
+ },
+ "functors": {
+  "repo": "purescript/purescript-functors",
+  "ref": "v5.0.1"
+ },
+ "gen": {
+  "repo": "purescript/purescript-gen",
+  "ref": "v4.0.1"
+ },
+ "identity": {
+  "repo": "purescript/purescript-identity",
+  "ref": "v6.0.1"
+ },
+ "integers": {
+  "repo": "purescript/purescript-integers",
+  "ref": "v6.0.2"
+ },
+ "invariant": {
+  "repo": "purescript/purescript-invariant",
+  "ref": "v6.0.1"
+ },
+ "lazy": {
+  "repo": "purescript/purescript-lazy",
+  "ref": "v6.0.1"
+ },
+ "lists": {
+  "repo": "purescript/purescript-lists",
+  "ref": "v7.0.1"
+ },
+ "maybe": {
+  "repo": "purescript/purescript-maybe",
+  "ref": "v6.0.1"
+ },
+ "newtype": {
+  "repo": "purescript/purescript-newtype",
+  "ref": "v5.0.1"
+ },
+ "nonempty": {
+  "repo": "purescript/purescript-nonempty",
+  "ref": "v7.0.1"
+ },
+ "nullable": {
+  "repo": "purescript-contrib/purescript-nullable",
+  "ref": "v6.0.0"
+ },
+ "numbers": {
+  "repo": "purescript/purescript-numbers",
+  "ref": "v9.0.2"
+ },
+ "ordered-collections": {
+  "repo": "purescript/purescript-ordered-collections",
+  "ref": "v3.3.0"
+ },
+ "orders": {
+  "repo": "purescript/purescript-orders",
+  "ref": "v6.0.1"
+ },
+ "partial": {
+  "repo": "purescript/purescript-partial",
+  "ref": "v4.0.1"
+ },
+ "prelude": {
+  "repo": "purescript/purescript-prelude",
+  "ref": "v6.0.3"
+ },
+ "profunctor": {
+  "repo": "purescript/purescript-profunctor",
+  "ref": "v6.0.2"
+ },
+ "refs": {
+  "repo": "purescript/purescript-refs",
+  "ref": "v6.0.1"
+ },
+ "safe-coerce": {
+  "repo": "purescript/purescript-safe-coerce",
+  "ref": "v2.0.1"
+ },
+ "st": {
+  "repo": "purescript/purescript-st",
+  "ref": "v6.2.1"
+ },
+ "strings": {
+  "repo": "purescript/purescript-strings",
+  "ref": "v6.1.0"
+ },
+ "tailrec": {
+  "repo": "purescript/purescript-tailrec",
+  "ref": "v6.1.1"
+ },
+ "tuples": {
+  "repo": "purescript/purescript-tuples",
+  "ref": "v7.0.1"
+ },
+ "type-equality": {
+  "repo": "purescript/purescript-type-equality",
+  "ref": "v4.0.2"
+ },
+ "unfoldable": {
+  "repo": "purescript/purescript-unfoldable",
+  "ref": "v6.0.1"
+ },
+ "unsafe-coerce": {
+  "repo": "purescript/purescript-unsafe-coerce",
+  "ref": "v6.0.1"
+ }
+}

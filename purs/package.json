@@ -1,0 +1,16 @@
+{
+  "name": "dicegame-purs",
+  "version": "1.0.0",
+  "description": "お題解きのルールシミュレーター（src/puzzle-sim.js）の PureScript 版",
+  "scripts": {
+    "deps": "node fetch-deps.mjs",
+    "build": "node fetch-deps.mjs && purs compile \".deps/*/src/**/*.purs\" \"src/**/*.purs\" -o output",
+    "test": "npm run build && node test/compare.mjs 3000"
+  },
+  "devDependencies": {
+    "purescript": "^0.15.17",
+    "spago": "^1.0.6"
+  },
+  "private": true,
+  "type": "module"
+}
