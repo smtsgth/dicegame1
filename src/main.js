@@ -492,6 +492,10 @@ function startSinking(list, chain, isOne, area, ownerId) {
 }
 
 // 演出
+const CPU_TRICK_BASE = { よわい: 1, ふつう: 3, つよい: 5, おに: 7, カスタム: 4 };
+function cpuTrickLevel(c, chain, count) {
+  return (CPU_TRICK_BASE[c.aiName] ?? 3) + Math.min(3, chain - 1) + (count >= 6 ? 1 : 0) + Math.floor(Math.random() * 3) - 1;
+}
 function celebrate(list, v, chain, pts, isOne, owner) {
   let cx = 0, cz = 0, topY = 0;
   for (const d of list) { cx += d.x; cz += d.z; topY = Math.max(topY, d.lv); }
@@ -526,6 +530,8 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   // 得点の光が消した生き物へ飛んでいく
   if (owner && near && !calm) fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2));
   if (owner && !calm) owner.cheer = 0.7;
+  // CPU は消したら空中技：強さと連鎖数で難しく（技は動きが止まってから決める）
+  if (owner && owner.isAI && !owner.scripted && !calm && !pz && !tut) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length));
 
   const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
   const mul = chainMul(chain);
@@ -1181,6 +1187,14 @@ function update(dt) {
     }
     if (c.anim) continue;
     if (c.scripted) continue;
+    tickTricks(c, dt);
+    if (c.isAI && c.trickPending && !c.tricks && !c.held) {
+      // 消した後の空中技（大きな連鎖では2つ続ける）。決め終わるまで考えない
+      const L = c.trickPending; c.trickPending = 0;
+      startTricks(c, L, L >= 7 && Math.random() < 0.5 ? 2 : 1);
+      continue;
+    }
+    if (c.isAI && c.tricks) continue;
     if (c.isAI) {
       c.thinkT -= dt;
       if (c.thinkT <= 0) {
@@ -1373,48 +1387,75 @@ function render(dt) {
 // ---- お題が解けたときの空中技 ----
 // rx：宙返り（＋前・−後ろ）、ry：ひねり（縦の軸で回る）、rz：側宙（横へ回る）。h：跳ぶ高さ、dur：秒
 const TAU = Math.PI * 2;
-const TRICKS = {
-  backflip: { name: 'バク宙', dur: 0.85, h: 1.5, rx: -TAU },
-  frontflip: { name: '前宙', dur: 0.85, h: 1.5, rx: TAU },
-  sideflip: { name: '側宙', dur: 0.85, h: 1.4, rz: TAU },
-  spin: { name: '1回転ジャンプ', dur: 0.75, h: 1.1, ry: TAU },
-  spin720: { name: '2回転ジャンプ', dur: 0.9, h: 1.5, ry: 2 * TAU },
-  twistFront: { name: 'ひねり前宙', dur: 0.95, h: 1.7, rx: TAU, ry: TAU },
-  corkscrew: { name: 'コークスクリュー', dur: 1.0, h: 1.8, rx: -TAU, ry: TAU },
-  doubleTwist: { name: '後方2回ひねり', dur: 1.05, h: 2.0, rx: -TAU, ry: 2 * TAU },
-  doubleBack: { name: '後方2回宙返り', dur: 1.05, h: 2.2, rx: -2 * TAU },
-  doubleFront: { name: '前方2回宙返り', dur: 1.05, h: 2.2, rx: 2 * TAU },
-  tripleFront: { name: '前方3回宙返り', dur: 1.15, h: 2.5, rx: 3 * TAU },
-  barrel: { name: 'きりもみ', dur: 1.0, h: 1.8, rz: TAU, ry: TAU },
-  cartwheel: { name: '側転', dur: 0.7, h: 0.6, rz: TAU },
+// キャラクターごとの得意な回り方（axes：前方 front／後方 back／側方 side／その場で回る spin／きりもみ barrel／側転 cart）と、ひねりの好き具合 tw（0〜1）
+const TRICK_STYLE = {
+  mofu: { axes: ['front', 'side', 'spin'], tw: 0.5 },
+  pyon: { axes: ['back', 'front', 'spin'], tw: 0.6 },
+  nyamo: { axes: ['back', 'front', 'side'], tw: 0.9 },
+  penta: { axes: ['spin', 'side', 'cart'], tw: 0.3 },
+  piyo: { axes: ['front', 'side', 'spin'], tw: 0.3 },
+  kero: { axes: ['back', 'front'], tw: 0.4 },
+  kuma: { axes: ['back', 'spin', 'cart'], tw: 0.2 },
+  mochi: { axes: ['spin', 'front', 'barrel'], tw: 0.5 },
+  tanu: { axes: ['side', 'back', 'barrel'], tw: 0.6 },
+  dora: { axes: ['back', 'barrel', 'side'], tw: 1.0 },
+  hari: { axes: ['front', 'cart'], tw: 0.2 },
 };
-// キャラクターごとの得意技
-const SPECIES_TRICKS = {
-  mofu: ['spin', 'frontflip', 'twistFront', 'sideflip'],
-  pyon: ['doubleBack', 'spin720', 'doubleTwist', 'frontflip'],
-  nyamo: ['corkscrew', 'backflip', 'twistFront', 'sideflip'],
-  penta: ['spin720', 'cartwheel', 'spin', 'sideflip'],
-  piyo: ['frontflip', 'sideflip', 'doubleFront', 'spin'],
-  kero: ['doubleBack', 'doubleFront', 'corkscrew', 'tripleFront'],
-  kuma: ['backflip', 'spin', 'cartwheel'],
-  mochi: ['spin720', 'frontflip', 'barrel'],
-  tanu: ['sideflip', 'backflip', 'twistFront', 'barrel'],
-  dora: ['corkscrew', 'doubleTwist', 'barrel', 'doubleBack'],
-  hari: ['tripleFront', 'doubleFront', 'spin', 'cartwheel'],
-};
-// 技を2つ続けて決める（同じ技は続けない）
-function startTricks(c, n = 2) {
-  const list = SPECIES_TRICKS[SPECIES[c.species]?.id] || ['spin', 'frontflip', 'backflip'];
-  const pool = [...list], seq = [];
-  for (let i = 0; i < n && pool.length; i++) seq.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  c.tricks = seq.map((k) => ({ k, ...TRICKS[k] })); c.trickT = -0.15; c.trickShown = -1;
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const times = (n) => (n > 1 ? `${n}回` : '');
+// 難しさ L（1〜10）の技を1つ作る。L が上がるほど回る数（宙返り＋ひねり）が増え、同じ L でも毎回少し変わる
+function makeTrick(style, L) {
+  let axis = pick(style.axes);
+  if (axis === 'cart' && L > 3) axis = pick(style.axes.filter((x) => x !== 'cart')) || 'front';
+  const R = 0.8 + (L - 1) * 0.45 + Math.random() * 0.8; // 回る数の目安：L1 で 0.8〜1.6（ほぼ1回）、L10 で 4.85〜5.65
+  let flips = 0, tw = 0, name, low = false;
+  if (axis === 'cart') { flips = 1; name = '側転'; low = true; }
+  else if (axis === 'spin') { tw = Math.max(1, Math.min(5, Math.round(R))); name = `${tw}回転ジャンプ`; }
+  else if (axis === 'barrel') { flips = Math.max(1, Math.min(3, Math.round(R / 2))); tw = flips; name = `${times(flips)}きりもみ`; }
+  else {
+    const share = L >= 3 ? style.tw * (0.2 + Math.random() * 0.5) : 0; // ひねりの割合（簡単な所ではひねらない）
+    flips = Math.max(1, Math.min(4, Math.round(R * (1 - share))));
+    tw = Math.max(0, Math.min(3, Math.round(R - flips)));
+    if (L <= 2) tw = 0;
+    const dir = axis === 'front' ? '前方' : axis === 'back' ? '後方' : '側方';
+    if (flips === 1 && tw === 0) name = axis === 'front' ? '前宙' : axis === 'back' ? 'バク宙' : '側宙';
+    else if (flips === 1 && tw === 1) name = axis === 'back' ? 'コークスクリュー' : axis === 'front' ? 'ひねり前宙' : 'ひねり側宙';
+    else name = `${dir}${times(flips)}宙返り${tw ? `${times(tw)}ひねり` : ''}`;
+  }
+  const sx = axis === 'back' ? -1 : 1;
+  const tr = { name, rx: 0, ry: 0, rz: 0 };
+  if (axis === 'front' || axis === 'back') tr.rx = sx * flips * TAU;
+  if (axis === 'side' || axis === 'cart' || axis === 'barrel') tr.rz = (Math.random() < 0.5 ? -1 : 1) * flips * TAU;
+  tr.ry = (Math.random() < 0.5 ? -1 : 1) * tw * TAU;
+  tr.dur = low ? 0.7 : 0.55 + 0.17 * flips + 0.12 * tw;
+  tr.h = low ? 0.6 : Math.min(3.2, 0.9 + 0.42 * flips + 0.12 * tw);
+  return tr;
+}
+// 難しさ L で技を続けて決める（L が上がるほど続ける数も増える）。n を渡すと続ける数はそれで
+function startTricks(c, L, n) {
+  const style = TRICK_STYLE[SPECIES[c.species]?.id] || { axes: ['front', 'back', 'side'], tw: 0.5 };
+  L = Math.max(1, Math.min(10, L));
+  if (n === undefined) n = L <= 3 ? (Math.random() < L / 4 ? 2 : 1) : L <= 7 ? 2 : (Math.random() < 0.5 ? 3 : 2);
+  const seq = [];
+  for (let i = 0; i < n; i++) {
+    let t, k = 0;
+    do { t = makeTrick(style, L); } while (seq.length && t.name === seq[seq.length - 1].name && k++ < 5); // 同じ技は続けない
+    seq.push(t);
+  }
+  c.tricks = seq; c.trickT = -0.15; c.trickShown = -1; c.trickLanded = -1;
+  return seq.reduce((a, t) => a + t.dur + 0.12, 0.15); // 決め終わるまでの秒数
 }
 const _tq = new THREE.Quaternion(), _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tc = new THREE.Vector3();
 const TRICK_CENTER = 0.42; // 回る中心（体のまん中）の高さ
 // 今の技の高さ・回転を足す。終わったら null
-function applyTrick(c, dt) {
-  if (!c.tricks || !c.tricks.length) return null;
+// 技の時間はゲームの時間で進め、決め終えたら外す（描画が止まっていても CPU が固まらないように）
+function tickTricks(c, dt) {
+  if (!c.tricks) return;
   c.trickT += dt;
+  if (c.trickT >= c.tricks.reduce((a, t) => a + t.dur + 0.12, 0)) { c.tricks = null; c.trickLanded = -1; }
+}
+function applyTrick(c) {
+  if (!c.tricks || !c.tricks.length) return null;
   let t = c.trickT;
   for (let i = 0; i < c.tricks.length; i++) {
     const tr = c.tricks[i];
@@ -1434,7 +1475,6 @@ function applyTrick(c, dt) {
     }
     t -= 0.12;
   }
-  c.tricks = null; c.trickLanded = -1;
   return null;
 }
 
@@ -1470,7 +1510,7 @@ function poseCreature(c, dt) {
   dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   c.yawS += dy * Math.min(1, dt * 18);
   c.baseY = py;
-  const tr = applyTrick(c, dt);
+  const tr = applyTrick(c);
   if (tr) {
     // 体のまん中を中心に回るよう、回した分だけ位置をずらす
     _te.set(tr.rx, c.yawS + tr.ry, tr.rz);
@@ -2033,8 +2073,10 @@ function pzUpdate(dt) {
       if (!L.includes(pz.i)) { L.push(pz.i); try { localStorage.setItem(PZ_STORE, JSON.stringify(pzDone)); } catch (e) { /* なし */ } }
       bigText('クリア！', 2.5, `${pz.moves}手`); audio.sfx('win', 0.8);
       fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
-      startTricks(creatures[0]); // 解けたら、キャラクターの得意技を2つ続けて決める
-      pz.autoNext = pzNeighbor(1) ? PZ_AUTO_NEXT : 0; // 少し喜んでから、次の問題へ自動で進む（最後の問題では進まない）
+      // 解けたら空中技：お題の難易度が上がるほど複雑に（同じ難易度でも ±1 の幅で毎回変わる）
+      const lvN = PZ_LEVELS.findIndex((l) => l[0] === pz.lv) + 1;
+      const tt = startTricks(creatures[0], lvN + Math.floor(Math.random() * 3) - 1);
+      pz.autoNext = pzNeighbor(1) ? Math.max(PZ_AUTO_NEXT, tt + 0.6) : 0; // 技を決め終えてから次へ // 少し喜んでから、次の問題へ自動で進む（最後の問題では進まない）
       pzUI();
     }
   }
