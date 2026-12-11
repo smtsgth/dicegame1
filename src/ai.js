@@ -33,6 +33,8 @@
 //  pushSeek   押せるサイコロを探しに行く頻度：床の上で、押せるサイコロの横まで歩いて行って押す割合 (0〜1)
 //  pushSlide  押し飛ばしで端まで滑らせる割合（残りは1マスだけ押す） (0〜1)
 //  jumpArc / flipArc  ジャンプ・サイコロごとジャンプの跳ぶ高さ（見た目だけ） (×0.5〜×5)
+//  grab       サイコロを持ち上げて投げるを使うか
+//  grabRate   持ち上げて投げる頻度：隣のサイコロを持ち上げて投げる割合 (0〜1。狙いのある投げ（消せそう・下のサイコロが消せる）はこの3倍の割合で選ぶ)
 //  randWalk / randJump / randPush / randFlip  気まぐれで動くときに使う動き（歩く・転がす／ジャンプ／押し飛ばし／サイコロごとジャンプ）
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 100, step: 1, fmt: (v) => `${v}手` },
@@ -59,6 +61,7 @@ export const AI_PARAM_DEFS = [
   { key: 'push1', auto: true, label: '押し飛ばしの頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'pushSeek', auto: true, label: '押せるサイコロを探しに行く頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'pushSlide', auto: true, label: '押し飛ばしで端まで滑らせる割合', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: 'grabRate', label: '持ち上げて投げる頻度', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
   { key: 'walkSpeed', label: '歩く速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'rollSpeed', label: '転がす速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
   { key: 'jumpSpeed', label: 'ジャンプの速さ', min: 0.5, max: 30, step: 0.1, fmt: (v) => `×${v.toFixed(1)}` },
@@ -67,6 +70,7 @@ export const AI_PARAM_DEFS = [
   { key: 'jump', label: 'ジャンプを使う', type: 'bool' },
   { key: 'push', label: '押し飛ばしを使う', type: 'bool' },
   { key: 'flip', label: 'サイコロごとジャンプを使う', type: 'bool' },
+  { key: 'grab', label: '持ち上げて投げるを使う', type: 'bool' },
   { key: 'randWalk', label: '気まぐれで歩く・転がす', type: 'bool' },
   { key: 'randJump', label: '気まぐれでジャンプ', type: 'bool' },
   { key: 'randPush', label: '気まぐれで押し飛ばし', type: 'bool' },
@@ -112,8 +116,8 @@ export const AUTO_ENABLED = false;
 if (!AUTO_ENABLED) for (const d of AI_PARAM_DEFS) delete d.auto;
 // 割合・頻度（%で表す）の項目はすべて「無効」にできる（無効にすると 0 として扱う）
 for (const d of AI_PARAM_DEFS) if (d.fmt && d.type !== 'bool' && String(d.fmt(0.5)).endsWith('%')) d.off = true;
-// 初期値で「無効」にする項目：準備上手・チェイン好き・長連鎖狙い・大きい目の連鎖好き 以外の割合・頻度の項目
-const OFF_KEEP = ['setup', 'chainLove', 'chainLong', 'bigLove'];
+// 初期値で「無効」にする項目：準備上手・チェイン好き・長連鎖狙い・大きい目の連鎖好き・持ち上げて投げる頻度 以外の割合・頻度の項目
+const OFF_KEEP = ['setup', 'chainLove', 'chainLong', 'bigLove', 'grabRate'];
 export const OFF_DEFAULT = AI_PARAM_DEFS.filter((d) => d.off && !OFF_KEEP.includes(d.key)).map((d) => d.key);
 
 // 自動にした項目の値を計算して返す（P はコピーして返す）
@@ -135,10 +139,10 @@ export function resolveAuto(slot, S) {
 }
 
 export const AI_LEVELS = {
-  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, chainLong: 0, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: false, push: false, flip: false, randWalk: true, randJump: false, randPush: false, randFlip: false },
-  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, chainLong: 0.5, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: false, flip: false, randWalk: true, randJump: false, randPush: false, randFlip: false },
-  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, chainLong: 1.5, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
-  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, chainLong: 3, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  easy: { depth: 1, radius: 4, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0, oneLove: 0.5, chainLong: 0, bigLove: 0, jump1: 0, flip1: 0, push1: 0, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: false, push: false, flip: false, grab: true, grabRate: 0.1, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  normal: { depth: 2, radius: 8, delay: 0.3, randomness: 0.08, chainLove: 1, setup: 1, chainOne: 0.3, oneLove: 1, chainLong: 0.5, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: false, flip: false, grab: true, grabRate: 0.2, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  hard: { depth: 3, radius: 12, delay: 0.14, randomness: 0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, chainLong: 1.5, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, randWalk: true, randJump: false, randPush: false, randFlip: false },
+  oni: { depth: 20, radius: 64, delay: 0.12, randomness: 0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, chainLong: 3, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1, rollSpeed: 1, jumpSpeed: 1, whimBurst: 1, jumpFar: 0, flipFar: 0, flipWalk: 0, flipChain: 0, flipPrefer: 0, flipShow: 0, stackLove: 0, towerLove: 0, pushSeek: 0, pushSlide: 0.5, jumpArc: 1, flipArc: 1, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, randWalk: true, randJump: false, randPush: false, randFlip: false },
 };
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
@@ -260,6 +264,18 @@ export const aiStats = { think: 0, explore: 0, floor: 0, whim: 0, modes: {} };
 
 export function think(G, c, P) {
   aiStats.think++;
+  // サイコロを持っていたら投げる（投げる所が無ければ、持ったまま歩いて場所を変える）
+  if (c.held) {
+    const t = G.throwTarget ? throwMove(G, c, P) : null;
+    if (t) return finish(G, c, t);
+  } else if (P.grab && (P.grabRate ?? 0) > 0 && G.grabbable) {
+    // 隣のサイコロを持ち上げる：消せそうな所へ投げられる・下のサイコロが顔を出して消せるなら狙って、そうでなくても時々
+    const g = grabMove(G, c, P);
+    if (g && Math.random() < (g.score >= 15 ? Math.min(1, P.grabRate * 3) : P.grabRate * 0.25)) {
+      if (g.score >= 15) c.aiPlanned = true;
+      return finish(G, c, { dir: g.dir, mode: 'grab', dist: 1 });
+    }
+  }
   const here0 = G.at(c.x, c.z);
   // 続けてサイコロごとジャンプ：直前にサイコロごと跳んでいたら、設定の頻度でもう一度跳ぶ
   if (c.aiLastFlip && (P.flipChain ?? 0) > 0 && Math.random() < P.flipChain) {
@@ -324,7 +340,47 @@ export function think(G, c, P) {
       if (rolls && th < G.MAX_STACK && (!tt || (tt.state === 'normal' && !tt.anim))) { mv.mode = 'flip'; mv.dist = 1; }
     }
   }
+  // サイコロを持っている間は、サイコロごとジャンプ・押し飛ばしはできないので歩く
+  if (mv && c.held && (mv.mode === 'flip' || (mv.mode === 'special' && !G.at(c.x, c.z)))) { mv.mode = 'normal'; mv.dist = 2; }
   return finish(G, c, mv);
+}
+// 投げたサイコロが (x,z) に落ちたときの価値の見込み（出る目は運なので、6つの目の平均）
+function throwValue(G, P, T) {
+  if (!T || T.lv > 0) return 0;
+  const ghost = { x: -99, z: -99 };
+  let sum = 0;
+  for (let top = 1; top <= 6; top++) sum += Math.max(0, evaluate(G, ghost, T.x, T.z, top, P, 0));
+  return sum / 6;
+}
+function throwMove(G, c, P) {
+  let best = null, bv = -1;
+  for (let dir = 0; dir < 4; dir++) {
+    const T = G.throwTarget(c, dir);
+    if (!T) continue;
+    const v = throwValue(G, P, T) + Math.random() * 0.5 - (T.lv > 0 ? 1 : 0);
+    if (v > bv) { bv = v; best = { dir, mode: 'grab', dist: 1 }; }
+  }
+  return best;
+}
+// 持ち上げる候補：持てる隣のサイコロのうち、下のサイコロが顔を出して消せる・消せそうな所へ投げられるものほど高い
+function grabMove(G, c, P) {
+  let best = null;
+  for (let dir = 0; dir < 4; dir++) {
+    const d = G.grabbable(c, dir);
+    if (!d) continue;
+    let score = 0;
+    if (d.lv > 0) {
+      const lower = G.colAt(d.x, d.z)[d.lv - 1];
+      if (lower && lower.lv === 0 && lower.state === 'normal' && !lower.anim) score += Math.max(0, evaluate(G, lower, lower.x, lower.z, lower.top, P, 0)) * 0.8;
+    }
+    let tv = 0;
+    for (let td = 0; td < 4; td++) { const T = G.throwTarget(c, td); if (T && !(T.x === d.x && T.z === d.z)) tv = Math.max(tv, throwValue(G, P, T)); }
+    score += tv;
+    // 消えそうな手を自分で崩さない：このサイコロが今の場所で消える・連鎖に繋がる所なら持たない
+    if (d.lv === 0 && evaluate(G, d, d.x, d.z, d.top, P, 0) > 30) continue;
+    if (!best || score > best.score) best = { dir, score };
+  }
+  return best;
 }
 function finish(G, c, mv) {
   if (mv) { if (!aiStats.modes || typeof aiStats.modes !== 'object') aiStats.modes = {}; const k = (G.at(c.x, c.z) ? 'die_' : 'floor_') + mv.mode + (mv.mode === 'flip' ? (mv.dist ?? 2) : '') + (c.aiPlanned ? '' : '_wander'); aiStats.modes[k] = (aiStats.modes[k] || 0) + 1; }

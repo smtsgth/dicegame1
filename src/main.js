@@ -283,7 +283,7 @@ function removeDie(d) {
 }
 
 // AI に渡す盤面の窓口
-const G = { get jumpH() { return Math.max(settings.jump1H, settings.climb) * CLIMB; }, get climbH() { return walkClimb(); }, get pushMax() { return settings.pushMax; }, colAt, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
+const G = { grabbable: (c, dir) => grabbable(c, dir), throwTarget: (c, dir) => throwTarget(c, dir), get jumpH() { return Math.max(settings.jump1H, settings.climb) * CLIMB; }, get climbH() { return walkClimb(); }, get pushMax() { return settings.pushMax; }, colAt, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
 
 // ---------------------------------------------------------------------------
 // 名札
@@ -680,14 +680,36 @@ function actRaw(c, dir, mode = 'normal', dist = 2) {
 // ---- サイコロを持ち上げる・投げる ----
 const THROW_MAX = 3; // 投げて届くマス数
 const HOLD_Y = 1.25; // 頭の上に持つ高さ（足元から）
+// 隣の列のいちばん上のサイコロ（止まっている・誰も乗っていない・足元から上下1段の高さ）だけ持てる
+function grabbable(c, dir) {
+  const nx = c.x + DIRS[dir][0], nz = c.z + DIRS[dir][1];
+  const d = at(nx, nz);
+  if (!d || d.state !== 'normal' || d.anim || creatureAt(nx, nz, c)) return null;
+  if (Math.abs(d.lv + 1 - surfaceY(c.x, c.z)) > 1.01) return null;
+  return d;
+}
+// 投げたサイコロが落ちる所：いちばん遠くまで（壁・生き物・積めない列・動いているサイコロの手前まで）。無ければ null
+function throwTarget(c, dir) {
+  const [dx, dz] = DIRS[dir];
+  let res = null, top = surfaceY(c.x, c.z) + HOLD_Y;
+  for (let k = 1; k <= THROW_MAX; k++) {
+    const x = c.x + dx * k, z = c.z + dz * k;
+    if (!inBounds(x, z)) break;
+    top = Math.max(top, obstacleTop(x, z, c));
+    if (creatureAt(x, z, c)) continue; // 生き物の上は飛び越える
+    const t = at(x, z);
+    if (heightAt(x, z) >= maxStack() || (t && (t.state !== 'normal' || t.anim))) continue;
+    res = { x, z, lv: heightAt(x, z), k, top };
+  }
+  if (res) res.top = top;
+  return res;
+}
 function grabDie(c, dir) {
   const [dx, dz] = DIRS[dir], nx = c.x + dx, nz = c.z + dz;
   const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
-  const no = () => { audio.sfx('bump', vol * 0.6); return false; };
-  const d = at(nx, nz);
-  // 隣の列のいちばん上のサイコロ（止まっている・誰も乗っていない・足元から上下1段の高さ）だけ持てる
-  if (!d || d.state !== 'normal' || d.anim || creatureAt(nx, nz, c)) return no();
-  if (Math.abs(d.lv + 1 - surfaceY(c.x, c.z)) > 1.01) return no();
+  c.facing = dir;
+  const d = grabbable(c, dir);
+  if (!d) { audio.sfx('bump', vol * 0.6); return false; }
   liftDie(d);
   const p0 = new THREE.Vector3(worldX(nx), d.lv + 0.5, worldZ(nz));
   d.anim = { type: 'held', t: 0, dur: 0.22, p0, by: c };
@@ -701,18 +723,9 @@ function throwDie(c, dir) {
   const [dx, dz] = DIRS[dir];
   const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
   c.facing = dir;
-  // いちばん遠くまで（壁・生き物・積めない列・動いているサイコロの手前まで）。届く所が無ければ投げられない
-  let tx = -1, tz = -1, top = surfaceY(c.x, c.z) + HOLD_Y;
-  for (let k = 1; k <= THROW_MAX; k++) {
-    const x = c.x + dx * k, z = c.z + dz * k;
-    if (!inBounds(x, z)) break;
-    top = Math.max(top, obstacleTop(x, z, c));
-    if (creatureAt(x, z, c)) continue; // 生き物の上は飛び越える
-    const t = at(x, z);
-    if (heightAt(x, z) >= maxStack() || (t && (t.state !== 'normal' || t.anim))) continue;
-    tx = x; tz = z;
-  }
-  if (tx < 0) { audio.sfx('bump', vol * 0.6); return false; }
+  const T = throwTarget(c, dir);
+  if (!T) { audio.sfx('bump', vol * 0.6); return false; }
+  const tx = T.x, tz = T.z, top = T.top;
   const p0 = new THREE.Vector3(), q = new THREE.Quaternion();
   diePose(d, p0, q);
   c.held = null;
