@@ -22,7 +22,7 @@ Math.random = xorshift;
 
 // ゲーム本体の G と同じ形の盤面
 function makeWorld() {
-  const N = 4 + ri(10);
+  const N = process.env.AI_BIG ? 16 + ri(9) : 4 + ri(10); // AI_BIG=1：ゲームに近い広い盤面（速さを測るとき）
   const settings = { climb: 1 + ri(3), jump1H: 1 + ri(4), pushMax: 1 + ri(4), maxStack: 1 + ri(5), throwMax: 1 + ri(5) };
   const grid = Array.from({ length: N * N }, () => []);
   // 空いた盤面から、ぎっしり詰まった盤面まで（混んだ盤面だけで使う読みも試す）
@@ -102,6 +102,7 @@ const jsWorld = (G, me) => ({
 // 性格：プリセットから始めて、各項目を範囲の中でばらつかせる
 const LEVELS = Object.values(J.AI_LEVELS);
 function makeParams() {
+  if (process.env.AI_LEVEL) return { ...J.AI_LEVELS[process.env.AI_LEVEL] }; // AI_LEVEL=oni など：プリセットそのまま（速さを測るとき）
   const p = { ...LEVELS[ri(LEVELS.length)] };
   for (const d of J.AI_PARAM_DEFS) {
     if (trnd() > 0.5) continue;

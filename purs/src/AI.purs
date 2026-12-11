@@ -37,6 +37,8 @@ import Data.Foldable (any, foldl)
 import Data.Ord (abs)
 import Data.Int (floor, toNumber)
 import Data.Int.Bits (shl, xor, zshr)
+import Data.List (List(..), (:))
+import Data.List as L
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe, isJust, isNothing)
 import Data.Nullable (Nullable, toMaybe, toNullable)
@@ -179,6 +181,49 @@ isNormal d = d.state == "normal" && not d.anim
 chainOr1 :: Die -> Int
 chainOr1 d = if d.chain == 0 then 1 else d.chain
 
+-- マスを1つの整数にする（Set の比較を速くするため。盤面は ±500 マスに収まる）
+cellK :: Int -> Int -> Int
+cellK x z = (x + 512) * 1024 + (z + 512)
+
+-- 先読みで使う近くのマス（距離 2〜3）と、その距離
+nearOffsets :: Array { ddx :: Int, ddz :: Int, dist :: Int }
+nearOffsets = A.filter (\o -> o.dist >= 2 && o.dist <= 3) do
+  ddz <- A.range (-3) 3
+  ddx <- A.range (-3) 3
+  pure { ddx, ddz, dist: abs ddx + abs ddz }
+
+-- 周り 9×9 マス
+around4 :: Array (Tuple Int Int)
+around4 = do
+  ddz <- A.range (-4) 4
+  ddx <- A.range (-4) 4
+  pure (Tuple ddx ddz)
+
+-- 周り 7×7 マス
+around3 :: Array (Tuple Int Int)
+around3 = do
+  ddz <- A.range (-3) 3
+  ddx <- A.range (-3) 3
+  pure (Tuple ddx ddz)
+
+-- 4方向 × 1〜2マス
+dirSteps1 :: Array (Tuple Int Int)
+dirSteps1 = do
+  dir <- A.range 0 3
+  pure (Tuple dir 1)
+
+dirSteps12 :: Array (Tuple Int Int)
+dirSteps12 = do
+  dir <- A.range 0 3
+  step <- [ 1, 2 ]
+  pure (Tuple dir step)
+
+flipSteps :: Array (Tuple Int Int)
+flipSteps = do
+  dist <- [ 2, 1 ]
+  dir <- A.range 0 3
+  pure (Tuple dist dir)
+
 posKey :: Int -> Int -> String
 posKey x z = show x <> "," <> show z
 
@@ -215,7 +260,7 @@ evaluate w p ex ez x z top landLv = result
         in if hit then { v: 40.0 * p.oneLove, sinking: true } else { v: -1.0, sinking: false }
     | otherwise =
         let
-          flood = go (Set.singleton (Tuple x z)) [ Tuple x z ] { count: 1, sinking: false, chain: 0 }
+          flood = go (Set.singleton (cellK x z)) (Tuple x z : Nil) { count: 1, sinking: false, chain: 0 }
           count = toNumber flood.count
           topN = toNumber top
         in
@@ -236,41 +281,35 @@ evaluate w p ex ez x z top landLv = result
             let
               prep0 = ((count - 1.0) / topN * 18.0 + (if flood.count > 1 then 2.0 else 0.0)) * p.setup
               lng = p.chainLong
-              prep = if lng > 0.0 then prep0 + nearSinking * lng else prep0
+              prep = if lng > 0.0 then prep0 + nearSinking unit * lng else prep0
             in { v: min 65.0 prep, sinking: false }
   at' ax az = if (ax == ex && az == ez) || (ax == x && az == z) then Nothing else w.at ax az
   ok d = not d.anim && d.lv == 0 && (d.state == "normal" || d.state == "sinking")
   -- 同じ目でつながった塊を数える（沈んでいるものがあれば連鎖）
-  go seen stack acc = case A.unsnoc stack of
-    Nothing -> acc
-    Just { init: rest, last: Tuple cx cz } ->
+  go seen stack acc = case stack of
+    Nil -> acc
+    Tuple cx cz : rest ->
       let
         step st (Tuple ddx ddz) =
           let
             nx = cx + ddx
             nz = cz + ddz
-            k = Tuple nx nz
+            k = cellK nx nz
           in
             if Set.member k st.seen then st
             else case at' nx nz of
               Just n | ok n && n.top == top ->
                 let acc' = if n.state == "sinking" then st.acc { sinking = true, chain = max st.acc.chain (chainOr1 n) } else st.acc { count = st.acc.count + 1 }
-                in st { seen = Set.insert k st.seen, stack = A.snoc st.stack k, acc = acc' }
+                in st { seen = Set.insert k st.seen, stack = Tuple nx nz : st.stack, acc = acc' }
               _ -> st
         r = foldl step { seen, stack: rest, acc } dirs
       in go r.seen r.stack r.acc
   -- 長連鎖狙い：同じ目で沈んでいる所（連鎖中）の近くへ寄せておく
-  nearSinking = foldl best 0.0 do
-    ddz <- A.range (-3) 3
-    ddx <- A.range (-3) 3
-    pure (Tuple ddx ddz)
-  best b (Tuple ddx ddz) =
-    let dist = abs ddx + abs ddz
-    in
-      if dist < 2 || dist > 3 then b
-      else case at' (x + ddx) (z + ddz) of
-        Just n | n.lv == 0 && n.state == "sinking" && n.top == top && n.h > 0.3 -> max b ((10.0 + toNumber (chainOr1 n) * 3.0) / toNumber (dist - 1))
-        _ -> b
+  nearSinking _ = foldl best 0.0 nearOffsets
+  best b o =
+    case at' (x + o.ddx) (z + o.ddz) of
+      Just n | n.lv == 0 && n.state == "sinking" && n.top == top && n.h > 0.3 -> max b ((10.0 + toNumber (chainOr1 n) * 3.0) / toNumber (o.dist - 1))
+      _ -> b
 
 evalV :: World -> Params -> Int -> Int -> Int -> Int -> Int -> Int -> Number
 evalV w p ex ez x z top landLv = (evaluate w p ex ez x z top landLv).v
@@ -594,36 +633,33 @@ isDense w c =
   let
     r = foldl (\acc (Tuple ddx ddz) ->
       if w.inBounds (c.x + ddx) (c.z + ddz) then { cells: acc.cells + 1, near: acc.near + (if isJust (w.at (c.x + ddx) (c.z + ddz)) then 1 else 0) } else acc)
-      { cells: 0, near: 0 } do
-      ddz <- A.range (-4) 4
-      ddx <- A.range (-4) 4
-      pure (Tuple ddx ddz)
+      { cells: 0, near: 0 } around4
   in toNumber r.near >= toNumber r.cells * 0.6
 
 -- 歩いて（跳んで）行けるサイコロを幅優先で列挙
 reachable :: World -> Creature -> Params -> Array Node
-reachable w c p = go 0 [ { x: c.x, z: c.z, dist: 0, first: Nothing } ] (Set.singleton (Tuple c.x c.z))
+reachable w c p = A.reverse (A.fromFoldable (go (start : Nil) Nil (start : Nil) 1 (Set.singleton (cellK c.x c.z))))
   where
+  start = { x: c.x, z: c.z, dist: 0, first: Nothing }
   maxNodes = 10.0 + min p.radius 240.0 * 6.0
-  steps = if p.jump then [ 1, 2 ] else [ 1 ]
-  go i nodes seen =
-    if i >= A.length nodes || not (toNumber (A.length nodes) < maxNodes) then nodes
-    else case A.index nodes i of
-      Nothing -> nodes
-      Just nd ->
-        if toNumber nd.dist >= p.radius then go (i + 1) nodes seen
+  steps = if p.jump then dirSteps12 else dirSteps1
+  -- front / back：待ち行列（back は逆順）。all：見つけた順の逆
+  go front back all n seen =
+    if not (toNumber n < maxNodes) then all
+    else case front of
+      Nil -> case back of
+        Nil -> all
+        _ -> go (L.reverse back) Nil all n seen
+      nd : rest ->
+        if toNumber nd.dist >= p.radius then go rest back all n seen
         else
-          let
-            r = foldl (expand nd) { nodes, seen } do
-              dir <- A.range 0 3
-              step <- steps
-              pure (Tuple dir step)
-          in go (i + 1) r.nodes r.seen
+          let r = foldl (expand nd) { back, all, n, seen } steps
+          in go rest r.back r.all r.n r.seen
   expand nd acc (Tuple dir step) =
     let
       nx = nd.x + dx dir * step
       nz = nd.z + dz dir * step
-      k = Tuple nx nz
+      k = cellK nx nz
     in
       if Set.member k acc.seen || blocked w nx nz then acc
       else case w.at nx nz of
@@ -640,7 +676,8 @@ reachable w c p = go 0 [ { x: c.x, z: c.z, dist: 0, first: Nothing } ] (Set.sing
                 first = case nd.first of
                   Just f -> f
                   Nothing -> { dir, mode: if step == 2 || hi then "jump" else if down then "special" else "normal", dist: Just (if hi then 1 else 2), x: nx, z: nz }
-              in { nodes: A.snoc acc.nodes { x: nx, z: nz, dist: nd.dist + step, first: Just first }, seen: Set.insert k acc.seen }
+                nn = { x: nx, z: nz, dist: nd.dist + step, first: Just first }
+              in { back: nn : acc.back, all: nn : acc.all, n: acc.n + 1, seen: Set.insert k acc.seen }
         _ -> acc
 
 type Search = { best :: Maybe Cand, bestV :: Number, budget :: Int, stopped :: Boolean }
@@ -678,10 +715,10 @@ searchBest w p m nodes dense = (foldl node { best: Nothing, bestV: 0.5, budget: 
       cap = min acc0.budget (1500 + extra * 50)
       colH x z = w.height x z - (if x == die.x && z == die.z then 1 else 0)
       layerLoop depth layer st =
-        if not (toNumber depth < p.depth) || A.null layer || st.used >= cap then st
+        if not (toNumber depth < p.depth) || L.null layer || st.used >= cap then st
         else
-          let r = foldl (stLoop depth) (st { next = [] }) layer
-          in layerLoop (depth + 1) r.next r
+          let r = foldl (stLoop depth) (st { next = Nil }) layer
+          in layerLoop (depth + 1) (L.reverse r.next) r
       stLoop depth st0 s = dirLoop 0 st0
         where
         dirLoop dir st
@@ -697,7 +734,7 @@ searchBest w p m nodes dense = (foldl node { best: Nothing, bestV: 0.5, budget: 
                 else
                   let
                     f2 = rollFaces s.f dir
-                    key = { x: nx, z: nz, f: f2.t * 10 + f2.n }
+                    key = cellK nx nz * 100 + f2.t * 10 + f2.n
                   in
                     if Set.member key st.seenS then dirLoop (dir + 1) st
                     else
@@ -716,16 +753,13 @@ searchBest w p m nodes dense = (foldl node { best: Nothing, bestV: 0.5, budget: 
                             in if wv > 0.0 then max t1 (wv * 0.5 - toNumber (nd.dist + 1) * 2.2 - backPenalty m first.x first.z + keep) else t1
                           else total0
                         st1 = st { seenS = Set.insert key st.seenS, used = st.used + 1, acc = offer total first die.id st.acc }
-                        st2 = if v > 30.0 then st1 else st1 { next = A.snoc st1.next { x: nx, z: nz, f: f2, lv: hn, fr } }
+                        st2 = if v > 30.0 then st1 else st1 { next = { x: nx, z: nz, f: f2, lv: hn, fr } : st1.next }
                       in dirLoop (dir + 1) st2
-      start = { acc: acc0, used: 0, seenS: Set.singleton { x: die.x, z: die.z, f: die.faces.t * 10 + die.faces.n }, next: [] }
-      res = layerLoop 0 [ { x: die.x, z: die.z, f: die.faces, lv: die.lv, fr: -1 } ] start
+      start = { acc: acc0, used: 0, seenS: Set.singleton (cellK die.x die.z * 100 + die.faces.t * 10 + die.faces.n), next: Nil }
+      res = layerLoop 0 ({ x: die.x, z: die.z, f: die.faces, lv: die.lv, fr: -1 } : Nil) start
     in { acc: res.acc, used: res.used }
   -- サイコロごとジャンプ（2マス先と、1マス隣）
-  flips nd die keep acc0 = foldl one acc0 do
-    dist <- [ 2, 1 ]
-    dir <- A.range 0 3
-    pure (Tuple dist dir)
+  flips nd die keep acc0 = foldl one acc0 flipSteps
     where
     f0 = die.faces
     one acc (Tuple dist dir) =
@@ -830,10 +864,7 @@ explore w c here = do
   modify_ \ctx -> ctx { stats = ctx.stats { explore = ctx.stats.explore + 1 } }
   m <- getMind
   let
-    density x z = A.length (A.filter identity do
-      ddz <- A.range (-3) 3
-      ddx <- A.range (-3) 3
-      pure (isJust (w.at (x + ddx) (z + ddz))))
+    density x z = A.length (A.filter (\(Tuple ddx ddz) -> isJust (w.at (x + ddx) (z + ddz))) around3)
     go dir acc
       | dir > 3 = pure acc.best
       | otherwise =
@@ -927,22 +958,25 @@ floorMove w c p = do
     _ -> Nothing
   -- 近くのサイコロまで歩いてよじ登る（1マスジャンプで跳び乗ることも）
   climb = bfsClimb
-  bfsClimb = goC 0 [ { x: c.x, z: c.z, first: -1 } ] (Set.singleton (Tuple c.x c.z))
+  bfsClimb = goC 0 ({ x: c.x, z: c.z, first: -1 } : Nil) Nil (Set.singleton (cellK c.x c.z))
     where
-    goC i q seen =
-      if i >= A.length q || i >= 400 then Nothing
-      else case A.index q i of
-        Nothing -> Nothing
-        Just nd -> dirC nd 0 q seen i
-    dirC nd dir q seen i
-      | dir > 3 = goC (i + 1) q seen
+    -- q：待ち行列の前、qb：後ろ（逆順）。i：取り出した数
+    goC i q qb seen =
+      if i >= 400 then Nothing
+      else case q of
+        Nil -> case qb of
+          Nil -> Nothing
+          _ -> goC i (L.reverse qb) Nil seen
+        nd : rest -> dirC nd 0 rest qb seen i
+    dirC nd dir q qb seen i
+      | dir > 3 = goC (i + 1) q qb seen
       | otherwise =
           let
             nx = nd.x + dx dir
             nz = nd.z + dz dir
-            k = Tuple nx nz
+            k = cellK nx nz
           in
-            if Set.member k seen || blocked w nx nz then dirC nd (dir + 1) q seen i
+            if Set.member k seen || blocked w nx nz then dirC nd (dir + 1) q qb seen i
             else
               let
                 seen' = Set.insert k seen
@@ -954,30 +988,33 @@ floorMove w c p = do
               in
                 if usable && w.surface nx nz <= w.climbH then Just { dir: first, mode: "normal", dist: Nothing }
                 else if p.jump && nd.first < 0 && usable && maybe false (\dd -> dd.h > 0.35) d && w.surface nx nz <= w.jumpH then Just { dir: first, mode: "jump", dist: Just 1 }
-                else if isJust d then dirC nd (dir + 1) q seen' i
-                else dirC nd (dir + 1) (A.snoc q { x: nx, z: nz, first }) seen' i
+                else if isJust d then dirC nd (dir + 1) q qb seen' i
+                else dirC nd (dir + 1) q ({ x: nx, z: nz, first } : qb) seen' i
   -- 幅優先：通れるマスをたどって、goal なマスへの最初の一歩
-  bfs pass goal mk _ = goB 0 [ { x: c.x, z: c.z, first: -1 } ] (Set.singleton (Tuple c.x c.z))
+  bfs pass goal mk _ = goB 0 ({ x: c.x, z: c.z, first: -1 } : Nil) Nil (Set.singleton (cellK c.x c.z))
     where
-    goB i q seen =
-      if i >= A.length q || i >= 400 then Nothing
-      else case A.index q i of
-        Nothing -> Nothing
-        Just nd -> dirB nd 0 q seen i
-    dirB nd dir q seen i
-      | dir > 3 = goB (i + 1) q seen
+    -- q：待ち行列の前、qb：後ろ（逆順）。i：取り出した数
+    goB i q qb seen =
+      if i >= 400 then Nothing
+      else case q of
+        Nil -> case qb of
+          Nil -> Nothing
+          _ -> goB i (L.reverse qb) Nil seen
+        nd : rest -> dirB nd 0 rest qb seen i
+    dirB nd dir q qb seen i
+      | dir > 3 = goB (i + 1) q qb seen
       | otherwise =
           let
             nx = nd.x + dx dir
             nz = nd.z + dz dir
-            k = Tuple nx nz
+            k = cellK nx nz
           in
-            if Set.member k seen || not (pass nx nz unit) then dirB nd (dir + 1) q seen i
+            if Set.member k seen || not (pass nx nz unit) then dirB nd (dir + 1) q qb seen i
             else
               let first = if nd.first < 0 then dir else nd.first
               in
                 if goal nx nz then Just (mk first unit)
-                else dirB nd (dir + 1) (A.snoc q { x: nx, z: nz, first }) (Set.insert k seen) i
+                else dirB nd (dir + 1) q ({ x: nx, z: nz, first } : qb) (Set.insert k seen) i
 
 -- ---------------------------------------------------------------------------
 -- JavaScript から使う入口

@@ -5,6 +5,7 @@ package:
     - control
     - foldable-traversable
     - integers
+    - lists
     - maybe
     - nullable
     - numbers
