@@ -2289,7 +2289,9 @@ function pauseShot() {
     shotCam.lookAt(t.x, t.y + 0.5, t.z);
     const pr = renderer.getPixelRatio(), H = window.innerHeight, S = Math.min(180, H, window.innerWidth);
     renderer.setViewport(0, 0, S, S); renderer.setScissor(0, 0, S, S); renderer.setScissorTest(true);
-    renderer.render(scene, shotCam);
+    const tags = creatures.filter((x) => x.label && x.label.visible); // 名札は写さない
+    for (const x of tags) x.label.visible = false;
+    try { renderer.render(scene, shotCam); } finally { for (const x of tags) x.label.visible = true; }
     renderer.setScissorTest(false); renderer.setViewport(0, 0, window.innerWidth, H);
     if (!shotCv) shotCv = document.createElement('canvas');
     const P = Math.round(S * pr); shotCv.width = shotCv.height = P;
