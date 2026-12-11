@@ -871,7 +871,7 @@ const KEYMAP = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS
 window.addEventListener('keydown', (e) => {
   audio.init();
   if (state === 'title') return;
-  // 一時停止中のキー：P/Esc/Enter/Space 再開・N/→ 次の曲・B/← 前の曲・T タイトルへ
+  // 一時停止中のキー：P/Esc/Enter/Space 再開・N/→ 次の曲・B/← 前の曲・S シャッフル・T タイトルへ
   if (state === 'pause') {
     if (!$('aipanel').classList.contains('hidden')) { if (e.code === 'Escape') $('aiclose').click(); return; } // CPU設定を開いている間
     if (document.activeElement && document.activeElement.type === 'range' && !['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) return; // 音量のつまみを動かしている間は矢印で曲を変えない
@@ -879,6 +879,7 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'KeyC' && !tut && !pz) $('pauseaibtn').click();
     else if (e.code === 'KeyN' || e.code === 'ArrowRight') nextSong();
     else if (e.code === 'KeyB' || e.code === 'ArrowLeft') prevSong();
+    else if (e.code === 'KeyS') toggleShuffle();
     else if (e.code === 'KeyT') toTitle();
     else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
     return;
@@ -1738,6 +1739,17 @@ function prevSong() {
   if (settings.bgm === 'shuffle' && songHist.length > 1) { songHist.pop(); songBack = true; audio.play(songHist[songHist.length - 1]); }
   else { songBack = settings.bgm === 'shuffle'; audio.play(audio.song - 1); }
 }
+// シャッフルの切り替え（切ると曲順どおり＝おまかせに）
+function syncShuffleBtn() {
+  const on = settings.bgm === 'shuffle', b = $('shufflebtn');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = `シャッフル：${on ? 'オン' : 'オフ'}（S）`;
+}
+function toggleShuffle() {
+  settings.bgm = settings.bgm === 'shuffle' ? 'auto' : 'shuffle';
+  bgmSel.value = settings.bgm;
+  saveSettings(); syncShuffleBtn(); audio.sfx('ui');
+  toast(settings.bgm === 'shuffle' ? '🔀 シャッフル：オン' : '🔁 シャッフル：オフ（曲順どおり）');
+}
 function startGameMusic() {
   if (!audio.ctx) return;
   if (settings.bgm === 'auto') audio.play(songQueuePos++);
@@ -2265,7 +2277,7 @@ $('pbgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.targe
 $('psevol').addEventListener('input', (e) => { settings.seVol = Number(e.target.value); syncTitleUI(); syncPauseVol(); audio.sfx('ui'); });
 for (const id of ['pbgmvol', 'psevol']) $(id).addEventListener('change', (e) => { saveSettings(); e.target.blur(); });
 function togglePause() {
-  if (state === 'play') { syncPauseVol(); state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); $('pauseaibtn').classList.toggle('hidden', !!(tut || pz || !creatures.some((c) => c.isAI))); }
+  if (state === 'play') { syncPauseVol(); syncShuffleBtn(); state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); $('pauseaibtn').classList.toggle('hidden', !!(tut || pz || !creatures.some((c) => c.isAI))); }
   else if (state === 'pause') { state = 'play'; $('pause').classList.add('hidden'); }
 }
 function toTitle() {
@@ -2519,6 +2531,7 @@ $('titlebtn').addEventListener('click', toTitle);
 $('resumebtn').addEventListener('click', togglePause);
 $('quitbtn').addEventListener('click', toTitle);
 $('nextsongbtn').addEventListener('click', nextSong);
+$('shufflebtn').addEventListener('click', toggleShuffle);
 $('prevsongbtn').addEventListener('click', prevSong);
 // 曲名の上でホイールを回すと曲を切り替える（下へ = 次の曲・上へ = 前の曲）
 let songWheelT = 0;
