@@ -578,7 +578,7 @@ function act(c, dir, mode = 'normal', dist = 2) {
   return ok;
 }
 function actRaw(c, dir, mode = 'normal', dist = 2) {
-  if (state !== 'play' || c.anim) return false;
+  if (state !== 'play' || c.anim || c.tricks) return false; // 技を決めている間は動かない
   const [dx, dz] = DIRS[dir];
   c.facing = dir;
   const here = at(c.x, c.z);
@@ -1370,6 +1370,74 @@ function render(dt) {
   updateHUD();
 }
 
+// ---- お題が解けたときの空中技 ----
+// rx：宙返り（＋前・−後ろ）、ry：ひねり（縦の軸で回る）、rz：側宙（横へ回る）。h：跳ぶ高さ、dur：秒
+const TAU = Math.PI * 2;
+const TRICKS = {
+  backflip: { name: 'バク宙', dur: 0.85, h: 1.5, rx: -TAU },
+  frontflip: { name: '前宙', dur: 0.85, h: 1.5, rx: TAU },
+  sideflip: { name: '側宙', dur: 0.85, h: 1.4, rz: TAU },
+  spin: { name: '1回転ジャンプ', dur: 0.75, h: 1.1, ry: TAU },
+  spin720: { name: '2回転ジャンプ', dur: 0.9, h: 1.5, ry: 2 * TAU },
+  twistFront: { name: 'ひねり前宙', dur: 0.95, h: 1.7, rx: TAU, ry: TAU },
+  corkscrew: { name: 'コークスクリュー', dur: 1.0, h: 1.8, rx: -TAU, ry: TAU },
+  doubleTwist: { name: '後方2回ひねり', dur: 1.05, h: 2.0, rx: -TAU, ry: 2 * TAU },
+  doubleBack: { name: '後方2回宙返り', dur: 1.05, h: 2.2, rx: -2 * TAU },
+  doubleFront: { name: '前方2回宙返り', dur: 1.05, h: 2.2, rx: 2 * TAU },
+  tripleFront: { name: '前方3回宙返り', dur: 1.15, h: 2.5, rx: 3 * TAU },
+  barrel: { name: 'きりもみ', dur: 1.0, h: 1.8, rz: TAU, ry: TAU },
+  cartwheel: { name: '側転', dur: 0.7, h: 0.6, rz: TAU },
+};
+// キャラクターごとの得意技
+const SPECIES_TRICKS = {
+  mofu: ['spin', 'frontflip', 'twistFront', 'sideflip'],
+  pyon: ['doubleBack', 'spin720', 'doubleTwist', 'frontflip'],
+  nyamo: ['corkscrew', 'backflip', 'twistFront', 'sideflip'],
+  penta: ['spin720', 'cartwheel', 'spin', 'sideflip'],
+  piyo: ['frontflip', 'sideflip', 'doubleFront', 'spin'],
+  kero: ['doubleBack', 'doubleFront', 'corkscrew', 'tripleFront'],
+  kuma: ['backflip', 'spin', 'cartwheel'],
+  mochi: ['spin720', 'frontflip', 'barrel'],
+  tanu: ['sideflip', 'backflip', 'twistFront', 'barrel'],
+  dora: ['corkscrew', 'doubleTwist', 'barrel', 'doubleBack'],
+  hari: ['tripleFront', 'doubleFront', 'spin', 'cartwheel'],
+};
+// 技を2つ続けて決める（同じ技は続けない）
+function startTricks(c, n = 2) {
+  const list = SPECIES_TRICKS[SPECIES[c.species]?.id] || ['spin', 'frontflip', 'backflip'];
+  const pool = [...list], seq = [];
+  for (let i = 0; i < n && pool.length; i++) seq.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  c.tricks = seq.map((k) => ({ k, ...TRICKS[k] })); c.trickT = -0.15; c.trickShown = -1;
+}
+const _tq = new THREE.Quaternion(), _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tc = new THREE.Vector3();
+const TRICK_CENTER = 0.42; // 回る中心（体のまん中）の高さ
+// 今の技の高さ・回転を足す。終わったら null
+function applyTrick(c, dt) {
+  if (!c.tricks || !c.tricks.length) return null;
+  c.trickT += dt;
+  let t = c.trickT;
+  for (let i = 0; i < c.tricks.length; i++) {
+    const tr = c.tricks[i];
+    if (t < 0) return { y: 0, rx: 0, ry: 0, rz: 0, squash: 0 };
+    if (t < tr.dur) {
+      const k = t / tr.dur, e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k); // 踏み切り・着地はゆっくり、空中ですばやく回る
+      if (c.trickShown < i) {
+        c.trickShown = i; audio.sfx('jump', 0.8);
+        popup(_tc.set(c.mesh.position.x, c.mesh.position.y + 1.6, c.mesh.position.z), `${tr.name}！`, 'chain', c.slotColor);
+      }
+      return { y: Math.sin(Math.PI * k) * tr.h, rx: (tr.rx || 0) * e, ry: (tr.ry || 0) * e, rz: (tr.rz || 0) * e, squash: k > 0.9 ? (1 - k) * 10 : 0 };
+    }
+    t -= tr.dur;
+    if (t < 0.12) { // 着地してひと呼吸
+      if (c.trickLanded !== i) { c.trickLanded = i; audio.sfx('land', 0.5); fx.dust(_tc.copy(c.mesh.position), 6); }
+      return { y: 0, rx: 0, ry: 0, rz: 0, squash: 1 - t / 0.12 };
+    }
+    t -= 0.12;
+  }
+  c.tricks = null; c.trickLanded = -1;
+  return null;
+}
+
 function poseCreature(c, dt) {
   const a = c.anim, body = c.mesh.userData.body;
   let px, py, pz, hop = 0;
@@ -1391,20 +1459,35 @@ function poseCreature(c, dt) {
   } else {
     px = worldX(c.x); pz = worldZ(c.z);
     // 足元が下がったときは落ちるように追従
-    const target = visY(c.x, c.z), cur = c.mesh.position.y;
+    const target = visY(c.x, c.z), cur = c.baseY ?? c.mesh.position.y; // 技で跳んだ分は含めない
     py = target < cur - 0.01 ? Math.max(target, cur - dt * 6) : target;
   }
   // 得点したときに小さく跳ねて喜ぶ
   if (c.cheer > 0) { c.cheer = Math.max(0, c.cheer - dt); if (!a) { const ph = 1 - c.cheer / 0.7; py += Math.abs(Math.sin(ph * Math.PI * 2)) * 0.35 * (1 - ph * 0.6); } }
-  c.mesh.position.set(px, py, pz);
   const [fdx, fdz] = DIRS[c.facing];
-  let dy = Math.atan2(fdx, fdz) - c.mesh.rotation.y;
+  if (c.yawS === undefined) c.yawS = c.mesh.rotation.y;
+  let dy = Math.atan2(fdx, fdz) - c.yawS;
   dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  c.mesh.rotation.y += dy * Math.min(1, dt * 18);
+  c.yawS += dy * Math.min(1, dt * 18);
+  c.baseY = py;
+  const tr = applyTrick(c, dt);
+  if (tr) {
+    // 体のまん中を中心に回るよう、回した分だけ位置をずらす
+    _te.set(tr.rx, c.yawS + tr.ry, tr.rz);
+    _tq.setFromEuler(_te);
+    _tc.set(0, TRICK_CENTER, 0).applyQuaternion(_tq);
+    c.mesh.position.set(px, py + tr.y + TRICK_CENTER - _tc.y, pz);
+    c.mesh.position.x -= _tc.x; c.mesh.position.z -= _tc.z;
+    c.mesh.quaternion.copy(_tq);
+    if (tr.squash > 0) hop = Math.max(hop, tr.squash * 0.8);
+  } else {
+    c.mesh.position.set(px, py, pz);
+    c.mesh.rotation.set(0, c.yawS, 0);
+  }
   const breath = 1 + Math.sin(clockT * 3 + c.id) * 0.03;
   body.scale.set(1 + hop * 0.08, breath * (1 - hop * 0.1), 1 + hop * 0.08);
   if (!(a && a.type === 'move' && a.kind === 'jump')) body.rotation.x = (a && a.type === 'ride') ? -0.25 : 0;
-  c.label.position.set(px, py + 1.15, pz);
+  c.label.position.set(px, c.mesh.position.y + 1.15, pz);
 }
 
 // ---------------------------------------------------------------------------
@@ -1873,7 +1956,7 @@ function pzSetup(lv, i, phase = 'try') {
   } else pzSetCreature(creatures[0], who);
   for (const d of [...dice]) { liftDie(d); dice.delete(d); }
   const c = creatures[0];
-  [c.x, c.z] = P.s; c.facing = 2; c.anim = null; c.score = 0; c.maxChain = 0; c.cleared = 0;
+  [c.x, c.z] = P.s; c.facing = 2; c.anim = null; c.tricks = null; c.score = 0; c.maxChain = 0; c.cleared = 0;
   c.label.visible = phase === 'demo';
   c.scripted = phase === 'demo';
   for (const t of P.d.split(' ')) {
@@ -1920,7 +2003,7 @@ function pzAct(c, dir, mode, dist) {
   }
   return true;
 }
-const PZ_AUTO_NEXT = 2.5; // クリアしてから次の問題へ進むまでの秒数
+const PZ_AUTO_NEXT = 3.2; // クリアしてから次の問題へ進むまでの秒数
 function pzUpdate(dt) {
   const c = creatures[0];
   const still = !diceBusy() && !c.anim;
@@ -1950,6 +2033,7 @@ function pzUpdate(dt) {
       if (!L.includes(pz.i)) { L.push(pz.i); try { localStorage.setItem(PZ_STORE, JSON.stringify(pzDone)); } catch (e) { /* なし */ } }
       bigText('クリア！', 2.5, `${pz.moves}手`); audio.sfx('win', 0.8);
       fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
+      startTricks(creatures[0]); // 解けたら、キャラクターの得意技を2つ続けて決める
       pz.autoNext = pzNeighbor(1) ? PZ_AUTO_NEXT : 0; // 少し喜んでから、次の問題へ自動で進む（最後の問題では進まない）
       pzUI();
     }
