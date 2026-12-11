@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { AudioSys, SONGS, PARTS, PART_NAMES } from './audio.js';
 import { FX } from './fx.js';
+import * as AIPS from './ai-ps.js'; // CPU の思考ルーチンの PureScript 版（purs/src/AI.purs をまとめたもの）
 import { think, aiStats, AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto, aiTipText } from './ai.js';
 import { LESSONS, TUT_SETTINGS } from './tutorial.js';
 import { PUZZLES } from './puzzles.js';
@@ -137,7 +138,7 @@ let tut = null; // チュートリアル中の状態
 let pz = null; // お題解き中の状態
 
 const settings = {
-  size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
+  size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', aiEngine: 'js', time: 180,
   bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, throwMax: 3, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
@@ -285,6 +286,50 @@ function removeDie(d) {
 
 // AI に渡す盤面の窓口
 const G = { grabbable: (c, dir) => grabbable(c, dir), throwTarget: (c, dir) => throwTarget(c, dir), placeTarget: (c, dir) => placeTarget(c, dir), get jumpH() { return Math.max(settings.jump1H, settings.climb) * CLIMB; }, get climbH() { return walkClimb(); }, get pushMax() { return settings.pushMax; }, colAt, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
+
+// ---------------------------------------------------------------------------
+// CPU の思考：JS 版（src/ai.js）か PureScript 版（src/ai-ps.js）か。設定の「CPUの思考ルーチン」で選ぶ
+// ---------------------------------------------------------------------------
+// PureScript 版に渡す盤面（読むだけ）。サイコロは1回の思考の間だけ写しを使い回す（向きの目は使う時に計算）
+function psWorld(c) {
+  const cache = new Map();
+  const cv = (d) => {
+    if (!d) return null;
+    let o = cache.get(d);
+    if (!o) {
+      o = { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, get faces() { return faces(d); } };
+      cache.set(d, o);
+    }
+    return o;
+  };
+  return {
+    at: (x) => (z) => cv(at(x, z)), inBounds: (x) => (z) => inBounds(x, z), height: (x) => (z) => heightAt(x, z), surface: (x) => (z) => surfaceY(x, z),
+    colAt: (x) => (z) => colAt(x, z).map(cv), creatureAt: (x) => (z) => !!creatureAt(x, z, c),
+    grabbable: (dir) => cv(grabbable(c, dir)), throwTarget: (dir) => throwTarget(c, dir), placeTarget: (dir) => placeTarget(c, dir),
+    climbH: G.climbH, jumpH: G.jumpH, pushMax: G.pushMax, maxStack: G.MAX_STACK,
+  };
+}
+const psStats = { think: 0, ms: 0, errors: 0 }; // PureScript 版で考えた回数と時間（テスト用）
+function cpuThink(c) {
+  if (settings.aiEngine !== 'ps') return think(G, c, c.ai);
+  try {
+    const t0 = performance.now();
+    // CPU ごとに覚えておくこと・乱数の種（xorshift32。0 以外）
+    if (!c.psCtx) c.psCtx = { seed: (1 + Math.floor(Math.random() * 0x7ffffffe)) | 0, mind: AIPS.emptyMind, stats: AIPS.emptyStats };
+    const res = AIPS.thinkJs(psWorld(c))({ x: c.x, z: c.z, held: c.held ? { id: c.held.id, x: c.held.x, z: c.held.z, lv: c.held.lv, state: c.held.state, anim: !!c.held.anim, top: c.held.top, h: c.held.h, chain: c.held.chain || 0, faces: faces(c.held) } : null })(c.ai)(c.psCtx);
+    // 計測は JS 版と同じ aiStats へ足す
+    const st = res.ctx.stats;
+    aiStats.think += st.think; aiStats.explore += st.explore;
+    for (const { key, n } of AIPS.modesJs(res.ctx)) aiStats.modes[key] = (aiStats.modes[key] || 0) + n;
+    c.psCtx = { ...res.ctx, stats: AIPS.emptyStats };
+    psStats.think++; psStats.ms += performance.now() - t0;
+    return res.move;
+  } catch (e) {
+    // 万一の時は JS 版で考える
+    if (psStats.errors++ < 3) console.warn('PureScript 版の CPU でエラー。JS 版で考えます', e);
+    return think(G, c, c.ai);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // 名札
@@ -1203,7 +1248,7 @@ function update(dt) {
       c.thinkT -= dt;
       if (c.thinkT <= 0) {
         c.thinkT = c.ai.delay * (0.7 + Math.random() * 0.6);
-        const mv = think(G, c, c.ai);
+        const mv = cpuThink(c);
         if (mv) act(c, mv.dir, mv.mode, mv.dist ?? 2);
       }
     } else if (c === human && ptr.id !== null && !ptr.dragging && (ptr.moving || performance.now() - ptr.t0 > 260)) {
@@ -2334,6 +2379,7 @@ bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><optio
 const fmtSec = (t) => `${+t.toFixed(3)}秒`; // 1/8 秒きざみ（例 2.125秒）
 function syncTitleUI() {
   $('camfix').value = settings.camFix ? 'fix' : 'follow';
+  $('aiengine').value = settings.aiEngine === 'ps' ? 'ps' : 'js';
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
   $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; syncAiSummary();
   bgmSel.value = settings.bgm; $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
@@ -2542,6 +2588,7 @@ $('aicopy').addEventListener('click', () => {
   audio.sfx('ui'); renderAiPanel();
 });
 $('camfix').addEventListener('change', (e) => { settings.camFix = e.target.value === 'fix'; saveSettings(); });
+$('aiengine').addEventListener('change', (e) => { settings.aiEngine = e.target.value; saveSettings(); });
 $('quality').addEventListener('change', (e) => {
   settings.quality = e.target.value; saveSettings(); applyQuality();
   if (state === 'title') setupTitleScene();
@@ -2736,5 +2783,5 @@ requestAnimationFrame(loop);
 window.__game = { renderer, scene, camera,
   get state() { return state; }, get cam() { return cam; }, get creatures() { return creatures; }, get human() { return human; },
   at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
-  settings, audio, aiStats, startTutorial, get pz() { return pz; }, startPuzzle, humanTrick, PUZZLES, pzSteps, pzUndo, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
+  settings, audio, aiStats, psStats, startTutorial, get pz() { return pz; }, startPuzzle, humanTrick, PUZZLES, pzSteps, pzUndo, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
 };

@@ -8,9 +8,11 @@
     "build:spago": "spago build",
     "gen": "node scripts/gen-aiconfig.mjs",
     "test": "npm run build && npm run compare",
-    "compare": "node test/compare.mjs 3000 && node test/compare-aiconfig.mjs && node test/compare-ai.mjs 2000"
+    "compare": "node test/compare.mjs 3000 && node test/compare-aiconfig.mjs && node test/compare-ai.mjs 2000",
+    "bundle": "spago bundle --module AI --bundle-type module --platform browser --minify --outfile ../src/ai-ps.js"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "purescript": "^0.15.17",
     "spago": "^1.0.6"
   },
