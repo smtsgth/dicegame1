@@ -244,9 +244,8 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pzmsg { margin: 2px 2px 8px; font-size: 13px; color: #6b7590; min-height: 1.3em; }
 #pzmsg.ok { color: #1f9d55; font-weight: bold; font-size: 15px; }
 #pzmsg.ng { color: #e0405a; font-weight: bold; }
-#pzclear { display: flex; gap: 10px; justify-content: center; margin: 0 0 10px; }
-#pzclear[hidden] { display: none; }
-#pzclear button { font-size: 16px; padding: 10px 18px; }
+#pzpanel .pznav { display: flex; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(58,69,102,.15); }
+#pzpanel .pznav .sp1 { flex: 1; }
 #pzpanel button:disabled { opacity: .45; cursor: default; }
 #pzpanel .tutbtns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 #pzpanel button.glow { background: #ff9a1f; color: #fff; animation: tutglow 1s ease-in-out infinite alternate; }

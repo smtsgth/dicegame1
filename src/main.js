@@ -1971,10 +1971,6 @@ function pzUI() {
   $('pznext').textContent = !nx ? '一覧へ' : nx[0] !== pz.lv ? '次の段階へ ▶' : '次の問題 ▶';
   $('pznext').classList.toggle('glow', pz.solved);
   $('pzprev').disabled = !pv;
-  // できたら：次の問題へ／前の問題へ戻る を大きく出す
-  $('pzclear').hidden = !(pz.solved && pz.phase === 'try');
-  $('pzcnext').textContent = !nx ? '一覧へ' : nx[0] !== pz.lv ? `次の段階（${PZ_LEVELS.find((l) => l[0] === nx[0])[1]}）へ ▶` : '次の問題へ ▶';
-  $('pzcprev').disabled = !pv;
 }
 // 前後の問題：[段階, 番号]（無ければ null）
 function pzNeighbor(dir) {
@@ -2035,9 +2031,7 @@ $('pzundo').addEventListener('click', pzUndo);
 $('pzretry').addEventListener('click', () => { audio.sfx('ui'); pzSetup(pz.lv, pz.i, 'try'); });
 $('pzans').addEventListener('click', () => { audio.sfx('ui'); pzSetup(pz.lv, pz.i, 'demo'); });
 $('pznext').addEventListener('click', () => pzGo(1));
-$('pzcnext').addEventListener('click', () => pzGo(1));
 $('pzprev').addEventListener('click', () => pzGo(-1));
-$('pzcprev').addEventListener('click', () => pzGo(-1));
 $('pzmenu').addEventListener('click', () => { pzTab = pz.lv; openPzList(); });
 $('pzquit').addEventListener('click', () => { audio.sfx('ui'); toTitle(); });
 
