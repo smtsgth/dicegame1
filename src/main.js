@@ -138,11 +138,13 @@ let tut = null; // チュートリアル中の状態
 let pz = null; // お題解き中の状態
 
 const settings = {
-  size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', aiEngine: 'js', time: 180,
+  size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', aiEngine: 'ps', time: 180,
   bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, throwMax: 3, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
 // 旧％設定からの移行
+// CPUの思考ルーチンの初期値を PureScript 版にした。前の初期値（js）が保存されているだけなら PureScript 版へ（自分で選んだ時は aiEnginePicked）
+if (!settings.aiEnginePicked) settings.aiEngine = 'ps';
 if (settings.riseSpeed) { settings.riseTime = Math.min(86400, Math.round(2.0 * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
 if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(86400, Math.round(5.0 * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
 // 湧き上がる・消える速さは 60 秒まで 1/8 秒きざみ、連鎖倍率は 1/32 きざみ（前の保存値もそろえる）
@@ -311,7 +313,7 @@ function psWorld(c) {
 }
 const psStats = { think: 0, ms: 0, errors: 0 }; // PureScript 版で考えた回数と時間（テスト用）
 function cpuThink(c) {
-  if (settings.aiEngine !== 'ps') return think(G, c, c.ai);
+  if (settings.aiEngine === 'js') return think(G, c, c.ai);
   try {
     const t0 = performance.now();
     // CPU ごとに覚えておくこと・乱数の種（xorshift32。0 以外）
@@ -2379,7 +2381,7 @@ bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><optio
 const fmtSec = (t) => `${+t.toFixed(3)}秒`; // 1/8 秒きざみ（例 2.125秒）
 function syncTitleUI() {
   $('camfix').value = settings.camFix ? 'fix' : 'follow';
-  $('aiengine').value = settings.aiEngine === 'ps' ? 'ps' : 'js';
+  $('aiengine').value = settings.aiEngine === 'js' ? 'js' : 'ps';
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
   $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; syncAiSummary();
   bgmSel.value = settings.bgm; $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
@@ -2588,7 +2590,7 @@ $('aicopy').addEventListener('click', () => {
   audio.sfx('ui'); renderAiPanel();
 });
 $('camfix').addEventListener('change', (e) => { settings.camFix = e.target.value === 'fix'; saveSettings(); });
-$('aiengine').addEventListener('change', (e) => { settings.aiEngine = e.target.value; saveSettings(); });
+$('aiengine').addEventListener('change', (e) => { settings.aiEngine = e.target.value; settings.aiEnginePicked = true; saveSettings(); });
 $('quality').addEventListener('change', (e) => {
   settings.quality = e.target.value; saveSettings(); applyQuality();
   if (state === 'title') setupTitleScene();
