@@ -1851,9 +1851,27 @@ function pzUI() {
   $('pzretry').textContent = pz.phase === 'try' ? 'やり直す' : '自分でやる';
   $('pzretry').classList.toggle('glow', pz.phase === 'demo' && pz.demoDone || pz.failed);
   $('pzans').textContent = pz.phase === 'demo' ? 'もう一度見る' : '答えを見る';
-  const last = pz.i + 1 >= PUZZLES[pz.lv].length;
-  $('pznext').textContent = last ? '一覧へ' : '次の問題 ▶';
+  // 前後の問題（段階の端では隣の段階へ。最初・最後の問題では押せない／一覧へ）
+  const nx = pzNeighbor(1), pv = pzNeighbor(-1);
+  $('pznext').textContent = !nx ? '一覧へ' : nx[0] !== pz.lv ? '次の段階へ ▶' : '次の問題 ▶';
   $('pznext').classList.toggle('glow', pz.solved);
+  $('pzprev').disabled = !pv;
+  // できたら：次の問題へ／前の問題へ戻る を大きく出す
+  $('pzclear').hidden = !(pz.solved && pz.phase === 'try');
+  $('pzcnext').textContent = !nx ? '一覧へ' : nx[0] !== pz.lv ? `次の段階（${PZ_LEVELS.find((l) => l[0] === nx[0])[1]}）へ ▶` : '次の問題へ ▶';
+  $('pzcprev').disabled = !pv;
+}
+// 前後の問題：[段階, 番号]（無ければ null）
+function pzNeighbor(dir) {
+  let li = PZ_LEVELS.findIndex((l) => l[0] === pz.lv), i = pz.i + dir;
+  if (i >= 0 && i < PUZZLES[pz.lv].length) return [pz.lv, i];
+  li += dir; if (li < 0 || li >= PZ_LEVELS.length) return null;
+  const k = PZ_LEVELS[li][0]; return [k, dir > 0 ? 0 : PUZZLES[k].length - 1];
+}
+function pzGo(dir) {
+  audio.sfx('ui');
+  const n = pzNeighbor(dir);
+  if (n) pzSetup(n[0], n[1], 'try'); else if (dir > 0) { pzTab = pz.lv; openPzList(); }
 }
 function pzUndo() {
   if (!pz || pz.phase !== 'try' || !pz.history.length || diceBusy() || creatures[0].anim) return;
@@ -1901,10 +1919,10 @@ $('pzgrid').addEventListener('click', (e) => { const b = e.target.closest('butto
 $('pzundo').addEventListener('click', pzUndo);
 $('pzretry').addEventListener('click', () => { audio.sfx('ui'); pzSetup(pz.lv, pz.i, 'try'); });
 $('pzans').addEventListener('click', () => { audio.sfx('ui'); pzSetup(pz.lv, pz.i, 'demo'); });
-$('pznext').addEventListener('click', () => {
-  audio.sfx('ui');
-  if (pz.i + 1 < PUZZLES[pz.lv].length) pzSetup(pz.lv, pz.i + 1, 'try'); else { pzTab = pz.lv; openPzList(); }
-});
+$('pznext').addEventListener('click', () => pzGo(1));
+$('pzcnext').addEventListener('click', () => pzGo(1));
+$('pzprev').addEventListener('click', () => pzGo(-1));
+$('pzcprev').addEventListener('click', () => pzGo(-1));
 $('pzmenu').addEventListener('click', () => { pzTab = pz.lv; openPzList(); });
 $('pzquit').addEventListener('click', () => { audio.sfx('ui'); toTitle(); });
 
