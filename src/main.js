@@ -570,6 +570,7 @@ function volAt(pos, owner) {
 const CLIMB = 1.05; // 一度に登れる高さ（サイコロ1個分）
 const walkClimb = () => settings.climb * CLIMB; // 歩いて登れる高さ（設定の段数）
 function act(c, dir, mode = 'normal', dist = 2) {
+  if (mode === 'grab' && (pz || tut)) return false; // お題・チュートリアルでは持ち上げない
   if (pz) return pzAct(c, dir, mode, dist);
   const ok = actRaw(c, dir, mode, dist);
   if (ok && tut) tutRecord(c);
@@ -584,6 +585,11 @@ function actRaw(c, dir, mode = 'normal', dist = 2) {
   const pos = { x: worldX(c.x), z: worldZ(c.z) };
   const vol = volAt(pos, c);
   const bump = () => { audio.sfx('bump', vol * 0.6); return false; };
+
+  // 持ち上げる／投げる（K＋方向）
+  if (mode === 'grab') return c.held ? throwDie(c, dir) : grabDie(c, dir);
+  // サイコロを持っている間は、サイコロごとジャンプ・押し飛ばしはできない（歩く・跳ぶ・乗っているサイコロを転がすのはできる）
+  if (c.held && (mode === 'flip' || ((mode === 'special' || mode === 'push1') && !here))) return bump();
 
   if (mode === 'flip') {
     // サイコロごと dist マス先へ跳ぶ。跳び先にサイコロがあればその上に積み、無ければ dist 回転がって着地
@@ -671,6 +677,57 @@ function actRaw(c, dir, mode = 'normal', dist = 2) {
   return true;
 }
 
+// ---- サイコロを持ち上げる・投げる ----
+const THROW_MAX = 3; // 投げて届くマス数
+const HOLD_Y = 1.25; // 頭の上に持つ高さ（足元から）
+function grabDie(c, dir) {
+  const [dx, dz] = DIRS[dir], nx = c.x + dx, nz = c.z + dz;
+  const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
+  const no = () => { audio.sfx('bump', vol * 0.6); return false; };
+  const d = at(nx, nz);
+  // 隣の列のいちばん上のサイコロ（止まっている・誰も乗っていない・足元から上下1段の高さ）だけ持てる
+  if (!d || d.state !== 'normal' || d.anim || creatureAt(nx, nz, c)) return no();
+  if (Math.abs(d.lv + 1 - surfaceY(c.x, c.z)) > 1.01) return no();
+  liftDie(d);
+  const p0 = new THREE.Vector3(worldX(nx), d.lv + 0.5, worldZ(nz));
+  d.anim = { type: 'held', t: 0, dur: 0.22, p0, by: c };
+  d.owner = c.id; c.held = d;
+  const below = at(nx, nz); if (below && state === 'play') checkMatch(below); // 下のサイコロが顔を出す
+  audio.sfx('climb', vol);
+  return true;
+}
+function throwDie(c, dir) {
+  const d = c.held; if (!d) return false;
+  const [dx, dz] = DIRS[dir];
+  const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
+  c.facing = dir;
+  // いちばん遠くまで（壁・生き物・積めない列・動いているサイコロの手前まで）。届く所が無ければ投げられない
+  let tx = -1, tz = -1, top = surfaceY(c.x, c.z) + HOLD_Y;
+  for (let k = 1; k <= THROW_MAX; k++) {
+    const x = c.x + dx * k, z = c.z + dz * k;
+    if (!inBounds(x, z)) break;
+    top = Math.max(top, obstacleTop(x, z, c));
+    if (creatureAt(x, z, c)) continue; // 生き物の上は飛び越える
+    const t = at(x, z);
+    if (heightAt(x, z) >= maxStack() || (t && (t.state !== 'normal' || t.anim))) continue;
+    tx = x; tz = z;
+  }
+  if (tx < 0) { audio.sfx('bump', vol * 0.6); return false; }
+  const p0 = new THREE.Vector3(), q = new THREE.Quaternion();
+  diePose(d, p0, q);
+  c.held = null;
+  placeDie(d, tx, tz);
+  const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
+  const k = Math.abs(tx - c.x) + Math.abs(tz - c.z);
+  // 間の列や生き物の上を越える高さの弧。くるくる回って落ち、出る目は回った数で変わる
+  const arc = Math.max(0.8, top + 0.9 - Math.min(p0.y, p1.y));
+  d.anim = { type: 'flip', t: 0, dur: 0.32 + 0.09 * k, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: (2 + Math.floor(Math.random() * 4)) * Math.PI / 2, arc,
+    twAxis: new THREE.Vector3(dx, 0, dz), twist: Math.floor(Math.random() * 4) * Math.PI / 2 }; // 横向きのひねりも入れて、6つの目のどれも出るように
+  d.owner = c.id;
+  audio.sfx('jump', vol);
+  return true;
+}
+
 // 跳び越えるマスのいちばん高い所（積んだサイコロの上・そこにいる生き物の頭）
 const CREATURE_H = 0.95;
 const obstacleTop = (x, z, self) => (inBounds(x, z) ? surfaceY(x, z) + (creatureAt(x, z, self) ? CREATURE_H : 0) : 0);
@@ -742,9 +799,11 @@ function startSlide(c, d, dir, dist = 1) {
 // 入力
 // ---------------------------------------------------------------------------
 const held = new Map();
+let grabHeld = false, grabUsed = false;
 let shiftHeld = false, spaceHeld = false, flipHeld = false, shiftToggle = false, jumpToggle = false, flipToggle = false;
 const screenToWorldDir = (i) => (i - camQuadrant() + 8) % 4;
 function humanMode() {
+  if (grabHeld) { grabUsed = true; return 'grab'; }
   if (flipHeld || flipToggle) return 'flip';
   if (spaceHeld || jumpToggle) return 'jump';
   if (shiftHeld || shiftToggle) return 'special';
@@ -781,6 +840,8 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Shift') shiftHeld = true;
   if (e.code === 'Space') { e.preventDefault(); spaceHeld = true; return; }
   if (e.code === 'KeyX') { flipHeld = true; return; }
+  // K：向いている方のサイコロを持ち上げる／持っていれば投げる（K を押しながら方向でその向きへ）
+  if (e.code === 'KeyK') { if (!e.repeat) { grabHeld = true; grabUsed = false; } return; }
   if (e.code in KEYMAP) {
     e.preventDefault();
     const d = KEYMAP[e.code];
@@ -809,9 +870,10 @@ window.addEventListener('keyup', (e) => {
   if (e.key === 'Shift') shiftHeld = false;
   if (e.code === 'Space') spaceHeld = false;
   if (e.code === 'KeyX') flipHeld = false;
+  if (e.code === 'KeyK') { if (grabHeld && !grabUsed && human) act(human, human.facing, 'grab'); grabHeld = false; }
   if (e.code in KEYMAP) held.delete(KEYMAP[e.code]);
 });
-window.addEventListener('blur', () => { held.clear(); shiftHeld = spaceHeld = flipHeld = false; });
+window.addEventListener('blur', () => { held.clear(); shiftHeld = spaceHeld = flipHeld = grabHeld = false; });
 window.addEventListener('wheel', (e) => { if (state !== 'title') zoom(Math.sign(e.deltaY) * 1.5); }, { passive: true });
 window.addEventListener('pointerdown', () => audio.init());
 
@@ -966,6 +1028,7 @@ document.querySelectorAll('#pad [data-dir]').forEach((b) => {
 const $ = (id) => document.getElementById(id);
 $('shiftbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); shiftToggle = !shiftToggle; $('shiftbtn').classList.toggle('on', shiftToggle); });
 $('jumpbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); jumpToggle = !jumpToggle; $('jumpbtn').classList.toggle('on', jumpToggle); });
+$('grabbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (human) act(human, human.facing, 'grab'); });
 $('flipbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); flipToggle = !flipToggle; $('flipbtn').classList.toggle('on', flipToggle); });
 $('rotL').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(-1); });
 $('camfixbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleCamFix(); });
@@ -1013,10 +1076,12 @@ function update(dt) {
   for (const d of [...dice]) {
     if (d.anim) {
       d.anim.t += dt / d.anim.dur;
-      if (d.anim.t >= 1) {
+      if (d.anim.t >= 1 && d.anim.type === 'held') d.anim.t = 1; // 持っている間はそのまま
+      else if (d.anim.t >= 1) {
         const A = d.anim;
         if (A.type === 'roll' || A.type === 'flip') {
           const qr = new THREE.Quaternion().setFromAxisAngle(A.axis, A.type === 'flip' ? A.angle : Math.PI / 2);
+          if (A.twist) qr.multiply(new THREE.Quaternion().setFromAxisAngle(A.twAxis, A.twist));
           d.q.copy(qr.multiply(A.q0));
           snapQuat(d.q);
           d.top = topValue(d.q);
@@ -1120,15 +1185,25 @@ function spawnDie() {
 // 描画
 // ---------------------------------------------------------------------------
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THREE.Vector3(1, 1, 1);
-const _mat = new THREE.Matrix4(), _col = new THREE.Color(), _qr = new THREE.Quaternion(), _white = new THREE.Color(1, 1, 1);
+const _mat = new THREE.Matrix4(), _col = new THREE.Color(), _v2 = new THREE.Vector3(), _qr = new THREE.Quaternion(), _qt = new THREE.Quaternion(), _white = new THREE.Color(1, 1, 1);
 const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
 
 // 位置と向きを求め、拡大率を返す
 function diePose(d, pos, quat) {
   const a = d.anim;
+  if (a && a.type === 'held') {
+    // 持ち上げる途中は隣のマスから頭の上へ、その後は生き物の頭の上
+    const m = a.by.mesh.position, k = ease(Math.min(a.t, 1));
+    _v2.set(m.x, m.y + HOLD_Y + 0.35, m.z);
+    pos.lerpVectors(a.p0, _v2, k);
+    pos.y += Math.sin(Math.PI * k) * 0.3;
+    quat.copy(d.q);
+    return 1 - 0.2 * k;
+  }
   if (a && a.type === 'flip') {
     const k = Math.min(a.t, 1);
     _qr.setFromAxisAngle(a.axis, ease(k) * a.angle);
+    if (a.twist) _qr.multiply(_qt.setFromAxisAngle(a.twAxis, ease(k) * a.twist));
     quat.copy(_qr).multiply(a.q0);
     pos.lerpVectors(a.p0, a.p1, k);
     pos.y += Math.sin(Math.PI * k) * a.arc;
