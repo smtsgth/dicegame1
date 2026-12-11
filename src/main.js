@@ -1860,7 +1860,7 @@ function pzSetCreature(c, who) {
 function pzSetup(lv, i, phase = 'try') {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   const P = PUZZLES[lv][i];
-  Object.assign(pz, { lv, i, P, phase, moves: 0, dm: 0, cleared: 0, maxChain: 0, solved: false, failed: false, check: false, history: [], step: 0, wait: 1.0, demoDone: false });
+  Object.assign(pz, { lv, i, P, phase, autoNext: 0, moves: 0, dm: 0, cleared: 0, maxChain: 0, solved: false, failed: false, check: false, history: [], step: 0, wait: 1.0, demoDone: false });
   fx.clear(); $('popups').innerHTML = '';
   const who = phase === 'demo'
     ? { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 }
@@ -1920,9 +1920,14 @@ function pzAct(c, dir, mode, dist) {
   }
   return true;
 }
+const PZ_AUTO_NEXT = 2.5; // クリアしてから次の問題へ進むまでの秒数
 function pzUpdate(dt) {
   const c = creatures[0];
   const still = !diceBusy() && !c.anim;
+  if (pz.autoNext > 0 && pz.solved && pz.phase === 'try') {
+    pz.autoNext -= dt;
+    if (pz.autoNext <= 0) { pz.autoNext = 0; pzGo(1); return; }
+  }
   if (pz.phase === 'demo') {
     if (still) pzVanish(pz.demoDone);
     if (pz.demoDone) return;
@@ -1945,6 +1950,7 @@ function pzUpdate(dt) {
       if (!L.includes(pz.i)) { L.push(pz.i); try { localStorage.setItem(PZ_STORE, JSON.stringify(pzDone)); } catch (e) { /* なし */ } }
       bigText('クリア！', 2.5, `${pz.moves}手`); audio.sfx('win', 0.8);
       fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
+      pz.autoNext = pzNeighbor(1) ? PZ_AUTO_NEXT : 0; // 少し喜んでから、次の問題へ自動で進む（最後の問題では進まない）
       pzUI();
     }
   }
@@ -1958,7 +1964,7 @@ function pzUI() {
   $('pzmoves').innerHTML = pz.phase === 'demo' ? `👀 お手本（答え）を見せています` :
     `サイコロを動かせるのは <b>${P.m}回</b>まで　あと <b class="${P.m - pz.moves <= 0 ? 'zero' : ''}">${Math.max(0, P.m - pz.moves)}回</b>`;
   $('pzmsg').textContent = pz.phase === 'demo' ? (pz.demoDone ? 'これで達成！自分でもやってみよう' : '')
-    : pz.solved ? `クリア！（${pz.moves}手）` : pz.failed ? '回数を使い切った……「1手もどす」か「やり直す」で'
+    : pz.solved ? `クリア！（${pz.moves}手）${pz.autoNext > 0 ? '　まもなく次の問題へ…' : ''}` : pz.failed ? '回数を使い切った……「1手もどす」か「やり直す」で'
     : '歩く・跳ぶ・飛び降りるは回数に入らない。沈んだサイコロは、次にサイコロを動かすと消える';
   $('pzmsg').className = pz.solved ? 'ok' : pz.failed ? 'ng' : '';
   $('pzundo').hidden = pz.phase !== 'try';
@@ -1986,7 +1992,7 @@ function pzGo(dir) {
 }
 function pzUndo() {
   if (!pz || pz.phase !== 'try' || !pz.history.length || diceBusy() || creatures[0].anim) return;
-  pzRestore(pz.history.pop()); pz.failed = false; audio.sfx('ui'); pzUI();
+  pzRestore(pz.history.pop()); pz.failed = false; pz.autoNext = 0; audio.sfx('ui'); pzUI();
 }
 function renderPzList() {
   const lv = pzTab;
