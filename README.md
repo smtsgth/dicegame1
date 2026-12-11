@@ -143,10 +143,14 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/fx.js` 演出（光の粒・紙吹雪・衝撃波・土ぼこり）
 - `src/scenery.js` 盤面の外の景色（風にそよぐ草・広葉樹/針葉樹/白樺・茂み・花・岩・空）
 - `src/merge.js` 部品を材質ごとに1つにまとめて描画回数を減らす処理
-- `purs/` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）を PureScript に移した試作（ゲーム本体はまだ JS 版を使う）
-  - `purs/src/PuzzleSim.purs` 本体。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す
-  - `purs/test/compare.mjs` JS 版と比べるテスト（全お題 2,000問の答えの手順と、乱数の盤面 3,000面 × 40手で、盤面・沈んだ数・連鎖・キーがすべて同じか）
-  - `cd purs && npm install && npm test` でビルドとテスト。依存パッケージは `deps.json` の版を GitHub から取ってくる
+- `purs/` PureScript に移した試作（ゲーム本体はまだ JS 版を使う）
+  - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す
+  - `purs/src/AI.purs` CPU の思考ルーチン（`src/ai.js` の think とその下の関数）。盤面は読むだけで、CPU が覚えておくこと・計測・乱数の種をまとめて受け取り、新しいものを返す（生き物や aiStats を書き換えない）。乱数は xorshift32 で、JS 版の Math.random を同じ乱数にすると引く順番まで同じになる
+  - `purs/src/AIConfig.purs` CPU の設定画面用のデータ（項目の定義・プリセット・resolveAuto・吹き出しの文）。`npm run gen`（`purs/scripts/gen-aiconfig.mjs`）で `src/ai.js` のデータとひな形 `purs/scripts/AIConfig.template.purs` から作る
+  - `purs/test/compare.mjs` お題解きの比較テスト（全お題 2,000問の答えの手順と、乱数の盤面 3,000面 × 40手で、盤面・沈んだ数・連鎖・キーがすべて同じか）
+  - `purs/test/compare-ai.mjs` CPU の比較テスト（乱数の盤面 2,000面で続けて6手ずつ考えさせ、選んだ手・覚えていること・計測・乱数を引いた回数がすべて同じか）
+  - `purs/test/compare-aiconfig.mjs` 設定データの比較テスト（項目・表示の書式・プリセット・無効の初期値・resolveAuto・吹き出しの文）
+  - `cd purs && npm install && npm test` でビルドとテスト。依存パッケージは `deps.json` の版を GitHub から取ってくる（依存を変えたら `node scripts/update-deps.mjs` で作り直す）
   - `npx spago build` でもビルドできる（PureScript のパッケージ配布サーバー packages.registry.purescript.org を使う。HTTPS プロキシ経由の環境では `NODE_USE_ENV_PROXY=1 npx spago build`）
 
 ## 起動方法

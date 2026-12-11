@@ -7,10 +7,6 @@
   "repo": "purescript/purescript-bifunctors",
   "ref": "v6.1.1"
  },
- "console": {
-  "repo": "purescript/purescript-console",
-  "ref": "v6.1.1"
- },
  "const": {
   "repo": "purescript/purescript-const",
   "ref": "v6.0.1"
@@ -38,6 +34,10 @@
  "enums": {
   "repo": "purescript/purescript-enums",
   "ref": "v6.0.2"
+ },
+ "exceptions": {
+  "repo": "purescript/purescript-exceptions",
+  "ref": "v6.1.1"
  },
  "exists": {
   "repo": "purescript/purescript-exists",
@@ -137,6 +137,10 @@
  },
  "tailrec": {
   "repo": "purescript/purescript-tailrec",
+  "ref": "v6.1.1"
+ },
+ "transformers": {
+  "repo": "purescript/purescript-transformers",
   "ref": "v6.1.1"
  },
  "tuples": {

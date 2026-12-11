@@ -7,6 +7,12 @@ const deps = JSON.parse(fs.readFileSync(here + 'deps.json', 'utf8'));
 for (const [name, { repo, ref }] of Object.entries(deps)) {
   const dir = `${here}.deps/${name}`;
   if (fs.existsSync(dir)) continue;
-  execFileSync('git', ['clone', '-q', '--depth', '1', '--branch', ref, `https://github.com/${repo}`, dir], { stdio: 'inherit' });
+  // タグは v を付けたものと付けないものがある
+  const refs = ref.startsWith('v') ? [ref, ref.slice(1)] : [ref, 'v' + ref];
+  let ok = false;
+  for (const r of refs) {
+    try { execFileSync('git', ['clone', '-q', '--depth', '1', '--branch', r, `https://github.com/${repo}`, dir], { stdio: 'pipe' }); ok = true; break; } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+  if (!ok) throw new Error(`${name}: ${repo} の ${ref} を取ってこられない`);
 }
 console.log(`${Object.keys(deps).length} packages ready`);

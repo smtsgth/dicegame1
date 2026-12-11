@@ -2,13 +2,17 @@ package:
   name: dicegame-purs
   dependencies:
     - arrays
+    - control
     - foldable-traversable
+    - integers
     - maybe
     - nullable
+    - numbers
     - ordered-collections
     - partial
     - prelude
     - strings
+    - transformers
     - tuples
 workspace:
   packageSet:
