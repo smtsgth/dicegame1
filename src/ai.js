@@ -34,7 +34,7 @@
 //  pushSlide  押し飛ばしで端まで滑らせる割合（残りは1マスだけ押す） (0〜1)
 //  jumpArc / flipArc  ジャンプ・サイコロごとジャンプの跳ぶ高さ（見た目だけ） (×0.5〜×5)
 //  grab       サイコロを持ち上げて投げるを使うか
-//  grabRate   持ち上げて投げる頻度：隣のサイコロを持ち上げて投げる割合 (0〜1。狙いのある投げ（消せそう・下のサイコロが消せる）はこの3倍の割合で選ぶ)
+//  grabRate   持ち上げて投げる頻度：隣のサイコロを持ち上げて投げる（または隣へ置く）割合 (0〜1。狙いのある投げ（消せそう・下のサイコロが消せる）はこの3倍の割合で選ぶ)
 //  randWalk / randJump / randPush / randFlip  気まぐれで動くときに使う動き（歩く・転がす／ジャンプ／押し飛ばし／サイコロごとジャンプ）
 export const AI_PARAM_DEFS = [
   { key: 'depth', label: '先読み（手数）', min: 1, max: 100, step: 1, fmt: (v) => `${v}手` },
@@ -352,6 +352,13 @@ function throwValue(G, P, T) {
   for (let top = 1; top <= 6; top++) sum += Math.max(0, evaluate(G, ghost, T.x, T.z, top, P, 0));
   return sum / 6;
 }
+// 置いたときの価値：置くと上の目は変わらないので、そのまま見積もれる
+function placeValue(G, P, T, top) {
+  if (!T || T.lv > 0) return 0;
+  return Math.max(0, evaluate(G, { x: -99, z: -99 }, T.x, T.z, top, P, 0));
+}
+// 持っているサイコロを投げるか置くか：投げる（出る目は運・遠くまで）と置く（目はそのまま・隣だけ）の見込みを比べて良い方
+// どちらも点にならないときは、たいてい投げて、時々置く
 function throwMove(G, c, P) {
   let best = null, bv = -1;
   for (let dir = 0; dir < 4; dir++) {
@@ -359,6 +366,15 @@ function throwMove(G, c, P) {
     if (!T) continue;
     const v = throwValue(G, P, T) + Math.random() * 0.5 - (T.lv > 0 ? 1 : 0);
     if (v > bv) { bv = v; best = { dir, mode: 'grab', dist: 1 }; }
+  }
+  if (G.placeTarget && c.held) {
+    for (let dir = 0; dir < 4; dir++) {
+      const T = G.placeTarget(c, dir);
+      if (!T) continue;
+      const pv = placeValue(G, P, T, c.held.top);
+      const v = pv + (pv > 0 ? 0.6 : Math.random() < 0.3 ? 0.8 : -1) + Math.random() * 0.5 - (T.lv > 0 ? 1 : 0);
+      if (v > bv) { bv = v; best = { dir, mode: 'place', dist: 1 }; }
+    }
   }
   return best;
 }
@@ -374,7 +390,11 @@ function grabMove(G, c, P) {
       if (lower && lower.lv === 0 && lower.state === 'normal' && !lower.anim) score += Math.max(0, evaluate(G, lower, lower.x, lower.z, lower.top, P, 0)) * 0.8;
     }
     let tv = 0;
-    for (let td = 0; td < 4; td++) { const T = G.throwTarget(c, td); if (T && !(T.x === d.x && T.z === d.z)) tv = Math.max(tv, throwValue(G, P, T)); }
+    for (let td = 0; td < 4; td++) {
+      const T = G.throwTarget(c, td); if (T && !(T.x === d.x && T.z === d.z)) tv = Math.max(tv, throwValue(G, P, T));
+      // 持ち上げて隣へ置き直す（目はそのまま）
+      const Q = G.placeTarget ? G.placeTarget(c, td) : null; if (Q && !(Q.x === d.x && Q.z === d.z)) tv = Math.max(tv, placeValue(G, P, Q, d.top));
+    }
     score += tv;
     // 消えそうな手を自分で崩さない：このサイコロが今の場所で消える・連鎖に繋がる所なら持たない
     if (d.lv === 0 && evaluate(G, d, d.x, d.z, d.top, P, 0) > 30) continue;

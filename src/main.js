@@ -284,7 +284,7 @@ function removeDie(d) {
 }
 
 // AI に渡す盤面の窓口
-const G = { grabbable: (c, dir) => grabbable(c, dir), throwTarget: (c, dir) => throwTarget(c, dir), get jumpH() { return Math.max(settings.jump1H, settings.climb) * CLIMB; }, get climbH() { return walkClimb(); }, get pushMax() { return settings.pushMax; }, colAt, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
+const G = { grabbable: (c, dir) => grabbable(c, dir), throwTarget: (c, dir) => throwTarget(c, dir), placeTarget: (c, dir) => placeTarget(c, dir), get jumpH() { return Math.max(settings.jump1H, settings.climb) * CLIMB; }, get climbH() { return walkClimb(); }, get pushMax() { return settings.pushMax; }, colAt, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
 
 // ---------------------------------------------------------------------------
 // 名札
@@ -719,17 +719,21 @@ function grabDie(c, dir) {
   audio.sfx('climb', vol);
   return true;
 }
+// 置ける所：盤面の中・生き物がいない・積める段数まで・止まっているサイコロの上・足元から上下1段の高さ。置けなければ null
+function placeTarget(c, dir) {
+  const tx = c.x + DIRS[dir][0], tz = c.z + DIRS[dir][1];
+  if (!inBounds(tx, tz) || creatureAt(tx, tz, c)) return null;
+  const t = at(tx, tz), h = heightAt(tx, tz);
+  if (h >= maxStack() || (t && (t.state !== 'normal' || t.anim)) || Math.abs(h - surfaceY(c.x, c.z)) > 1.01) return null;
+  return { x: tx, z: tz, lv: h };
+}
 // 持っているサイコロを隣のマスへそっと置く（向きはそのまま＝上の目は変わらない）。サイコロがあればその上に積む
 function placeHeld(c, dir) {
   const d = c.held; if (!d) return false;
   const [dx, dz] = DIRS[dir], tx = c.x + dx, tz = c.z + dz;
   const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
   c.facing = dir;
-  const t = at(tx, tz), h = heightAt(tx, tz);
-  // 置けるのは：盤面の中・生き物がいない・積める段数まで・止まっているサイコロの上・足元から上下1段の高さ
-  if (!inBounds(tx, tz) || creatureAt(tx, tz, c) || h >= maxStack() || (t && (t.state !== 'normal' || t.anim)) || Math.abs(h - surfaceY(c.x, c.z)) > 1.01) {
-    audio.sfx('bump', vol * 0.6); return false;
-  }
+  if (!placeTarget(c, dir)) { audio.sfx('bump', vol * 0.6); return false; }
   const p0 = new THREE.Vector3(), q = new THREE.Quaternion();
   diePose(d, p0, q);
   c.held = null;
