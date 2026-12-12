@@ -164,3 +164,21 @@ python3 -m http.server 8000
 ```
 
 Three.js（MIT License）は `vendor/` に同梱しているので、オフラインでも動作します。
+
+## テスト
+
+ブラウザ（Playwright の Chromium）でゲームを開いて確かめます。サーバーを立てる必要はありません。
+
+```sh
+npm install          # 初回だけ（Playwright）。ブラウザが無ければ npx playwright install chromium
+npm test             # まとめて流す（2分ほど）
+```
+
+- `tests/smoke.mjs` 画面の流れ：タイトル → ゲーム（矢印キーで動く・CPU が考える）→ 一時停止・再開 → タイトル、CPU の設定画面、チュートリアル、お題（答えを見る）、時間切れで終わる・順位表、設定の保存、ページのエラーが無いこと
+- `tests/replay.mjs` 再現：ゲームの乱数を固定して、いろいろな設定（強さ・人数・広さ・積める高さ・湧き上がりの速さ・連鎖倍率・時間切れなど）で CPU どうしのゲームを進め、5秒ごとの盤面と点数が記録（`tests/golden/replay.json`）と同じか。ルールや CPU の考え方をわざと変えた時は `npm run replay:update` で記録を作り直し、理由をコミットに書く
+- `tests/puzzles.mjs` お題 2,000問を答えどおりに打って、すべてクリアになるか（`--quick` で 200問）
+- `tests/bench.mjs` 速さの計測（`npm run bench`）。同じ展開で、1フレームあたりのゲームを進める時間・CPU の1回の思考・描く時間を測り、保存した結果（`tests/golden/bench.json`、`npm run bench:save`）と比べる。テストのブラウザは GPU を使わないので描く時間は実際より遅い。同じ環境での前後の比較用
+- `tests/lib.mjs` テストの道具（ブラウザで開く・乱数を固定して進める）
+- `purs/output` がある時（`cd purs && npm install && npm run build`）は PureScript の部分のテスト（CPU の思考・お題のシミュレーター・設定データ）も流す
+
+ゲームの乱数は2つに分けています。ゲームの進み方に関わるもの（盤面・湧き上がる場所・サイコロの向き・CPU・技）は `main.js` の `rand()` で、種を決めると同じゲームになります（`window.__game.seed(n)`）。見た目や音だけのもの（花火・粒・揺れ・曲選び）は `Math.random` のままです。テストでは `window.__game.hold(true)` で画面の更新ループを止め、`step(1/30)` で1フレームずつ進めます。

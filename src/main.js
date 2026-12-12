@@ -133,6 +133,11 @@ let followIdx = 0;
 let state = 'title';       // title | ready | play | pause | over
 const COUNT_STEP = 0.4; // カウントダウン1つの長さ（秒）
 let elapsed = 0, readyT = 0, spawnTimer = 0, level = 1, fill = 0;
+// ゲームの進み方に関わる乱数（盤面・湧き上がる場所・サイコロの向き・CPU・技など）。xorshift32
+// 見た目や音だけの乱数（花火・粒・揺れ・曲選び）は Math.random のまま。分けておくと、種を決めれば同じゲームを再現できる（テスト用）
+let rngState = (1 + Math.floor(Math.random() * 0x7ffffffe)) | 0;
+function rand() { let s = rngState; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rngState = s; return (s >>> 0) / 4294967296; }
+const seedRandom = (seed) => { rngState = (seed | 0) || 1; };
 let shake = 0;
 let tut = null; // チュートリアル中の状態
 let pz = null; // お題解き中の状態
@@ -264,7 +269,7 @@ const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.
 function randomQuat() {
   const q = new THREE.Quaternion(), r = new THREE.Quaternion();
   for (let i = 0; i < 8; i++) {
-    r.setFromAxisAngle(AXES[Math.floor(Math.random() * 3)], (Math.PI / 2) * (1 + Math.floor(Math.random() * 3)));
+    r.setFromAxisAngle(AXES[Math.floor(rand() * 3)], (Math.PI / 2) * (1 + Math.floor(rand() * 3)));
     q.premultiply(r);
   }
   return snapQuat(q);
@@ -316,7 +321,7 @@ function cpuThink(c) {
   try {
     const t0 = performance.now();
     // CPU ごとに覚えておくこと・乱数の種（xorshift32。0 以外）
-    if (!c.psCtx) c.psCtx = { seed: (1 + Math.floor(Math.random() * 0x7ffffffe)) | 0, mind: AIPS.emptyMind, stats: AIPS.emptyStats };
+    if (!c.psCtx) c.psCtx = { seed: (1 + Math.floor(rand() * 0x7ffffffe)) | 0, mind: AIPS.emptyMind, stats: AIPS.emptyStats };
     const res = AIPS.thinkJs(psWorld(c))({ x: c.x, z: c.z, held: c.held ? { id: c.held.id, x: c.held.x, z: c.held.z, lv: c.held.lv, state: c.held.state, anim: !!c.held.anim, top: c.held.top, h: c.held.h, chain: c.held.chain || 0, faces: faces(c.held) } : null })(c.ai)(c.psCtx);
     // 計測は aiStats へ足す
     const st = res.ctx.stats;
@@ -445,7 +450,7 @@ function buildBoard(size, density, setups) {
     const c = {
       id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
       x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0, cheer: 0,
-      thinkT: 0.5 + Math.random() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
+      thinkT: 0.5 + rand() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
       rollT: ROLL_TIME * SPECIES[s.species].roll / (s.isAI ? (s.ai?.rollSpeed || 1) : 1), walkT: WALK_TIME * SPECIES[s.species].walk / (s.isAI ? (s.ai?.walkSpeed || 1) : 1), jumpT: JUMP_TIME * SPECIES[s.species].jump / (s.isAI ? (s.ai?.jumpSpeed || 1) : 1),
       jumpSpd: s.isAI ? (s.ai?.jumpSpeed || 1) : 1,
       jumpArc: s.isAI ? (s.ai?.jumpArc || 1) : 1, flipArc: s.isAI ? (s.ai?.flipArc || 1) : 1,
@@ -457,7 +462,7 @@ function buildBoard(size, density, setups) {
   const maxDice = Math.floor(N * N * (endFill() - 0.04));
   let count = dice.size;
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    if (count < maxDice && !at(x, z) && Math.random() < density) { createDie(x, z); count++; }
+    if (count < maxDice && !at(x, z) && rand() < density) { createDie(x, z); count++; }
   }
 }
 
@@ -540,7 +545,7 @@ function startSinking(list, chain, isOne, area, ownerId) {
 
 // 演出
 function cpuTrickLevel(c, chain, count) {
-  return (c.ai?.trickLv ?? 3) + Math.min(3, chain - 1) + (count >= 6 ? 1 : 0) + Math.floor(Math.random() * 3) - 1;
+  return (c.ai?.trickLv ?? 3) + Math.min(3, chain - 1) + (count >= 6 ? 1 : 0) + Math.floor(rand() * 3) - 1;
 }
 function celebrate(list, v, chain, pts, isOne, owner) {
   let cx = 0, cz = 0, topY = 0;
@@ -577,7 +582,7 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   if (owner && near && !calm) fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2));
   if (owner && !calm) owner.cheer = 0.7;
   // CPU は消したら空中技：強さと連鎖数で難しく（技は動きが止まってから決める）
-  if (owner && owner.isAI && !owner.scripted && !calm && !pz && !tut && owner.ai?.trick !== false && Math.random() < (owner.ai?.trickRate ?? 0.5)) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length));
+  if (owner && owner.isAI && !owner.scripted && !calm && !pz && !tut && owner.ai?.trick !== false && rand() < (owner.ai?.trickRate ?? 0.5)) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length));
 
   const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
   const mul = chainMul(chain);
@@ -812,8 +817,8 @@ function throwDie(c, dir) {
   const k = Math.abs(tx - c.x) + Math.abs(tz - c.z);
   // 間の列や生き物の上を越える高さの弧。くるくる回って落ち、出る目は回った数で変わる
   const arc = Math.max(0.8 + 0.12 * k, top + 0.9 - Math.min(p0.y, p1.y)); // 遠くへ投げるほど高く
-  d.anim = { type: 'flip', t: 0, dur: 0.3 + 0.07 * k, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: (2 + Math.floor(Math.random() * 4)) * Math.PI / 2, arc,
-    twAxis: new THREE.Vector3(dx, 0, dz), twist: Math.floor(Math.random() * 4) * Math.PI / 2 }; // 横向きのひねりも入れて、6つの目のどれも出るように
+  d.anim = { type: 'flip', t: 0, dur: 0.3 + 0.07 * k, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: (2 + Math.floor(rand() * 4)) * Math.PI / 2, arc,
+    twAxis: new THREE.Vector3(dx, 0, dz), twist: Math.floor(rand() * 4) * Math.PI / 2 }; // 横向きのひねりも入れて、6つの目のどれも出るように
   d.owner = c.id;
   audio.sfx('jump', vol);
   return true;
@@ -1155,7 +1160,7 @@ function update(dt) {
     const now = Math.ceil(readyT / COUNT_STEP);
     if (readyT <= 0) {
       // GO! と同時に全員動ける（CPU もすぐ考え始める）
-      state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = Math.random() * 0.05;
+      state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = rand() * 0.05;
       bigText('GO!', 3); audio.sfx('ui', 1); audio.sfx('match', 0.8, 6, 1); }
     else if (now !== before) { bigText(String(now), 2); audio.sfx('ui', 0.9); }
     return;
@@ -1242,14 +1247,14 @@ function update(dt) {
     if (c.isAI && c.trickPending && !c.tricks && !c.held) {
       // 消した後の空中技（大きな連鎖では2つ続ける）。決め終わるまで考えない
       const L = c.trickPending; c.trickPending = 0;
-      startTricks(c, L, L >= 7 && Math.random() < 0.5 ? 2 : 1);
+      startTricks(c, L, L >= 7 && rand() < 0.5 ? 2 : 1);
       continue;
     }
     if (c.isAI && c.tricks) continue;
     if (c.isAI) {
       c.thinkT -= dt;
       if (c.thinkT <= 0) {
-        c.thinkT = c.ai.delay * (0.7 + Math.random() * 0.6);
+        c.thinkT = c.ai.delay * (0.7 + rand() * 0.6);
         const mv = cpuThink(c);
         if (mv) act(c, mv.dir, mv.mode, mv.dist ?? 2);
       }
@@ -1273,7 +1278,7 @@ function update(dt) {
 
 function spawnDie() {
   for (let tries = 0; tries < 40; tries++) {
-    const x = Math.floor(Math.random() * N), z = Math.floor(Math.random() * N);
+    const x = Math.floor(rand() * N), z = Math.floor(rand() * N);
     if (at(x, z)) continue;
     // 生き物のすぐ隣にも湧く（生き物がいるマスと、移動中に離れたばかりのマスだけは避ける）
     if (creatures.some((c) => (c.x === x && c.z === z) || (c.anim && c.anim.type === 'move' && c.anim.fx === x && c.anim.fz === z))) continue;
@@ -1452,19 +1457,19 @@ const TRICK_STYLE = {
   dora: { axes: ['back', 'barrel', 'side'], tw: 1.0 },
   hari: { axes: ['front', 'cart'], tw: 0.2 },
 };
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const pick = (a) => a[Math.floor(rand() * a.length)];
 const times = (n) => (n > 1 ? `${n}回` : '');
 // 難しさ L（1〜10）の技を1つ作る。L が上がるほど回る数（宙返り＋ひねり）が増え、同じ L でも毎回少し変わる
 function makeTrick(style, L) {
   let axis = pick(style.axes);
   if (axis === 'cart' && L > 3) axis = pick(style.axes.filter((x) => x !== 'cart')) || 'front';
-  const R = 0.8 + (L - 1) * 0.45 + Math.random() * 0.8; // 回る数の目安：L1 で 0.8〜1.6（ほぼ1回）、L10 で 4.85〜5.65
+  const R = 0.8 + (L - 1) * 0.45 + rand() * 0.8; // 回る数の目安：L1 で 0.8〜1.6（ほぼ1回）、L10 で 4.85〜5.65
   let flips = 0, tw = 0, name, low = false;
   if (axis === 'cart') { flips = 1; name = '側転'; low = true; }
   else if (axis === 'spin') { tw = Math.max(1, Math.min(5, Math.round(R))); name = `${tw}回転ジャンプ`; }
   else if (axis === 'barrel') { flips = Math.max(1, Math.min(3, Math.round(R / 2))); tw = flips; name = `${times(flips)}きりもみ`; }
   else {
-    const share = L >= 3 ? style.tw * (0.2 + Math.random() * 0.5) : 0; // ひねりの割合（簡単な所ではひねらない）
+    const share = L >= 3 ? style.tw * (0.2 + rand() * 0.5) : 0; // ひねりの割合（簡単な所ではひねらない）
     flips = Math.max(1, Math.min(4, Math.round(R * (1 - share))));
     tw = Math.max(0, Math.min(3, Math.round(R - flips)));
     if (L <= 2) tw = 0;
@@ -1476,8 +1481,8 @@ function makeTrick(style, L) {
   const sx = axis === 'back' ? -1 : 1;
   const tr = { name, rx: 0, ry: 0, rz: 0 };
   if (axis === 'front' || axis === 'back') tr.rx = sx * flips * TAU;
-  if (axis === 'side' || axis === 'cart' || axis === 'barrel') tr.rz = (Math.random() < 0.5 ? -1 : 1) * flips * TAU;
-  tr.ry = (Math.random() < 0.5 ? -1 : 1) * tw * TAU;
+  if (axis === 'side' || axis === 'cart' || axis === 'barrel') tr.rz = (rand() < 0.5 ? -1 : 1) * flips * TAU;
+  tr.ry = (rand() < 0.5 ? -1 : 1) * tw * TAU;
   tr.dur = low ? 0.7 : 0.55 + 0.17 * flips + 0.12 * tw;
   tr.h = low ? 0.6 : Math.min(3.2, 0.9 + 0.42 * flips + 0.12 * tw);
   return tr;
@@ -1487,14 +1492,14 @@ function makeTrick(style, L) {
 function humanTrick(big = false) {
   const c = human;
   if (!c || state !== 'play' || tut || c.anim || c.tricks || c.held || c.faint) return false;
-  const L = (big ? 8 : 3) + Math.floor(Math.random() * 3) - 1;
+  const L = (big ? 8 : 3) + Math.floor(rand() * 3) - 1;
   startTricks(c, L, big ? 2 : 1);
   return true;
 }
 function startTricks(c, L, n) {
   const style = TRICK_STYLE[SPECIES[c.species]?.id] || { axes: ['front', 'back', 'side'], tw: 0.5 };
   L = Math.max(1, Math.min(10, L));
-  if (n === undefined) n = L <= 3 ? (Math.random() < L / 4 ? 2 : 1) : L <= 7 ? 2 : (Math.random() < 0.5 ? 3 : 2);
+  if (n === undefined) n = L <= 3 ? (rand() < L / 4 ? 2 : 1) : L <= 7 ? 2 : (rand() < 0.5 ? 3 : 2);
   const seq = [];
   for (let i = 0; i < n; i++) {
     let t, k = 0;
@@ -1833,8 +1838,8 @@ function makeSetups() {
       // おまかせの部分だけランダムに（なるべく他と被らないように）
       let tries = 0, s2, c2;
       do {
-        s2 = sp >= 0 ? sp : Math.floor(Math.random() * SPECIES.length);
-        c2 = col >= 0 ? col : Math.floor(Math.random() * 5);
+        s2 = sp >= 0 ? sp : Math.floor(rand() * SPECIES.length);
+        c2 = col >= 0 ? col : Math.floor(rand() * 5);
       } while (used.has(s2 * 10 + c2) && ++tries < 120);
       sp = s2; col = c2;
     }
@@ -2182,7 +2187,7 @@ function pzUpdate(dt) {
       fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
       // 解けたら空中技：お題の難易度が上がるほど複雑に（同じ難易度でも ±1 の幅で毎回変わる）
       const lvN = PZ_LEVELS.findIndex((l) => l[0] === pz.lv) + 1;
-      const tt = startTricks(creatures[0], lvN + Math.floor(Math.random() * 3) - 1);
+      const tt = startTricks(creatures[0], lvN + Math.floor(rand() * 3) - 1);
       pz.autoNext = pzNeighbor(1) ? Math.max(PZ_AUTO_NEXT, tt + 0.6) : 0; // 技を決め終えてから次へ // 少し喜んでから、次の問題へ自動で進む（最後の問題では進まない）
       pzUI();
     }
@@ -2749,6 +2754,7 @@ applyQuality();
 setupTitleScene();
 
 let last = performance.now();
+let testHold = false; // テスト用：true の間は画面の更新ループがゲームを進めない（テストが step で進める）
 function loop(now) {
   const realDt = (now - last) / 1000;
   const dt = Math.min(0.05, realDt);
@@ -2773,7 +2779,7 @@ function loop(now) {
     }
   }
   else if (!$('aipanel').classList.contains('hidden') && aiPvMesh) { aiPvMesh.rotation.y += dt * 0.9; aiPvRenderer.render(aiPvScene, pvCam); } // 一時停止中のCPU設定
-  update(dt);
+  if (!testHold) update(dt);
   render(dt);
   requestAnimationFrame(loop);
 }
@@ -2783,5 +2789,5 @@ requestAnimationFrame(loop);
 window.__game = { renderer, scene, camera,
   get state() { return state; }, get cam() { return cam; }, get creatures() { return creatures; }, get human() { return human; },
   at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
-  settings, audio, aiStats, psStats, startTutorial, get pz() { return pz; }, startPuzzle, humanTrick, PUZZLES, pzSteps, pzUndo, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), get elapsed() { return elapsed; }, get fill() { return fill; },
+  settings, audio, aiStats, psStats, startTutorial, get pz() { return pz; }, startPuzzle, humanTrick, PUZZLES, pzSteps, pzUndo, get tut() { return tut; }, LESSONS, setState: (s) => { state = s; }, step: (dt) => update(dt), draw: (dt) => render(dt), seed: seedRandom, hold: (v) => { testHold = !!v; }, get elapsed() { return elapsed; }, get fill() { return fill; },
 };

@@ -1,0 +1,42 @@
+// お題のテスト：お題の答え（puzzles.js の a）を自分のキャラクターで打って、クリアになるかを確かめる
+//   node tests/puzzles.mjs          全部（2,000問）
+//   node tests/puzzles.mjs --quick  各段階から20問ずつ（10問おき）
+import { openGame } from './lib.mjs';
+
+const ALL = !process.argv.includes('--quick');
+const { page, errors, close } = await openGame();
+const t0 = Date.now();
+const res = await page.evaluate((ALL) => {
+  const g = window.__game;
+  const out = { tried: 0, fails: [] };
+  const busy = () => [...g.dice()].some((d) => d.anim) || !!g.creatures[0].anim;
+  const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 30); };
+  for (const lv of Object.keys(g.PUZZLES)) {
+    const list = g.PUZZLES[lv];
+    for (let i = 0; i < list.length; i += ALL ? 1 : 10) {
+      g.seed(1);
+      g.startPuzzle(lv, i);
+      run(5);
+      const steps = g.pzSteps(list[i].a);
+      let ok = true;
+      for (const st of steps) {
+        let t = 0;
+        while (busy() && t++ < 300) run(1);
+        if (g.act(g.creatures[0], st.dir, st.mode, st.dist) === false) { ok = false; break; }
+        run(2);
+      }
+      let t = 0;
+      while (ok && !g.pz.solved && t++ < 600) run(1);
+      out.tried++;
+      if (!ok || !g.pz.solved) out.fails.push(`${lv} No.${i + 1}${ok ? '' : '（手が打てない）'}`);
+    }
+  }
+  return out;
+}, ALL);
+await close();
+for (const f of res.fails.slice(0, 20)) console.log('NG ', f);
+if (errors.length) console.log('NG  ページのエラー', errors.slice(0, 3));
+const fails = res.fails.length + (errors.length ? 1 : 0);
+console.log(`お題 ${res.tried}問を答えどおりに解いた：クリア ${res.tried - res.fails.length}問 (${((Date.now() - t0) / 1000).toFixed(1)}秒)`);
+console.log(JSON.stringify({ test: 'puzzles', tried: res.tried, fails }));
+process.exit(fails ? 1 : 0);
