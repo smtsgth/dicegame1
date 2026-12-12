@@ -25,7 +25,9 @@ class Pool {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = renderOrder;
     this.mesh.count = 0;
-    this.mesh.visible = false; // 空のときは描かない
+    // 空のときは描かない。ただし土ぼこり（光を受ける半透明）は、隠すとほかの物の描かれ方が数画素だけ変わるので、前と同じく出したままにする
+    this.hideEmpty = mat.blending === THREE.AdditiveBlending;
+    this.mesh.visible = !this.hideEmpty;
     this.n = 0;
     this.last = 0; // 前のフレームに使った数（空が続くときは何も送らない）
     scene.add(this.mesh);
@@ -41,7 +43,7 @@ class Pool {
   end() {
     const n = this.n;
     this.mesh.count = n;
-    this.mesh.visible = n > 0;
+    this.mesh.visible = n > 0 || !this.hideEmpty;
     // 使っている所だけ GPU へ送る（入れ物全体を毎フレーム送らない）
     if (n > 0) {
       sendRange(this.mesh.instanceMatrix, n * 16);
@@ -115,7 +117,8 @@ export class FX {
     // ---- 衝撃波リング ----
     this.rings = [];
     this.ringGeo = new THREE.RingGeometry(0.85, 1, 64);
-    const additive = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    // 足し算で重ねる光は、裏と表を描く順で結果が変わらないので、両面を1回で描く（three.js は半透明の両面を2回に分けて描く）
+    const additive = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 
     // ---- 土ぼこり ----
     this.dusts = [];
@@ -162,12 +165,14 @@ export class FX {
     this.poolList = Object.values(this.pools);
 
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._c = new THREE.Color();
-    this._born = []; // 尾を引く粒を一時的に覚える（使い回す）
+    this._born = []; this._bornY = []; // 尾を引く粒とその高さを一時的に覚える（使い回す）
     this._qz = new THREE.Quaternion(); this._z = new THREE.Vector3(0, 0, 1);
   }
 
   spark(x, y, z, vx, vy, vz, color, size = 0.35, life = 1, grav = -1.5, extra = null) {
-    if (this.sparks.length >= MAX_SPARKS) this.sparks.shift();
+    // 上限を超えた分（古い粒）は次の update の始めにまとめて捨てる（1つずつ前へ詰めると、上限近くで重くなる）
+    // 描かずに進めるとき（テストなど）も増えすぎないよう、上限の2倍になったら古い方を半分まとめて捨てる
+    if (this.sparks.length >= MAX_SPARKS * 2 && !this._busy) this.sparks.splice(0, MAX_SPARKS);
     const c = color instanceof THREE.Color ? color : new THREE.Color(color);
     const s = { x, y, z, vx, vy, vz, r: c.r, g: c.g, b: c.b, size, life, max: life, grav };
     if (extra) Object.assign(s, extra);
@@ -274,28 +279,34 @@ export class FX {
     let n = 0;
     // 残る粒は同じ配列の前へ詰め直す（毎回新しい配列を作らない）。途中で増えた粒（花火の破裂）もこの回で動かす
     const sparks = this.sparks, born = this._born;
+    if (sparks.length > MAX_SPARKS) sparks.splice(0, sparks.length - MAX_SPARKS);
     let w = 0, nb = 0;
+    // どの粒にも同じ dt なので、減り方の係数は1回だけ計算する
+    const e3 = Math.exp(-3 * dt), e4 = Math.exp(-4 * dt), eDrag = Math.exp(-1.6 * dt);
+    this._busy = true; // 下のループの間は配列の前を捨てない（詰め直しがずれるので）
     for (let i = 0; i < sparks.length; i++) {
       const s = sparks[i];
       s.life -= dt;
       if (s.home) {
         // 持ち主へ向かって加速
-        if (s.delay > 0) { s.delay -= dt; s.vx *= Math.exp(-3 * dt); s.vy *= Math.exp(-3 * dt); s.vz *= Math.exp(-3 * dt); }
+        if (s.delay > 0) { s.delay -= dt; s.vx *= e3; s.vy *= e3; s.vz *= e3; }
         else {
           const t = s.home.position, dx = t.x - s.x, dy = t.y + 0.6 - s.y, dz = t.z - s.z, d = Math.hypot(dx, dy, dz);
           if (d < 0.35) { s.life = 0; this.star(new THREE.Vector3(t.x, t.y + 0.6, t.z), new THREE.Color(s.r, s.g, s.b), 1.1, 0.3); }
           const acc = 40;
           s.vx += (dx / d) * acc * dt; s.vy += (dy / d) * acc * dt; s.vz += (dz / d) * acc * dt;
-          const k = Math.exp(-4 * dt); s.vx *= k; s.vy *= k; s.vz *= k;
+          s.vx *= e4; s.vy *= e4; s.vz *= e4;
         }
       }
       if (s.life <= 0) { if (s.boom) this._boom(s); continue; }
       s.vy += s.grav * dt;
-      const drag = s.home ? 1 : Math.exp(-1.6 * dt);
+      const drag = s.home ? 1 : eDrag;
       s.vx *= drag; s.vz *= drag;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      if (s.trail && Math.random() < (s.tiny ? 0.35 : 0.9)) { born[nb++] = s; }
+      if (s.trail && Math.random() < (s.tiny ? 0.35 : 0.9)) { born[nb] = s; this._bornY[nb++] = s.y; }
       if (s.y < 0.02) { s.y = 0.02; s.vy *= -0.4; }
+      sparks[w++] = s;
+      if (n >= MAX_SPARKS) continue; // 途中で増えて上限を超えた分は、この回は描かない（次の回の始めに古い方から捨てる）
       const k = n * 3;
       this.sPos[k] = s.x; this.sPos[k + 1] = s.y; this.sPos[k + 2] = s.z;
       this.sCol[k] = s.r; this.sCol[k + 1] = s.g; this.sCol[k + 2] = s.b;
@@ -303,13 +314,13 @@ export class FX {
       this.sSize[n] = s.size * (0.5 + 0.5 * f);
       this.sAlpha[n] = Math.min(1, f * 1.8) * (0.75 + 0.25 * Math.sin(s.life * 40));
       n++;
-      sparks[w++] = s;
     }
     sparks.length = w;
+    this._busy = false;
     // 尾を引く粒は、今いる所に小さな粒を残す（この回で動いた後の位置）
     for (let i = 0; i < nb; i++) {
       const s = born[i];
-      this.spark(s.x, s.y, s.z, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, s.trail, s.tiny ? 0.12 : 0.2, 0.35 + Math.random() * 0.2, -0.5);
+      this.spark(s.x, this._bornY[i], s.z, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, s.trail, s.tiny ? 0.12 : 0.2, 0.35 + Math.random() * 0.2, -0.5);
       born[i] = null;
     }
     const g = this.points.geometry;
@@ -322,14 +333,14 @@ export class FX {
 
     // 紙吹雪
     let bi = 0;
-    const bits = this.bits;
+    const bits = this.bits, eBit = Math.exp(-1.8 * dt);
     let wb = 0;
     for (let i = 0; i < bits.length; i++) {
       const b = bits[i];
       b.life -= dt;
       if (b.life <= 0) continue;
       b.v.y -= 6 * dt;
-      b.v.multiplyScalar(Math.exp(-1.8 * dt));
+      b.v.multiplyScalar(eBit);
       if (b.v.y < -1.6) b.v.y = -1.6; // ひらひら落ちる
       b.p.addScaledVector(b.v, dt);
       b.p.x += Math.sin(b.life * 5 + b.ang) * dt * 0.6;
@@ -378,11 +389,12 @@ export class FX {
       }
       return true;
     });
+    const eDust = Math.exp(-5 * dt);
     this.dusts = this.dusts.filter((d) => {
       d.life -= dt;
       if (d.life <= 0) return false;
       d.p.addScaledVector(d.v, dt);
-      d.v.multiplyScalar(Math.exp(-5 * dt));
+      d.v.multiplyScalar(eDust);
       return true;
     });
     // 土ぼこりは半透明なので、奥から順に描く（1つずつ描いていた時と同じ重なり方に）
