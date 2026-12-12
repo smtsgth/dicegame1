@@ -9,6 +9,7 @@ import { FACES, topValue, faceToward, faces, snapQuat } from './game/orient.js';
 import { N, grid, dice, creatures, resetBoard, setCreatures, inBounds, colAt, at, heightAt, isTop, placeDie, liftDie, worldX, worldZ, creatureAt, surfaceY, createDie } from './game/board.js';
 import { startTricks, tickTricks } from './game/tricks.js';
 import { psStats, cpuThink, setCpuWorld } from './game/cpu.js';
+import { findMatch, chainMul } from './game/rules.js';
 import { createQuality } from './gfx/quality.js';
 import { makeLabel } from './gfx/label.js';
 import { makeDiceAtlas, makeDiceGeometry } from './gfx/dice-gfx.js';
@@ -91,7 +92,7 @@ const G = { grabbable: (c, dir) => grabbable(c, dir), throwTarget: (c, dir) => t
 setCpuWorld(G);
 
 // ---------------------------------------------------------------------------
-// CPU の思考：PureScript で書いた思考ルーチン（src/ai-ps.js。もとは purs/src/AI.purs）で考える
+// CPU の思考：PureScript で書いた思考ルーチン（src/ps.js。もとは purs/src/AI.purs）で考える
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // 名札
@@ -203,78 +204,30 @@ function buildBoard(size, density, setups) {
 // ---------------------------------------------------------------------------
 // 消去判定と得点
 // ---------------------------------------------------------------------------
+// 判定は PureScript（src/game/rules.js）。ここでは返ってきた順に沈め始め、得点を足し、演出する
 // 積んだサイコロ（2段目以上）は消えない。消えるのは床に置いた1段目だけ
-const matchable = (d) => d && !d.anim && d.lv === 0 && (d.state === 'normal' || d.state === 'sinking') && isTop(d);
-function neighborsOf(d) {
-  const out = [];
-  for (const [dx, dz] of DIRS) { const n = at(d.x + dx, d.z + dz); if (n) out.push(n); }
-  return out;
-}
-function floodSameTop(start, v) {
-  const seen = new Set([start]), stack = [start];
-  while (stack.length) {
-    const d = stack.pop();
-    for (const n of neighborsOf(d)) if (!seen.has(n) && matchable(n) && n.top === v) { seen.add(n); stack.push(n); }
-  }
-  return [...seen];
-}
-
 function checkMatch(d) {
-  // 2段目以上に積んだサイコロは、同じ目が揃っても・1の目でも消えない
-  if (!d || d.state !== 'normal' || d.anim || d.lv !== 0 || !isTop(d)) return;
-  const v = d.top;
-  if (v === 1) {
-    const sink = neighborsOf(d).find((n) => n.state === 'sinking' && !n.anim);
-    if (sink) startSinking([d], Math.max(1, sink.chain), true, [d], d.owner ?? sink.owner);
-    return;
-  }
-  const group = floodSameTop(d, v);
-  const sinking = group.filter((g) => g.state === 'sinking');
-  const normals = group.filter((g) => g.state === 'normal');
-  if (sinking.length) {
-    const chain = Math.max(...sinking.map((s) => s.chain)) + 1;
-    for (const s of sinking) s.chain = chain;
-    startSinking(normals, chain, false, group, d.owner);
-  } else if (normals.length >= v) {
-    startSinking(normals, 1, false, group, d.owner);
-  }
+  if (!d) return;
+  const m = findMatch(d);
+  for (const s of m.rechain) s.chain = m.chain;
+  for (const s of m.sinks) startSinking(s);
 }
-
-// 連鎖倍率：2連鎖目から1連鎖ごとに chainRate ずつ増える（1なら 2連鎖×2, 3連鎖×3 …）
-const chainMul = (chain) => 1 + (chain - 1) * settings.chainRate;
 const fmtMul = (m) => String(Math.round(m * 100000) / 100000);
 
-function startSinking(list, chain, isOne, area, ownerId) {
-  if (!list.length) return;
+function startSinking({ dice: list, chain, isOne, owner: ownerId, v, pts }) {
   const owner = ownerId != null ? creatures[ownerId] : null;
   for (const d of list) { d.state = 'sinking'; d.chain = chain; d.owner = ownerId; }
-  const v = list[0].top;
   if (tut && ownerId != null) tutEvent(creatures[ownerId], { type: 'clear', chain, isOne, n: list.length });
   if (pz) {
     pz.check = true; pz.cleared += list.length; pz.maxChain = Math.max(pz.maxChain, chain);
     for (const d of list) d.sinkAt = pz.dm;
   }
-  const pts = Math.round(v * list.length * 10 * chainMul(chain) * (isOne ? 2 : 1));
   if (owner) {
     owner.score += pts;
     owner.maxChain = Math.max(owner.maxChain, chain);
     owner.cleared += list.length;
   }
   celebrate(list, v, chain, pts, isOne, owner);
-
-  if (!isOne) {
-    const ones = new Set(), stack = [];
-    const add = (n) => { if (n.state === 'normal' && !n.anim && n.lv === 0 && n.top === 1 && !ones.has(n)) { ones.add(n); stack.push(n); } };
-    if (settings.oneRange === 'all') {
-      // 盤面の1の目（床の1段目）をすべて
-      for (const d of dice) if (isTop(d)) add(d);
-    } else {
-      // 消えるサイコロの隣から、繋がった1の目をたどる
-      for (const d of area) for (const n of neighborsOf(d)) add(n);
-      while (stack.length) for (const n of neighborsOf(stack.pop())) add(n);
-    }
-    if (ones.size) startSinking([...ones], chain, true, [...ones], ownerId);
-  }
 }
 
 // 演出

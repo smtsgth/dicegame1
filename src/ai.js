@@ -154,5 +154,5 @@ export const AI_LEVELS = {
 export const AI_LEVEL_NAMES = { easy: 'よわい', normal: 'ふつう', hard: 'つよい', oni: 'おに', custom: 'カスタム' };
 
 // 計測用（テストから見る）：考えた回数と、役に立つ手が見つからず歩き回った回数、手の種類ごとの数
-// 考えるのは PureScript 版（purs/src/AI.purs をまとめた src/ai-ps.js）。ゲーム本体がその結果をここへ足す
+// 考えるのは PureScript 版（purs/src/AI.purs をまとめた src/ps.js）。ゲーム本体がその結果をここへ足す
 export const aiStats = { think: 0, explore: 0, floor: 0, whim: 0, modes: {} };

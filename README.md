@@ -132,7 +132,9 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 
 ## ファイル構成
 
-- `src/main.js` ゲーム本体（盤面・ルール・描画・画面）
+- `src/main.js` ゲーム本体（行動・描画・画面・お題・チュートリアル）
+- `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・設定（`settings.js`）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`）・空中技（`tricks.js`）
+- `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）
 - `src/tutorial.js` チュートリアルのレッスン（お手本の動きと課題）
 - `src/puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）
@@ -143,9 +145,10 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/fx.js` 演出（光の粒・紙吹雪・衝撃波・土ぼこり）
 - `src/scenery.js` 盤面の外の景色（風にそよぐ草・広葉樹/針葉樹/白樺・茂み・花・岩・空）
 - `src/merge.js` 部品を材質ごとに1つにまとめて描画回数を減らす処理
-- `src/ai-ps.js` CPU の思考ルーチン（PureScript で書いた `purs/src/AI.purs` をひとつにまとめたもの。`cd purs && npm run bundle` で作る）
+- `src/ps.js` PureScript で書いた部分（CPU の思考ルーチン `purs/src/AI.purs` とルール `purs/src/Rules.purs`）を入口 `purs/src/Bundle.purs` からひとつにまとめたもの。`cd purs && npm run bundle` で作る
 - `purs/` PureScript で書いた部分（CPU の思考ルーチンはゲームで使う。お題解きのシミュレーターは移した試作）
   - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す
+  - `purs/src/Rules.purs` ゲームのルール：そろった目を沈める判定・連鎖・1の目のおまけ・得点（もとは `src/main.js` の checkMatch / startSinking）。盤面は読むだけで、沈めるまとまりを起きる順に返し、書き換えと演出は `src/main.js` が行う
   - `purs/src/AI.purs` CPU の思考ルーチン（もとは `src/ai.js` の think とその下の関数。JavaScript 版は削除した。コミット 4c78d52 までの履歴にある）。盤面は読むだけで、CPU が覚えておくこと・計測・乱数の種をまとめて受け取り、新しいものを返す（生き物や aiStats を書き換えない）。速さのため、考え始めに盤面を一度だけ配列へ写し（JS の盤面には `size` が要る）、転がし方の幅優先は ST（中だけ書き換える配列）で調べ済みの印を付け、マスの集合は整数のキー、待ち行列はリストで持つ。乱数は xorshift32
   - `purs/src/AIConfig.purs` CPU の設定画面用のデータ（項目の定義・プリセット・resolveAuto・吹き出しの文）。`npm run gen`（`purs/scripts/gen-aiconfig.mjs`）で `src/ai.js` のデータとひな形 `purs/scripts/AIConfig.template.purs` から作る
   - `purs/test/compare.mjs` お題解きの比較テスト（全お題 2,000問の答えの手順と、乱数の盤面 3,000面 × 40手で、盤面・沈んだ数・連鎖・キーがすべて同じか）

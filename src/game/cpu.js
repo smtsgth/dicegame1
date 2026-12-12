@@ -1,5 +1,5 @@
-// CPU の思考：PureScript で書いた思考ルーチン（src/ai-ps.js。もとは purs/src/AI.purs）で考える
-import * as AIPS from '../ai-ps.js';
+// CPU の思考：PureScript で書いた思考ルーチン（src/ps.js。もとは purs/src/AI.purs）で考える
+import * as AIPS from '../ps.js';
 import { aiStats } from '../ai.js';
 import { rand } from './rng.js';
 import { faces } from './orient.js';
