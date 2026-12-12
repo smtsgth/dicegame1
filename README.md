@@ -133,8 +133,8 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 ## ファイル構成
 
 - `src/main.js` ゲーム本体（行動・描画・画面・お題・チュートリアル）
-- `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・設定（`settings.js`）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・空中技（`tricks.js`）
-- `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）
+- `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・設定（`settings.js`）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・空中技（`tricks.js`）・お題の決まった値と答えの読み方（`puzzle-data.js`）
+- `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・操作の説明に出すキーの絵（`keycaps.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `src/tutorial.js` チュートリアルのレッスン（お手本の動きと課題）
 - `src/puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）

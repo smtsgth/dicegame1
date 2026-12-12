@@ -12,6 +12,8 @@ import { psStats, cpuThink } from './game/cpu.js';
 import { findMatch, chainMul, decideAct, grabbable, throwTarget, placeTarget } from './game/rules.js';
 import { createQuality } from './gfx/quality.js';
 import { makeLabel } from './gfx/label.js';
+import { keyCapsHTML } from './gfx/keycaps.js';
+import { PZ_LEVELS, PZ_SETTINGS, PZ_VANISH, PZ_STORE, pzGoalText, pzSteps } from './game/puzzle-data.js';
 import { makeDiceAtlas, makeDiceGeometry } from './gfx/dice-gfx.js';
 import { LESSONS, TUT_SETTINGS } from './tutorial.js';
 import { PUZZLES } from './puzzles.js';
@@ -1400,24 +1402,12 @@ function tutRecord(c) {
   else if (a.type === 'ride') tutEvent(c, { type: a.die.anim?.type === 'flip' ? 'flip' : 'roll' });
   for (const d of dice) if (d.anim && d.anim.type === 'slide' && d.anim.t === 0 && d.owner === c.id) { tutEvent(c, { type: 'slide' }); break; }
 }
-// 押すキーの表示：キーごとに明るい色のキーの形で出す（矢印は太い矢印、Shift・Space はアイコン付き）
-const KEY_ARROW = { '↑': 0, '→': 90, '↓': 180, '←': 270 };
-const KEY_SVG = {
-  arrow: (deg) => `<svg viewBox="0 0 24 24" style="transform:rotate(${deg}deg)"><path d="M12 2.5 L21.5 12.5 H15.6 V21.5 H8.4 V12.5 H2.5 Z"/></svg>`,
-  shift: '<svg viewBox="0 0 24 24"><path d="M12 3 L21 12.5 H16 V20.5 H8 V12.5 H3 Z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/></svg>',
-  space: '<svg viewBox="0 0 36 20"><path d="M4 5 V14 H32 V5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-};
 let tutKeyText = '';
 function tutKey(text) {
   const el = $('tutkey');
   if (!text) { el.classList.remove('show'); tutKeyText = ''; return; }
   if (text !== tutKeyText) {
-    el.innerHTML = text.split('＋').map((k) => k.trim()).filter(Boolean).map((k) => {
-      if (k in KEY_ARROW) return `<span class="kc arrow">${KEY_SVG.arrow(KEY_ARROW[k])}</span>`;
-      if (k === 'Shift') return `<span class="kc shift">${KEY_SVG.shift}<b>Shift</b></span>`;
-      if (k === 'Space') return `<span class="kc space">${KEY_SVG.space}<b>Space</b></span>`;
-      return `<span class="kc letter"><b>${k}</b></span>`;
-    }).join('<span class="kplus">＋</span>');
+    el.innerHTML = keyCapsHTML(text);
   }
   tutKeyText = text;
   el.classList.add('show');
@@ -1563,18 +1553,9 @@ $('tutbtn').addEventListener('click', () => startTutorial(0));
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 沈み始めたサイコロは、次にサイコロを動かす手のあいだだけ残り（チェインを繋げられる）、その手が終わると最後まで沈んで消える
 // 難易度は10段階。同じ難易度の問題は同じ広さの盤面なので、問題を切り替えても盤面は作り直さない
-const PZ_LEVELS = [
-  ['l1', 'はじめて'], ['l2', 'かんたん'], ['l3', 'かんたん＋'], ['l4', 'ふつう'], ['l5', 'ふつう＋'],
-  ['l6', 'ややむず'], ['l7', 'むずかしい'], ['l8', 'むずかしい＋'], ['l9', 'おに'], ['l10', '超おに'],
-].map(([k, sub], i) => [k, `Lv.${i + 1}`, sub]);
-const PZ_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, oneRange: 'link', countdown: 0, camFix: true };
-const PZ_VANISH = 0.7; // 最後まで沈んで消えるまでの秒数
-const PZ_STORE = 'korokoro-puzzles10';
 let pzDone = {};
 try { pzDone = JSON.parse(localStorage.getItem(PZ_STORE) || '{}'); } catch (e) { pzDone = {}; }
 const pzIsDone = (lv, i) => (pzDone[lv] || []).includes(i);
-const pzGoalText = (P) => P.g === 'all' ? '全部のサイコロを沈めよう'
-  : P.g.startsWith('chain') ? `${P.g.slice(5)}チェインを出そう` : `サイコロを${P.g.slice(5)}個以上沈めよう`;
 function pzGoalMet(P) {
   if (P.g === 'all') { for (const d of dice) if (d.state !== 'sinking') return false; return true; }
   if (P.g.startsWith('chain')) return pz.maxChain >= Number(P.g.slice(5));
@@ -1595,12 +1576,6 @@ function pzRestore(sn) {
   c.x = sn.cx; c.z = sn.cz; c.facing = sn.facing; c.anim = null; c.score = sn.score; c.maxChain = sn.maxChain; c.cleared = sn.cleared;
   pz.moves = sn.moves; pz.dm = sn.dm; pz.cleared = sn.pc; pz.maxChain = sn.pm; pz.check = true; pz.solved = false;
 }
-// 答えの手順を1手ずつに分ける（u↑ r→ d↓ l←、s:Shift j:Space J:Shift+Space x:X X:Shift+X）
-const PZ_KEY = { '': ['normal', 2, ''], s: ['special', 2, 'Shift ＋ '], j: ['jump', 2, 'Space ＋ '], J: ['jump', 1, 'Shift ＋ Space ＋ '], x: ['flip', 2, 'X ＋ '], X: ['flip', 1, 'Shift ＋ X ＋ '] };
-const pzSteps = (a) => a.split(' ').filter(Boolean).map((t) => {
-  const dir = 'urdl'.indexOf(t[0]), [mode, dist, k] = PZ_KEY[t.slice(1).replace('*', '')];
-  return { dir, mode, dist, key: k + '↑→↓←'[dir], dice: t.endsWith('*') };
-});
 // お手本と自分を入れ替える（盤面は作り直さず、見た目と名前だけ替える）
 function pzSetCreature(c, who) {
   if (c.name !== who.name || c.species !== who.species || c.color !== who.color) {
