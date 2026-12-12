@@ -82,6 +82,26 @@ export function makeDiceMesh(cap) {
   scene.add(G.diceMesh);
 }
 
+// 影を落とす物の深さを描く材質を、物の種類（インスタンス描画か・色を持つか・面の向き）ごとに分けて渡す。
+// three.js はふつう1つの材質を全部の物に使い回すので、インスタンス描画の物と普通の物が交互に来るたびに
+// シェーダーを選び直していた。中身は three.js の既定（RGBA に深さを詰める MeshDepthMaterial）と同じなので、影は変わらない
+const _depthMats = new Map(), _shadowSeen = new WeakSet();
+let shadowTick = 0;
+function shareShadowDepth() {
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.castShadow || _shadowSeen.has(o)) return;
+    _shadowSeen.add(o);
+    const m = o.material;
+    if (o.customDepthMaterial || !m || Array.isArray(m)) return;
+    // 透かしのある材質などは three.js が材質ごとに別の深さ材質を作るので、そのままにする
+    if ((m.map && m.alphaTest > 0) || (m.alphaMap && m.alphaTest > 0) || (m.displacementMap && m.displacementScale !== 0) || m.clippingPlanes?.length) return;
+    const key = `${!!o.isInstancedMesh}|${!!o.instanceColor}|${!!o.isSkinnedMesh}|${!!o.morphTargetInfluences}|${m.side}|${m.shadowSide}`;
+    let d = _depthMats.get(key);
+    if (!d) { d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); _depthMats.set(key, d); }
+    o.customDepthMaterial = d;
+  });
+}
+
 let clockT = 0;
 export function render(dt) {
   clockT += dt;
@@ -177,6 +197,7 @@ export function render(dt) {
   fx.update(dt);
   updateMarker();
   if (G.scenery) G.scenery.update(clockT);
+  if ((shadowTick++ % 30) === 0) shareShadowDepth();
   renderer.render(scene, camera);
   updateHUD();
 }
