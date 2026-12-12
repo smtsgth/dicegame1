@@ -1,0 +1,115 @@
+// そろった目を沈める：判定（PureScript）の結果どおりに沈め始め、得点を足し、演出と音を出す
+import * as THREE from '../../vendor/three.module.min.js';
+import { PIP_COLORS } from '../game/constants.js';
+import { rand } from '../game/rng.js';
+import { settings } from '../game/settings.js';
+import { creatures, worldX, worldZ } from '../game/board.js';
+import { chainMul, findMatch } from '../game/rules.js';
+import { G } from './state.js';
+import { audio, cam, fx } from './core.js';
+import { bigText, flash, popup } from './hud.js';
+import { tutEvent } from './tutorial-mode.js';
+
+// 判定は PureScript（src/game/rules.js）。ここでは返ってきた順に沈め始め、得点を足し、演出する
+// 積んだサイコロ（2段目以上）は消えない。消えるのは床に置いた1段目だけ
+export function checkMatch(d) {
+  if (!d) return;
+  const m = findMatch(d);
+  for (const s of m.rechain) s.chain = m.chain;
+  for (const s of m.sinks) startSinking(s);
+}
+export const fmtMul = (m) => String(Math.round(m * 100000) / 100000);
+
+function startSinking({ dice: list, chain, isOne, owner: ownerId, v, pts }) {
+  const owner = ownerId != null ? creatures[ownerId] : null;
+  for (const d of list) { d.state = 'sinking'; d.chain = chain; d.owner = ownerId; }
+  if (G.tut && ownerId != null) tutEvent(creatures[ownerId], { type: 'clear', chain, isOne, n: list.length });
+  if (G.pz) {
+    G.pz.check = true; G.pz.cleared += list.length; G.pz.maxChain = Math.max(G.pz.maxChain, chain);
+    for (const d of list) d.sinkAt = G.pz.dm;
+  }
+  if (owner) {
+    owner.score += pts;
+    owner.maxChain = Math.max(owner.maxChain, chain);
+    owner.cleared += list.length;
+  }
+  celebrate(list, v, chain, pts, isOne, owner);
+}
+
+// 演出
+function cpuTrickLevel(c, chain, count) {
+  return (c.ai?.trickLv ?? 3) + Math.min(3, chain - 1) + (count >= 6 ? 1 : 0) + Math.floor(rand() * 3) - 1;
+}
+function celebrate(list, v, chain, pts, isOne, owner) {
+  let cx = 0, cz = 0, topY = 0;
+  for (const d of list) { cx += d.x; cz += d.z; topY = Math.max(topY, d.lv); }
+  cx /= list.length; cz /= list.length;
+  const baseY = topY + 1.05;
+  const center = new THREE.Vector3(worldX(cx), baseY, worldZ(cz));
+  const col = new THREE.Color(PIP_COLORS[v]);
+  const vol = volAt(center, owner);
+  const near = vol > 0.05 || owner === G.human;
+  const calm = settings.fxLevel === 'calm'; // 控えめ：光の粒と輪だけ、揺れ・フラッシュ・花火なし
+  const per = calm ? Math.max(2, Math.min(6, Math.floor(80 / list.length))) : Math.max(4, Math.min(16, Math.floor(260 / list.length)));
+  let spread = 0;
+  for (const d of list) spread = Math.max(spread, Math.hypot(d.x - cx, d.z - cz));
+
+  // サイコロごとに：光の粒・光の柱・十字のきらめき（少しずつ時間をずらす）
+  list.forEach((d, i) => {
+    const p = new THREE.Vector3(worldX(d.x), d.lv + 1.0, worldZ(d.z));
+    fx.burst(p, col, per, calm ? 2 : 3 + chain * 0.5, calm ? 0.3 : 0.4);
+    if (calm) return;
+    fx.burst(p, 0xffffff, Math.ceil(per / 3), 2, 0.25);
+    if (!near) return;
+    fx.beam(new THREE.Vector3(p.x, d.lv + 0.02, p.z), col, 2.5 + chain * 0.8, 0.9 + chain * 0.1, 0.62);
+    setTimeout(() => { if (G.state === 'play') fx.star(p, i % 2 ? 0xffffff : col, 1.3 + chain * 0.15, 0.45); }, i * 45);
+  });
+  // 足元に広がる光と衝撃波（二重）
+  const ground = new THREE.Vector3(center.x, topY + 0.04, center.z);
+  if (calm) fx.ring(ground, col, spread + 1.4, 0.6);
+  if (!calm) fx.glow(ground, col, (spread + 1.2) * 1.8, 0.9);
+  if (!calm) fx.ring(ground, col, spread + 1.8 + chain * 0.6, 0.8);
+  if (!calm) fx.ring(new THREE.Vector3(ground.x, ground.y + 0.01, ground.z), 0xffffff, spread + 1.2 + chain * 0.4, 0.5);
+  if (chain >= 2 && !calm) fx.ring(new THREE.Vector3(center.x, topY + 0.08, center.z), 0xffe27a, spread + 3 + chain, 1.1);
+  // 得点の光が消した生き物へ飛んでいく
+  if (owner && near && !calm) fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2));
+  if (owner && !calm) owner.cheer = 0.7;
+  // CPU は消したら空中技：強さと連鎖数で難しく（技は動きが止まってから決める）
+  if (owner && owner.isAI && !owner.scripted && !calm && !G.pz && !G.tut && owner.ai?.trick !== false && rand() < (owner.ai?.trickRate ?? 0.5)) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length));
+
+  const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
+  const mul = chainMul(chain);
+  if (chain > 1) {
+    popup(center, `${who}${chain} CHAIN! ×${fmtMul(mul)} +${pts}`, 'chain', owner?.slotColor);
+    audio.sfx('match', vol, v, chain);
+    audio.sfx('chain', Math.max(vol, owner === G.human ? 1 : 0.4), chain);
+    if (!calm) G.shake = Math.max(G.shake, Math.min(0.5, 0.08 * chain) * Math.max(vol, 0.3));
+    if (owner === G.human || vol > 0.5) {
+      bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${fmtMul(mul)}`, 0.72); // 連鎖の表示は少し小さめ
+      if (!calm) flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
+    }
+    if (chain >= 3 && !calm) fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
+    // 3連鎖以上は花火を打ち上げる（連鎖が増えるほど多く）
+    if (chain >= 3 && near && !calm) {
+      const n = Math.min(6, chain - 1), cols = [col.getHex(), 0xffe27a, 0xff7aa8, 0x7ad8ff, 0xb68cff, 0x8cff9e];
+      for (let k = 0; k < n; k++) {
+        setTimeout(() => {
+          if (G.state !== 'play') return;
+          const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * (spread + 2);
+          fx.firework(new THREE.Vector3(center.x + Math.cos(a) * r, baseY, center.z + Math.sin(a) * r), cols[k % cols.length], 4 + chain * 0.5);
+          audio.sfx('jump', vol * 0.5);
+        }, k * 180);
+      }
+    }
+  } else {
+    popup(center, isOne ? `${who}さいころ1の目 Bonus +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
+    audio.sfx(isOne ? 'one' : 'match', vol, v, 1);
+    if (list.length >= 6 && !calm) { fx.confetti(center, 30); G.shake = Math.max(G.shake, 0.1 * vol); }
+  }
+}
+
+export function volAt(pos, owner) {
+  if (owner && owner === G.human) return 1;
+  const d = Math.hypot(pos.x - cam.target.x, pos.z - cam.target.z);
+  return THREE.MathUtils.clamp(1.15 - d / 18, 0, 1);
+}

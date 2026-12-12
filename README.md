@@ -132,7 +132,22 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 
 ## ファイル構成
 
-- `src/main.js` ゲーム本体（行動・描画・画面・お題・チュートリアル）
+- `src/main.js` 入口（部品を読み込み、タイトル画面を出して、毎フレーム ゲームを進めて描く。テスト用の `window.__game`）
+- `src/app/` 画面とゲームの流れの部品（もとは `src/main.js`）
+  - `state.js` 複数の部品が書き換える状態（いまの場面・操作中の生き物・時計・チュートリアル/お題の状態など）をまとめたオブジェクト `G`。ほかの値は持ち主の部品だけが書き換え、ほかは import して読む
+  - `core.js` 描画の土台（レンダラー・シーン・カメラ・光・演出・音・サイコロの形と材質・視点・画質）
+  - `build.js` 盤面を作る・サイコロを取り除く
+  - `match.js` そろった目を沈める（判定は `Rules.purs`。ここでは沈め始め・得点・演出）
+  - `actions.js` 生き物の行動（判定は `Act.purs`。ここでは動き・音）
+  - `update.js` 1フレームぶんゲームを進める（進行は `Progress.purs`）
+  - `render.js` 描画（サイコロ・生き物・空中技・魂）
+  - `input.js` キーボード・マウス・タッチ・視点の操作
+  - `hud.js` 点数・時計・地図・ポップアップなどの表示
+  - `music.js` BGM の曲順・シャッフル
+  - `flow.js` ゲームの開始と終わり・一時停止・タイトルへ戻る
+  - `tutorial-mode.js` チュートリアル
+  - `puzzle-mode.js` お題解き
+  - `title.js` タイトル画面の設定・CPU の細かい設定・生き物選び
 - `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・設定（`settings.js`）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技（`tricks.js`）・お題の決まった値と答えの読み方（`puzzle-data.js`）
 - `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・操作の説明に出すキーの絵（`keycaps.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
@@ -148,8 +163,8 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/ps.js` PureScript で書いた部分（CPU の思考ルーチン `purs/src/AI.purs` とルール `purs/src/Rules.purs`・`purs/src/Act.purs`・ゲームの進行 `purs/src/Progress.purs`）を入口 `purs/src/Bundle.purs` からひとつにまとめたもの。`cd purs && npm run bundle` で作る
 - `purs/` PureScript で書いた部分（CPU の思考ルーチンはゲームで使う。お題解きのシミュレーターは移した試作）
   - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す。お題の生成スクリプトから `SIM=ps` で使える
-  - `purs/src/Rules.purs` ゲームのルール：そろった目を沈める判定・連鎖・1の目のおまけ・得点（もとは `src/main.js` の checkMatch / startSinking）。盤面は読むだけで、沈めるまとまりを起きる順に返し、書き換えと演出は `src/main.js` が行う
-  - `purs/src/Act.purs` ゲームのルール：生き物の行動（転がす・歩く・登る・降りる・跳ぶ・サイコロごと跳ぶ・押す・持つ・投げる・置く）ができるか、できるなら何をするか（もとは `src/main.js` の actRaw・grabbable・throwTarget・placeTarget）。決めた行動を返し、動きと音は `src/main.js` が行う。CPU の思考も同じ判定（持てるサイコロ・投げ先・置き先・登れる高さ）を使う
+  - `purs/src/Rules.purs` ゲームのルール：そろった目を沈める判定・連鎖・1の目のおまけ・得点（もとは `src/main.js` の checkMatch / startSinking）。盤面は読むだけで、沈めるまとまりを起きる順に返し、書き換えと演出は `src/app/match.js` が行う
+  - `purs/src/Act.purs` ゲームのルール：生き物の行動（転がす・歩く・登る・降りる・跳ぶ・サイコロごと跳ぶ・押す・持つ・投げる・置く）ができるか、できるなら何をするか（もとは `src/main.js` の actRaw・grabbable・throwTarget・placeTarget）。決めた行動を返し、動きと音は `src/app/actions.js` が行う。CPU の思考も同じ判定（持てるサイコロ・投げ先・置き先・登れる高さ）を使う
   - `purs/src/Progress.purs` ゲームの進行：時計とレベル・湧き上がる速さと場所・沈む/湧き上がるサイコロの進み・盤面の埋まり具合・終わる条件・カウントダウン・CPU の考える間隔（もとは `src/main.js` の update・spawnDie）。乱数は種を受け取って新しい種を返す（種は `src/game/rng.js` が持つ）
   - `purs/src/Random.purs` ゲームの乱数（xorshift32。`src/game/rng.js` と同じ数を同じ順に出す）。CPU の思考とゲームの進行が使う
   - `purs/src/AI.purs` CPU の思考ルーチン（もとは `src/ai.js` の think とその下の関数。JavaScript 版は削除した。コミット 4c78d52 までの履歴にある）。盤面は読むだけで、CPU が覚えておくこと・計測・乱数の種をまとめて受け取り、新しいものを返す（生き物や aiStats を書き換えない）。速さのため、考え始めに JS がマスごとの一番上のサイコロ・段数・ほかの生き物の有無を配列でまとめて渡し（`cells`・`heights`・`occupied`。JS 側はサイコロの写しを使い回す）、転がし方の幅優先は ST（中だけ書き換える配列）で調べ済みの印を付け、マスの集合は整数のキー、待ち行列はリストで持つ。乱数は xorshift32
