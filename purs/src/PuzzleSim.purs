@@ -25,7 +25,8 @@ import Prelude
 
 import Data.Array as A
 import Data.Char (fromCharCode)
-import Data.Foldable (all, foldMap, foldl, maximum)
+import Data.Foldable (all, foldl, maximum)
+import Data.List (List(..), (:))
 import Data.Map as Map
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.Nullable (Nullable, toNullable)
@@ -199,13 +200,14 @@ sink list chain isOne area st0
 
 -- 同じ目でつながった塊（沈んでいるサイコロも含む）
 groupOf :: State -> Int -> Int -> Array Int
-groupOf st v i = A.fromFoldable (go (Set.singleton i) [ i ])
+groupOf st v i = A.fromFoldable (go (Set.singleton i) (i : Nil))
   where
-  go seen stack = case A.uncons stack of
-    Nothing -> seen
-    Just { head: c, tail: rest } ->
+  -- 待ち行列はリスト（配列の先頭を取り出すと毎回写しを作って遅い）
+  go seen = case _ of
+    Nil -> seen
+    c : rest ->
       let new = A.nub (A.filter (\n -> not (Set.member n seen) && topOf st n == v) (neighbors st c))
-      in go (foldl (flip Set.insert) seen new) (new <> rest)
+      in go (foldl (flip Set.insert) seen new) (A.foldr (:) rest new)
 
 checkMatch :: Int -> State -> State
 checkMatch i st
@@ -234,14 +236,14 @@ checkMatch i st
 act :: State -> Int -> Mode -> Int -> Maybe State
 act s0 dir mode dist = map finish (act0 s0 dir mode dist)
   where
+  -- 手の前から沈んでいたサイコロ（s = 1）は、手が終わると消し切る（s = 2・マスを空ける）
   finish t
-    | not t.moved = t
-    | otherwise = foldl vanish t (A.range 0 (A.length s0.s - 1))
-  vanish t i
-    | ix s0.s i /= 1 = t
+    | not t.moved || not (A.any (_ == 1) s0.s) = t
     | otherwise =
-        let k = ix t.z i * t.size + ix t.x i
-        in t { s = setAt i 2 t.s, cell = if ix t.cell k == i + 1 then setAt k 0 t.cell else t.cell }
+        t
+          { s = A.mapWithIndex (\i v -> if ix s0.s i == 1 then 2 else v) t.s
+          , cell = A.mapWithIndex (\k c -> if c > 0 && ix s0.s (c - 1) == 1 && ix t.z (c - 1) * t.size + ix t.x (c - 1) == k then 0 else c) t.cell
+          }
 
 actJs :: State -> Int -> String -> Int -> Nullable State
 actJs s0 dir mode dist = toNullable (act s0 dir (parseMode mode) dist)
@@ -325,7 +327,7 @@ movesets =
 
 -- サイコロの並びだけのキー（生き物の位置は含まない）
 diceKey :: State -> String
-diceKey st = foldMap cellKey st.cell
+diceKey st = foldl (\acc c -> acc <> cellKey c) "" st.cell
   where
   cellKey c
     | c == 0 = "."

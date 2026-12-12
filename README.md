@@ -139,7 +139,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/tutorial.js` チュートリアルのレッスン（お手本の動きと課題）
 - `src/puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）
 - `src/puzzle-sim.js` お題解き用のルールシミュレーター
-- `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` 問題の生成・まとめ（`node scripts/gen-puzzles.mjs`）
+- `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` 問題の生成・まとめ（`node scripts/gen-puzzles.mjs`。`SIM=ps` を付けると PureScript 版のシミュレーター（`scripts/puzzle-sim.mjs` が窓口）で作る。同じ問題ができることを確かめ済み。ただし約4倍遅い）
 - `src/creatures.js` 生き物のモデル（11種類 × 5色）（能力値 ころがし・あるき・ジャンプ は1〜10の10段階）
 - `src/audio.js` 効果音と BGM 20曲（WebAudio でその場で自動作曲・演奏するオリジナル曲。各曲3分以上、周ごとに旋律の入れ替え・ドラム抜きの場面・最後の転調で変化。楽器はドラム・ベース・ピアノ・オルガン・ホルン・弦楽器・フルート・マリンバを生の音に近づけた合成音。旋律は曲ごとの楽器（ホルン／フルート／マリンバ）に弦楽器を重ね、伴奏は弦楽器を土台にオルガン・ホルン・ピアノを重ねたやわらかい音使い。最後にリミッターを通して音割れを防ぐ。効果音は同じ音の連打を間引き、同時に鳴る数に上限を設け、効果音だけの天井を設けて、たくさん重なっても BGM が割れたり途切れたりしないようにしている）
 - `src/fx.js` 演出（光の粒・紙吹雪・衝撃波・土ぼこり）
@@ -147,7 +147,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/merge.js` 部品を材質ごとに1つにまとめて描画回数を減らす処理
 - `src/ps.js` PureScript で書いた部分（CPU の思考ルーチン `purs/src/AI.purs` とルール `purs/src/Rules.purs`・`purs/src/Act.purs`）を入口 `purs/src/Bundle.purs` からひとつにまとめたもの。`cd purs && npm run bundle` で作る
 - `purs/` PureScript で書いた部分（CPU の思考ルーチンはゲームで使う。お題解きのシミュレーターは移した試作）
-  - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す
+  - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す。お題の生成スクリプトから `SIM=ps` で使える
   - `purs/src/Rules.purs` ゲームのルール：そろった目を沈める判定・連鎖・1の目のおまけ・得点（もとは `src/main.js` の checkMatch / startSinking）。盤面は読むだけで、沈めるまとまりを起きる順に返し、書き換えと演出は `src/main.js` が行う
   - `purs/src/Act.purs` ゲームのルール：生き物の行動（転がす・歩く・登る・降りる・跳ぶ・サイコロごと跳ぶ・押す・持つ・投げる・置く）ができるか、できるなら何をするか（もとは `src/main.js` の actRaw・grabbable・throwTarget・placeTarget）。決めた行動を返し、動きと音は `src/main.js` が行う。CPU の思考も同じ判定（持てるサイコロ・投げ先・置き先・登れる高さ）を使う
   - `purs/src/AI.purs` CPU の思考ルーチン（もとは `src/ai.js` の think とその下の関数。JavaScript 版は削除した。コミット 4c78d52 までの履歴にある）。盤面は読むだけで、CPU が覚えておくこと・計測・乱数の種をまとめて受け取り、新しいものを返す（生き物や aiStats を書き換えない）。速さのため、考え始めに JS がマスごとの一番上のサイコロ・段数・ほかの生き物の有無を配列でまとめて渡し（`cells`・`heights`・`occupied`。JS 側はサイコロの写しを使い回す）、転がし方の幅優先は ST（中だけ書き換える配列）で調べ済みの印を付け、マスの集合は整数のキー、待ち行列はリストで持つ。乱数は xorshift32

@@ -2,7 +2,9 @@
 // ランダムな盤面を作り、幅優先探索で各お題（全部沈める / Nチェイン / M個消す）の最短手数を求め、
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 難易度ごとの手数の範囲に入るものを選ぶ。答え（最短手順）も一緒に保存する。
-import { makeState, act, MOVESETS, diceKey, allSunk, ORIENT } from '../src/puzzle-sim.js';
+// ルールシミュレーター：ふだんは JavaScript 版（src/puzzle-sim.js）。SIM=ps で PureScript 版（purs/src/PuzzleSim.purs。
+// 先に purs をビルドしておく）。どちらでも同じ問題ができる（PureScript 版は約4倍遅い）
+const { makeState, act, MOVESETS, diceKey, allSunk, ORIENT } = process.env.SIM === 'ps' ? await import('./puzzle-sim.mjs') : await import('../src/puzzle-sim.js');
 
 let seed = Number(process.env.SEED || 20261209);
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };

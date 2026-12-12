@@ -2,7 +2,9 @@
 // 元の問題（4×4〜6×6）を 8×8 の盤面の中に置く。置く位置は真ん中を優先し、答えの手順がそのまま通り（壁で止まる手などは壁ぎわへ寄せる）
 // お題を達成できる所を選ぶ。どこに置いても通らない問題は、予備の問題（同じ難易度・同じく 8×8 で通るもの）と入れ替える。
 import fs from 'fs';
-import { makeState, act, orientOf } from '../src/puzzle-sim.js';
+// ルールシミュレーター：ふだんは JavaScript 版（src/puzzle-sim.js）。SIM=ps で PureScript 版（purs/src/PuzzleSim.purs。
+// 先に purs をビルドしておく）。どちらでも同じ問題ができる（PureScript 版は約4倍遅い）
+const { makeState, act, orientOf } = process.env.SIM === 'ps' ? await import('./puzzle-sim.mjs') : await import('../src/puzzle-sim.js');
 import { PUZZLES } from '../src/puzzles.js';
 
 const MIN_N = 8;
