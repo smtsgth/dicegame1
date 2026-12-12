@@ -150,7 +150,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す
   - `purs/src/Rules.purs` ゲームのルール：そろった目を沈める判定・連鎖・1の目のおまけ・得点（もとは `src/main.js` の checkMatch / startSinking）。盤面は読むだけで、沈めるまとまりを起きる順に返し、書き換えと演出は `src/main.js` が行う
   - `purs/src/Act.purs` ゲームのルール：生き物の行動（転がす・歩く・登る・降りる・跳ぶ・サイコロごと跳ぶ・押す・持つ・投げる・置く）ができるか、できるなら何をするか（もとは `src/main.js` の actRaw・grabbable・throwTarget・placeTarget）。決めた行動を返し、動きと音は `src/main.js` が行う。CPU の思考も同じ判定（持てるサイコロ・投げ先・置き先・登れる高さ）を使う
-  - `purs/src/AI.purs` CPU の思考ルーチン（もとは `src/ai.js` の think とその下の関数。JavaScript 版は削除した。コミット 4c78d52 までの履歴にある）。盤面は読むだけで、CPU が覚えておくこと・計測・乱数の種をまとめて受け取り、新しいものを返す（生き物や aiStats を書き換えない）。速さのため、考え始めに盤面を一度だけ配列へ写し（JS の盤面には `size` が要る）、転がし方の幅優先は ST（中だけ書き換える配列）で調べ済みの印を付け、マスの集合は整数のキー、待ち行列はリストで持つ。乱数は xorshift32
+  - `purs/src/AI.purs` CPU の思考ルーチン（もとは `src/ai.js` の think とその下の関数。JavaScript 版は削除した。コミット 4c78d52 までの履歴にある）。盤面は読むだけで、CPU が覚えておくこと・計測・乱数の種をまとめて受け取り、新しいものを返す（生き物や aiStats を書き換えない）。速さのため、考え始めに JS がマスごとの一番上のサイコロ・段数・ほかの生き物の有無を配列でまとめて渡し（`cells`・`heights`・`occupied`。JS 側はサイコロの写しを使い回す）、転がし方の幅優先は ST（中だけ書き換える配列）で調べ済みの印を付け、マスの集合は整数のキー、待ち行列はリストで持つ。乱数は xorshift32
   - `purs/src/AIConfig.purs` CPU の設定データのもと（項目の定義と説明・プリセット・resolveAuto・吹き出しの文）。項目やプリセットを変えるときはここを書き換えて `npm run bundle`
   - `purs/test/compare.mjs` お題解きの比較テスト（全お題 2,000問の答えの手順と、乱数の盤面 3,000面 × 40手で、盤面・沈んだ数・連鎖・キーがすべて同じか）
   - `purs/test/check-ai.mjs` CPU のテスト（乱数の盤面 2,000面で続けて6手ずつ考えさせ、選んだ手・覚えていること・計測・乱数の種が、JavaScript 版で記録した答え `purs/test/ai-golden.json` と同じか。盤面は `purs/test/world.mjs` で作る）。`AI_BIG=1`（広い盤面）や `AI_LEVEL=oni`（強さのプリセットそのまま）を付けると速さだけを測る

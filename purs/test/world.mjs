@@ -81,10 +81,15 @@ export function makeWorld() {
 }
 
 // PureScript 版に渡す形へ
+// マスごと（番号 z * N + x）の一番上のサイコロ・段数・ほかの生き物がいるか
+function cellArrays(G, me) {
+  const cells = [], heights = [], occupied = [];
+  for (let z = 0; z < G.N; z++) for (let x = 0; x < G.N; x++) { cells.push(conv(G.at(x, z))); heights.push(G.height(x, z)); occupied.push(!!G.creatureAt(x, z, me)); }
+  return { cells, heights, occupied };
+}
 export const conv = (d) => d && { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, faces: d.f };
 export const jsWorld = (G, me) => ({
-  size: G.N, at: (x) => (z) => conv(G.at(x, z)), inBounds: (x) => (z) => G.inBounds(x, z), height: (x) => (z) => G.height(x, z), surface: (x) => (z) => G.surface(x, z),
-  colAt: (x) => (z) => G.colAt(x, z).map(conv), creatureAt: (x) => (z) => !!G.creatureAt(x, z, me),
+  size: G.N, ...cellArrays(G, me), surface: (x) => (z) => G.surface(x, z), colAt: (x) => (z) => G.colAt(x, z).map(conv),
   grabbable: (d) => conv(G.grabbable(me, d)), throwTarget: (d) => G.throwTarget(me, d), placeTarget: (d) => G.placeTarget(me, d),
   climbH: G.climbH, jumpH: G.jumpH, pushMax: G.pushMax, maxStack: G.MAX_STACK,
 });

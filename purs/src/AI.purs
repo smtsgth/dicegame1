@@ -1097,12 +1097,12 @@ type JsMove = { dir :: Int, mode :: String, dist :: Nullable Int }
 -- 盤面を読む関数（無いときは null を返す版）
 type JsWorld =
   { size :: Int -- 盤面の一辺（マスは 0〜size-1）
-  , at :: Int -> Int -> Nullable Die
-  , inBounds :: Int -> Int -> Boolean
-  , height :: Int -> Int -> Int
+  -- マスごと（番号 z * size + x）の一番上のサイコロ・段数・ほかの生き物がいるか。考え始めに JS がまとめて渡す
+  , cells :: Array (Nullable Die)
+  , heights :: Array Int
+  , occupied :: Array Boolean
   , surface :: Int -> Int -> Number
   , colAt :: Int -> Int -> Array Die
-  , creatureAt :: Int -> Int -> Boolean
   , grabbable :: Int -> Nullable Die
   , throwTarget :: Int -> Nullable Target
   , placeTarget :: Int -> Nullable Target
@@ -1135,13 +1135,12 @@ worldFromJs j =
   , maxStack: j.maxStack
   }
   where
-  -- 考えている間は盤面が変わらないので、最初に一度だけ全部のマスを読んでおく（毎回 JS を呼ぶより速い）
+  -- 考えている間は盤面が変わらないので、JS が考え始めに全部のマスをまとめて渡す（毎回 JS を呼ぶより速い）
   n = max 0 j.size
   inB x z = x >= 0 && z >= 0 && x < n && z < n
-  ids = if n > 0 then A.range 0 (n * n - 1) else []
-  cells = map (\i -> toMaybe (j.at (i `mod` n) (i / n))) ids
-  heights = map (\i -> j.height (i `mod` n) (i / n)) ids
-  creatures = map (\i -> j.creatureAt (i `mod` n) (i / n)) ids
+  cells = map toMaybe j.cells
+  heights = j.heights
+  creatures = j.occupied
 
 -- 考えて { move, ctx } を返す（move は無ければ null、dist は無ければ null）
 thinkJs :: JsWorld -> JsCreature -> Params -> Ctx -> { move :: Nullable JsMove, ctx :: Ctx }

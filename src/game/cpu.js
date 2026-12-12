@@ -3,25 +3,33 @@ import * as AIPS from '../ps.js';
 import { aiStats } from '../ai.js';
 import { rand } from './rng.js';
 import { faces } from './orient.js';
-import { N, at, inBounds, heightAt, surfaceY, colAt, creatureAt } from './board.js';
+import { N, grid, inBounds, surfaceY, colAt, creatures } from './board.js';
 import { settings, maxStack } from './settings.js';
 import { grabbable, throwTarget, placeTarget, climbH, jumpH } from './rules.js';
 
-// 思考ルーチンに渡す盤面（読むだけ）。サイコロは1回の思考の間だけ写しを使い回す（向きの目は使う時に計算）
-let psGen = 0; // 考えるたびに1つ増やす。サイコロごとの変換結果（d._ps）がこの思考のものか見分ける
+// 思考ルーチンに渡すサイコロ（読むだけ）。サイコロごとに1つ作って使い回し、考えるたびに中身を写し直す
+// （考え終わった後に思考ルーチンが持ち続けることはない）。向き（faces）は使うときに1度だけ求める
+class PsDie {
+  constructor(d) { this.d = d; this.gen = -1; this.id = d.id; this.x = 0; this.z = 0; this.lv = 0; this.state = ''; this.anim = false; this.top = 0; this.h = 0; this.chain = 0; this._f = null; }
+  get faces() { return this._f || (this._f = faces(this.d)); }
+}
+let psGen = 0; // 考えるたびに1つ増やす。サイコロごとの写し（d._ps）がこの思考で写し直したものか見分ける
 function psWorld(c) {
   const gen = ++psGen;
-  // 同じサイコロは1回の思考の中で1度だけ変換する。向き（faces）は使うときに1度だけ求める
   const cv = (d) => {
     if (!d) return null;
-    if (d._psGen === gen) return d._ps;
-    const o = { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, _f: null, get faces() { return this._f || (this._f = faces(d)); } };
-    d._psGen = gen; d._ps = o;
+    const o = d._ps || (d._ps = new PsDie(d));
+    if (o.gen !== gen) {
+      o.gen = gen; o.x = d.x; o.z = d.z; o.lv = d.lv; o.state = d.state; o.anim = !!d.anim; o.top = d.top; o.h = d.h; o.chain = d.chain || 0; o._f = null;
+    }
     return o;
   };
+  // マスごとの一番上のサイコロ・段数・ほかの生き物がいるか（自分は数えない）
+  const n = N * N, cells = new Array(n), heights = new Array(n), occupied = new Array(n).fill(false);
+  for (let i = 0; i < n; i++) { const col = grid[i], k = col.length; heights[i] = k; cells[i] = k ? cv(col[k - 1]) : null; }
+  for (const o of creatures) if (o !== c && inBounds(o.x, o.z)) occupied[o.z * N + o.x] = true;
   return {
-    size: N, at: (x) => (z) => cv(at(x, z)), inBounds: (x) => (z) => inBounds(x, z), height: (x) => (z) => heightAt(x, z), surface: (x) => (z) => surfaceY(x, z),
-    colAt: (x) => (z) => colAt(x, z).map(cv), creatureAt: (x) => (z) => !!creatureAt(x, z, c),
+    size: N, cells, heights, occupied, surface: (x) => (z) => surfaceY(x, z), colAt: (x) => (z) => colAt(x, z).map(cv),
     grabbable: (dir) => cv(grabbable(c, dir)), throwTarget: (dir) => throwTarget(c, dir), placeTarget: (dir) => placeTarget(c, dir),
     climbH: climbH(), jumpH: jumpH(), pushMax: settings.pushMax, maxStack: maxStack(),
   };
