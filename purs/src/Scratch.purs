@@ -14,11 +14,12 @@ import Prelude
 import Control.Monad.ST (ST)
 import Data.Array.ST (STArray)
 
--- seen：場所・向きの印（マス数×36）、memo / memoV：評価の覚え書きの印と値（マス数×6）
+-- seen：場所・向きの印（マス数×36）、memo / memoV：評価の覚え書きの印と値（マス数×6）、cell：行けるマスの印（マス数）
 type Scratch r =
   { seen :: STArray r Int
   , memo :: STArray r Int
   , memoV :: STArray r Number
+  , cell :: STArray r Int
   }
 
 foreign import data Buf :: Type

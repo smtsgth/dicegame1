@@ -692,47 +692,70 @@ isDense w c =
 
 -- 歩いて（跳んで）行けるサイコロを幅優先で列挙
 reachable :: World -> Creature -> Params -> Array Node
-reachable w c p = A.reverse (A.fromFoldable (go (start : Nil) Nil (start : Nil) 1 (Set.singleton (cellK c.x c.z))))
+reachable w c p = ST.run do
+  -- 行ったマスの印（作業用の配列を使い回す。印の番号は思考の印と共通で増やす）
+  sc <- Scratch.take (max 1 (w.size * w.size))
+  let
+    stamp = sc.stamp0 + 1
+    cell = sc.scratch.cell
+    ix x z = z * w.size + x
+  Scratch.setStamp sc.buf stamp
+  when (runFn2 w.inBounds c.x c.z) (void (unsafePartial (STAP.poke (ix c.x c.z) stamp cell)))
+  -- front / back：待ち行列（back は逆順）。all：見つけた順の逆
+  frontR <- STRef.new (start : Nil)
+  backR <- STRef.new Nil
+  allR <- STRef.new (start : Nil)
+  nR <- STRef.new 1
+  let
+    more = do
+      n <- STRef.read nR
+      front <- STRef.read frontR
+      back <- STRef.read backR
+      pure (toNumber n < maxNodes && not (L.null front && L.null back))
+  ST.while more do
+    front <- STRef.read frontR
+    case front of
+      Nil -> do
+        back <- STRef.read backR
+        void (STRef.write (L.reverse back) frontR)
+        void (STRef.write Nil backR)
+      nd : rest -> do
+        -- 次へ進めるのは調べ終わってから（先に書き換えると nd を読み直してしまう）
+        when (toNumber nd.dist < p.radius) $ ST.foreach steps \(Tuple dir step) -> do
+          let
+            nx = nd.x + dx dir * step
+            nz = nd.z + dz dir * step
+          if blocked w nx nz then pure unit
+          else do
+            sv <- unsafePartial (STAP.peek (ix nx nz) cell)
+            if sv == stamp then pure unit
+            else case runFn2 w.at nx nz of
+              Just d | not (d.h < 0.35 || (d.state == "rising" && d.h < 0.85)) ->
+                let
+                  rise = runFn2 w.surface nx nz - runFn2 w.surface nd.x nd.z
+                  hi = step == 1 && rise > w.climbH
+                in
+                  if rise > w.climbH && not (hi && p.jump && rise <= w.jumpH) then pure unit
+                  else if step == 2 && isJust (runFn2 w.at (nd.x + dx dir) (nd.z + dz dir)) then pure unit
+                  else do
+                    let
+                      down = step == 1 && runFn2 w.height nx nz < runFn2 w.height nd.x nd.z
+                      first = case nd.first of
+                        Just f -> f
+                        Nothing -> { dir, mode: if step == 2 || hi then "jump" else if down then "special" else "normal", dist: Just (if hi then 1 else 2), x: nx, z: nz }
+                      nn = { x: nx, z: nz, dist: nd.dist + step, first: Just first }
+                    void (STRef.modify (nn : _) backR)
+                    void (STRef.modify (nn : _) allR)
+                    void (STRef.modify (_ + 1) nR)
+                    unsafePartial (STAP.poke (ix nx nz) stamp cell)
+              _ -> pure unit
+        void (STRef.write rest frontR)
+  all <- STRef.read allR
+  pure (A.reverse (A.fromFoldable all))
   where
   start = { x: c.x, z: c.z, dist: 0, first: Nothing }
   maxNodes = 10.0 + min p.radius 240.0 * 6.0
   steps = if p.jump then dirSteps12 else dirSteps1
-  -- front / back：待ち行列（back は逆順）。all：見つけた順の逆
-  go front back all n seen =
-    if not (toNumber n < maxNodes) then all
-    else case front of
-      Nil -> case back of
-        Nil -> all
-        _ -> go (L.reverse back) Nil all n seen
-      nd : rest ->
-        if toNumber nd.dist >= p.radius then go rest back all n seen
-        else
-          let r = foldl (expand nd) { back, all, n, seen } steps
-          in go rest r.back r.all r.n r.seen
-  expand nd acc (Tuple dir step) =
-    let
-      nx = nd.x + dx dir * step
-      nz = nd.z + dz dir * step
-      k = cellK nx nz
-    in
-      if Set.member k acc.seen || blocked w nx nz then acc
-      else case runFn2 w.at nx nz of
-        Just d | not (d.h < 0.35 || (d.state == "rising" && d.h < 0.85)) ->
-          let
-            rise = runFn2 w.surface nx nz - runFn2 w.surface nd.x nd.z
-            hi = step == 1 && rise > w.climbH
-          in
-            if rise > w.climbH && not (hi && p.jump && rise <= w.jumpH) then acc
-            else if step == 2 && isJust (runFn2 w.at (nd.x + dx dir) (nd.z + dz dir)) then acc
-            else
-              let
-                down = step == 1 && runFn2 w.height nx nz < runFn2 w.height nd.x nd.z
-                first = case nd.first of
-                  Just f -> f
-                  Nothing -> { dir, mode: if step == 2 || hi then "jump" else if down then "special" else "normal", dist: Just (if hi then 1 else 2), x: nx, z: nz }
-                nn = { x: nx, z: nz, dist: nd.dist + step, first: Just first }
-              in { back: nn : acc.back, all: nn : acc.all, n: acc.n + 1, seen: Set.insert k acc.seen }
-        _ -> acc
 
 type Search = { best :: Maybe Cand, bestV :: Number, budget :: Int, stopped :: Boolean }
 
