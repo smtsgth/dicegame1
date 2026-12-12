@@ -77,7 +77,7 @@ export function makeWorld() {
   // 床に立っている場面も多めに（空いたマスがあれば）
   if (trnd() < 0.4) { const free = []; for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (!at(x, z)) free.push([x, z]); if (free.length) [me.x, me.z] = free[ri(free.length)]; }
   if (trnd() < 0.15) { const f = ORIENT[ri(24)]; me.held = { id: 999, x: -1, z: -1, lv: 0, state: 'normal', top: f.t, f: { ...f }, anim: null, h: 1 }; } else me.held = null;
-  return { G, me };
+  return { G, me, settings, creatures };
 }
 
 // PureScript 版に渡す形へ

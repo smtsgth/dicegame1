@@ -5,11 +5,11 @@ import { aiStats, AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_
 import { ACT_SPEED, ROLL_TIME, SLIDE_TIME, WALK_TIME, JUMP_TIME, HOP_TIME, SINK_TIME, RISE_TIME, FLIP_TIME, DIRS, PIP_COLORS, MAX_PLAYERS, SLOT_COLORS } from './game/constants.js';
 import { rand, seedRandom } from './game/rng.js';
 import { settings, saveSettingsWith, endFill, maxStack, snap } from './game/settings.js';
-import { FACES, topValue, faceToward, faces, snapQuat } from './game/orient.js';
-import { N, grid, dice, creatures, resetBoard, setCreatures, inBounds, colAt, at, heightAt, isTop, placeDie, liftDie, worldX, worldZ, creatureAt, surfaceY, createDie } from './game/board.js';
+import { FACES, topValue, faceToward, snapQuat } from './game/orient.js';
+import { N, grid, dice, creatures, resetBoard, setCreatures, inBounds, colAt, at, isTop, placeDie, liftDie, worldX, worldZ, creatureAt, surfaceY, createDie } from './game/board.js';
 import { startTricks, tickTricks } from './game/tricks.js';
-import { psStats, cpuThink, setCpuWorld } from './game/cpu.js';
-import { findMatch, chainMul } from './game/rules.js';
+import { psStats, cpuThink } from './game/cpu.js';
+import { findMatch, chainMul, decideAct, grabbable, throwTarget, placeTarget } from './game/rules.js';
 import { createQuality } from './gfx/quality.js';
 import { makeLabel } from './gfx/label.js';
 import { makeDiceAtlas, makeDiceGeometry } from './gfx/dice-gfx.js';
@@ -86,10 +86,6 @@ function removeDie(d) {
   // 積んであったサイコロが消えたら、下のサイコロが顔を出す
   if (wasTop && state === 'play') { const below = at(d.x, d.z); if (below) checkMatch(below); }
 }
-
-// AI に渡す盤面の窓口
-const G = { grabbable: (c, dir) => grabbable(c, dir), throwTarget: (c, dir) => throwTarget(c, dir), placeTarget: (c, dir) => placeTarget(c, dir), get jumpH() { return Math.max(settings.jump1H, settings.climb) * CLIMB; }, get climbH() { return walkClimb(); }, get pushMax() { return settings.pushMax; }, colAt, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
-setCpuWorld(G);
 
 // ---------------------------------------------------------------------------
 // CPU の思考：PureScript で書いた思考ルーチン（src/ps.js。もとは purs/src/AI.purs）で考える
@@ -312,8 +308,6 @@ function volAt(pos, owner) {
 // 行動
 // ---------------------------------------------------------------------------
 // mode: normal | special(Shift: 飛び降り/押す) | jump(1マス跳ぶ) | flip(サイコロごとジャンプ)
-const CLIMB = 1.05; // 一度に登れる高さ（サイコロ1個分）
-const walkClimb = () => settings.climb * CLIMB; // 歩いて登れる高さ（設定の段数）
 function act(c, dir, mode = 'normal', dist = 2) {
   if ((mode === 'grab' || mode === 'place') && (pz || tut)) return false; // お題・チュートリアルでは持ち上げない
   if (pz) return pzAct(c, dir, mode, dist);
@@ -323,132 +317,47 @@ function act(c, dir, mode = 'normal', dist = 2) {
 }
 function actRaw(c, dir, mode = 'normal', dist = 2) {
   if (state !== 'play' || c.anim || c.tricks || c.faint) return false; // 技を決めている間・倒れている間は動かない
-  const [dx, dz] = DIRS[dir];
   c.facing = dir;
   const here = at(c.x, c.z);
-  const Sc = surfaceY(c.x, c.z);
   const pos = { x: worldX(c.x), z: worldZ(c.z) };
   const vol = volAt(pos, c);
   const bump = () => { audio.sfx('bump', vol * 0.6); return false; };
 
-  // 持ち上げる／投げる（K＋方向）
-  if (mode === 'grab') return c.held ? throwDie(c, dir) : grabDie(c, dir);
-  if (mode === 'place') return c.held ? placeHeld(c, dir) : grabDie(c, dir); // Shift+K：持っていればそっと置く
-  // サイコロを持っている間は、サイコロごとジャンプ・押し飛ばしはできない（歩く・跳ぶ・乗っているサイコロを転がすのはできる）
-  if (c.held && (mode === 'flip' || ((mode === 'special' || mode === 'push1') && !here))) return bump();
-
-  if (mode === 'flip') {
-    // サイコロごと dist マス先へ跳ぶ。跳び先にサイコロがあればその上に積み、無ければ dist 回転がって着地
-    if (!here) return actRaw(c, dir, 'push1'); // 床の上では X+方向 でサイコロを1マスだけ押す
-    if (here.state !== 'normal' || here.anim) return bump();
-    const tx = c.x + dx * dist, tz = c.z + dz * dist;
-    if (!inBounds(tx, tz) || creatureAt(tx, tz, c)) return bump();
-    const th = heightAt(tx, tz), tt = at(tx, tz);
-    let rolls = dist;
-    if (th > 0) {
-      if (th >= maxStack() || th > here.lv + 1 || tt.state !== 'normal' || tt.anim) return bump();
-      rolls = 1;
-    }
-    startFlip(c, here, dir, tx, tz, rolls);
-    audio.sfx('jump', vol); audio.sfx('roll', vol * 0.7);
-    return true;
-  }
-
-  if (mode === 'jump') {
-    if (dist === 1) {
-      // 1マスジャンプ：隣へ跳ぶ。2段上まで跳び乗れる（床からでも）
-      const jx = c.x + dx, jz = c.z + dz;
-      if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > Math.max(CLIMB * settings.jump1H, walkClimb())) return bump();
-      // 沈みかけのサイコロの上へも跳び乗れる
-      startMove(c, jx, jz, 'jump1', c.jumpT * 0.8);
+  // できるか・何をするかは PureScript（src/game/rules.js の decideAct）。ここでは決まった行動を動かし、音を鳴らす
+  const a = decideAct(c, dir, mode, dist);
+  switch (a.kind) {
+    case 'none': return false;
+    case 'bump': return bump();
+    case 'grab': return grabDie(c, dir);
+    case 'throw': return throwDie(c, dir);
+    case 'place': return placeHeld(c, dir); // Shift+K：持っていればそっと置く
+    case 'flip': // サイコロごと跳ぶ。跳び先にサイコロがあればその上に積み、無ければ rolls 回転がって着地
+      startFlip(c, here, dir, a.x, a.z, a.rolls);
+      audio.sfx('jump', vol); audio.sfx('roll', vol * 0.7);
+      return true;
+    case 'jump1': startMove(c, a.x, a.z, 'jump1', c.jumpT * 0.8); audio.sfx('jump', vol); return true;
+    case 'jump': {
+      const arcMin = jumpArcMin(c, c.x, c.z, a.x, a.z);
+      startMove(c, a.x, a.z, 'jump', c.jumpT * (arcMin > 1.1 ? Math.min(1.5, Math.sqrt(arcMin / 1.1)) : 1));
+      c.anim.arcMin = arcMin;
       audio.sfx('jump', vol);
       return true;
     }
-    if (!here) return actRaw(c, dir, 'normal'); // 床の上では普通に移動
-    const jx = c.x + dx * 2, jz = c.z + dz * 2;
-    if (!inBounds(jx, jz) || creatureAt(jx, jz, c) || surfaceY(jx, jz) - Sc > walkClimb()) return bump();
-    const arcMin = jumpArcMin(c, c.x, c.z, jx, jz);
-    startMove(c, jx, jz, 'jump', c.jumpT * (arcMin > 1.1 ? Math.min(1.5, Math.sqrt(arcMin / 1.1)) : 1));
-    c.anim.arcMin = arcMin;
-    audio.sfx('jump', vol);
-    return true;
+    case 'hop': startMove(c, a.x, a.z, 'hop', HOP_TIME / (c.jumpSpd || 1)); audio.sfx('hop', vol); return true;
+    case 'walk': startMove(c, a.x, a.z, 'walk'); return true;
+    case 'step': startMove(c, a.x, a.z, 'walk'); audio.sfx('step', vol * 0.7); return true;
+    case 'roll': startRoll(c, here, dir); audio.sfx('roll', vol); return true;
+    case 'push': // 押し飛ばし：列をまるごと dist マス滑らせる（下から順に動かすと同じ段に積まれる）
+      for (const d of [...colAt(a.x, a.z)]) startSlide(c, d, dir, a.dist);
+      startMove(c, a.x, a.z, 'walk', c.walkT); audio.sfx('push', vol);
+      return true;
+    case 'climb': startMove(c, a.x, a.z, 'climb', (c.walkT ?? WALK_TIME) * 1.2); audio.sfx('climb', vol); return true;
   }
-
-  const nx = c.x + dx, nz = c.z + dz;
-  if (!inBounds(nx, nz)) return false;
-  if (creatureAt(nx, nz, c)) return bump();
-  const there = at(nx, nz);
-  const Sn = surfaceY(nx, nz);
-
-  if (here) {
-    const hn = heightAt(nx, nz);
-    // Shift：隣へ降りる（床でも、低いサイコロの上でも）
-    // 沈むサイコロが半分の高さまで来たら、普通の移動でも床へ飛び降りられる
-    if (mode === 'special' || (!there && here.state === 'sinking' && here.h <= 0.5)) {
-      if (there && Sn - Sc > walkClimb()) return bump();
-      startMove(c, nx, nz, 'hop', HOP_TIME / (c.jumpSpd || 1)); audio.sfx('hop', vol); return true;
-    }
-    // 隣の列が今のサイコロと同じ高さ以上：その上へ乗り移る（1段までなら登れる）
-    if (hn > here.lv) {
-      if (Sn - Sc > walkClimb()) return bump();
-      startMove(c, nx, nz, 'walk'); audio.sfx('step', vol * 0.7); return true;
-    }
-    // 横が空いている：サイコロを転がす（積んだサイコロも横へ。下が低ければ落ちる）
-    const landOk = !there || (there.state === 'normal' && !there.anim);
-    if (here.state === 'normal' && !here.anim && landOk) { startRoll(c, here, dir); audio.sfx('roll', vol); return true; }
-    if (there) { startMove(c, nx, nz, 'walk'); audio.sfx('step', vol * 0.7); return true; } // 転がせない時は降りて歩く
-    return false;
-  }
-  // 床の上
-  if (!there) { startMove(c, nx, nz, 'walk'); return true; }
-  if (mode === 'special' || mode === 'push1') {
-    // 押し飛ばし：何かに当たるまで滑っていく。push1 は1マスだけ押す
-    // 設定の段数までなら、積んだ列をまるごと押せる
-    const col = [...colAt(nx, nz)];
-    if (col.length > settings.pushMax || col.some((d) => d.state !== 'normal' || d.anim)) return bump();
-    let dist = 0;
-    while (true) {
-      const bx = nx + dx * (dist + 1), bz = nz + dz * (dist + 1);
-      if (!inBounds(bx, bz) || at(bx, bz) || creatureAt(bx, bz, c)) break;
-      dist++;
-    }
-    if (dist === 0) return bump();
-    if (mode === 'push1') dist = 1;
-    for (const d of col) startSlide(c, d, dir, dist); // 下から順に動かすと同じ段に積まれる
-    startMove(c, nx, nz, 'walk', c.walkT); audio.sfx('push', vol);
-    return true;
-  }
-  if (Sn > walkClimb()) return bump(); // 積み上がっていて登れない
-  startMove(c, nx, nz, 'climb', (c.walkT ?? WALK_TIME) * 1.2); audio.sfx('climb', vol);
-  return true;
+  return false;
 }
 
 // ---- サイコロを持ち上げる・投げる ----
 const HOLD_Y = 1.25; // 頭の上に持つ高さ（足元から）
-// 隣の列のいちばん上のサイコロ（止まっている・誰も乗っていない・足元から上下1段の高さ）だけ持てる
-function grabbable(c, dir) {
-  const nx = c.x + DIRS[dir][0], nz = c.z + DIRS[dir][1];
-  const d = at(nx, nz);
-  if (!d || d.state !== 'normal' || d.anim || creatureAt(nx, nz, c)) return null;
-  if (Math.abs(d.lv + 1 - surfaceY(c.x, c.z)) > 1.01) return null;
-  return d;
-}
-// 投げたサイコロが落ちる所：いちばん遠くまで（壁・生き物・積めない列・動いているサイコロの手前まで）。無ければ null
-function throwTarget(c, dir) {
-  const [dx, dz] = DIRS[dir];
-  let res = null, top = surfaceY(c.x, c.z) + HOLD_Y;
-  for (let k = 1; k <= settings.throwMax; k++) {
-    const x = c.x + dx * k, z = c.z + dz * k;
-    if (!inBounds(x, z)) break;
-    top = Math.max(top, obstacleTop(x, z, c));
-    if (creatureAt(x, z, c)) continue; // 生き物の上は飛び越える
-    const t = at(x, z);
-    if (heightAt(x, z) >= maxStack() || (t && (t.state !== 'normal' || t.anim))) continue;
-    res = { x, z, lv: heightAt(x, z), k, top };
-  }
-  if (res) res.top = top;
-  return res;
-}
 function grabDie(c, dir) {
   const [dx, dz] = DIRS[dir], nx = c.x + dx, nz = c.z + dz;
   const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
@@ -462,14 +371,6 @@ function grabDie(c, dir) {
   const below = at(nx, nz); if (below && state === 'play') checkMatch(below); // 下のサイコロが顔を出す
   audio.sfx('climb', vol);
   return true;
-}
-// 置ける所：盤面の中・生き物がいない・積める段数まで・止まっているサイコロの上・足元から上下1段の高さ。置けなければ null
-function placeTarget(c, dir) {
-  const tx = c.x + DIRS[dir][0], tz = c.z + DIRS[dir][1];
-  if (!inBounds(tx, tz) || creatureAt(tx, tz, c)) return null;
-  const t = at(tx, tz), h = heightAt(tx, tz);
-  if (h >= maxStack() || (t && (t.state !== 'normal' || t.anim)) || Math.abs(h - surfaceY(c.x, c.z)) > 1.01) return null;
-  return { x: tx, z: tz, lv: h };
 }
 // 持っているサイコロを隣のマスへそっと置く（向きはそのまま＝上の目は変わらない）。サイコロがあればその上に積む
 function placeHeld(c, dir) {

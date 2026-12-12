@@ -4,10 +4,9 @@ import { aiStats } from '../ai.js';
 import { rand } from './rng.js';
 import { faces } from './orient.js';
 import { N, at, inBounds, heightAt, surfaceY, colAt, creatureAt } from './board.js';
+import { settings, maxStack } from './settings.js';
+import { grabbable, throwTarget, placeTarget, climbH, jumpH } from './rules.js';
 
-// 盤面の窓口のうち、動きのルール側にある物（持てるサイコロ・投げ先・置き先・登れる高さなど）は外から渡す
-let G = null;
-export function setCpuWorld(g) { G = g; }
 // 思考ルーチンに渡す盤面（読むだけ）。サイコロは1回の思考の間だけ写しを使い回す（向きの目は使う時に計算）
 let psGen = 0; // 考えるたびに1つ増やす。サイコロごとの変換結果（d._ps）がこの思考のものか見分ける
 function psWorld(c) {
@@ -23,8 +22,8 @@ function psWorld(c) {
   return {
     size: N, at: (x) => (z) => cv(at(x, z)), inBounds: (x) => (z) => inBounds(x, z), height: (x) => (z) => heightAt(x, z), surface: (x) => (z) => surfaceY(x, z),
     colAt: (x) => (z) => colAt(x, z).map(cv), creatureAt: (x) => (z) => !!creatureAt(x, z, c),
-    grabbable: (dir) => cv(G.grabbable(c, dir)), throwTarget: (dir) => G.throwTarget(c, dir), placeTarget: (dir) => G.placeTarget(c, dir),
-    climbH: G.climbH, jumpH: G.jumpH, pushMax: G.pushMax, maxStack: G.MAX_STACK,
+    grabbable: (dir) => cv(grabbable(c, dir)), throwTarget: (dir) => throwTarget(c, dir), placeTarget: (dir) => placeTarget(c, dir),
+    climbH: climbH(), jumpH: jumpH(), pushMax: settings.pushMax, maxStack: maxStack(),
   };
 }
 export const psStats = { think: 0, ms: 0, errors: 0 }; // CPU が考えた回数と時間・エラーの数（テスト用）
