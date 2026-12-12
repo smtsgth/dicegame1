@@ -1,0 +1,49 @@
+// サイコロの見た目：目のテクスチャ（6面を1枚に並べた画像）と、面ごとに目を貼った立方体
+import * as THREE from '../../vendor/three.module.min.js';
+import { PIP_COLORS } from '../game/constants.js';
+
+const FACE_ORDER = [3, 4, 1, 6, 2, 5];
+export function makeDiceAtlas(renderer) {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S * 3; c.height = S * 2;
+  const g = c.getContext('2d');
+  const P = {
+    1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]],
+    4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
+    5: [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]],
+    6: [[.27, .24], [.73, .24], [.27, .5], [.73, .5], [.27, .76], [.73, .76]],
+  };
+  for (let v = 1; v <= 6; v++) {
+    const ox = ((v - 1) % 3) * S, oy = Math.floor((v - 1) / 3) * S;
+    g.fillStyle = '#c9c1b2'; g.fillRect(ox, oy, S, S);
+    g.fillStyle = '#fbf7ee';
+    g.beginPath(); g.roundRect(ox + 8, oy + 8, S - 16, S - 16, 40); g.fill();
+    const grd = g.createRadialGradient(ox + S / 2, oy + S / 2, S * .2, ox + S / 2, oy + S / 2, S * .7);
+    grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(1, 'rgba(160,150,130,.25)');
+    g.fillStyle = grd; g.fillRect(ox, oy, S, S);
+    const pr = v === 1 ? S * 0.15 : S * 0.085;
+    for (const [px, py] of P[v]) {
+      g.fillStyle = PIP_COLORS[v];
+      g.beginPath(); g.arc(ox + px * S, oy + py * S, pr, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.35)';
+      g.beginPath(); g.arc(ox + px * S - pr * .3, oy + py * S - pr * .3, pr * .3, 0, Math.PI * 2); g.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+export function makeDiceGeometry() {
+  const geo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
+  const uv = geo.attributes.uv;
+  for (let f = 0; f < 6; f++) {
+    const v = FACE_ORDER[f], col = (v - 1) % 3, row = Math.floor((v - 1) / 3);
+    for (let i = 0; i < 4; i++) {
+      const k = f * 4 + i;
+      uv.setXY(k, (col + uv.getX(k)) / 3, (1 - row + uv.getY(k)) / 2);
+    }
+  }
+  return geo;
+}

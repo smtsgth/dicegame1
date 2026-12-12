@@ -1,8 +1,17 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { AudioSys, SONGS, PARTS, PART_NAMES } from './audio.js';
 import { FX } from './fx.js';
-import * as AIPS from './ai-ps.js'; // CPU の思考ルーチン（PureScript で書いた purs/src/AI.purs をまとめたもの）
 import { aiStats, AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto, aiTipText } from './ai.js';
+import { ACT_SPEED, ROLL_TIME, SLIDE_TIME, WALK_TIME, JUMP_TIME, HOP_TIME, SINK_TIME, RISE_TIME, FLIP_TIME, DIRS, PIP_COLORS, MAX_PLAYERS, SLOT_COLORS } from './game/constants.js';
+import { rand, seedRandom } from './game/rng.js';
+import { settings, saveSettingsWith, endFill, maxStack, snap } from './game/settings.js';
+import { FACES, topValue, faceToward, faces, snapQuat } from './game/orient.js';
+import { N, grid, dice, creatures, resetBoard, setCreatures, inBounds, colAt, at, heightAt, isTop, placeDie, liftDie, worldX, worldZ, creatureAt, surfaceY, createDie } from './game/board.js';
+import { startTricks, tickTricks } from './game/tricks.js';
+import { psStats, cpuThink, setCpuWorld } from './game/cpu.js';
+import { createQuality } from './gfx/quality.js';
+import { makeLabel } from './gfx/label.js';
+import { makeDiceAtlas, makeDiceGeometry } from './gfx/dice-gfx.js';
 import { LESSONS, TUT_SETTINGS } from './tutorial.js';
 import { PUZZLES } from './puzzles.js';
 import { SPECIES, buildCreature } from './creatures.js';
@@ -11,36 +20,6 @@ import { buildScenery } from './scenery.js';
 // ---------------------------------------------------------------------------
 // 定数
 // ---------------------------------------------------------------------------
-// 転がし・押し・跳び・歩きの速さ（1.5倍速）
-const ACT_SPEED = 1.5;
-const ROLL_TIME = 0.2 / ACT_SPEED;
-const SLIDE_TIME = 0.18 / ACT_SPEED;
-const WALK_TIME = 0.16 / ACT_SPEED;
-const JUMP_TIME = 0.34 / ACT_SPEED;
-const HOP_TIME = 0.22 / ACT_SPEED;
-const SINK_TIME = 1.0;
-const RISE_TIME = 0.875;
-const endFill = () => settings.endFill / 100; // 盤面がこれだけ埋まると終了
-const maxStack = () => settings.maxStack; // サイコロを積める段数（設定）
-const FLIP_TIME = 0.46 / ACT_SPEED;     // サイコロごとジャンプの時間
-
-const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const FACES = [
-  { n: new THREE.Vector3(1, 0, 0), v: 3 },
-  { n: new THREE.Vector3(-1, 0, 0), v: 4 },
-  { n: new THREE.Vector3(0, 1, 0), v: 1 },
-  { n: new THREE.Vector3(0, -1, 0), v: 6 },
-  { n: new THREE.Vector3(0, 0, 1), v: 2 },
-  { n: new THREE.Vector3(0, 0, -1), v: 5 },
-];
-const FACE_ORDER = [3, 4, 1, 6, 2, 5];
-const PIP_COLORS = { 1: '#e2403a', 2: '#f08a24', 3: '#d7b20f', 4: '#3aa856', 5: '#2f7fd6', 6: '#8a4fd0' };
-const MAX_PLAYERS = 32;
-const SLOT_COLORS = ['#ff5e7a', '#4fb3ff', '#5ed67a', '#ffc83d', '#b07cff', '#ff8a3d', '#3de0d0', '#ff7ad9',
-  '#a3e048', '#7a8cff', '#e0b070', '#ff4d4d', '#40a0a0', '#c070ff', '#90c0ff', '#f0f070',
-  // 17人目からは色相をずらして作る
-  ...Array.from({ length: 16 }, (_, k) => `hsl(${Math.round((k * 137.5 + 20) % 360)}, ${k % 2 ? 60 : 80}%, ${k % 3 ? 58 : 68}%)`)];
-
 // ---------------------------------------------------------------------------
 // レンダラー・シーン
 // ---------------------------------------------------------------------------
@@ -73,216 +52,32 @@ const audio = new AudioSys();
 // ---------------------------------------------------------------------------
 // サイコロのテクスチャとジオメトリ
 // ---------------------------------------------------------------------------
-function makeDiceAtlas() {
-  const S = 256;
-  const c = document.createElement('canvas');
-  c.width = S * 3; c.height = S * 2;
-  const g = c.getContext('2d');
-  const P = {
-    1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]],
-    4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
-    5: [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]],
-    6: [[.27, .24], [.73, .24], [.27, .5], [.73, .5], [.27, .76], [.73, .76]],
-  };
-  for (let v = 1; v <= 6; v++) {
-    const ox = ((v - 1) % 3) * S, oy = Math.floor((v - 1) / 3) * S;
-    g.fillStyle = '#c9c1b2'; g.fillRect(ox, oy, S, S);
-    g.fillStyle = '#fbf7ee';
-    g.beginPath(); g.roundRect(ox + 8, oy + 8, S - 16, S - 16, 40); g.fill();
-    const grd = g.createRadialGradient(ox + S / 2, oy + S / 2, S * .2, ox + S / 2, oy + S / 2, S * .7);
-    grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(1, 'rgba(160,150,130,.25)');
-    g.fillStyle = grd; g.fillRect(ox, oy, S, S);
-    const pr = v === 1 ? S * 0.15 : S * 0.085;
-    for (const [px, py] of P[v]) {
-      g.fillStyle = PIP_COLORS[v];
-      g.beginPath(); g.arc(ox + px * S, oy + py * S, pr, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.35)';
-      g.beginPath(); g.arc(ox + px * S - pr * .3, oy + py * S - pr * .3, pr * .3, 0, Math.PI * 2); g.fill();
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  return tex;
-}
-function makeDiceGeometry() {
-  const geo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
-  const uv = geo.attributes.uv;
-  for (let f = 0; f < 6; f++) {
-    const v = FACE_ORDER[f], col = (v - 1) % 3, row = Math.floor((v - 1) / 3);
-    for (let i = 0; i < 4; i++) {
-      const k = f * 4 + i;
-      uv.setXY(k, (col + uv.getX(k)) / 3, (1 - row + uv.getY(k)) / 2);
-    }
-  }
-  return geo;
-}
 const diceGeo = makeDiceGeometry();
-const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(), roughness: 0.45 });
+const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(renderer), roughness: 0.45 });
 
 // ---------------------------------------------------------------------------
 // 状態
 // ---------------------------------------------------------------------------
-let N = 24;
-let grid = [];
-let dice = new Set();
 let diceMesh = null, boardGroup = null, scenery = null;
-let creatures = [];
 let human = null;          // 操作中の生き物（観戦時は null）
 let followIdx = 0;
 let state = 'title';       // title | ready | play | pause | over
 const COUNT_STEP = 0.4; // カウントダウン1つの長さ（秒）
 let elapsed = 0, readyT = 0, spawnTimer = 0, level = 1, fill = 0;
-// ゲームの進み方に関わる乱数（盤面・湧き上がる場所・サイコロの向き・CPU・技など）。xorshift32
-// 見た目や音だけの乱数（花火・粒・揺れ・曲選び）は Math.random のまま。分けておくと、種を決めれば同じゲームを再現できる（テスト用）
-let rngState = (1 + Math.floor(Math.random() * 0x7ffffffe)) | 0;
-function rand() { let s = rngState; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rngState = s; return (s >>> 0) / 4294967296; }
-const seedRandom = (seed) => { rngState = (seed | 0) || 1; };
 let shake = 0;
 let tut = null; // チュートリアル中の状態
 let pz = null; // お題解き中の状態
 
-const settings = {
-  size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, throwMax: 3, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
-};
-try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
-// 旧％設定からの移行
-// CPUの思考ルーチンの選択（JavaScript 版／PureScript 版）はなくなった
-delete settings.aiEngine; delete settings.aiEnginePicked;
-if (settings.riseSpeed) { settings.riseTime = Math.min(86400, Math.round(2.0 * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
-if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(86400, Math.round(5.0 * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
-// 湧き上がる・消える速さは 60 秒まで 1/8 秒きざみ、連鎖倍率は 1/32 きざみ（前の保存値もそろえる）
-const snap = (v, unit, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) / unit) * unit));
-settings.partVol = { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100, ...(settings.partVol || {}) };
-// 初期値の見直し（積める段数3・人数4・湧く速さ2000%・湧き上がり0.875秒・消える速さ1秒）を、前の保存値にも一度だけ当てる
-if (!settings.defV2) { Object.assign(settings, { maxStack: 3, players: 4, spawn: 2000, riseTime: RISE_TIME, sinkTime: SINK_TIME }); settings.defV2 = true; }
-// 積める・歩いて登れる・押し飛ばせる・1マスジャンプの段数は 10 段まで
-settings.maxStack = Math.max(1, Math.min(10, Math.round(settings.maxStack ?? 3)));
-settings.climb = Math.max(1, Math.min(10, Math.round(settings.climb ?? 1)));
-settings.pushMax = Math.max(1, Math.min(10, Math.round(settings.pushMax ?? 1)));
-settings.jump1H = Math.max(1, Math.min(10, Math.round(settings.jump1H ?? 2)));
-settings.throwMax = Math.max(1, Math.min(20, Math.round(settings.throwMax ?? 3))); // 投げて届くマス数
-settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
-settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
-settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
-{
-  const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] });
-  if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
-  while (settings.aiSlots.length < MAX_PLAYERS) settings.aiSlots.push(settings.aiSlots.length ? { ...settings.aiSlots[settings.aiSlots.length - 1] } : def());
-  settings.players = Math.min(MAX_PLAYERS, settings.players);
-  // 新しく増えたCPU設定の項目は、プリセットの値で補う
-  for (const sl of settings.aiSlots) for (const d of AI_PARAM_DEFS) if (sl[d.key] === undefined) sl[d.key] = (AI_LEVELS[sl.preset] || AI_LEVELS.normal)[d.key];
-  // 頻度・割合の項目の「自動」は無効に（前の版で自動にした保存値も一度だけ外す）
-  if (!settings.aiAutoOff) { for (const sl of settings.aiSlots) sl.auto = [...AUTO_DEFAULT]; settings.aiAutoOff = true; }
-  for (const sl of settings.aiSlots) if (!Array.isArray(sl.auto)) sl.auto = [...AUTO_DEFAULT];
-  // 初期値の「無効」（準備上手・チェイン好き・長連鎖狙い・大きい目の連鎖好き 以外）を、前の保存値にも一度だけ当てる
-  if (!settings.aiOffV1) { for (const sl of settings.aiSlots) sl.off = [...OFF_DEFAULT]; settings.aiOffV1 = true; }
-  for (const sl of settings.aiSlots) if (!Array.isArray(sl.off)) sl.off = [...OFF_DEFAULT];
-}
-
 // ---------------------------------------------------------------------------
 // 画質（自動のときはフレームの重さを見て解像度を上げ下げする）
 // ---------------------------------------------------------------------------
-const QUALITY = {
-  high: { pr: 2, shadow: 2048, soft: true, scenery: 'high' },
-  medium: { pr: 1.25, shadow: 2048, soft: false, scenery: 'medium' },
-  low: { pr: 0.85, shadow: 1024, soft: false, scenery: 'low' },
-  auto: { pr: 2, shadow: 2048, soft: false, scenery: 'medium' },
-};
-const qcfg = () => QUALITY[settings.quality] || QUALITY.auto;
-const maxPR = () => Math.min(window.devicePixelRatio || 1, qcfg().pr);
-const dynRes = { pr: 0, frames: 0, time: 0, cool: 0 };
-function applyQuality() {
-  const q = qcfg();
-  dynRes.pr = maxPR();
-  renderer.setPixelRatio(dynRes.pr);
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  const type = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-  if (renderer.shadowMap.type !== type) {
-    renderer.shadowMap.type = type;
-    scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
-  }
-  if (sun.shadow.mapSize.x !== q.shadow) {
-    sun.shadow.mapSize.set(q.shadow, q.shadow);
-    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  }
-}
-// 自動：1秒ごとに平均フレーム時間を見て、重ければ解像度を下げ、余裕があれば戻す
-function autoResolution(realDt) {
-  if (settings.quality !== 'auto' || document.hidden) return;
-  dynRes.frames++; dynRes.time += realDt;
-  if (dynRes.time < 1) return;
-  const ms = (dynRes.time / dynRes.frames) * 1000;
-  dynRes.frames = 0; dynRes.time = 0;
-  if (dynRes.cool > 0) { dynRes.cool--; return; }
-  let pr = dynRes.pr;
-  if (ms > 22) pr = Math.max(0.6, pr * 0.85);
-  else if (ms < 14) pr = Math.min(maxPR(), pr * 1.1);
-  if (Math.abs(pr - dynRes.pr) > 0.02) {
-    dynRes.pr = pr; dynRes.cool = 1;
-    renderer.setPixelRatio(pr);
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  }
-}
-
-const saveSettings = () => { try { localStorage.setItem('korokoro-settings', JSON.stringify(tut ? { ...settings, ...tut.saved } : pz ? { ...settings, ...pz.saved } : settings)); } catch (e) { /* なし */ } };
+const saveSettings = () => saveSettingsWith(tut ? tut.saved : pz ? pz.saved : null);
+const { qcfg, applyQuality, autoResolution, dynRes } = createQuality(renderer, scene, sun);
 
 const cam = { yaw: 0, yawTarget: 0, dist: 13, pitch: 0.95, pitchAdj: 0, target: new THREE.Vector3() };
 // 入力方向の基準にする、カメラに一番近い 90° の向き
 const camQuadrant = () => ((Math.round(cam.yawTarget / (Math.PI / 2)) % 4) + 4) % 4;
 
-const idx = (x, z) => z * N + x;
-const inBounds = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
-const EMPTY = [];
-const colAt = (x, z) => (inBounds(x, z) ? grid[idx(x, z)] : EMPTY);
-// その列の一番上のサイコロ
-const at = (x, z) => { const c = colAt(x, z); return c.length ? c[c.length - 1] : null; };
-const heightAt = (x, z) => colAt(x, z).length;
-const isTop = (d) => at(d.x, d.z) === d;
-function placeDie(d, x, z) { const c = grid[idx(x, z)]; d.x = x; d.z = z; d.lv = c.length; c.push(d); }
-function liftDie(d) { const c = grid[idx(d.x, d.z)]; const i = c.indexOf(d); if (i >= 0) c.splice(i, 1); }
-const worldX = (x) => x - N / 2 + 0.5;
-const worldZ = (z) => z - N / 2 + 0.5;
-const creatureAt = (x, z, except) => creatures.find((c) => c !== except && c.x === x && c.z === z) || null;
-
-const _v = new THREE.Vector3();
-function topValue(q) {
-  for (const f of FACES) { _v.copy(f.n).applyQuaternion(q); if (_v.y > 0.5) return f.v; }
-  return 1;
-}
-function faceToward(q, dx, dz) {
-  for (const f of FACES) { _v.copy(f.n).applyQuaternion(q); if (_v.x * dx + _v.z * dz > 0.5) return f.v; }
-  return 0;
-}
-function faces(d) {
-  return { t: d.top, b: 7 - d.top, n: faceToward(d.q, 0, -1), s: faceToward(d.q, 0, 1), e: faceToward(d.q, 1, 0), w: faceToward(d.q, -1, 0) };
-}
-const _m = new THREE.Matrix4();
-function snapQuat(q) {
-  _m.makeRotationFromQuaternion(q);
-  const e = _m.elements;
-  for (let i = 0; i < 16; i++) e[i] = Math.round(e[i]);
-  return q.setFromRotationMatrix(_m).normalize();
-}
-const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
-function randomQuat() {
-  const q = new THREE.Quaternion(), r = new THREE.Quaternion();
-  for (let i = 0; i < 8; i++) {
-    r.setFromAxisAngle(AXES[Math.floor(rand() * 3)], (Math.PI / 2) * (1 + Math.floor(rand() * 3)));
-    q.premultiply(r);
-  }
-  return snapQuat(q);
-}
-
-let dieId = 0;
-function createDie(x, z, h = 1, st = 'normal') {
-  const d = { id: dieId++, x, z, lv: 0, q: randomQuat(), h, state: st, anim: null, chain: 0, top: 1, owner: null };
-  d.top = topValue(d.q);
-  placeDie(d, x, z);
-  dice.add(d);
-  return d;
-}
 function removeDie(d) {
   const wasTop = isTop(d);
   liftDie(d);
@@ -293,83 +88,24 @@ function removeDie(d) {
 
 // AI に渡す盤面の窓口
 const G = { grabbable: (c, dir) => grabbable(c, dir), throwTarget: (c, dir) => throwTarget(c, dir), placeTarget: (c, dir) => placeTarget(c, dir), get jumpH() { return Math.max(settings.jump1H, settings.climb) * CLIMB; }, get climbH() { return walkClimb(); }, get pushMax() { return settings.pushMax; }, colAt, at, inBounds, creatureAt, faces, surface: (x, z) => surfaceY(x, z), height: heightAt, get MAX_STACK() { return maxStack(); }, get N() { return N; } };
+setCpuWorld(G);
 
 // ---------------------------------------------------------------------------
 // CPU の思考：PureScript で書いた思考ルーチン（src/ai-ps.js。もとは purs/src/AI.purs）で考える
 // ---------------------------------------------------------------------------
-// 思考ルーチンに渡す盤面（読むだけ）。サイコロは1回の思考の間だけ写しを使い回す（向きの目は使う時に計算）
-let psGen = 0; // 考えるたびに1つ増やす。サイコロごとの変換結果（d._ps）がこの思考のものか見分ける
-function psWorld(c) {
-  const gen = ++psGen;
-  // 同じサイコロは1回の思考の中で1度だけ変換する。向き（faces）は使うときに1度だけ求める
-  const cv = (d) => {
-    if (!d) return null;
-    if (d._psGen === gen) return d._ps;
-    const o = { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, _f: null, get faces() { return this._f || (this._f = faces(d)); } };
-    d._psGen = gen; d._ps = o;
-    return o;
-  };
-  return {
-    size: N, at: (x) => (z) => cv(at(x, z)), inBounds: (x) => (z) => inBounds(x, z), height: (x) => (z) => heightAt(x, z), surface: (x) => (z) => surfaceY(x, z),
-    colAt: (x) => (z) => colAt(x, z).map(cv), creatureAt: (x) => (z) => !!creatureAt(x, z, c),
-    grabbable: (dir) => cv(grabbable(c, dir)), throwTarget: (dir) => throwTarget(c, dir), placeTarget: (dir) => placeTarget(c, dir),
-    climbH: G.climbH, jumpH: G.jumpH, pushMax: G.pushMax, maxStack: G.MAX_STACK,
-  };
-}
-const psStats = { think: 0, ms: 0, errors: 0 }; // CPU が考えた回数と時間・エラーの数（テスト用）
-function cpuThink(c) {
-  try {
-    const t0 = performance.now();
-    // CPU ごとに覚えておくこと・乱数の種（xorshift32。0 以外）
-    if (!c.psCtx) c.psCtx = { seed: (1 + Math.floor(rand() * 0x7ffffffe)) | 0, mind: AIPS.emptyMind, stats: AIPS.emptyStats };
-    const res = AIPS.thinkJs(psWorld(c))({ x: c.x, z: c.z, held: c.held ? { id: c.held.id, x: c.held.x, z: c.held.z, lv: c.held.lv, state: c.held.state, anim: !!c.held.anim, top: c.held.top, h: c.held.h, chain: c.held.chain || 0, faces: faces(c.held) } : null })(c.ai)(c.psCtx);
-    // 計測は aiStats へ足す
-    const st = res.ctx.stats;
-    aiStats.think += st.think; aiStats.explore += st.explore;
-    for (const { key, n } of AIPS.modesJs(res.ctx)) aiStats.modes[key] = (aiStats.modes[key] || 0) + n;
-    c.psCtx = { ...res.ctx, stats: AIPS.emptyStats };
-    psStats.think++; psStats.ms += performance.now() - t0;
-    return res.move;
-  } catch (e) {
-    // 万一の時はこの回は動かない（覚えていることは消して、次はやり直す）
-    if (psStats.errors++ < 3) console.warn('CPU の思考ルーチンでエラー', e);
-    c.psCtx = null;
-    return null;
-  }
-}
-
 // ---------------------------------------------------------------------------
 // 名札
 // ---------------------------------------------------------------------------
-function makeLabel(text, color) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 72;
-  const g = c.getContext('2d');
-  g.font = 'bold 40px "Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI",sans-serif';
-  const w = Math.min(240, g.measureText(text).width + 36);
-  g.fillStyle = color;
-  g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 54, 27); g.fill();
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.25)';
-  g.strokeText(text, 128, 36); g.fillText(text, 128, 36);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  s.scale.set(1.1, 0.31, 1);
-  s.renderOrder = 10;
-  return s;
-}
-
 // ---------------------------------------------------------------------------
 // 盤面構築
 // ---------------------------------------------------------------------------
 function clearCreatures() {
   for (const c of creatures) { scene.remove(c.mesh); scene.remove(c.label); }
-  creatures = [];
+  setCreatures([]);
 }
 
 function buildBoard(size, density, setups) {
-  N = size;
+  resetBoard(size);
   // 広い盤面でも端まで見えるように霧と描画距離を広げる
   scene.fog.near = 60 + Math.max(0, N - 30) * 1.2; scene.fog.far = 165 + Math.max(0, N - 30) * 2.5;
   camera.far = Math.max(400, scene.fog.far + 60); camera.updateProjectionMatrix();
@@ -416,8 +152,6 @@ function buildBoard(size, density, setups) {
   // サイコロの入れ物は小さめに用意し、足りなくなったら大きく作り直す（広い盤面・高く積む設定でも重くならないように）
   makeDiceMesh(N * N * Math.min(2, Math.max(1, maxStack())));
 
-  grid = Array.from({ length: N * N }, () => []);
-  dice = new Set();
 
   clearCreatures();
   const n = setups.length;
@@ -1294,6 +1028,7 @@ function spawnDie() {
 // ---------------------------------------------------------------------------
 // 描画
 // ---------------------------------------------------------------------------
+const _v = new THREE.Vector3();
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THREE.Vector3(1, 1, 1);
 const _mat = new THREE.Matrix4(), _col = new THREE.Color(), _v2 = new THREE.Vector3(), _qr = new THREE.Quaternion(), _qt = new THREE.Quaternion(), _white = new THREE.Color(1, 1, 1);
 const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
@@ -1348,7 +1083,6 @@ function diePose(d, pos, quat) {
   }
   return 1;
 }
-function surfaceY(x, z) { const d = at(x, z); return d ? d.lv + Math.max(0, d.h) : 0; }
 const visY = (x, z) => (at(x, z) ? surfaceY(x, z) : ghostY(x, z)); // 見た目の足元（お題の消えかけのサイコロも含む）
 
 function makeDiceMesh(cap) {
@@ -1440,53 +1174,6 @@ function render(dt) {
   updateHUD();
 }
 
-// ---- お題が解けたときの空中技 ----
-// rx：宙返り（＋前・−後ろ）、ry：ひねり（縦の軸で回る）、rz：側宙（横へ回る）。h：跳ぶ高さ、dur：秒
-const TAU = Math.PI * 2;
-// キャラクターごとの得意な回り方（axes：前方 front／後方 back／側方 side／その場で回る spin／きりもみ barrel／側転 cart）と、ひねりの好き具合 tw（0〜1）
-const TRICK_STYLE = {
-  mofu: { axes: ['front', 'side', 'spin'], tw: 0.5 },
-  pyon: { axes: ['back', 'front', 'spin'], tw: 0.6 },
-  nyamo: { axes: ['back', 'front', 'side'], tw: 0.9 },
-  penta: { axes: ['spin', 'side', 'cart'], tw: 0.3 },
-  piyo: { axes: ['front', 'side', 'spin'], tw: 0.3 },
-  kero: { axes: ['back', 'front'], tw: 0.4 },
-  kuma: { axes: ['back', 'spin', 'cart'], tw: 0.2 },
-  mochi: { axes: ['spin', 'front', 'barrel'], tw: 0.5 },
-  tanu: { axes: ['side', 'back', 'barrel'], tw: 0.6 },
-  dora: { axes: ['back', 'barrel', 'side'], tw: 1.0 },
-  hari: { axes: ['front', 'cart'], tw: 0.2 },
-};
-const pick = (a) => a[Math.floor(rand() * a.length)];
-const times = (n) => (n > 1 ? `${n}回` : '');
-// 難しさ L（1〜10）の技を1つ作る。L が上がるほど回る数（宙返り＋ひねり）が増え、同じ L でも毎回少し変わる
-function makeTrick(style, L) {
-  let axis = pick(style.axes);
-  if (axis === 'cart' && L > 3) axis = pick(style.axes.filter((x) => x !== 'cart')) || 'front';
-  const R = 0.8 + (L - 1) * 0.45 + rand() * 0.8; // 回る数の目安：L1 で 0.8〜1.6（ほぼ1回）、L10 で 4.85〜5.65
-  let flips = 0, tw = 0, name, low = false;
-  if (axis === 'cart') { flips = 1; name = '側転'; low = true; }
-  else if (axis === 'spin') { tw = Math.max(1, Math.min(5, Math.round(R))); name = `${tw}回転ジャンプ`; }
-  else if (axis === 'barrel') { flips = Math.max(1, Math.min(3, Math.round(R / 2))); tw = flips; name = `${times(flips)}きりもみ`; }
-  else {
-    const share = L >= 3 ? style.tw * (0.2 + rand() * 0.5) : 0; // ひねりの割合（簡単な所ではひねらない）
-    flips = Math.max(1, Math.min(4, Math.round(R * (1 - share))));
-    tw = Math.max(0, Math.min(3, Math.round(R - flips)));
-    if (L <= 2) tw = 0;
-    const dir = axis === 'front' ? '前方' : axis === 'back' ? '後方' : '側方';
-    if (flips === 1 && tw === 0) name = axis === 'front' ? '前宙' : axis === 'back' ? 'バク宙' : '側宙';
-    else if (flips === 1 && tw === 1) name = axis === 'back' ? 'コークスクリュー' : axis === 'front' ? 'ひねり前宙' : 'ひねり側宙';
-    else name = `${dir}${times(flips)}宙返り${tw ? `${times(tw)}ひねり` : ''}`;
-  }
-  const sx = axis === 'back' ? -1 : 1;
-  const tr = { name, rx: 0, ry: 0, rz: 0 };
-  if (axis === 'front' || axis === 'back') tr.rx = sx * flips * TAU;
-  if (axis === 'side' || axis === 'cart' || axis === 'barrel') tr.rz = (rand() < 0.5 ? -1 : 1) * flips * TAU;
-  tr.ry = (rand() < 0.5 ? -1 : 1) * tw * TAU;
-  tr.dur = low ? 0.7 : 0.55 + 0.17 * flips + 0.12 * tw;
-  tr.h = low ? 0.6 : Math.min(3.2, 0.9 + 0.42 * flips + 0.12 * tw);
-  return tr;
-}
 // 難しさ L で技を続けて決める（L が上がるほど続ける数も増える）。n を渡すと続ける数はそれで
 // 自分の生き物が好きな時に出す空中技（J：Lv.2〜4、Shift+J：大技 Lv.7〜9）。動いている間・持っている間・技の最中は出せない
 function humanTrick(big = false) {
@@ -1496,28 +1183,9 @@ function humanTrick(big = false) {
   startTricks(c, L, big ? 2 : 1);
   return true;
 }
-function startTricks(c, L, n) {
-  const style = TRICK_STYLE[SPECIES[c.species]?.id] || { axes: ['front', 'back', 'side'], tw: 0.5 };
-  L = Math.max(1, Math.min(10, L));
-  if (n === undefined) n = L <= 3 ? (rand() < L / 4 ? 2 : 1) : L <= 7 ? 2 : (rand() < 0.5 ? 3 : 2);
-  const seq = [];
-  for (let i = 0; i < n; i++) {
-    let t, k = 0;
-    do { t = makeTrick(style, L); } while (seq.length && t.name === seq[seq.length - 1].name && k++ < 5); // 同じ技は続けない
-    seq.push(t);
-  }
-  c.tricks = seq; c.trickT = -0.15; c.trickShown = -1; c.trickLanded = -1;
-  return seq.reduce((a, t) => a + t.dur + 0.12, 0.15); // 決め終わるまでの秒数
-}
 const _tq = new THREE.Quaternion(), _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tc = new THREE.Vector3();
 const TRICK_CENTER = 0.42; // 回る中心（体のまん中）の高さ
 // 今の技の高さ・回転を足す。終わったら null
-// 技の時間はゲームの時間で進め、決め終えたら外す（描画が止まっていても CPU が固まらないように）
-function tickTricks(c, dt) {
-  if (!c.tricks) return;
-  c.trickT += dt;
-  if (c.trickT >= c.tricks.reduce((a, t) => a + t.dur + 0.12, 0)) { c.tricks = null; c.trickLanded = -1; }
-}
 function applyTrick(c) {
   if (!c.tricks || !c.tricks.length) return null;
   let t = c.trickT;
@@ -2064,7 +1732,7 @@ function pzSnapshot() {
     dice: [...dice].filter((d) => !d.vanish).map((d) => ({ x: d.x, z: d.z, lv: d.lv, q: d.q.clone(), state: d.state, chain: d.chain, h: d.h, owner: d.owner, sinkAt: d.sinkAt })) };
 }
 function pzRestore(sn) {
-  grid = Array.from({ length: N * N }, () => []); dice = new Set();
+  resetBoard();
   for (const s of [...sn.dice].sort((a, b) => a.lv - b.lv)) {
     const d = createDie(s.x, s.z, s.h, s.state);
     d.q.copy(s.q); d.top = topValue(d.q); d.chain = s.chain; d.owner = s.owner; d.sinkAt = s.sinkAt;

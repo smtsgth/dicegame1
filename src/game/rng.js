@@ -1,0 +1,5 @@
+// ゲームの進み方に関わる乱数（盤面・湧き上がる場所・サイコロの向き・CPU・技など）。xorshift32
+// 見た目や音だけの乱数（花火・粒・揺れ・曲選び）は Math.random のまま。分けておくと、種を決めれば同じゲームを再現できる（テスト用）
+let rngState = (1 + Math.floor(Math.random() * 0x7ffffffe)) | 0;
+export function rand() { let s = rngState; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rngState = s; return (s >>> 0) / 4294967296; }
+export const seedRandom = (seed) => { rngState = (seed | 0) || 1; };
