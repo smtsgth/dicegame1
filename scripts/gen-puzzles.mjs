@@ -2,9 +2,8 @@
 // ランダムな盤面を作り、幅優先探索で各お題（全部沈める / Nチェイン / M個消す）の最短手数を求め、
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 難易度ごとの手数の範囲に入るものを選ぶ。答え（最短手順）も一緒に保存する。
-// ルールシミュレーター：ふだんは JavaScript 版（src/puzzle-sim.js）。SIM=ps で PureScript 版（purs/src/PuzzleSim.purs。
-// 先に purs をビルドしておく）。どちらでも同じ問題ができる（PureScript 版は約4倍遅い）
-const { makeState, act, MOVESETS, diceKey, allSunk, ORIENT } = process.env.SIM === 'ps' ? await import('./puzzle-sim.mjs') : await import('../src/puzzle-sim.js');
+// ルールシミュレーターは PureScript（purs/src/PuzzleSim.purs。窓口は scripts/puzzle-sim.mjs）。先に cd purs && npm run build でビルドしておく
+import { makeState, act, MOVESETS, diceKey, allSunk, ORIENT } from './puzzle-sim.mjs';
 
 let seed = Number(process.env.SEED || 20261209);
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -70,7 +69,7 @@ function walkable(S, moves) {
 // 歩き回れる設定（飛び降り・ジャンプあり）では盤面のどこへでも行けるので、局面 = サイコロの並びだけ。
 // サイコロを動かす手：サイコロの上から転がす／サイコロごとジャンプ、床から押す（滑らせる／1マス）
 function diceActs(S, L) {
-  const out = [], N = S.N, flip = L.moves === 'all';
+  const out = [], N = S.size, flip = L.moves === 'all';
   const free = (x, z) => x >= 0 && z >= 0 && x < N && z < N && S.cell[z * N + x] === 0;
   for (let i = 0; i < S.x.length; i++) {
     if (S.s[i] !== 0) continue;
@@ -157,7 +156,7 @@ function solve(B, L) {
     for (const [S, p] of frontier) {
       const W = walkable(S, moves);
       // サイコロの並びと行ける所が同じなら、同じ局面
-      const ek = diceKey(S) + W.map(([P]) => P.cz * S.N + P.cx).sort((a, b) => a - b).join(',');
+      const ek = diceKey(S) + W.map(([P]) => P.cz * S.size + P.cx).sort((a, b) => a - b).join(',');
       if (expanded.has(ek)) continue;
       expanded.add(ek);
       for (const [P, wpath] of W) {

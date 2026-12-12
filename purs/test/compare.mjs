@@ -1,6 +1,6 @@
-// JS 版（src/puzzle-sim.js）と PureScript 版（purs/src/PuzzleSim.purs をコンパイルした output/PuzzleSim）の動きが同じかを確かめる
+// もとの JavaScript 版（src/puzzle-sim.js。コミット 518da37 まで）と PureScript 版（purs/src/PuzzleSim.purs をコンパイルした output/PuzzleSim）の動きが同じかを確かめる
 //   node purs/test/compare.mjs [乱数で試す回数]
-import * as J from '../../src/puzzle-sim.js';
+import * as J from './ref/puzzle-sim.js';
 import * as P from '../output/PuzzleSim/index.js';
 import { PUZZLES } from '../../src/puzzles.js';
 

@@ -1,6 +1,6 @@
 // CPU の思考ルーチンのテスト用：乱数の盤面・生き物・性格を作る（check-ai.mjs が使う）
 import { AI_LEVELS, AI_PARAM_DEFS } from '../../src/ai.js';
-import { ORIENT } from '../../src/puzzle-sim.js';
+import { ORIENT } from './ref/puzzle-sim.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 

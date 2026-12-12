@@ -1,3 +1,6 @@
+// 【テスト用の見本】もとの JavaScript 版（src/puzzle-sim.js。コミット 518da37 までゲームの外で使っていた）。PureScript 版（purs/src/PuzzleSim.purs）が同じ動きかを
+// purs/test/compare.mjs が比べるためだけに残している。お題の生成・確かめは PureScript 版（scripts/puzzle-sim.mjs）を使う
+
 // お題解き用の小さなルールシミュレーター（three.js を使わない）
 // ゲーム本体（main.js の act / checkMatch）と同じ動きを、お題の条件（沈み始めたサイコロは、次にサイコロを動かす手のあいだだけ残り
 // （チェインを繋げられる）、その手が終わると最後まで沈んで消える・湧かない・歩いて登れる1段・1マスジャンプ2段・押せる1段）で再現する。サイコロの上へのサイコロごとジャンプ（積む）は使わない。

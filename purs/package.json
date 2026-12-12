@@ -1,7 +1,7 @@
 {
   "name": "dicegame-purs",
   "version": "1.0.0",
-  "description": "お題解きのルールシミュレーター（src/puzzle-sim.js）の PureScript 版",
+  "description": "ゲームのルール・進行・CPU の思考・お題解きのルールシミュレーターなど（PureScript）",
   "scripts": {
     "deps": "node fetch-deps.mjs",
     "build": "node fetch-deps.mjs && purs compile \".deps/*/src/**/*.purs\" \"src/**/*.purs\" -o output",

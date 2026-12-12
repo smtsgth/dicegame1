@@ -152,24 +152,11 @@ makeState size start dice =
       dz = ix d 1
     in st { cell = setAt (dz * size + dx) (i + 1) st.cell, x = setAt i dx st.x, z = setAt i dz st.z, o = setAt i (ix d 2) st.o }
 
--- 手を打つ前の写し（moved は打つたびに false から）
-fresh :: State -> State
-fresh st = st { moved = false }
-
 inB :: State -> Int -> Int -> Boolean
 inB st x z = x >= 0 && z >= 0 && x < st.size && z < st.size
 
 dieAt :: State -> Int -> Int -> Int
 dieAt st x z = if inB st x z then ix st.cell (z * st.size + x) - 1 else -1
-
-moveDie :: Int -> Int -> Int -> State -> State
-moveDie i x z st =
-  st
-    { cell = setAt (z * st.size + x) (i + 1) (setAt (ix st.z i * st.size + ix st.x i) 0 st.cell)
-    , x = setAt i x st.x
-    , z = setAt i z st.z
-    , moved = true
-    }
 
 -- 上下左右の隣にあるサイコロ（↑→↓← の順）
 neighbors :: State -> Int -> Array Int
@@ -187,27 +174,28 @@ sink list chain isOne area st0
         if isOne then st1 { ones = st1.ones + A.length list }
         else
           let
-            isOneDie seen n = ix st1.s n == 0 && topOf st1 n == 1 && not (Set.member n seen)
-            grow seen frontier = case A.uncons frontier of
-              Nothing -> seen
-              Just { head: c, tail: rest } ->
-                let new = A.nub (A.filter (isOneDie seen) (neighbors st1 c))
-                in grow (foldl (flip Set.insert) seen new) (rest <> new)
-            firsts = A.nub (A.filter (isOneDie Set.empty) (A.concatMap (neighbors st1) area))
-            found = A.fromFoldable (grow (Set.fromFoldable firsts) firsts)
+            -- 隣の1の目と、それに繋がる1の目（集めた順は結果に関係しない）
+            add acc n = if ix st1.s n == 0 && topOf st1 n == 1 && not (A.elem n acc.seen) then { seen: A.snoc acc.seen n, q: n : acc.q } else acc
+            grow acc = case acc.q of
+              Nil -> acc.seen
+              c : rest -> grow (foldl add (acc { q = rest }) (neighbors st1 c))
+            firsts = foldl (\acc d -> foldl add acc (neighbors st1 d)) { seen: [], q: Nil } area
+            found = grow firsts
           in
             if A.null found then st1 else sink found chain true found st1
 
--- 同じ目でつながった塊（沈んでいるサイコロも含む）
+-- 同じ目でつながった塊（沈んでいるサイコロも含む）。サイコロは少ないので、調べたものは配列で持つ
 groupOf :: State -> Int -> Int -> Array Int
-groupOf st v i = A.fromFoldable (go (Set.singleton i) (i : Nil))
+groupOf st v i = go [ i ] (i : Nil)
   where
   -- 待ち行列はリスト（配列の先頭を取り出すと毎回写しを作って遅い）
   go seen = case _ of
     Nil -> seen
     c : rest ->
-      let new = A.nub (A.filter (\n -> not (Set.member n seen) && topOf st n == v) (neighbors st c))
-      in go (foldl (flip Set.insert) seen new) (A.foldr (:) rest new)
+      let
+        step acc n = if topOf st n == v && not (A.elem n acc.seen) then { seen: A.snoc acc.seen n, q: n : acc.q } else acc
+        r = foldl step { seen, q: rest } (neighbors st c)
+      in go r.seen r.q
 
 checkMatch :: Int -> State -> State
 checkMatch i st
@@ -249,7 +237,20 @@ actJs :: State -> Int -> String -> Int -> Nullable State
 actJs s0 dir mode dist = toNullable (act s0 dir (parseMode mode) dist)
 
 walkTo :: Int -> Int -> State -> State
-walkTo x z st = (fresh st) { cx = x, cz = z }
+walkTo x z st = st { cx = x, cz = z, moved = false }
+
+-- サイコロ i を向き o にして (tx,tz) へ動かし、生き物は (cx,cz) へ（盤面の写しは1回だけ作る）
+moveTo :: Int -> Int -> Int -> Int -> Int -> Int -> State -> State
+moveTo i o tx tz cx cz st =
+  st
+    { cell = setAt (tz * st.size + tx) (i + 1) (setAt (ix st.z i * st.size + ix st.x i) 0 st.cell)
+    , x = setAt i tx st.x
+    , z = setAt i tz st.z
+    , o = if ix st.o i == o then st.o else setAt i o st.o
+    , cx = cx
+    , cz = cz
+    , moved = true
+    }
 
 act0 :: State -> Int -> Mode -> Int -> Maybe State
 act0 s0 dir mode dist =
@@ -271,7 +272,7 @@ act0 s0 dir mode dist =
               if not (inB s0 tx tz) || dieAt s0 tx tz >= 0 then Nothing
               else
                 let o' = foldl (\o _ -> rollTo o dir) (ix s0.o here) (A.replicate dist unit)
-                in Just (checkMatch here ((moveDie here tx tz (fresh s0) { o = setAt here o' s0.o }) { cx = tx, cz = tz }))
+                in Just (checkMatch here (moveTo here o' tx tz tx tz s0))
       Jump
         | dist == 1 -> if inB s0 nx nz then Just (walkTo nx nz s0) else Nothing
         | here < 0 -> act s0 dir Normal dist
@@ -289,8 +290,7 @@ act0 s0 dir mode dist =
                 -- 飛び降りる / 隣のサイコロへ乗り移る / サイコロを転がす
                 if mode == Special || there >= 0 then Just (walkTo nx nz s0)
                 else if ix s0.s here == 0 then
-                  let st = (fresh s0) { o = setAt here (rollTo (ix s0.o here) dir) s0.o }
-                  in Just (checkMatch here ((moveDie here nx nz st) { cx = nx, cz = nz }))
+                  Just (checkMatch here (moveTo here (rollTo (ix s0.o here) dir) nx nz nx nz s0))
                 else Nothing
               else if there < 0 then Just (walkTo nx nz s0)
               else if mode == Special then push s0 dir false
@@ -313,7 +313,7 @@ push s0 dir one =
     if d < 0 || ix s0.s d /= 0 || far == 0 then Nothing
     else
       let dist = if one then 1 else far
-      in Just (checkMatch d ((moveDie d (nx + dx * dist) (nz + dz * dist) (fresh s0)) { cx = nx, cz = nz }))
+      in Just (checkMatch d (moveTo d (ix s0.o d) (nx + dx * dist) (nz + dz * dist) nx nz s0))
 
 movesets :: { basic :: Array Move, hop :: Array Move, jump :: Array Move, all :: Array Move }
 movesets =

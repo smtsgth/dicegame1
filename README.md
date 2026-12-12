@@ -74,7 +74,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   | タヌポ | 側方・後方の宙返り、きりもみ |
   | ドラコ | 後方・側方の宙返り、きりもみ（ひねり大好き） |
   | ハリコ | 前方の宙返り、側転 |
-- 問題は `scripts/gen-puzzles.mjs` が作る。ランダムな盤面を `src/puzzle-sim.js`（ゲームと同じルールのシミュレーター）で幅優先探索し、最短手数を求めて難易度ごとに振り分けたもの。`scripts/pad-puzzles.mjs` で 8×8 の盤面に広げている（答えの手順がそのまま通る置き場所を選び、どこでも通らない問題は作り直した問題と入れ替え）。全問、ゲーム本体で答えの手順を再生して解けることを確かめている
+- 問題は `scripts/gen-puzzles.mjs` が作る。ランダムな盤面を PureScript のルールシミュレーター（`purs/src/PuzzleSim.purs`。ゲームと同じルール）で幅優先探索し、最短手数を求めて難易度ごとに振り分けたもの。`scripts/pad-puzzles.mjs` で 8×8 の盤面に広げている（答えの手順がそのまま通る置き場所を選び、どこでも通らない問題は作り直した問題と入れ替え）。全問、ゲーム本体で答えの手順を再生して解けることを確かめている
 
 ## 設定（タイトル画面）
 
@@ -153,8 +153,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `src/tutorial.js` チュートリアルのレッスン（お手本の動きと課題）
 - `src/puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）
-- `src/puzzle-sim.js` お題解き用のルールシミュレーター
-- `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` 問題の生成・まとめ（`node scripts/gen-puzzles.mjs`。`SIM=ps` を付けると PureScript 版のシミュレーター（`scripts/puzzle-sim.mjs` が窓口）で作る。同じ問題ができることを確かめ済み。ただし約4倍遅い）
+- `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` / `scripts/pad-puzzles.mjs` 問題の生成・まとめ・8×8 への広げ（`node scripts/gen-puzzles.mjs`）。ルールシミュレーターは PureScript 版（`purs/src/PuzzleSim.purs`。窓口は `scripts/puzzle-sim.mjs`。先に `cd purs && npm run build`）
 - `src/creatures.js` 生き物のモデル（11種類 × 5色）（能力値 ころがし・あるき・ジャンプ は1〜10の10段階）
 - `src/audio.js` 効果音と BGM 20曲（WebAudio でその場で自動作曲・演奏するオリジナル曲。各曲3分以上、周ごとに旋律の入れ替え・ドラム抜きの場面・最後の転調で変化。楽器はドラム・ベース・ピアノ・オルガン・ホルン・弦楽器・フルート・マリンバを生の音に近づけた合成音。旋律は曲ごとの楽器（ホルン／フルート／マリンバ）に弦楽器を重ね、伴奏は弦楽器を土台にオルガン・ホルン・ピアノを重ねたやわらかい音使い。最後にリミッターを通して音割れを防ぐ。効果音は同じ音の連打を間引き、同時に鳴る数に上限を設け、効果音だけの天井を設けて、たくさん重なっても BGM が割れたり途切れたりしないようにしている）
 - `src/fx.js` 演出（光の粒・紙吹雪・衝撃波・土ぼこり）
@@ -162,7 +161,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/merge.js` 部品を材質ごとに1つにまとめて描画回数を減らす処理
 - `src/ps.js` PureScript で書いた部分（CPU の思考ルーチン `purs/src/AI.purs` とルール `purs/src/Rules.purs`・`purs/src/Act.purs`・ゲームの進行 `purs/src/Progress.purs`・空中技 `purs/src/Tricks.purs`・設定の移行 `purs/src/Settings.purs`）を入口 `purs/src/Bundle.purs` からひとつにまとめたもの。`cd purs && npm run bundle` で作る
 - `purs/` PureScript で書いた部分（CPU の思考ルーチンはゲームで使う。お題解きのシミュレーターは移した試作）
-  - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す。お題の生成スクリプトから `SIM=ps` で使える
+  - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（もとは `src/puzzle-sim.js`。今は見本として `purs/test/ref/puzzle-sim.js` に残し、`purs/test/compare.mjs` が同じ動きか比べる）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す。お題の生成・確かめのスクリプトが使う
   - `purs/src/Rules.purs` ゲームのルール：そろった目を沈める判定・連鎖・1の目のおまけ・得点（もとは `src/main.js` の checkMatch / startSinking）。盤面は読むだけで、沈めるまとまりを起きる順に返し、書き換えと演出は `src/app/match.js` が行う
   - `purs/src/Act.purs` ゲームのルール：生き物の行動（転がす・歩く・登る・降りる・跳ぶ・サイコロごと跳ぶ・押す・持つ・投げる・置く）ができるか、できるなら何をするか（もとは `src/main.js` の actRaw・grabbable・throwTarget・placeTarget）。決めた行動を返し、動きと音は `src/app/actions.js` が行う。CPU の思考も同じ判定（持てるサイコロ・投げ先・置き先・登れる高さ）を使う
   - `purs/src/Progress.purs` ゲームの進行：時計とレベル・湧き上がる速さと場所・沈む/湧き上がるサイコロの進み・盤面の埋まり具合・終わる条件・カウントダウン・CPU の考える間隔（もとは `src/main.js` の update・spawnDie）。乱数は種を受け取って新しい種を返す（種は `src/game/rng.js` が持つ）
