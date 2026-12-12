@@ -11,6 +11,8 @@ export const orientOf = (t, n) => P.orientOfJs(t)(n) ?? undefined;
 export const makeState = (N, start, dice) => P.makeState(N)(start)(dice);
 // 手を打つ（できなければ null）。盤面は書き換えず、新しい盤面を返す
 export const act = (S, dir, mode = 'normal', dist = 2) => P.actJs(S)(dir)(mode)(dist);
+// 生き物が (cx, cz) にいるとして手を打つ（{ ...S, cx, cz } を作らずに済む）
+export const actAt = (S, cx, cz, dir, mode = 'normal', dist = 2) => P.actAtJs(S)(cx)(cz)(dir)(mode)(dist);
 // 難易度ごとに使える手 [[やり方, 距離], …]
 export const MOVESETS = Object.fromEntries(Object.entries(P.movesets).map(([k, v]) => [k, v.map((m) => [m.mode, m.dist])]));
 // サイコロの並びのキー・全部沈んだか

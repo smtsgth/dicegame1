@@ -162,6 +162,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/ps.js` PureScript で書いた部分（CPU の思考ルーチン `purs/src/AI.purs` とルール `purs/src/Rules.purs`・`purs/src/Act.purs`・ゲームの進行 `purs/src/Progress.purs`・空中技 `purs/src/Tricks.purs`・設定の移行 `purs/src/Settings.purs`）を入口 `purs/src/Bundle.purs` からひとつにまとめたもの。`cd purs && npm run bundle` で作る
 - `purs/` PureScript で書いた部分（CPU の思考ルーチンはゲームで使う。お題解きのシミュレーターは移した試作）
   - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（もとは `src/puzzle-sim.js`。今は見本として `purs/test/ref/puzzle-sim.js` に残し、`purs/test/compare.mjs` が同じ動きか比べる）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す。お題の生成・確かめのスクリプトが使う
+  - `purs/src/FastArray.purs`（と `FastArray.js`）小さな整数の配列を読む・写して書き換える基本操作（引数をまとめて受け取る形）。お題のシミュレーターがたくさん呼ぶので速くするため
   - `purs/src/Rules.purs` ゲームのルール：そろった目を沈める判定・連鎖・1の目のおまけ・得点（もとは `src/main.js` の checkMatch / startSinking）。盤面は読むだけで、沈めるまとまりを起きる順に返し、書き換えと演出は `src/app/match.js` が行う
   - `purs/src/Act.purs` ゲームのルール：生き物の行動（転がす・歩く・登る・降りる・跳ぶ・サイコロごと跳ぶ・押す・持つ・投げる・置く）ができるか、できるなら何をするか（もとは `src/main.js` の actRaw・grabbable・throwTarget・placeTarget）。決めた行動を返し、動きと音は `src/app/actions.js` が行う。CPU の思考も同じ判定（持てるサイコロ・投げ先・置き先・登れる高さ）を使う
   - `purs/src/Progress.purs` ゲームの進行：時計とレベル・湧き上がる速さと場所・沈む/湧き上がるサイコロの進み・盤面の埋まり具合・終わる条件・カウントダウン・CPU の考える間隔（もとは `src/main.js` の update・spawnDie）。乱数は種を受け取って新しい種を返す（種は `src/game/rng.js` が持つ）

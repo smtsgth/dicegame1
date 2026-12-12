@@ -48,6 +48,10 @@ for (let r = 0; r < RUNS; r++) {
     const a2 = J.act(a, dir, mode, dist), b2 = P.actJs(b)(dir)(mode)(dist);
     rsteps++;
     if (!same(normJ(a2), normP(b2))) { fail(`乱数 ${r}-${k} ${mode}${dist} ${dir}`); break; }
+    // 生き物の位置を変えて打つ（actAt）：位置だけ変えた写しで打つのと同じか
+    const px = rnd(N), pz = rnd(N);
+    const a3 = J.act({ ...a, cx: px, cz: pz, cell: a.cell.slice(), x: a.x.slice(), z: a.z.slice(), o: a.o.slice(), s: a.s.slice(), ch: a.ch.slice() }, dir, mode, dist);
+    if (!same(normJ(a3), normP(P.actAtJs(b)(px)(pz)(dir)(mode)(dist)))) { fail(`乱数 actAt ${r}-${k} ${mode}${dist} ${dir}`); break; }
     if (a2) { if (a2.moved) rmoved++; a = a2; b = b2; if (J.diceKey(a) !== P.diceKey(b)) { fail(`乱数 ${r}-${k} diceKey`); break; } }
   }
   rsunk += a.sunk;

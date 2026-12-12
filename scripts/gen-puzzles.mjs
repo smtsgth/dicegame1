@@ -3,7 +3,7 @@
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 難易度ごとの手数の範囲に入るものを選ぶ。答え（最短手順）も一緒に保存する。
 // ルールシミュレーターは PureScript（purs/src/PuzzleSim.purs。窓口は scripts/puzzle-sim.mjs）。先に cd purs && npm run build でビルドしておく
-import { makeState, act, MOVESETS, diceKey, allSunk, ORIENT } from './puzzle-sim.mjs';
+import { makeState, act, actAt, MOVESETS, diceKey, allSunk, ORIENT } from './puzzle-sim.mjs';
 
 let seed = Number(process.env.SEED || 20261209);
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -99,8 +99,7 @@ function solveFree(B, L) {
     const next = [], last = depth === L.depth[1];
     for (const S of frontier) {
       for (const a of diceActs(S, L)) {
-        const P = { ...S, cx: a[0], cz: a[1] };
-        const T = act(P, a[2], a[3], a[4]);
+        const T = actAt(S, a[0], a[1], a[2], a[3], a[4]);
         if (!T || !T.moved) continue;
         // いちばん深い手では、この先を探さないので重なりを調べない（速くするため）
         if (last) {
