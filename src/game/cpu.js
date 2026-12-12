@@ -29,7 +29,7 @@ function psWorld(c) {
   for (let i = 0; i < n; i++) { const col = grid[i], k = col.length; heights[i] = k; cells[i] = k ? cv(col[k - 1]) : null; }
   for (const o of creatures) if (o !== c && inBounds(o.x, o.z)) occupied[o.z * N + o.x] = true;
   return {
-    size: N, cells, heights, occupied, surface: (x) => (z) => surfaceY(x, z), colAt: (x) => (z) => colAt(x, z).map(cv),
+    size: N, cells, heights, occupied, surface: (x, z) => surfaceY(x, z), colAt: (x, z) => colAt(x, z).map(cv),
     grabbable: (dir) => cv(grabbable(c, dir)), throwTarget: (dir) => throwTarget(c, dir), placeTarget: (dir) => placeTarget(c, dir),
     climbH: climbH(), jumpH: jumpH(), pushMax: settings.pushMax, maxStack: maxStack(),
   };
