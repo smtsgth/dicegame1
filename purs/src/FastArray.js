@@ -5,24 +5,28 @@ export const set2Impl = (a, i, v, j, w) => { const b = a.slice(); b[i] = v; b[j]
 export const hasImpl = (a, k) => a.indexOf(k) >= 0;
 export const ixAnyImpl = (a, i) => a[i];
 
-// null を含む配列から、null でなく、f が true のものだけ
-export const filterNonNullImpl = (f, a) => {
-  const out = [];
-  for (let i = 0; i < a.length; i++) { const x = a[i]; if (x != null && f(x)) out.push(x); }
-  return out;
-};
-// null を含む配列の [i] を Maybe にして返す関数（初めて読んだ時に作って覚えておく。毎回作らない）
+// null を含む配列を、読んだ時に [i] を Maybe にして覚えておく形に（初めて読んだ所だけ作る。全部を先に作らない）
+// 覚えておく配列は作り直さず使い回し、作るたびに変える番号（gen）で、どの配列のものか見分ける
+// （別の配列の番号が付いていたら作り直すので、いくつ同時に使っても結果は同じ）
+let mcVal = [], mcGen = new Int32Array(0), mcNext = 0;
 export const memoMaybeImpl = (just, nothing, src) => {
-  const cache = new Array(src.length);
-  return (i) => {
-    let v = cache[i];
-    if (v === undefined) { const s = src[i]; v = cache[i] = s == null ? nothing : just(s); }
-    return v;
-  };
+  if (mcGen.length < src.length || mcNext > 2000000000) { mcGen = new Int32Array(Math.max(src.length, mcGen.length)); mcVal = new Array(mcGen.length).fill(null); mcNext = 0; }
+  return { src, gen: ++mcNext, just, nothing };
 };
-// null を含む配列を Maybe の配列に（toMaybe を1つずつ呼ぶより速い）
-export const toMaybesImpl = (just, nothing, a) => {
-  const out = new Array(a.length);
-  for (let i = 0; i < a.length; i++) { const x = a[i]; out[i] = x == null ? nothing : just(x); }
+export const memoIxImpl = (m, i) => {
+  if (mcGen[i] === m.gen) return mcVal[i];
+  const s = m.src[i];
+  const v = s == null ? m.nothing : m.just(s);
+  mcGen[i] = m.gen; mcVal[i] = v;
+  return v;
+};
+// null でないか・null でないと分かっている値をそのまま取り出す（Maybe を作らずに null を含む値を見る）
+export const nonNull = (x) => x != null;
+export const unNull = (x) => x;
+// null を含む配列から、f が true のものを key(x)（0〜n-1）ごとの配列に分ける（範囲外の key は入れない。並びは元の順）
+export const bucketNonNullImpl = (n, key, f, a) => {
+  const out = [];
+  for (let k = 0; k < n; k++) out.push([]);
+  for (let i = 0; i < a.length; i++) { const x = a[i]; if (x != null && f(x)) { const k = key(x); if (k >= 0 && k < n) out[k].push(x); } }
   return out;
 };

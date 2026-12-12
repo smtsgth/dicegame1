@@ -89,7 +89,7 @@ function cellArrays(G, me) {
 }
 export const conv = (d) => d && { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, faces: d.f };
 export const jsWorld = (G, me) => ({
-  size: G.N, ...cellArrays(G, me), surface: (x, z) => G.surface(x, z), colAt: (x, z) => G.colAt(x, z).map(conv),
+  size: G.N, ...cellArrays(G, me), colAt: (x, z) => G.colAt(x, z).map(conv),
   grabbable: (d) => conv(G.grabbable(me, d)), throwTarget: (d) => G.throwTarget(me, d), placeTarget: (d) => G.placeTarget(me, d),
   climbH: G.climbH, jumpH: G.jumpH, pushMax: G.pushMax, maxStack: G.MAX_STACK,
 });

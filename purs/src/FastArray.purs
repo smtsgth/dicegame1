@@ -1,17 +1,21 @@
 -- 小さな整数の配列の基本操作（読む・写して1〜2か所書き換える）。お題のシミュレーターがたくさん呼ぶので、
 -- 引数をまとめて受け取る関数（Fn2 など）にして、呼び出しの手間を減らす。添字が範囲内なのは呼ぶ側が保証する
+-- 思考ルーチン（AI）が盤面を読むための、null を含む配列の小道具もここに置く
 module FastArray
   ( ix
   , set1
   , set2
   , has
   , ixAny
-  , filterNonNull
   , memoMaybe
-  , toMaybes
+  , memoIx
+  , MemoMaybe
+  , nonNull
+  , bucketNonNull
+  , unNull
   ) where
 
-import Data.Function.Uncurried (Fn1, Fn2, Fn3, Fn5, runFn3)
+import Data.Function.Uncurried (Fn2, Fn3, Fn4, Fn5, runFn3)
 import Data.Maybe (Maybe(..))
 import Data.Nullable (Nullable)
 
@@ -45,20 +49,28 @@ foreign import ixAnyImpl :: forall a. Fn2 (Array a) Int a
 ixAny :: forall a. Fn2 (Array a) Int a
 ixAny = ixAnyImpl
 
--- null でなく、f が true のものだけ
-foreign import filterNonNullImpl :: forall a. Fn2 (a -> Boolean) (Array (Nullable a)) (Array a)
-
-filterNonNull :: forall a. Fn2 (a -> Boolean) (Array (Nullable a)) (Array a)
-filterNonNull = filterNonNullImpl
-
 -- a[i] を Maybe で読む関数（toMaybe と同じ結果。読んだ時に1度だけ作って覚えておくので、全部を先に変換しなくてよい）
-foreign import memoMaybeImpl :: forall a. Fn3 (a -> Maybe a) (Maybe a) (Array (Nullable a)) (Fn1 Int (Maybe a))
+foreign import data MemoMaybe :: Type -> Type
 
-memoMaybe :: forall a. Array (Nullable a) -> Fn1 Int (Maybe a)
+foreign import memoMaybeImpl :: forall a. Fn3 (a -> Maybe a) (Maybe a) (Array (Nullable a)) (MemoMaybe a)
+
+foreign import memoIxImpl :: forall a. Fn2 (MemoMaybe a) Int (Maybe a)
+
+memoIx :: forall a. Fn2 (MemoMaybe a) Int (Maybe a)
+memoIx = memoIxImpl
+
+memoMaybe :: forall a. Array (Nullable a) -> MemoMaybe a
 memoMaybe src = runFn3 memoMaybeImpl Just Nothing src
 
--- null を含む配列を Maybe の配列に（map toMaybe と同じ結果）
-foreign import toMaybesImpl :: forall a. Fn3 (a -> Maybe a) (Maybe a) (Array (Nullable a)) (Array (Maybe a))
+-- null でないか（toMaybe して isJust と同じ）
+foreign import nonNull :: forall a. Nullable a -> Boolean
 
-toMaybes :: forall a. Array (Nullable a) -> Array (Maybe a)
-toMaybes src = runFn3 toMaybesImpl Just Nothing src
+-- null でないと分かっている値を取り出す（nonNull で確かめてから使う）
+foreign import unNull :: forall a. Nullable a -> a
+
+-- null でなく f が true のものを、key（0〜n-1）ごとの配列に分ける（[k] が key k のもの。並びは元の順。範囲外の key のものは入れない）
+-- （null と f が false のものを除いてから、key ごとに filter したのと同じ結果。1回で分ける）
+foreign import bucketNonNullImpl :: forall a. Fn4 Int (a -> Int) (a -> Boolean) (Array (Nullable a)) (Array (Array a))
+
+bucketNonNull :: forall a. Fn4 Int (a -> Int) (a -> Boolean) (Array (Nullable a)) (Array (Array a))
+bucketNonNull = bucketNonNullImpl

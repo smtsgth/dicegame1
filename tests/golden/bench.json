@@ -2,31 +2,31 @@
  "note": "node tests/bench.mjs --save で保存。測った環境によって値は変わるので、同じ環境での前後の比較に使う",
  "results": {
   "ふつう・6人・20マス": {
-   "updateMs": 0.099,
-   "thinkMs": 0.305,
+   "updateMs": 0.104,
+   "thinkMs": 0.283,
    "thinksPerSec": 7.075,
-   "drawMs": 3.36,
+   "drawMs": 3.356,
    "dice": 321
   },
   "おに・6人・24マス": {
-   "updateMs": 0.834,
-   "thinkMs": 1.666,
+   "updateMs": 0.714,
+   "thinkMs": 1.398,
    "thinksPerSec": 13.825,
-   "drawMs": 3.549,
+   "drawMs": 3.238,
    "dice": 465
   },
   "おに・6人・50マス": {
-   "updateMs": 1.111,
-   "thinkMs": 1.606,
+   "updateMs": 0.854,
+   "thinkMs": 1.23,
    "thinksPerSec": 18.733,
-   "drawMs": 3.714,
+   "drawMs": 3.266,
    "dice": 1305
   },
   "ふつう・4人・100マス": {
-   "updateMs": 0.311,
-   "thinkMs": 0.447,
+   "updateMs": 0.286,
+   "thinkMs": 0.37,
    "thinksPerSec": 7.9,
-   "drawMs": 4.217,
+   "drawMs": 4.093,
    "dice": 4482
   }
  }

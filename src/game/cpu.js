@@ -3,7 +3,7 @@ import * as AIPS from '../ps.js';
 import { aiStats } from '../ai.js';
 import { rand } from './rng.js';
 import { faces } from './orient.js';
-import { N, grid, inBounds, surfaceY, colAt, creatures } from './board.js';
+import { N, grid, inBounds, colAt, creatures } from './board.js';
 import { settings, maxStack } from './settings.js';
 import { grabbable, throwTarget, placeTarget, climbH, jumpH } from './rules.js';
 
@@ -13,6 +13,7 @@ class PsDie {
   constructor(d) { this.d = d; this.gen = -1; this.id = d.id; this.x = 0; this.z = 0; this.lv = 0; this.state = ''; this.anim = false; this.top = 0; this.h = 0; this.chain = 0; this._f = null; }
   get faces() { return this._f || (this._f = faces(this.d)); }
 }
+let buf = { n: -1, cells: null, heights: null, occupied: null }; // psWorld が渡すマスごとの配列（使い回す）
 let psGen = 0; // 考えるたびに1つ増やす。サイコロごとの写し（d._ps）がこの思考で写し直したものか見分ける
 function psWorld(c) {
   const gen = ++psGen;
@@ -25,11 +26,15 @@ function psWorld(c) {
     return o;
   };
   // マスごとの一番上のサイコロ・段数・ほかの生き物がいるか（自分は数えない）
-  const n = N * N, cells = new Array(n), heights = new Array(n), occupied = new Array(n).fill(false);
+  // 配列は考えるたびに作らず、盤面の大きさが変わった時だけ作り直して中身を書き直す（思考ルーチンは考え終わった後に持ち続けない）
+  const n = N * N;
+  if (buf.n !== n) buf = { n, cells: new Array(n).fill(null), heights: new Array(n).fill(0), occupied: new Array(n).fill(false) };
+  const { cells, heights, occupied } = buf;
+  occupied.fill(false);
   for (let i = 0; i < n; i++) { const col = grid[i], k = col.length; heights[i] = k; cells[i] = k ? cv(col[k - 1]) : null; }
   for (const o of creatures) if (o !== c && inBounds(o.x, o.z)) occupied[o.z * N + o.x] = true;
   return {
-    size: N, cells, heights, occupied, surface: (x, z) => surfaceY(x, z), colAt: (x, z) => colAt(x, z).map(cv),
+    size: N, cells, heights, occupied, colAt: (x, z) => colAt(x, z).map(cv),
     grabbable: (dir) => cv(grabbable(c, dir)), throwTarget: (dir) => throwTarget(c, dir), placeTarget: (dir) => placeTarget(c, dir),
     climbH: climbH(), jumpH: jumpH(), pushMax: settings.pushMax, maxStack: maxStack(),
   };
