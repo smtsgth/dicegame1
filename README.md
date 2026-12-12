@@ -167,6 +167,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `purs/src/Act.purs` ゲームのルール：生き物の行動（転がす・歩く・登る・降りる・跳ぶ・サイコロごと跳ぶ・押す・持つ・投げる・置く）ができるか、できるなら何をするか（もとは `src/main.js` の actRaw・grabbable・throwTarget・placeTarget）。決めた行動を返し、動きと音は `src/app/actions.js` が行う。CPU の思考も同じ判定（持てるサイコロ・投げ先・置き先・登れる高さ）を使う
   - `purs/src/Progress.purs` ゲームの進行：時計とレベル・湧き上がる速さと場所・沈む/湧き上がるサイコロの進み・盤面の埋まり具合・終わる条件・カウントダウン・CPU の考える間隔（もとは `src/main.js` の update・spawnDie）。乱数は種を受け取って新しい種を返す（種は `src/game/rng.js` が持つ）
   - `purs/src/Random.purs` ゲームの乱数（xorshift32。`src/game/rng.js` と同じ数を同じ順に出す）。CPU の思考とゲームの進行が使う
+  - `purs/src/Scratch.purs`（と `Scratch.js`）CPU の思考の作業用の配列（調べた場所の印・評価の覚え書き）を、考えるたびに作り直さず使い回す。印の番号で見分けるので結果は変わらない
   - `purs/src/AI.purs` CPU の思考ルーチン（もとは `src/ai.js` の think とその下の関数。JavaScript 版は削除した。コミット 4c78d52 までの履歴にある）。盤面は読むだけで、CPU が覚えておくこと・計測・乱数の種をまとめて受け取り、新しいものを返す（生き物や aiStats を書き換えない）。速さのため、考え始めに JS がマスごとの一番上のサイコロ・段数・ほかの生き物の有無を配列でまとめて渡し（`cells`・`heights`・`occupied`。JS 側はサイコロの写しを使い回す）、転がし方の幅優先は ST（中だけ書き換える配列）で調べ済みの印を付け、マスの集合は整数のキー、待ち行列はリストで持つ。乱数は xorshift32
   - `purs/src/AIConfig.purs` CPU の設定データのもと（項目の定義と説明・プリセット・resolveAuto・吹き出しの文）。項目やプリセットを変えるときはここを書き換えて `npm run bundle`
   - `purs/test/compare.mjs` お題解きの比較テスト（全お題 2,000問の答えの手順と、乱数の盤面 3,000面 × 40手で、盤面・沈んだ数・連鎖・キーがすべて同じか）

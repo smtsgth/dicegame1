@@ -33,7 +33,9 @@ import Prelude
 
 import Control.Monad.State (State, get, modify_, runState)
 import Data.Array as A
+import Scratch as Scratch
 import Data.Foldable (any, foldl)
+import Data.Function.Uncurried (Fn2, mkFn2, runFn2)
 import Data.Ord (abs)
 import Data.Int (floor, toNumber)
 import Control.Monad.ST as ST
@@ -67,15 +69,17 @@ type Die =
 type Target = { x :: Int, z :: Int, lv :: Int }
 
 -- 盤面を読む関数（考えている CPU 自身から見たもの。creatureAt は自分以外の生き物がいるか）
+-- マスを見る関数は2つの引数を一度に受け取る形（Fn2。runFn2 で呼ぶ）。
+-- 1つずつ受け取る形だと呼ぶたびに途中の関数が作られ、何百万回も呼ぶ所で遅くなるため
 type World =
-  { at :: Int -> Int -> Maybe Die
+  { at :: Fn2 Int Int (Maybe Die)
   , size :: Int -- 盤面の一辺（マスは 0〜size-1）
   , sinkers :: Array Die -- 一番上が沈みかけ（lv 0・h > 0.3）のサイコロ（長連鎖狙いで近くを探す用）
-  , inBounds :: Int -> Int -> Boolean
-  , height :: Int -> Int -> Int
-  , surface :: Int -> Int -> Number
-  , colAt :: Int -> Int -> Array Die
-  , creatureAt :: Int -> Int -> Boolean
+  , inBounds :: Fn2 Int Int Boolean
+  , height :: Fn2 Int Int Int
+  , surface :: Fn2 Int Int Number
+  , colAt :: Fn2 Int Int (Array Die)
+  , creatureAt :: Fn2 Int Int Boolean
   , grabbable :: Int -> Maybe Die
   , throwTarget :: Int -> Maybe Target
   , placeTarget :: Int -> Maybe Target
@@ -174,6 +178,20 @@ rollFaces f = case _ of
   1 -> { t: f.w, e: f.t, b: f.e, w: f.b, n: f.n, s: f.s }
   _ -> { t: f.e, w: f.t, b: f.w, e: f.b, n: f.n, s: f.s }
 
+-- 転がした後の上の目・奥の目だけ（rollFaces の t・n と同じ。記録を作らない）
+rollTop :: Faces -> Int -> Int
+rollTop f = case _ of
+  0 -> f.s
+  2 -> f.n
+  1 -> f.w
+  _ -> f.e
+
+rollNorth :: Faces -> Int -> Int
+rollNorth f = case _ of
+  0 -> f.t
+  2 -> f.b
+  _ -> f.n
+
 isNormal :: Die -> Boolean
 isNormal d = d.state == "normal" && not d.anim
 
@@ -258,7 +276,7 @@ remember x z m =
   in m { hist = if A.length h > 10 then A.drop 1 h else h }
 
 blocked :: World -> Int -> Int -> Boolean
-blocked w x z = not (w.inBounds x z) || w.creatureAt x z
+blocked w x z = not (runFn2 w.inBounds x z) || runFn2 w.creatureAt x z
 
 -- ---------------------------------------------------------------------------
 -- 評価
@@ -301,7 +319,7 @@ evaluate w p ex ez x z top landLv = result
               lng = p.chainLong
               prep = if lng > 0.0 then prep0 + nearSinking unit * lng else prep0
             in { v: min 65.0 prep, sinking: false }
-  at' ax az = if (ax == ex && az == ez) || (ax == x && az == z) then Nothing else w.at ax az
+  at' ax az = if (ax == ex && az == ez) || (ax == x && az == z) then Nothing else runFn2 w.at ax az
   ok d = not d.anim && d.lv == 0 && (d.state == "normal" || d.state == "sinking")
   -- 同じ目でつながった塊を数える（沈んでいるものがあれば連鎖）
   -- (cx,cz) の4方向を dir の順に見て、同じ目なら stack に積む。見終えたら stack の上から次のマスへ
@@ -351,8 +369,8 @@ vacateVals w p ox oz = map val [ 0, 1, 2, 3 ]
       nx = ox + dx dir
       nz = oz + dz dir
     in
-      if not (w.inBounds nx nz) || w.height nx nz /= 1 then 0.0
-      else case w.at nx nz of
+      if not (runFn2 w.inBounds nx nz) || runFn2 w.height nx nz /= 1 then 0.0
+      else case runFn2 w.at nx nz of
         Just n | n.state == "normal" && not n.anim && n.h >= 1.0 ->
           let v = evalV w p n.x n.z ox oz (rollFaces n.faces ((dir + 2) `mod` 4)).t 0
           in if v > 30.0 then v else 0.0
@@ -393,7 +411,7 @@ think w c p = do
     Just (Just mv) -> finish w c (Just mv)
     _ -> afterGrab
   where
-  here0 = w.at c.x c.z
+  here0 = runFn2 w.at c.x c.z
   afterGrab = do
     m <- getMind
     -- 続けてサイコロごとジャンプ
@@ -432,14 +450,14 @@ think w c p = do
       let
         tx = c.x + dx mv.dir
         tz = c.z + dz mv.dir
-        walkOnDice = mv.mode == "normal" && w.inBounds tx tz && w.height tx tz > here.lv
-        rolls = mv.mode == "normal" && w.inBounds tx tz && w.height tx tz <= here.lv
+        walkOnDice = mv.mode == "normal" && runFn2 w.inBounds tx tz && runFn2 w.height tx tz > here.lv
+        rolls = mv.mode == "normal" && runFn2 w.inBounds tx tz && runFn2 w.height tx tz <= here.lv
       a <- if walkOnDice || mv.mode == "special" then chance p.jumpFar else pure false
       if a then do
         let
           jx = c.x + dx mv.dir * 2
           jz = c.z + dz mv.dir * 2
-        pure if w.inBounds jx jz && not (w.creatureAt jx jz) && w.surface jx jz - w.surface c.x c.z <= w.climbH then mv { mode = "jump", dist = Just 2 } else mv
+        pure if runFn2 w.inBounds jx jz && not (runFn2 w.creatureAt jx jz) && runFn2 w.surface jx jz - runFn2 w.surface c.x c.z <= w.climbH then mv { mode = "jump", dist = Just 2 } else mv
       else do
         b <- if walkOnDice then chance p.flipWalk else pure false
         if b then pure if any (\f -> f.dir == mv.dir) (flipCands w c here0 [ 1 ]) then mv { mode = "flip", dist = Just 1 } else mv
@@ -455,9 +473,9 @@ think w c p = do
         tx = c.x + dx mv.dir
         tz = c.z + dz mv.dir
         walking = case here0 of
-          Just here -> mv.mode == "special" || (mv.mode == "normal" && w.height tx tz > here.lv)
+          Just here -> mv.mode == "special" || (mv.mode == "normal" && runFn2 w.height tx tz > here.lv)
           Nothing -> mv.mode == "normal"
-      pure if walking && w.inBounds tx tz && w.surface tx tz - w.surface c.x c.z <= w.jumpH then mv { mode = "jump", dist = Just 1 } else mv
+      pure if walking && runFn2 w.inBounds tx tz && runFn2 w.surface tx tz - runFn2 w.surface c.x c.z <= w.jumpH then mv { mode = "jump", dist = Just 1 } else mv
   -- 床の上では、設定の頻度で隣のサイコロ（押せる段数までの列）を押し飛ばす
   pushInstead mv =
     if isJust here0 then pure mv
@@ -479,11 +497,11 @@ think w c p = do
         let
           tx = c.x + dx mv.dir
           tz = c.z + dz mv.dir
-          th = w.height tx tz
-          okT = case w.at tx tz of
+          th = runFn2 w.height tx tz
+          okT = case runFn2 w.at tx tz of
             Nothing -> true
             Just tt -> isNormal tt
-        in pure if w.inBounds tx tz && not (w.creatureAt tx tz) && th <= here.lv && th < w.maxStack && okT then mv { mode = "flip", dist = Just 1 } else mv
+        in pure if runFn2 w.inBounds tx tz && not (runFn2 w.creatureAt tx tz) && th <= here.lv && th < w.maxStack && okT then mv { mode = "flip", dist = Just 1 } else mv
       _ -> pure mv
 
 -- 投げたサイコロが (x,z) に落ちたときの価値の見込み（出る目は運なので、6つの目の平均）
@@ -533,7 +551,7 @@ grabMove w _ p = foldl pick Nothing (A.range 0 3)
     Just d ->
       let
         under =
-          if d.lv > 0 then case A.index (w.colAt d.x d.z) (d.lv - 1) of
+          if d.lv > 0 then case A.index (runFn2 w.colAt d.x d.z) (d.lv - 1) of
             Just lower | lower.lv == 0 && isNormal lower -> max 0.0 (evalV w p lower.x lower.z lower.x lower.z lower.top 0) * 0.8
             _ -> 0.0
           else 0.0
@@ -556,7 +574,7 @@ grabMove w _ p = foldl pick Nothing (A.range 0 3)
 finish :: World -> Creature -> Maybe Move -> AI (Maybe Move)
 finish w c mmv = do
   m <- getMind
-  let onDie = isJust (w.at c.x c.z)
+  let onDie = isJust (runFn2 w.at c.x c.z)
   case mmv of
     Just mv -> do
       let
@@ -592,7 +610,7 @@ decide w c p = do
       Nothing -> floorMove w c p
       Just hd -> onDice m hd
   where
-  here = w.at c.x c.z
+  here = runFn2 w.at c.x c.z
   onDice m hd = do
     let
       nodes = reachable w c p
@@ -608,13 +626,12 @@ decide w c p = do
   -- 役に立つ手が無いとき
   stuck m hd nodes dense = do
     let
-      holeNext x z = w.height x z == 1 && any (\d -> let nx = x + dx d
-                                                         nz = z + dz d
-                                                     in w.inBounds nx nz && isNothing (w.at nx nz) && not (w.creatureAt nx nz)) (A.range 0 3)
+      holeNext x z = runFn2 w.height x z == 1 && any (\d -> freeCell (x + dx d) (z + dz d)) (A.range 0 3)
+      freeCell nx nz = runFn2 w.inBounds nx nz && isNothing (runFn2 w.at nx nz) && not (runFn2 w.creatureAt nx nz)
       goal =
         if dense && hd.state == "normal" then
           (foldl (\acc nd -> case nd.first of
-            Just f | nd.dist /= 0 && holeNext nd.x nd.z && maybeNormal (w.at nd.x nd.z) ->
+            Just f | nd.dist /= 0 && holeNext nd.x nd.z && maybeNormal (runFn2 w.at nd.x nd.z) ->
               let s = toNumber nd.dist + toNumber (visits m nd.x nd.z * 3) + backPenalty m f.x f.z * 0.3
               in if s < acc.gs then { gs: s, goal: Just f } else acc
             _ -> acc) { gs: infinity, goal: Nothing } nodes).goal
@@ -624,7 +641,7 @@ decide w c p = do
       Nothing -> do
         -- 近くに空いたマスが無い：サイコロごと隣へ跳んで積み、マスを空ける
         fb <-
-          if dense && hd.state == "normal" && p.flip && hd.lv == 0 && w.height c.x c.z == 1 && not (any (\nd -> holeNext nd.x nd.z) nodes) then
+          if dense && hd.state == "normal" && p.flip && hd.lv == 0 && runFn2 w.height c.x c.z == 1 && not (any (\nd -> holeNext nd.x nd.z) nodes) then
             flipToFree m
           else pure Nothing
         case fb of
@@ -633,7 +650,7 @@ decide w c p = do
             if hd.state == "sinking" then
               case A.find (\d -> let nx = c.x + dx d
                                      nz = c.z + dz d
-                                 in not (blocked w nx nz) && maybe false (\t -> t.state /= "sinking") (w.at nx nz)) (A.range 0 3) of
+                                 in not (blocked w nx nz) && maybe false (\t -> t.state /= "sinking") (runFn2 w.at nx nz)) (A.range 0 3) of
                 Just d -> pure (Just { dir: d, mode: "normal", dist: Nothing })
                 Nothing -> explore w c here
             else explore w c here
@@ -645,9 +662,9 @@ decide w c p = do
           let
             tx = c.x + dx dir
             tz = c.z + dz dir
-            th = w.height tx tz
+            th = runFn2 w.height tx tz
           in
-            if not (w.inBounds tx tz) || w.creatureAt tx tz || th /= 1 || th >= w.maxStack || not (maybeNormal (w.at tx tz)) then go (dir + 1) acc
+            if not (runFn2 w.inBounds tx tz) || runFn2 w.creatureAt tx tz || th /= 1 || th >= w.maxStack || not (maybeNormal (runFn2 w.at tx tz)) then go (dir + 1) acc
             else do
               r <- random
               let s = r + toNumber (visits m tx tz)
@@ -669,7 +686,7 @@ isDense :: World -> Creature -> Boolean
 isDense w c =
   let
     r = foldl (\acc (Tuple ddx ddz) ->
-      if w.inBounds (c.x + ddx) (c.z + ddz) then { cells: acc.cells + 1, near: acc.near + (if isJust (w.at (c.x + ddx) (c.z + ddz)) then 1 else 0) } else acc)
+      if runFn2 w.inBounds (c.x + ddx) (c.z + ddz) then { cells: acc.cells + 1, near: acc.near + (if isJust (runFn2 w.at (c.x + ddx) (c.z + ddz)) then 1 else 0) } else acc)
       { cells: 0, near: 0 } around4
   in toNumber r.near >= toNumber r.cells * 0.6
 
@@ -699,17 +716,17 @@ reachable w c p = A.reverse (A.fromFoldable (go (start : Nil) Nil (start : Nil) 
       k = cellK nx nz
     in
       if Set.member k acc.seen || blocked w nx nz then acc
-      else case w.at nx nz of
+      else case runFn2 w.at nx nz of
         Just d | not (d.h < 0.35 || (d.state == "rising" && d.h < 0.85)) ->
           let
-            rise = w.surface nx nz - w.surface nd.x nd.z
+            rise = runFn2 w.surface nx nz - runFn2 w.surface nd.x nd.z
             hi = step == 1 && rise > w.climbH
           in
             if rise > w.climbH && not (hi && p.jump && rise <= w.jumpH) then acc
-            else if step == 2 && isJust (w.at (nd.x + dx dir) (nd.z + dz dir)) then acc
+            else if step == 2 && isJust (runFn2 w.at (nd.x + dx dir) (nd.z + dz dir)) then acc
             else
               let
-                down = step == 1 && w.height nx nz < w.height nd.x nd.z
+                down = step == 1 && runFn2 w.height nx nz < runFn2 w.height nd.x nd.z
                 first = case nd.first of
                   Just f -> f
                   Nothing -> { dir, mode: if step == 2 || hi then "jump" else if down then "special" else "normal", dist: Just (if hi then 1 else 2), x: nx, z: nz }
@@ -722,28 +739,35 @@ type Search = { best :: Maybe Cand, bestV :: Number, budget :: Int, stopped :: B
 -- 行けるサイコロそれぞれから、転がし方（とサイコロごとジャンプ）を調べて一番良い手を探す（乱数を使わない）
 searchBest :: World -> Params -> Mind -> Array Node -> Boolean -> Maybe Cand
 searchBest w p m nodes dense = ST.run do
-  -- 調べた「場所・向き」の印。サイコロごとに印の番号（stamp）を変えるので、1回の思考で1つだけ作る
-  seen <- STA.unsafeThaw (A.replicate (max 1 (w.size * w.size * 36)) 0)
-  stampRef <- STRef.new 0
+  -- 調べた「場所・向き」の印（seen）。サイコロごとに印の番号（stamp）を変えるので、中身を消さずに使える
+  -- 評価の覚え書き（memo / memoV）：同じサイコロについて、同じマス・同じ上の目の評価は同じなので1回だけ計算する（印は seen と同じ stamp）
+  -- 配列は思考のたびに作らず使い回す（Scratch。印の番号は前の思考の続きから）
+  sc <- Scratch.take (max 1 (w.size * w.size))
+  let
+    seen = sc.scratch.seen
+    memo = sc.scratch.memo
+    memoV = sc.scratch.memoV
+  stampRef <- STRef.new sc.stamp0
   accRef <- STRef.new { best: Nothing, bestV: 0.5, budget: 6000 + extra * 200, stopped: false }
   ST.foreach nodes \nd -> do
     acc <- STRef.read accRef
-    acc' <- node seen stampRef acc nd
+    acc' <- node seen memo memoV stampRef acc nd
     void (STRef.write acc' accRef)
+  STRef.read stampRef >>= Scratch.setStamp sc.buf
   _.best <$> STRef.read accRef
   where
   extra = max 0 (floor p.depth - 20)
   offer total first target acc = if total > acc.bestV then acc { bestV = total, best = Just { dir: first.dir, mode: first.mode, dist: first.dist, x: first.x, z: first.z, target } } else acc
-  node :: forall r. STA.STArray r Int -> STRef.STRef r Int -> Search -> Node -> ST.ST r Search
-  node seen stampRef acc nd
+  node :: forall r. STA.STArray r Int -> STA.STArray r Int -> STA.STArray r Number -> STRef.STRef r Int -> Search -> Node -> ST.ST r Search
+  node seen memo memoV stampRef acc nd
     | acc.stopped = pure acc
-    | otherwise = case w.at nd.x nd.z of
+    | otherwise = case runFn2 w.at nd.x nd.z of
         Just die | isNormal die ->
           let
             under =
               if die.lv > 0 then
                 let u0 = min 60.0 (4.0 * p.setup)
-                in case A.index (w.colAt die.x die.z) (die.lv - 1) of
+                in case A.index (runFn2 w.colAt die.x die.z) (die.lv - 1) of
                   Just lower | lower.lv == 0 && isNormal lower -> u0 + max 0.0 (evalV w p lower.x lower.z lower.x lower.z lower.top 0) * 0.8
                   _ -> u0
               else 0.0
@@ -753,17 +777,25 @@ searchBest w p m nodes dense = ST.run do
             else do
               let vac = defer \_ -> vacateVals w p die.x die.z
               stamp <- STRef.modify (_ + 1) stampRef
-              rolled <- rolls seen stamp nd die keep vac acc
+              rolled <- rolls seen memo memoV stamp nd die keep vac acc
               let acc2 = rolled.acc { budget = rolled.acc.budget - rolled.used }
               pure (if p.flip then flips nd die keep vac acc2 else acc2)
         _ -> pure acc
   -- 転がし方を幅優先で調べる。同じ場所・同じ向きは一度だけ
-  rolls :: forall r. STA.STArray r Int -> Int -> Node -> Die -> Number -> Lazy (Array Number) -> Search -> ST.ST r { acc :: Search, used :: Int }
-  rolls seen stamp nd die keep vac acc0 = do
+  rolls :: forall r. STA.STArray r Int -> STA.STArray r Int -> STA.STArray r Number -> Int -> Node -> Die -> Number -> Lazy (Array Number) -> Search -> ST.ST r { acc :: Search, used :: Int }
+  rolls seen memo memoV stamp nd die keep vac acc0 = do
     let
+      -- 戻りの罰（最初の1歩の先で決まる）は、最初の1歩が決まっていればその1つ、無ければ向き4つだけなので先に求める
+      given = nd.dist > 0 && isJust nd.first
+      bpGiven = case nd.first of
+        Just f | given -> backPenalty m f.x f.z
+        _ -> 0.0
+      bpDirs = map (\fr -> backPenalty m (die.x + dx fr) (die.z + dz fr)) [ 0, 1, 2, 3 ]
+      bpOf fr = if given then bpGiven else unsafePartial (A.unsafeIndex bpDirs fr)
       cap = min acc0.budget (1500 + extra * 50)
-      colH x z = w.height x z - (if x == die.x && z == die.z then 1 else 0)
-      seenIx x z f = (z * w.size + x) * 36 + (f.t - 1) * 6 + (f.n - 1)
+      colH x z = runFn2 w.height x z - (if x == die.x && z == die.z then 1 else 0)
+      seenIx x z f = seenIx' x z f.t f.n
+      seenIx' x z t n = (z * w.size + x) * 36 + (t - 1) * 6 + (n - 1)
       mark i = unsafePartial (STAP.poke i stamp seen)
     mark (seenIx die.x die.z die.faces)
     accRef <- STRef.new acc0
@@ -786,32 +818,53 @@ searchBest w p m nodes dense = ST.run do
           nx = s.x + dx dir
           nz = s.z + dz dir
           hn = colH nx nz
-          blockedHere = hn > 0 && not (nx == die.x && nz == die.z) && not (maybeNormal (w.at nx nz))
-        if used >= cap || not (w.inBounds nx nz) || hn > s.lv || blockedHere || w.creatureAt nx nz then pure unit
+          blockedHere = hn > 0 && not (nx == die.x && nz == die.z) && not (maybeNormal (runFn2 w.at nx nz))
+        if used >= cap || not (runFn2 w.inBounds nx nz) || hn > s.lv || blockedHere || runFn2 w.creatureAt nx nz then pure unit
         else do
-          let
-            f2 = rollFaces s.f dir
-            i = seenIx nx nz f2
+          -- 調べ済みかは上と奥の目だけで分かるので、6面の記録を作るのは調べ済みでない時だけ（速さのため）
+          let i = seenIx' nx nz (rollTop s.f dir) (rollNorth s.f dir)
           sv <- unsafePartial (STAP.peek i seen)
           if sv == stamp then pure unit
           else do
             mark i
             let
-              v = evalV w p die.x die.z nx nz f2.t hn
+              f2 = rollFaces s.f dir
+              ei = (nz * w.size + nx) * 6 + (f2.t - 1)
+            ms <- unsafePartial (STAP.peek ei memo)
+            v <-
+              if ms == stamp then unsafePartial (STAP.peek ei memoV)
+              else do
+                let v0 = evalV w p die.x die.z nx nz f2.t hn
+                unsafePartial (STAP.poke ei v0 memoV)
+                unsafePartial (STAP.poke ei stamp memo)
+                pure v0
+            let
               fr = if s.fr < 0 then dir else s.fr
-              first = case nd.first of
-                Just f | nd.dist > 0 -> f
-                _ -> { dir: fr, mode: "normal", dist: Nothing, x: die.x + dx fr, z: die.z + dz fr }
+              -- 最初の1歩（記録を作るのは一番良い手が変わる時だけ）
+              fx = case nd.first of
+                Just f | given -> f.x
+                _ -> die.x + dx fr
+              fz = case nd.first of
+                Just f | given -> f.z
+                _ -> die.z + dz fr
               total0 = v - toNumber (nd.dist + depth) * 2.2 + keep
               total =
                 if v < 30.0 then
                   let
-                    t1 = total0 - backPenalty m first.x first.z
+                    bp = bpOf fr
+                    t1 = total0 - bp
                     wv = if depth == 0 && dense && nd.dist <= 8 then vacatePick (force vac) die.x die.z nx nz else 0.0
-                  in if wv > 0.0 then max t1 (wv * 0.5 - toNumber (nd.dist + 1) * 2.2 - backPenalty m first.x first.z + keep) else t1
+                  in if wv > 0.0 then max t1 (wv * 0.5 - toNumber (nd.dist + 1) * 2.2 - bp + keep) else t1
                 else total0
             void (STRef.write (used + 1) usedRef)
-            void (STRef.modify (offer total first die.id) accRef)
+            acc <- STRef.read accRef
+            if total > acc.bestV then do
+              let
+                first = case nd.first of
+                  Just f | given -> f
+                  _ -> { dir: fr, mode: "normal", dist: Nothing, x: fx, z: fz }
+              void (STRef.write (offer total first die.id acc) accRef)
+            else pure unit
             if v > 30.0 then pure unit
             else void (STRef.modify ({ x: nx, z: nz, f: f2, lv: hn, fr } : _) nextRef)
       nxt <- STRef.read nextRef
@@ -828,13 +881,13 @@ searchBest w p m nodes dense = ST.run do
       let
         tx = die.x + dx dir * dist
         tz = die.z + dz dir * dist
-        th = w.height tx tz
+        th = runFn2 w.height tx tz
         mtop =
           if th == 0 then Just (if dist == 2 then (rollFaces (rollFaces f0 dir) dir).t else (rollFaces f0 dir).t)
-          else if th >= w.maxStack || th > die.lv + 1 || not (maybeNormal (w.at tx tz)) then Nothing
+          else if th >= w.maxStack || th > die.lv + 1 || not (maybeNormal (runFn2 w.at tx tz)) then Nothing
           else Just (rollFaces f0 dir).t
       in
-        if not (w.inBounds tx tz) || w.creatureAt tx tz then acc
+        if not (runFn2 w.inBounds tx tz) || runFn2 w.creatureAt tx tz then acc
         else case mtop of
           Nothing -> acc
           Just top ->
@@ -852,7 +905,7 @@ searchBest w p m nodes dense = ST.run do
               t3 = if v > 30.0 then t2 + p.flipPrefer * 4.0 else t2
               t4 = if ev.sinking then t3 + p.flipShow * 6.0 else t3
               t5 =
-                if v < 30.0 && dense && nd.dist <= 8 && die.lv == 0 && w.height die.x die.z == 1 then
+                if v < 30.0 && dense && nd.dist <= 8 && die.lv == 0 && runFn2 w.height die.x die.z == 1 then
                   let wv = vacatePick (force vac) die.x die.z tx tz
                   in if wv > 0.0 then max t4 (wv * 0.5 - toNumber (nd.dist + 1) * 2.2 - 2.0 - bp + keep) else t4
                 else t4
@@ -864,12 +917,12 @@ canPush w px pz dir =
   let
     x = px + dx dir
     z = pz + dz dir
-    col = if w.inBounds x z then w.colAt x z else []
+    col = if runFn2 w.inBounds x z then runFn2 w.colAt x z else []
     bx = x + dx dir
     bz = z + dz dir
   in
-    not (A.null col || A.length col > w.pushMax || w.creatureAt x z || any (not <<< isNormal) col)
-      && w.inBounds bx bz && isNothing (w.at bx bz) && not (w.creatureAt bx bz)
+    not (A.null col || A.length col > w.pushMax || runFn2 w.creatureAt x z || any (not <<< isNormal) col)
+      && runFn2 w.inBounds bx bz && isNothing (runFn2 w.at bx bz) && not (runFn2 w.creatureAt bx bz)
 
 pushDirs :: World -> Int -> Int -> Array Int
 pushDirs w px pz = A.filter (canPush w px pz) (A.range 0 3)
@@ -883,9 +936,9 @@ flipCands w c mhere dists = case mhere of
     let
       tx = c.x + dx dir * dist
       tz = c.z + dz dir * dist
-      th = w.height tx tz
-    if not (w.inBounds tx tz) || w.creatureAt tx tz then []
-    else if th > 0 && (th >= w.maxStack || th > here.lv + 1 || not (maybeNormal (w.at tx tz))) then []
+      th = runFn2 w.height tx tz
+    if not (runFn2 w.inBounds tx tz) || runFn2 w.creatureAt tx tz then []
+    else if th > 0 && (th >= w.maxStack || th > here.lv + 1 || not (maybeNormal (runFn2 w.at tx tz))) then []
     else [ { dir, mode: "flip", dist: Just dist } ]
   _ -> []
 
@@ -897,7 +950,7 @@ whim :: World -> Creature -> Maybe Die -> Params -> AI (Maybe Move)
 whim w c here p = do
   g1 <- if p.randWalk then (\mv -> maybe [] (\x -> [ [ x ] ]) mv) <$> explore w c here else pure []
   let
-    sc = w.surface c.x c.z
+    sc = runFn2 w.surface c.x c.z
     jumps = do
       dir <- A.range 0 3
       let
@@ -905,8 +958,8 @@ whim w c here p = do
         z1 = c.z + dz dir
         x2 = c.x + dx dir * 2
         z2 = c.z + dz dir * 2
-        a = if not (blocked w x1 z1) && w.surface x1 z1 - sc <= w.jumpH then [ { dir, mode: "jump", dist: Just 1 } ] else []
-        b = if isJust here && not (blocked w x2 z2) && w.surface x2 z2 - sc <= w.climbH then [ { dir, mode: "jump", dist: Just 2 } ] else []
+        a = if not (blocked w x1 z1) && runFn2 w.surface x1 z1 - sc <= w.jumpH then [ { dir, mode: "jump", dist: Just 1 } ] else []
+        b = if isJust here && not (blocked w x2 z2) && runFn2 w.surface x2 z2 - sc <= w.climbH then [ { dir, mode: "jump", dist: Just 2 } ] else []
       a <> b
     pushes = if isNothing here then A.concatMap (\dir -> [ { dir, mode: "special", dist: Nothing }, { dir, mode: "flip", dist: Just 1 } ]) (pushDirs w c.x c.z) else []
     fl = flipCands w c here [ 1, 2 ]
@@ -926,16 +979,16 @@ explore w c here = do
   modify_ \ctx -> ctx { stats = ctx.stats { explore = ctx.stats.explore + 1 } }
   m <- getMind
   let
-    density x z = A.length (A.filter (\(Tuple ddx ddz) -> isJust (w.at (x + ddx) (z + ddz))) around3)
+    density x z = A.length (A.filter (\(Tuple ddx ddz) -> isJust (runFn2 w.at (x + ddx) (z + ddz))) around3)
     go dir acc
       | dir > 3 = pure acc.best
       | otherwise =
           let
             nx = c.x + dx dir
             nz = c.z + dz dir
-            there = w.at nx nz
+            there = runFn2 w.at nx nz
           in
-            if blocked w nx nz || (isJust there && w.surface nx nz - w.surface c.x c.z > w.climbH) then go (dir + 1) acc
+            if blocked w nx nz || (isJust there && runFn2 w.surface nx nz - runFn2 w.surface c.x c.z > w.climbH) then go (dir + 1) acc
             else do
               r <- random
               let s0 = r * 4.0 - backPenalty m nx nz * 1.5
@@ -977,7 +1030,7 @@ floorMove w c p = do
         i <- pickIndex (A.length now)
         mode <- slideMode p
         pure (Just { dir: fromMaybe 0 (A.index now i), mode, dist: Just 1 })
-      else pure (bfs (\nx nz _ -> not (blocked w nx nz) && isNothing (w.at nx nz)) (\nx nz -> not (A.null (pushDirs w nx nz))) (\first _ -> { dir: first, mode: "normal", dist: Nothing }) (\_ _ -> true))
+      else pure (bfs (\nx nz _ -> not (blocked w nx nz) && isNothing (runFn2 w.at nx nz)) (\nx nz -> not (A.null (pushDirs w nx nz))) (\first _ -> { dir: first, mode: "normal", dist: Nothing }) (\_ _ -> true))
   -- 押し飛ばしで消せるなら押す・登れない高い列はどかす
   pushNow m =
     case A.findMap tryPush (A.range 0 3) of
@@ -988,13 +1041,13 @@ floorMove w c p = do
             let
               x = c.x + dx dir
               z = c.z + dz dir
-              h = w.height x z
+              h = runFn2 w.height x z
               bx = x + dx dir
               bz = z + dz dir
-              allOk = A.all isNormal (A.take h (w.colAt x z))
+              allOk = A.all isNormal (A.take h (runFn2 w.colAt x z))
             in
-              if h < 2 || h > w.pushMax || w.surface x z <= w.climbH || w.creatureAt x z || not allOk then Nothing
-              else if not (w.inBounds bx bz) || isJust (w.at bx bz) || w.creatureAt bx bz then Nothing
+              if h < 2 || h > w.pushMax || runFn2 w.surface x z <= w.climbH || runFn2 w.creatureAt x z || not allOk then Nothing
+              else if not (runFn2 w.inBounds bx bz) || isJust (runFn2 w.at bx bz) || runFn2 w.creatureAt bx bz then Nothing
               else Just { dir, back: backPenalty m x z }) (A.range 0 3)
         if A.null opts then pure Nothing
         else do
@@ -1004,12 +1057,12 @@ floorMove w c p = do
             let o = fromMaybe { dir: 0, back: 0.0 } (A.head (A.sortBy (comparing _.back) opts))
             pure (Just { dir: o.dir, mode, dist: Nothing })
           else pure Nothing
-  tryPush dir = case w.at (c.x + dx dir) (c.z + dz dir) of
-    Just die | isNormal die && not (w.creatureAt die.x die.z) && w.height die.x die.z == 1 ->
+  tryPush dir = case runFn2 w.at (c.x + dx dir) (c.z + dz dir) of
+    Just die | isNormal die && not (runFn2 w.creatureAt die.x die.z) && runFn2 w.height die.x die.z == 1 ->
       let
         free k = let bx = die.x + dx dir * (k + 1)
                      bz = die.z + dz dir * (k + 1)
-                 in w.inBounds bx bz && isNothing (w.at bx bz) && not (w.creatureAt bx bz)
+                 in runFn2 w.inBounds bx bz && isNothing (runFn2 w.at bx bz) && not (runFn2 w.creatureAt bx bz)
         slide k = if free k then slide (k + 1) else k
         dist = slide 0
       in
@@ -1043,13 +1096,13 @@ floorMove w c p = do
               let
                 seen' = Set.insert k seen
                 first = if nd.first < 0 then dir else nd.first
-                d = w.at nx nz
+                d = runFn2 w.at nx nz
                 usable = case d of
                   Just dd -> dd.state /= "sinking" && not (dd.state == "rising" && dd.h < 0.85)
                   Nothing -> false
               in
-                if usable && w.surface nx nz <= w.climbH then Just { dir: first, mode: "normal", dist: Nothing }
-                else if p.jump && nd.first < 0 && usable && maybe false (\dd -> dd.h > 0.35) d && w.surface nx nz <= w.jumpH then Just { dir: first, mode: "jump", dist: Just 1 }
+                if usable && runFn2 w.surface nx nz <= w.climbH then Just { dir: first, mode: "normal", dist: Nothing }
+                else if p.jump && nd.first < 0 && usable && maybe false (\dd -> dd.h > 0.35) d && runFn2 w.surface nx nz <= w.jumpH then Just { dir: first, mode: "jump", dist: Just 1 }
                 else if isJust d then dirC nd (dir + 1) q qb seen' i
                 else dirC nd (dir + 1) q ({ x: nx, z: nz, first } : qb) seen' i
   -- 幅優先：通れるマスをたどって、goal なマスへの最初の一歩
@@ -1106,16 +1159,16 @@ type JsCreature = { x :: Int, z :: Int, held :: Nullable Die }
 
 worldFromJs :: JsWorld -> World
 worldFromJs j =
-  { at: \x z -> if inB x z then unsafePartial (A.unsafeIndex cells (z * n + x)) else Nothing
+  { at: mkFn2 \x z -> if inB x z then unsafePartial (A.unsafeIndex cells (z * n + x)) else Nothing
   , size: n
   , sinkers: A.mapMaybe (\c -> case c of
       Just d | d.lv == 0 && d.state == "sinking" && d.h > 0.3 -> Just d
       _ -> Nothing) cells
-  , inBounds: inB
-  , height: \x z -> if inB x z then unsafePartial (A.unsafeIndex heights (z * n + x)) else 0
-  , surface: j.surface
-  , colAt: j.colAt
-  , creatureAt: \x z -> inB x z && unsafePartial (A.unsafeIndex creatures (z * n + x))
+  , inBounds: mkFn2 inB
+  , height: mkFn2 \x z -> if inB x z then unsafePartial (A.unsafeIndex heights (z * n + x)) else 0
+  , surface: mkFn2 j.surface
+  , colAt: mkFn2 j.colAt
+  , creatureAt: mkFn2 \x z -> inB x z && unsafePartial (A.unsafeIndex creatures (z * n + x))
   , grabbable: \d -> toMaybe (j.grabbable d)
   , throwTarget: \d -> toMaybe (j.throwTarget d)
   , placeTarget: \d -> toMaybe (j.placeTarget d)

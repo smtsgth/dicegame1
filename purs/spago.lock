@@ -8,6 +8,7 @@
             "arrays",
             "control",
             "foldable-traversable",
+            "functions",
             "integers",
             "lazy",
             "lists",
