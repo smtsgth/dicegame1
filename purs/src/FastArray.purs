@@ -5,9 +5,15 @@ module FastArray
   , set1
   , set2
   , has
+  , ixAny
+  , filterNonNull
+  , memoMaybe
+  , toMaybes
   ) where
 
-import Data.Function.Uncurried (Fn2, Fn3, Fn5)
+import Data.Function.Uncurried (Fn1, Fn2, Fn3, Fn5, runFn3)
+import Data.Maybe (Maybe(..))
+import Data.Nullable (Nullable)
 
 -- a[i]
 foreign import ixImpl :: Fn2 (Array Int) Int Int
@@ -32,3 +38,27 @@ foreign import hasImpl :: Fn2 (Array Int) Int Boolean
 
 has :: Fn2 (Array Int) Int Boolean
 has = hasImpl
+
+-- a[i]（中身の型を問わない版。添字が範囲内なのは呼ぶ側が保証する）
+foreign import ixAnyImpl :: forall a. Fn2 (Array a) Int a
+
+ixAny :: forall a. Fn2 (Array a) Int a
+ixAny = ixAnyImpl
+
+-- null でなく、f が true のものだけ
+foreign import filterNonNullImpl :: forall a. Fn2 (a -> Boolean) (Array (Nullable a)) (Array a)
+
+filterNonNull :: forall a. Fn2 (a -> Boolean) (Array (Nullable a)) (Array a)
+filterNonNull = filterNonNullImpl
+
+-- a[i] を Maybe で読む関数（toMaybe と同じ結果。読んだ時に1度だけ作って覚えておくので、全部を先に変換しなくてよい）
+foreign import memoMaybeImpl :: forall a. Fn3 (a -> Maybe a) (Maybe a) (Array (Nullable a)) (Fn1 Int (Maybe a))
+
+memoMaybe :: forall a. Array (Nullable a) -> Fn1 Int (Maybe a)
+memoMaybe src = runFn3 memoMaybeImpl Just Nothing src
+
+-- null を含む配列を Maybe の配列に（map toMaybe と同じ結果）
+foreign import toMaybesImpl :: forall a. Fn3 (a -> Maybe a) (Maybe a) (Array (Nullable a)) (Array (Maybe a))
+
+toMaybes :: forall a. Array (Nullable a) -> Array (Maybe a)
+toMaybes src = runFn3 toMaybesImpl Just Nothing src

@@ -7,12 +7,23 @@ module Scratch
   , take
   , lastStamp
   , setStamp
+  , testSet
+  , memoHas
+  , memoRead
+  , memoPut
+  , cellHas
+  , cellMark
+  , bufFor
+  , freshStamp
+  , floodBegin
+  , floodTestSet
   ) where
 
 import Prelude
 
 import Control.Monad.ST (ST)
 import Data.Array.ST (STArray)
+import Data.Function.Uncurried (Fn1, Fn2, Fn3, Fn4)
 
 -- seen：場所・向きの印（マス数×36）、memo / memoV：評価の覚え書きの印と値（マス数×6）、cell：行けるマスの印（マス数）
 type Scratch r =
@@ -36,3 +47,66 @@ take cells = do
   pure { buf: b, scratch: coerce b, stamp0: s }
 
 foreign import coerce :: forall r. Buf -> Scratch r
+
+-- 次の4つは、思考の中の探索（AI.searchBest）が ST の外から速く呼ぶための入口。
+-- 作業用の配列を書き換えるが、印の番号で見分けるので、探索の結果は書き換えの順番どおりに決まる
+-- （同じ番号の印・覚え書きは、その探索の中だけで使う）。呼ぶ側は結果を必ず使うこと（使わない呼び出しは消されうる）
+
+-- seen[i] が印 s なら true。違えば印 s を付けて false
+foreign import testSetImpl :: Fn3 Buf Int Int Boolean
+
+testSet :: Fn3 Buf Int Int Boolean
+testSet = testSetImpl
+
+-- 評価の覚え書き [i] が印 s の物か
+foreign import memoHasImpl :: Fn3 Buf Int Int Boolean
+
+memoHas :: Fn3 Buf Int Int Boolean
+memoHas = memoHasImpl
+
+foreign import memoReadImpl :: Fn2 Buf Int Number
+
+memoRead :: Fn2 Buf Int Number
+memoRead = memoReadImpl
+
+-- 覚え書き [i] に印 s と値 v を書き、v を返す
+foreign import memoPutImpl :: Fn4 Buf Int Int Number Number
+
+memoPut :: Fn4 Buf Int Int Number Number
+memoPut = memoPutImpl
+
+-- 行けるマスの印 cell[i] が s か
+foreign import cellHasImpl :: Fn3 Buf Int Int Boolean
+
+cellHas :: Fn3 Buf Int Int Boolean
+cellHas = cellHasImpl
+
+-- cell[i] に印 s を付けて、v をそのまま返す（結果を使わせるため）
+foreign import cellMarkImpl :: forall a. Fn4 Buf Int Int a a
+
+cellMark :: forall a. Fn4 Buf Int Int a a
+cellMark = cellMarkImpl
+
+-- 同じ目の塊を数え始める（マスの数を渡し、この回の印の番号を受け取る）
+foreign import floodBeginImpl :: Fn1 Int Int
+
+floodBegin :: Fn1 Int Int
+floodBegin = floodBeginImpl
+
+-- 塊を数えるときの印：マス i に印 s が付いていれば true、無ければ付けて false
+foreign import floodTestSetImpl :: Fn2 Int Int Boolean
+
+floodTestSet :: Fn2 Int Int Boolean
+floodTestSet = floodTestSetImpl
+
+-- 作業用の配列（take と同じもの）を ST の外から受け取る
+foreign import bufForImpl :: Fn1 Int Buf
+
+bufFor :: Fn1 Int Buf
+bufFor = bufForImpl
+
+-- 新しい印の番号（番号を1つ進めて返す。前に使ったどの番号とも違う）
+foreign import freshStampImpl :: Fn1 Buf Int
+
+freshStamp :: Fn1 Buf Int
+freshStamp = freshStampImpl
