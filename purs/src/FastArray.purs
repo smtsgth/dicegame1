@@ -4,6 +4,7 @@ module FastArray
   ( ix
   , set1
   , set2
+  , has
   ) where
 
 import Data.Function.Uncurried (Fn2, Fn3, Fn5)
@@ -25,3 +26,9 @@ set1 = set1Impl
 
 set2 :: Fn5 (Array Int) Int Int Int Int (Array Int)
 set2 = set2Impl
+
+-- a に k があるか
+foreign import hasImpl :: Fn2 (Array Int) Int Boolean
+
+has :: Fn2 (Array Int) Int Boolean
+has = hasImpl
