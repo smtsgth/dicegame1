@@ -18,6 +18,7 @@ if (hasPurs) {
   RUNS.push(['行動のルール（PureScript）', 'purs/test/check-act.mjs']);
   RUNS.push(['ゲームの進行（PureScript）', 'purs/test/check-progress.mjs']);
   RUNS.push(['CPU の思考（PureScript）', 'purs/test/check-ai.mjs']);
+  RUNS.push(['空中技・設定の移行（PureScript）', 'purs/test/check-tricks-settings.mjs']);
   RUNS.push(['お題のシミュレーター（PureScript）', 'purs/test/compare.mjs', '3000']);
   RUNS.push(['CPU の設定データ（PureScript）', 'purs/test/compare-aiconfig.mjs']);
 }

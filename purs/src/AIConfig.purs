@@ -24,6 +24,7 @@ module AIConfig
   , levelName
   , setZero
   , getNum
+  , getBool
   , resolveAuto
   , aiTipText
   -- JavaScript（src/ai.js）から使うための形
@@ -320,6 +321,20 @@ getNum k l = case k of
   "grabRate" -> Just l.grabRate
   "trickRate" -> Just l.trickRate
   "trickLv" -> Just l.trickLv
+  _ -> Nothing
+
+-- 名前でオン/オフの項目を読む
+getBool :: String -> Level -> Maybe Boolean
+getBool k l = case k of
+  "jump" -> Just l.jump
+  "push" -> Just l.push
+  "flip" -> Just l.flip
+  "grab" -> Just l.grab
+  "trick" -> Just l.trick
+  "randWalk" -> Just l.randWalk
+  "randJump" -> Just l.randJump
+  "randPush" -> Just l.randPush
+  "randFlip" -> Just l.randFlip
   _ -> Nothing
 
 clamp01 :: Number -> Number

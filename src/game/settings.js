@@ -1,46 +1,49 @@
-// 設定（タイトル画面・一時停止の設定。localStorage に保存）と、前の版の保存値からの移行
-import { AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS } from '../ai.js';
+// 設定（タイトル画面・一時停止の設定。localStorage に保存）の窓口
+// 初期値と、前の版の保存値からの移行・範囲のそろえ方は PureScript（purs/src/Settings.purs → src/ps.js）。ここでは読み書きとオブジェクトの書き換えだけ
+import * as PS from '../ps.js';
 import { MAX_PLAYERS, RISE_TIME, SINK_TIME } from './constants.js';
 
-export const settings = {
-  size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, throwMax: 3, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
-};
-try { Object.assign(settings, JSON.parse(localStorage.getItem('korokoro-settings') || '{}')); } catch (e) { /* なし */ }
-// 旧％設定からの移行
-// CPUの思考ルーチンの選択（JavaScript 版／PureScript 版）はなくなった
-delete settings.aiEngine; delete settings.aiEnginePicked;
-if (settings.riseSpeed) { settings.riseTime = Math.min(86400, Math.round(2.0 * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
-if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(86400, Math.round(5.0 * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
-// 湧き上がる・消える速さは 60 秒まで 1/8 秒きざみ、連鎖倍率は 1/32 きざみ（前の保存値もそろえる）
-export const snap = (v, unit, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) / unit) * unit));
-settings.partVol = { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100, ...(settings.partVol || {}) };
-// 初期値の見直し（積める段数3・人数4・湧く速さ2000%・湧き上がり0.875秒・消える速さ1秒）を、前の保存値にも一度だけ当てる
-if (!settings.defV2) { Object.assign(settings, { maxStack: 3, players: 4, spawn: 2000, riseTime: RISE_TIME, sinkTime: SINK_TIME }); settings.defV2 = true; }
-// 積める・歩いて登れる・押し飛ばせる・1マスジャンプの段数は 10 段まで
-settings.maxStack = Math.max(1, Math.min(10, Math.round(settings.maxStack ?? 3)));
-settings.climb = Math.max(1, Math.min(10, Math.round(settings.climb ?? 1)));
-settings.pushMax = Math.max(1, Math.min(10, Math.round(settings.pushMax ?? 1)));
-settings.jump1H = Math.max(1, Math.min(10, Math.round(settings.jump1H ?? 2)));
-settings.throwMax = Math.max(1, Math.min(20, Math.round(settings.throwMax ?? 3))); // 投げて届くマス数
-settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
-settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
-settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
-{
-  const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] });
-  if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
-  while (settings.aiSlots.length < MAX_PLAYERS) settings.aiSlots.push(settings.aiSlots.length ? { ...settings.aiSlots[settings.aiSlots.length - 1] } : def());
-  settings.players = Math.min(MAX_PLAYERS, settings.players);
-  // 新しく増えたCPU設定の項目は、プリセットの値で補う
-  for (const sl of settings.aiSlots) for (const d of AI_PARAM_DEFS) if (sl[d.key] === undefined) sl[d.key] = (AI_LEVELS[sl.preset] || AI_LEVELS.normal)[d.key];
-  // 頻度・割合の項目の「自動」は無効に（前の版で自動にした保存値も一度だけ外す）
-  if (!settings.aiAutoOff) { for (const sl of settings.aiSlots) sl.auto = [...AUTO_DEFAULT]; settings.aiAutoOff = true; }
-  for (const sl of settings.aiSlots) if (!Array.isArray(sl.auto)) sl.auto = [...AUTO_DEFAULT];
-  // 初期値の「無効」（準備上手・チェイン好き・長連鎖狙い・大きい目の連鎖好き 以外）を、前の保存値にも一度だけ当てる
-  if (!settings.aiOffV1) { for (const sl of settings.aiSlots) sl.off = [...OFF_DEFAULT]; settings.aiOffV1 = true; }
-  for (const sl of settings.aiSlots) if (!Array.isArray(sl.off)) sl.off = [...OFF_DEFAULT];
+const num = (v) => (v == null ? null : v); // undefined も null として渡す
+// 保存値（saved）を初期値に重ね、移行して、ゲームが使う設定のオブジェクトを返す（saved は書き換えない）
+export function normalizeSettings(saved) {
+  const def = PS.defaultSettings;
+  const s = { ...def, partVol: { ...def.partVol }, ...saved };
+  // CPUの思考ルーチンの選択（JavaScript 版／PureScript 版）はなくなった
+  delete s.aiEngine; delete s.aiEnginePicked;
+  const m = PS.migrate({
+    riseSpeed: num(s.riseSpeed), sinkSpeed: num(s.sinkSpeed), riseTime: num(s.riseTime), sinkTime: num(s.sinkTime), chainRate: num(s.chainRate),
+    maxStack: num(s.maxStack), climb: num(s.climb), pushMax: num(s.pushMax), jump1H: num(s.jump1H), throwMax: num(s.throwMax),
+    players: s.players, spawn: s.spawn, defV2: !!s.defV2, riseDefault: RISE_TIME, sinkDefault: SINK_TIME, maxPlayers: MAX_PLAYERS,
+  });
+  if (s.riseSpeed) delete s.riseSpeed;
+  if (s.sinkSpeed) delete s.sinkSpeed;
+  s.partVol = { ...def.partVol, ...(s.partVol || {}) };
+  s.defV2 = true;
+  Object.assign(s, m);
+  // CPU の枠：人数の上限まで（足りない分は最後の枠の写し、1つも無ければ設定の強さのプリセット）
+  const slotOf = (o) => ({ preset: o.preset, ...o.level, auto: [...o.auto], off: [...o.off] });
+  const slots = Array.isArray(s.aiSlots) ? s.aiSlots.map((sl) => ({ ...sl })) : [];
+  while (slots.length < MAX_PLAYERS) slots.push(slots.length ? { ...slots[slots.length - 1] } : slotOf(PS.defaultSlot(String(s.ai))));
+  for (const sl of slots) {
+    // 新しく増えたCPU設定の項目は、プリセットの値で補う
+    const add = PS.slotMissing(typeof sl.preset === 'string' ? sl.preset : null)(Object.keys(sl).filter((k) => sl[k] !== undefined));
+    for (const { key, v } of add.nums) sl[key] = v;
+    for (const { key, v } of add.bools) sl[key] = v;
+    // 頻度・割合の項目の「自動」は無効に・初期値の「無効」を、前の保存値にも一度だけ当てる。配列でなければ初期値に
+    if (!s.aiAutoOff || !Array.isArray(sl.auto)) sl.auto = [...PS.autoDefault];
+    if (!s.aiOffV1 || !Array.isArray(sl.off)) sl.off = [...PS.offDefault];
+  }
+  s.aiSlots = slots;
+  s.aiAutoOff = true; s.aiOffV1 = true;
+  return s;
 }
 
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('korokoro-settings') || '{}'); } catch (e) { /* なし */ }
+export const settings = normalizeSettings(saved);
+
+// unit きざみにそろえて lo〜hi に収める（設定画面の値）
+export const snap = (v, unit, lo, hi) => PS.snap(Number(v))(unit)(lo)(hi);
 
 // 保存する。チュートリアル・お題の間は、遊ぶ前の設定（saved）の方を保存する
 export function saveSettingsWith(saved) {
