@@ -133,7 +133,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 ## ファイル構成
 
 - `src/main.js` ゲーム本体（行動・描画・画面・お題・チュートリアル）
-- `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・設定（`settings.js`）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・空中技（`tricks.js`）・お題の決まった値と答えの読み方（`puzzle-data.js`）
+- `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・設定（`settings.js`）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技（`tricks.js`）・お題の決まった値と答えの読み方（`puzzle-data.js`）
 - `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・操作の説明に出すキーの絵（`keycaps.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `src/tutorial.js` チュートリアルのレッスン（お手本の動きと課題）
@@ -145,17 +145,20 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/fx.js` 演出（光の粒・紙吹雪・衝撃波・土ぼこり）
 - `src/scenery.js` 盤面の外の景色（風にそよぐ草・広葉樹/針葉樹/白樺・茂み・花・岩・空）
 - `src/merge.js` 部品を材質ごとに1つにまとめて描画回数を減らす処理
-- `src/ps.js` PureScript で書いた部分（CPU の思考ルーチン `purs/src/AI.purs` とルール `purs/src/Rules.purs`・`purs/src/Act.purs`）を入口 `purs/src/Bundle.purs` からひとつにまとめたもの。`cd purs && npm run bundle` で作る
+- `src/ps.js` PureScript で書いた部分（CPU の思考ルーチン `purs/src/AI.purs` とルール `purs/src/Rules.purs`・`purs/src/Act.purs`・ゲームの進行 `purs/src/Progress.purs`）を入口 `purs/src/Bundle.purs` からひとつにまとめたもの。`cd purs && npm run bundle` で作る
 - `purs/` PureScript で書いた部分（CPU の思考ルーチンはゲームで使う。お題解きのシミュレーターは移した試作）
   - `purs/src/PuzzleSim.purs` お題解き用ルールシミュレーター（`src/puzzle-sim.js`）。盤面を書き換えない値として扱い、手を打つたびに新しい盤面を返す。お題の生成スクリプトから `SIM=ps` で使える
   - `purs/src/Rules.purs` ゲームのルール：そろった目を沈める判定・連鎖・1の目のおまけ・得点（もとは `src/main.js` の checkMatch / startSinking）。盤面は読むだけで、沈めるまとまりを起きる順に返し、書き換えと演出は `src/main.js` が行う
   - `purs/src/Act.purs` ゲームのルール：生き物の行動（転がす・歩く・登る・降りる・跳ぶ・サイコロごと跳ぶ・押す・持つ・投げる・置く）ができるか、できるなら何をするか（もとは `src/main.js` の actRaw・grabbable・throwTarget・placeTarget）。決めた行動を返し、動きと音は `src/main.js` が行う。CPU の思考も同じ判定（持てるサイコロ・投げ先・置き先・登れる高さ）を使う
+  - `purs/src/Progress.purs` ゲームの進行：時計とレベル・湧き上がる速さと場所・沈む/湧き上がるサイコロの進み・盤面の埋まり具合・終わる条件・カウントダウン・CPU の考える間隔（もとは `src/main.js` の update・spawnDie）。乱数は種を受け取って新しい種を返す（種は `src/game/rng.js` が持つ）
+  - `purs/src/Random.purs` ゲームの乱数（xorshift32。`src/game/rng.js` と同じ数を同じ順に出す）。CPU の思考とゲームの進行が使う
   - `purs/src/AI.purs` CPU の思考ルーチン（もとは `src/ai.js` の think とその下の関数。JavaScript 版は削除した。コミット 4c78d52 までの履歴にある）。盤面は読むだけで、CPU が覚えておくこと・計測・乱数の種をまとめて受け取り、新しいものを返す（生き物や aiStats を書き換えない）。速さのため、考え始めに JS がマスごとの一番上のサイコロ・段数・ほかの生き物の有無を配列でまとめて渡し（`cells`・`heights`・`occupied`。JS 側はサイコロの写しを使い回す）、転がし方の幅優先は ST（中だけ書き換える配列）で調べ済みの印を付け、マスの集合は整数のキー、待ち行列はリストで持つ。乱数は xorshift32
   - `purs/src/AIConfig.purs` CPU の設定データのもと（項目の定義と説明・プリセット・resolveAuto・吹き出しの文）。項目やプリセットを変えるときはここを書き換えて `npm run bundle`
   - `purs/test/compare.mjs` お題解きの比較テスト（全お題 2,000問の答えの手順と、乱数の盤面 3,000面 × 40手で、盤面・沈んだ数・連鎖・キーがすべて同じか）
   - `purs/test/check-ai.mjs` CPU のテスト（乱数の盤面 2,000面で続けて6手ずつ考えさせ、選んだ手・覚えていること・計測・乱数の種が、JavaScript 版で記録した答え `purs/test/ai-golden.json` と同じか。盤面は `purs/test/world.mjs` で作る）。`AI_BIG=1`（広い盤面）や `AI_LEVEL=oni`（強さのプリセットそのまま）を付けると速さだけを測る
   - `purs/test/check-rules.mjs` そろい判定のテスト（乱数の盤面 3,000面のすべてのサイコロで、もとの JavaScript と同じ順・同じサイコロ・連鎖数・得点で沈めるか）
   - `purs/test/check-act.mjs` 行動のテスト（乱数の盤面 3,000面で、すべての向き・やり方・跳ぶマス数・持っている/いないについて、もとの JavaScript と同じ行動・持てるサイコロ・投げ先・置き先になるか。約100万通り）
+  - `purs/test/check-progress.mjs` ゲームの進行のテスト（時計を長く続けて進めた値・湧き上がる場所と引いた後の乱数の種・沈み/湧きの高さ・埋まり具合・終わる条件（境目の値も）・カウントダウン・CPU の考える間隔が、もとの JavaScript と同じか。約130万通り）
   - `purs/test/compare-aiconfig.mjs` 設定データのテスト（ゲームが使う形 `src/ai.js` の項目・表示の書式・プリセット・無効の初期値・resolveAuto・吹き出しの文が、もとの JavaScript で記録した答え `purs/test/aiconfig-golden.json` と同じか。データを変えたときは `--record` で記録し直す）
   - `cd purs && npm install && npm test` でビルドとテスト。依存パッケージは `deps.json` の版を GitHub から取ってくる（依存を変えたら `node scripts/update-deps.mjs` で作り直す）
   - `npx spago build` でもビルドできる（PureScript のパッケージ配布サーバー packages.registry.purescript.org を使う。HTTPS プロキシ経由の環境では `NODE_USE_ENV_PROXY=1 npx spago build`）

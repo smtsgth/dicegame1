@@ -16,6 +16,7 @@ const hasPurs = existsSync(join(ROOT, 'purs/output/AI/index.js'));
 if (hasPurs) {
   RUNS.push(['そろい判定・連鎖・得点のルール（PureScript）', 'purs/test/check-rules.mjs']);
   RUNS.push(['行動のルール（PureScript）', 'purs/test/check-act.mjs']);
+  RUNS.push(['ゲームの進行（PureScript）', 'purs/test/check-progress.mjs']);
   RUNS.push(['CPU の思考（PureScript）', 'purs/test/check-ai.mjs']);
   RUNS.push(['お題のシミュレーター（PureScript）', 'purs/test/compare.mjs', '3000']);
   RUNS.push(['CPU の設定データ（PureScript）', 'purs/test/compare-aiconfig.mjs']);

@@ -3,3 +3,6 @@
 let rngState = (1 + Math.floor(Math.random() * 0x7ffffffe)) | 0;
 export function rand() { let s = rngState; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rngState = s; return (s >>> 0) / 4294967296; }
 export const seedRandom = (seed) => { rngState = (seed | 0) || 1; };
+// PureScript（ゲームの進行）に種を渡し、引いた後の種を受け取る
+export const randomState = () => rngState;
+export const setRandomState = (s) => { rngState = s; };

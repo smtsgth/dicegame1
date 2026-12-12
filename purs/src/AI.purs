@@ -18,7 +18,6 @@ module AI
   , Params
   , emptyMind
   , emptyStats
-  , nextRandom
   , think
   , evaluate
   -- JavaScript から使うための入口（null を使う版）
@@ -37,7 +36,6 @@ import Data.Array as A
 import Data.Foldable (any, foldl)
 import Data.Ord (abs)
 import Data.Int (floor, toNumber)
-import Data.Int.Bits (shl, xor, zshr)
 import Control.Monad.ST as ST
 import Control.Monad.ST.Ref as STRef
 import Data.Array.ST as STA
@@ -51,6 +49,7 @@ import Data.Nullable (Nullable, toMaybe, toNullable)
 import Data.Set as Set
 import Data.Tuple (Tuple(..))
 import Partial.Unsafe (unsafePartial)
+import Random (nextRandom)
 
 -- ---------------------------------------------------------------------------
 -- 型
@@ -128,16 +127,7 @@ emptyStats = { think: 0, explore: 0, modes: Map.empty }
 -- 乱数と小道具
 -- ---------------------------------------------------------------------------
 
--- xorshift32：次の種と 0 以上 1 未満の数
-nextRandom :: Int -> Tuple Number Int
-nextRandom s0 =
-  let
-    s1 = s0 `xor` (s0 `shl` 13)
-    s2 = s1 `xor` (s1 `zshr` 17)
-    s3 = s2 `xor` (s2 `shl` 5)
-    -- 符号なしの 32 ビットとして読む（zshr は Int に戻るので符号付きになってしまう）
-    u = if s3 < 0 then toNumber s3 + 4294967296.0 else toNumber s3
-  in Tuple (u / 4294967296.0) s3
+-- xorshift32 の乱数は Random.purs（ゲームの進行と同じもの）
 
 type AI = State Ctx
 

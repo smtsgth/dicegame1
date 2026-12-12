@@ -2,13 +2,14 @@ import * as THREE from '../vendor/three.module.min.js';
 import { AudioSys, SONGS, PARTS, PART_NAMES } from './audio.js';
 import { FX } from './fx.js';
 import { aiStats, AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS, AI_LEVEL_NAMES, resolveAuto, aiTipText } from './ai.js';
-import { ACT_SPEED, ROLL_TIME, SLIDE_TIME, WALK_TIME, JUMP_TIME, HOP_TIME, SINK_TIME, RISE_TIME, FLIP_TIME, DIRS, PIP_COLORS, MAX_PLAYERS, SLOT_COLORS } from './game/constants.js';
+import { ACT_SPEED, ROLL_TIME, SLIDE_TIME, WALK_TIME, JUMP_TIME, HOP_TIME, FLIP_TIME, DIRS, PIP_COLORS, MAX_PLAYERS, SLOT_COLORS } from './game/constants.js';
 import { rand, seedRandom } from './game/rng.js';
 import { settings, saveSettingsWith, endFill, maxStack, snap } from './game/settings.js';
 import { FACES, topValue, faceToward, snapQuat } from './game/orient.js';
 import { N, grid, dice, creatures, resetBoard, setCreatures, inBounds, colAt, at, isTop, placeDie, liftDie, worldX, worldZ, creatureAt, surfaceY, createDie } from './game/board.js';
 import { startTricks, tickTricks } from './game/tricks.js';
 import { psStats, cpuThink } from './game/cpu.js';
+import { tickClock, spawnSpot, sinkStep, riseStep, boardFill, endReason, countdown, thinkTick } from './game/progress.js';
 import { findMatch, chainMul, decideAct, grabbable, throwTarget, placeTarget } from './game/rules.js';
 import { createQuality } from './gfx/quality.js';
 import { makeLabel } from './gfx/label.js';
@@ -745,25 +746,22 @@ const ease = (t) => t * t * (3 - 2 * t);
 function update(dt) {
   if (state === 'ready') {
     // 3, 2, 1 とカウントダウンしてから GO!
-    const before = Math.ceil(readyT / COUNT_STEP);
-    readyT -= dt;
-    const now = Math.ceil(readyT / COUNT_STEP);
-    if (readyT <= 0) {
+    const cd = countdown(COUNT_STEP, dt, readyT);
+    readyT = cd.readyT;
+    if (cd.go) {
       // GO! と同時に全員動ける（CPU もすぐ考え始める）
       state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = rand() * 0.05;
       bigText('GO!', 3); audio.sfx('ui', 1); audio.sfx('match', 0.8, 6, 1); }
-    else if (now !== before) { bigText(String(now), 2); audio.sfx('ui', 0.9); }
+    else if (cd.show) { bigText(String(cd.show), 2); audio.sfx('ui', 0.9); }
     return;
   }
   if (state !== 'play') return;
   if (tut) tutUpdate(dt);
   if (pz) pzUpdate(dt);
-  elapsed += dt;
-  level = 1 + Math.floor(elapsed / 45);
-
-  const rate = (0.25 + (level - 1) * 0.08 + N * N * 0.00012 + (creatures.length - 1) * 0.08) * (settings.spawn / 100);
-  spawnTimer += dt * rate;
-  while (spawnTimer >= 1) { spawnTimer -= 1; spawnDie(); }
+  // 時計・レベル・湧き上がり（PureScript：src/game/progress.js）
+  const tk = tickClock({ elapsed, level, spawnTimer }, dt);
+  ({ elapsed, level, spawnTimer } = tk.clock);
+  for (let i = 0; i < tk.spawns; i++) spawnDie();
 
   for (const d of [...dice]) {
     if (d.anim) {
@@ -802,17 +800,18 @@ function update(dt) {
       }
     } else if (d.state === 'sinking') {
       // お題では、次にサイコロを動かす手が終わるまで沈みかけで残り（チェインを繋げられる）、その後は最後まで沈んで消える
-      if (pz && !d.vanish) d.h = Math.max(0.55, d.h - dt / 0.8);
-      else d.h -= dt / (pz ? PZ_VANISH : Math.max(0.01, settings.sinkTime ?? SINK_TIME));
-      if (d.h <= 0) {
+      const sk = sinkStep(d, dt, !!pz, PZ_VANISH);
+      d.h = sk.h;
+      if (sk.gone) {
         // 消える瞬間：かけらと小さなきらめき
         const p = new THREE.Vector3(worldX(d.x), d.lv + 0.1, worldZ(d.z));
         if (volAt(p) > 0.05 && settings.fxLevel !== 'calm') { fx.shards(p, PIP_COLORS[d.top], 5); fx.star(p, PIP_COLORS[d.top], 1.2, 0.35); }
         if (d.vanish) dice.delete(d); else removeDie(d); // お題で外したサイコロは盤面にもういない
       }
     } else if (d.state === 'rising') {
-      d.h += dt / Math.max(0.001, settings.riseTime ?? RISE_TIME);
-      if (d.h >= 1) { d.h = 1; d.state = 'normal'; checkMatch(d); }
+      const rs = riseStep(d, dt);
+      d.h = rs.h;
+      if (rs.done) { d.state = 'normal'; checkMatch(d); }
     }
   }
 
@@ -842,9 +841,7 @@ function update(dt) {
     }
     if (c.isAI && c.tricks) continue;
     if (c.isAI) {
-      c.thinkT -= dt;
-      if (c.thinkT <= 0) {
-        c.thinkT = c.ai.delay * (0.7 + rand() * 0.6);
+      if (thinkTick(c, dt)) {
         const mv = cpuThink(c);
         if (mv) act(c, mv.dir, mv.mode, mv.dist ?? 2);
       }
@@ -858,26 +855,22 @@ function update(dt) {
     }
   }
 
-  let filled = 0;
-  for (const c of grid) if (c.some((d) => d.state !== 'sinking')) filled++;
-  fill = filled / (N * N);
+  fill = boardFill();
   if (tut || pz) return;
-  if (fill >= endFill()) endGame('fill');
-  else if (settings.time > 0 && elapsed >= settings.time) endGame('time');
+  const end = endReason(fill, elapsed);
+  if (end) endGame(end);
 }
 
 function spawnDie() {
-  for (let tries = 0; tries < 40; tries++) {
-    const x = Math.floor(rand() * N), z = Math.floor(rand() * N);
-    if (at(x, z)) continue;
-    // 生き物のすぐ隣にも湧く（生き物がいるマスと、移動中に離れたばかりのマスだけは避ける）
-    if (creatures.some((c) => (c.x === x && c.z === z) || (c.anim && c.anim.type === 'move' && c.anim.fx === x && c.anim.fz === z))) continue;
+  // 場所は PureScript が決める（空いたマス。生き物がいるマスと移動中に離れたばかりのマスは避ける）
+  const spot = spawnSpot();
+  if (spot) {
+    const { x, z } = spot;
     createDie(x, z, 0, 'rising');
     const p = new THREE.Vector3(worldX(x), 0.05, worldZ(z));
     fx.ring(p, 0xffffff, 0.9, 0.5);
     fx.beam(p, 0xcfe8ff, 2.2, 0.7, 0.6);
     audio.sfx('spawn', volAt(p) * 0.6);
-    return;
   }
 }
 
