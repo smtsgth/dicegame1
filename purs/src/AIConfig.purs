@@ -1,5 +1,5 @@
 -- CPU の設定画面用のデータ（src/ai.js の AI_PARAM_DEFS・AI_LEVELS・resolveAuto・aiTipText などを PureScript に移したもの）
--- このファイルは purs/scripts/gen-aiconfig.mjs で src/ai.js のデータから作る。手で書き換えるのはひな形（purs/scripts/AIConfig.template.purs）の方
+-- 設定データのもとはこのファイル。src/ai.js はここから JavaScript の形に直して使う（もとは src/ai.js から作っていた）
 module AIConfig
   ( FmtKind(..)
   , ItemKind(..)
@@ -26,6 +26,11 @@ module AIConfig
   , getNum
   , resolveAuto
   , aiTipText
+  -- JavaScript（src/ai.js）から使うための形
+  , paramDefsJs
+  , levelsJs
+  , levelNamesJs
+  , tipTextJs
   ) where
 
 import Prelude
@@ -34,6 +39,7 @@ import Data.Array as A
 import Data.Foldable (foldl, lookup)
 import Data.Int (round)
 import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Nullable (Nullable, toNullable)
 import Data.Number as Number
 import Data.Number.Format (fixed, toString, toStringWith)
 import Data.Tuple (Tuple(..))
@@ -115,6 +121,44 @@ formatDef d v = case d.fmt of
   Just k -> formatValue k v
   Nothing -> jsNum v
 
+-- パラメータ
+--  depth      先読み：何回先の転がしまで考えるか (1〜100)
+--  radius     見る範囲：何マス先のサイコロまで探しに行くか (2〜240。120で60×60の盤面の端から端まで届き、それ以上は調べるマスの数が増える)
+--  delay      考える時間（秒、0〜20）。小さいほど素早く動く。0 なら動き終わったらすぐ次の手
+--  randomness 気まぐれ：でたらめに動く確率 (0〜1)
+--  chainLove  チェイン好き：チェインを狙う度合い (0〜10)
+--  setup      準備上手：同じ目を寄せ集める度合い (0〜20)
+--  chainOne   連鎖に1つずつ繋ぐ：沈んでいる所へ1個ずつ繋いで連鎖数を伸ばす手を好む度合い (0〜20)
+--  oneLove    1の目を沈んでいる所へ繋ぐ（ワンボーナス）手を狙う度合い (0〜20)
+--  chainLong  長連鎖狙い：今の連鎖数が大きい所ほど繋ぎたがり、連鎖を長く伸ばそうとする度合い (0〜30)
+--  bigLove    大きい目の連鎖好き：大きい目（4〜6）の連鎖を好み、小さい目の連鎖を後回しにする度合い (0〜20)
+--  jump1      1マスジャンプの頻度：歩いて移る所を1マスジャンプで跳んで行く割合 (0〜1)
+--  flip1      サイコロごとジャンプの頻度：転がす所を1マス隣への跳び転がしで行う割合 (0〜1)
+--  push1      押し飛ばしの頻度：床の上で隣のサイコロ（列）を押せるとき、点にならなくても押す割合 (0〜1)
+--  walkSpeed  歩く速さの倍率 (0.5〜30)
+--  rollSpeed  転がす速さの倍率 (0.5〜30)
+--  jumpSpeed  ジャンプ（跳ぶ・飛び降りる・サイコロごとジャンプ）の速さの倍率 (0.5〜30)
+--  jump       ジャンプを使うか
+--  push       床の上でサイコロを押し飛ばすか
+--  flip       サイコロごとジャンプ（2マス先か1マス隣へ。サイコロがあれば積む）を使うか
+--  whimBurst  気まぐれが続く手数：気まぐれが出たら何手続けてでたらめに動くか (0〜20、0なら気まぐれで動かない)
+--  jumpFar    2マス跳び越しの頻度：サイコロの上を歩いて移る所を、2マス先へ跳び越して行く割合 (0〜1)
+--  flipFar    2マス先への跳び転がしの頻度：転がす所を、2マス先へのサイコロごとジャンプにする割合 (0〜1。出る目は変わる)
+--  flipWalk   歩く代わりにサイコロごと跳ぶ頻度：隣の列へ歩いて移る所を、乗っているサイコロごと跳んで積む割合 (0〜1)
+--  flipChain  続けてサイコロごとジャンプする頻度：サイコロごとジャンプの直後に、もう一度続けて跳ぶ割合 (0〜1)
+--  flipPrefer 消す手でサイコロごとジャンプを選ぶ度合い (0〜5)
+--  flipShow   連鎖を繋ぐ手でサイコロごとジャンプを選ぶ度合い (0〜5)
+--  stackLove  積みたがる：点にならなくても、隣のサイコロへ積む手を選ぶ度合い (0〜20)
+--  towerLove  高く積みたがる：高い列ほど積みたがる度合い (0〜20)
+--  pushSeek   押せるサイコロを探しに行く頻度：床の上で、押せるサイコロの横まで歩いて行って押す割合 (0〜1)
+--  pushSlide  押し飛ばしで端まで滑らせる割合（残りは1マスだけ押す） (0〜1)
+--  jumpArc / flipArc  ジャンプ・サイコロごとジャンプの跳ぶ高さ（見た目だけ） (×0.5〜×5)
+--  grab       サイコロを持ち上げて投げるを使うか
+--  grabRate   持ち上げて投げる頻度：隣のサイコロを持ち上げて投げる（または隣へ置く）割合 (0〜1。狙いのある投げ（消せそう・下のサイコロが消せる）はこの3倍の割合で選ぶ)
+--  trick      消した後に空中技をするか
+--  trickRate  空中技をする割合：消したときに空中技を決める割合 (0〜1)
+--  trickLv    空中技の難しさ (1〜10。大きな連鎖・たくさん消したときはさらに難しい技に。同じ設定でも少しずつ変わる)
+--  randWalk / randJump / randPush / randFlip  気まぐれで動くときに使う動き（歩く・転がす／ジャンプ／押し飛ばし／サイコロごとジャンプ）
 aiParamDefs :: Array ParamDef
 aiParamDefs =
   [ { key: "depth", label: "先読み（手数）", kind: RangeItem, min: 1.0, max: 100.0, step: 1.0, fmt: Just (Plain "" "手"), tip: Nothing, off: false }
@@ -328,3 +372,23 @@ aiTipText d v =
   in
     "<b>" <> d.label <> "</b>：" <> fromMaybe "undefined" d.tip <> "<br><span class=\"tipv\">" <> show pct <> "%</span> → " <> how
       <> "<br><small>100%がふつう。" <> show (round (d.max * 100.0)) <> "%まで上げられます</small>"
+
+-- ---- JavaScript から使うための形 ----
+
+-- 設定の項目（isBool はオン/オフの項目、fmt は値の表示）
+paramDefsJs :: Array { key :: String, label :: String, isBool :: Boolean, min :: Number, max :: Number, step :: Number, tip :: Nullable String, off :: Boolean, fmt :: Nullable (Number -> String) }
+paramDefsJs = map (\d -> { key: d.key, label: d.label, isBool: d.kind == BoolItem, min: d.min, max: d.max, step: d.step, tip: toNullable d.tip, off: d.off, fmt: toNullable (map formatValue d.fmt) }) aiParamDefs
+
+-- プリセット（並び順どおり）
+levelsJs :: Array { key :: String, level :: Level }
+levelsJs = map (\(Tuple key level) -> { key, level }) aiLevels
+
+-- プリセットの名前
+levelNamesJs :: Array { key :: String, name :: String }
+levelNamesJs = map (\(Tuple key name) -> { key, name }) aiLevelNames
+
+-- 項目の名前で吹き出しの文
+tipTextJs :: String -> Number -> String
+tipTextJs k v = case A.find (\d -> d.key == k) aiParamDefs of
+  Just d -> aiTipText d v
+  Nothing -> ""

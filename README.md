@@ -135,7 +135,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/main.js` ゲーム本体（行動・描画・画面・お題・チュートリアル）
 - `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・設定（`settings.js`）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・空中技（`tricks.js`）
 - `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）
-- `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）
+- `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `src/tutorial.js` チュートリアルのレッスン（お手本の動きと課題）
 - `src/puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）
 - `src/puzzle-sim.js` お題解き用のルールシミュレーター
@@ -151,12 +151,12 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `purs/src/Rules.purs` ゲームのルール：そろった目を沈める判定・連鎖・1の目のおまけ・得点（もとは `src/main.js` の checkMatch / startSinking）。盤面は読むだけで、沈めるまとまりを起きる順に返し、書き換えと演出は `src/main.js` が行う
   - `purs/src/Act.purs` ゲームのルール：生き物の行動（転がす・歩く・登る・降りる・跳ぶ・サイコロごと跳ぶ・押す・持つ・投げる・置く）ができるか、できるなら何をするか（もとは `src/main.js` の actRaw・grabbable・throwTarget・placeTarget）。決めた行動を返し、動きと音は `src/main.js` が行う。CPU の思考も同じ判定（持てるサイコロ・投げ先・置き先・登れる高さ）を使う
   - `purs/src/AI.purs` CPU の思考ルーチン（もとは `src/ai.js` の think とその下の関数。JavaScript 版は削除した。コミット 4c78d52 までの履歴にある）。盤面は読むだけで、CPU が覚えておくこと・計測・乱数の種をまとめて受け取り、新しいものを返す（生き物や aiStats を書き換えない）。速さのため、考え始めに盤面を一度だけ配列へ写し（JS の盤面には `size` が要る）、転がし方の幅優先は ST（中だけ書き換える配列）で調べ済みの印を付け、マスの集合は整数のキー、待ち行列はリストで持つ。乱数は xorshift32
-  - `purs/src/AIConfig.purs` CPU の設定画面用のデータ（項目の定義・プリセット・resolveAuto・吹き出しの文）。`npm run gen`（`purs/scripts/gen-aiconfig.mjs`）で `src/ai.js` のデータとひな形 `purs/scripts/AIConfig.template.purs` から作る
+  - `purs/src/AIConfig.purs` CPU の設定データのもと（項目の定義と説明・プリセット・resolveAuto・吹き出しの文）。項目やプリセットを変えるときはここを書き換えて `npm run bundle`
   - `purs/test/compare.mjs` お題解きの比較テスト（全お題 2,000問の答えの手順と、乱数の盤面 3,000面 × 40手で、盤面・沈んだ数・連鎖・キーがすべて同じか）
   - `purs/test/check-ai.mjs` CPU のテスト（乱数の盤面 2,000面で続けて6手ずつ考えさせ、選んだ手・覚えていること・計測・乱数の種が、JavaScript 版で記録した答え `purs/test/ai-golden.json` と同じか。盤面は `purs/test/world.mjs` で作る）。`AI_BIG=1`（広い盤面）や `AI_LEVEL=oni`（強さのプリセットそのまま）を付けると速さだけを測る
   - `purs/test/check-rules.mjs` そろい判定のテスト（乱数の盤面 3,000面のすべてのサイコロで、もとの JavaScript と同じ順・同じサイコロ・連鎖数・得点で沈めるか）
   - `purs/test/check-act.mjs` 行動のテスト（乱数の盤面 3,000面で、すべての向き・やり方・跳ぶマス数・持っている/いないについて、もとの JavaScript と同じ行動・持てるサイコロ・投げ先・置き先になるか。約100万通り）
-  - `purs/test/compare-aiconfig.mjs` 設定データの比較テスト（項目・表示の書式・プリセット・無効の初期値・resolveAuto・吹き出しの文）
+  - `purs/test/compare-aiconfig.mjs` 設定データのテスト（ゲームが使う形 `src/ai.js` の項目・表示の書式・プリセット・無効の初期値・resolveAuto・吹き出しの文が、もとの JavaScript で記録した答え `purs/test/aiconfig-golden.json` と同じか。データを変えたときは `--record` で記録し直す）
   - `cd purs && npm install && npm test` でビルドとテスト。依存パッケージは `deps.json` の版を GitHub から取ってくる（依存を変えたら `node scripts/update-deps.mjs` で作り直す）
   - `npx spago build` でもビルドできる（PureScript のパッケージ配布サーバー packages.registry.purescript.org を使う。HTTPS プロキシ経由の環境では `NODE_USE_ENV_PROXY=1 npx spago build`）
 

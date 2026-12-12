@@ -1,18 +1,30 @@
-// JS 版（src/ai.js の設定データ）と PureScript 版（purs/src/AIConfig.purs）が同じかを確かめる
-//   node purs/test/compare-aiconfig.mjs
+// CPU の設定データのテスト：ゲームが使う形（src/ai.js。中身は purs/src/AIConfig.purs）が、もとの JavaScript で記録した答え
+// （purs/test/aiconfig-golden.json。src/ai.js がデータを持っていたコミット bf6e032 で記録）と同じか、PureScript の関数とも同じかを確かめる
+//   node purs/test/compare-aiconfig.mjs           確かめる
+//   node purs/test/compare-aiconfig.mjs --record  答えを記録し直す
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import * as J from '../../src/ai.js';
 import * as C from '../output/AIConfig/index.js';
 
 let fails = 0, checks = 0;
 // 項目の並び順は比べない（値だけ）
 const canon = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : Array.isArray(v) ? v.map(canon) : v);
-const eq = (a, b, msg) => { checks++; if (JSON.stringify(canon(a)) !== JSON.stringify(canon(b))) { if (fails++ < 10) console.log('NG', msg, 'JS=', JSON.stringify(a), 'PS=', JSON.stringify(b)); } };
+// ゲームが使う形の値（記録・比べる）。記録は比べた物の種類ごと（表示・吹き出しは項目ごと）に、値をつないだハッシュ
+const groups = new Map();
+const snap = (a, msg) => {
+  const g = /^(表示|吹き出し) /.test(msg) ? msg.split(' ').slice(0, 2).join(' ') : /^resolveAuto /.test(msg) ? 'resolveAuto' : msg;
+  if (!groups.has(g)) groups.set(g, createHash('sha1'));
+  groups.get(g).update((JSON.stringify(canon(a)) ?? 'undefined') + '\n');
+};
+const eq = (a, b, msg) => { snap(a, msg); checks++; if (JSON.stringify(canon(a)) !== JSON.stringify(canon(b))) { if (fails++ < 10) console.log('NG', msg, 'JS=', JSON.stringify(a), 'PS=', JSON.stringify(b)); } };
 const just = (m) => (m && 'value0' in m ? m.value0 : null);
 
 // 項目の定義と表示の書式
 eq(J.AI_PARAM_DEFS.length, C.aiParamDefs.length, '項目の数');
 J.AI_PARAM_DEFS.forEach((d, i) => {
   const c = C.aiParamDefs[i];
+  snap(Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'fmt').concat([['fmt', typeof d.fmt]])), `項目の形 ${d.key}`);
   eq([d.key, d.label, d.type === 'bool', d.min ?? 0, d.max ?? 0, d.step ?? 0, d.tip ?? null, !!d.off],
     [c.key, c.label, c.kind instanceof C.BoolItem, c.min, c.max, c.step, just(c.tip), c.off], `項目 ${d.key}`);
   if (!d.fmt) return;
@@ -46,6 +58,21 @@ for (let r = 0; r < 500; r++) {
 for (const d of J.AI_PARAM_DEFS.filter((x) => x.tip)) {
   const c = C.aiParamDefs.find((x) => x.key === d.key);
   for (const v of [0, -0.1, 0.004, 0.5, 0.999, 1, 1.05, 1.25, 2, 4.95, 4.999, 5, 7.25, d.max, rnd() * d.max, rnd() * 2]) eq(J.aiTipText(d, v), C.aiTipText(c)(v), `吹き出し ${d.key} ${v}`);
+}
+snap(J.AI_LEVELS, 'プリセット全部');
+snap(J.AI_LEVEL_NAMES, '名前全部');
+snap(J.aiStats, '計測');
+const rec = [...groups].map(([g, h]) => [g, h.digest('hex').slice(0, 16)]);
+const GOLDEN = new URL('./aiconfig-golden.json', import.meta.url);
+if (process.argv.includes('--record')) writeFileSync(GOLDEN, '[\n' + rec.map((r) => JSON.stringify(r)).join(',\n') + '\n]\n');
+else {
+  const want = JSON.parse(readFileSync(GOLDEN, 'utf8'));
+  checks++;
+  if (want.length !== rec.length) { fails++; console.log('NG 記録の数', want.length, rec.length); }
+  for (let i = 0; i < Math.min(want.length, rec.length); i++) {
+    checks++;
+    if (JSON.stringify(want[i]) !== JSON.stringify(rec[i]) && fails++ < 10) console.log('NG 記録', want[i][0], rec[i][0]);
+  }
 }
 console.log(JSON.stringify({ checks, fails }));
 process.exit(fails ? 1 : 0);

@@ -6,7 +6,6 @@
     "deps": "node fetch-deps.mjs",
     "build": "node fetch-deps.mjs && purs compile \".deps/*/src/**/*.purs\" \"src/**/*.purs\" -o output",
     "build:spago": "spago build",
-    "gen": "node scripts/gen-aiconfig.mjs",
     "test": "npm run build && npm run compare",
     "compare": "node test/compare.mjs 3000 && node test/compare-aiconfig.mjs && node test/check-ai.mjs && node test/check-rules.mjs && node test/check-act.mjs",
     "bundle": "spago bundle --module Bundle --bundle-type module --platform browser --minify --outfile ../src/ps.js"
