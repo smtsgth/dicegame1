@@ -25,7 +25,9 @@ class Pool {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = renderOrder;
     this.mesh.count = 0;
+    this.mesh.visible = false; // 空のときは描かない
     this.n = 0;
+    this.last = 0; // 前のフレームに使った数（空が続くときは何も送らない）
     scene.add(this.mesh);
   }
   begin() { this.n = 0; }
@@ -37,12 +39,26 @@ class Pool {
     this.n++;
   }
   end() {
-    this.mesh.count = this.n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceColor.needsUpdate = true;
-    this.alpha.needsUpdate = true;
+    const n = this.n;
+    this.mesh.count = n;
+    this.mesh.visible = n > 0;
+    // 使っている所だけ GPU へ送る（入れ物全体を毎フレーム送らない）
+    if (n > 0) {
+      sendRange(this.mesh.instanceMatrix, n * 16);
+      sendRange(this.mesh.instanceColor, n * 3);
+      sendRange(this.alpha, n);
+    }
+    this.last = n;
   }
 }
+
+// 属性の先頭 len 個だけを GPU へ送る
+function sendRange(attr, len) {
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(0, len);
+  attr.needsUpdate = true;
+}
+const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); // 地面に寝かせる
 
 export class FX {
   constructor(scene, pixelRatio) {
@@ -92,6 +108,7 @@ export class FX {
     this.bitMesh.setColorAt(0, new THREE.Color());
     this.bitMesh.frustumCulled = false;
     this.bitMesh.count = 0;
+    this.bitMesh.visible = false;
     scene.add(this.bitMesh);
     this.bits = [];
 
@@ -142,8 +159,10 @@ export class FX {
       beam: new Pool(scene, this.beamGeo, additive(this.beamTex), 256),
       dust: new Pool(scene, this.dustGeo, this.dustMat, 512),
     };
+    this.poolList = Object.values(this.pools);
 
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._c = new THREE.Color();
+    this._born = []; // 尾を引く粒を一時的に覚える（使い回す）
     this._qz = new THREE.Quaternion(); this._z = new THREE.Vector3(0, 0, 1);
   }
 
@@ -253,9 +272,11 @@ export class FX {
   update(dt) {
     // 光の粒
     let n = 0;
-    const keep = [];
-    const born = [];
-    for (const s of this.sparks) {
+    // 残る粒は同じ配列の前へ詰め直す（毎回新しい配列を作らない）。途中で増えた粒（花火の破裂）もこの回で動かす
+    const sparks = this.sparks, born = this._born;
+    let w = 0, nb = 0;
+    for (let i = 0; i < sparks.length; i++) {
+      const s = sparks[i];
       s.life -= dt;
       if (s.home) {
         // 持ち主へ向かって加速
@@ -273,7 +294,7 @@ export class FX {
       const drag = s.home ? 1 : Math.exp(-1.6 * dt);
       s.vx *= drag; s.vz *= drag;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      if (s.trail && Math.random() < (s.tiny ? 0.35 : 0.9)) born.push([s.x, s.y, s.z, s.trail, s.tiny ? 0.12 : 0.2]);
+      if (s.trail && Math.random() < (s.tiny ? 0.35 : 0.9)) { born[nb++] = s; }
       if (s.y < 0.02) { s.y = 0.02; s.vy *= -0.4; }
       const k = n * 3;
       this.sPos[k] = s.x; this.sPos[k + 1] = s.y; this.sPos[k + 2] = s.z;
@@ -282,18 +303,29 @@ export class FX {
       this.sSize[n] = s.size * (0.5 + 0.5 * f);
       this.sAlpha[n] = Math.min(1, f * 1.8) * (0.75 + 0.25 * Math.sin(s.life * 40));
       n++;
-      keep.push(s);
+      sparks[w++] = s;
     }
-    this.sparks = keep;
-    for (const [x, y, z, c, sz] of born) this.spark(x, y, z, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, c, sz, 0.35 + Math.random() * 0.2, -0.5);
+    sparks.length = w;
+    // 尾を引く粒は、今いる所に小さな粒を残す（この回で動いた後の位置）
+    for (let i = 0; i < nb; i++) {
+      const s = born[i];
+      this.spark(s.x, s.y, s.z, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, s.trail, s.tiny ? 0.12 : 0.2, 0.35 + Math.random() * 0.2, -0.5);
+      born[i] = null;
+    }
     const g = this.points.geometry;
     g.setDrawRange(0, n);
-    for (const a of ['position', 'pcolor', 'psize', 'palpha']) g.attributes[a].needsUpdate = true;
+    this.points.visible = n > 0;
+    if (n > 0) {
+      sendRange(g.attributes.position, n * 3); sendRange(g.attributes.pcolor, n * 3);
+      sendRange(g.attributes.psize, n); sendRange(g.attributes.palpha, n);
+    }
 
     // 紙吹雪
     let bi = 0;
-    const keepB = [];
-    for (const b of this.bits) {
+    const bits = this.bits;
+    let wb = 0;
+    for (let i = 0; i < bits.length; i++) {
+      const b = bits[i];
       b.life -= dt;
       if (b.life <= 0) continue;
       b.v.y -= 6 * dt;
@@ -310,17 +342,19 @@ export class FX {
       this.bitMesh.setMatrixAt(bi, this._m);
       this.bitMesh.setColorAt(bi, b.color);
       bi++;
-      keepB.push(b);
+      bits[wb++] = b;
     }
-    this.bits = keepB;
+    bits.length = wb;
     this.bitMesh.count = bi;
-    this.bitMesh.instanceMatrix.needsUpdate = true;
-    if (this.bitMesh.instanceColor) this.bitMesh.instanceColor.needsUpdate = true;
+    this.bitMesh.visible = bi > 0;
+    if (bi > 0) {
+      sendRange(this.bitMesh.instanceMatrix, bi * 16);
+      if (this.bitMesh.instanceColor) sendRange(this.bitMesh.instanceColor, bi * 3);
+    }
 
     // リング・地面の光・光の柱・十字光・土ぼこり：まとめて描く入れ物へ
     const P = this.pools, m = this._m, q = this._q, sc = this._s;
-    for (const pl of Object.values(P)) pl.begin();
-    const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); // 地面に寝かせる
+    for (const pl of this.poolList) pl.begin();
     this.rings = this.rings.filter((r) => {
       r.life -= dt;
       if (r.life <= 0) return false;
@@ -361,6 +395,6 @@ export class FX {
       const f = 1 - d.life / d.max;
       P.dust.put(m.compose(d.p, q.identity(), sc.setScalar(0.6 + f * 1.4)), this.dustCol, 0.8 * (1 - f));
     }
-    for (const pl of Object.values(P)) pl.end();
+    for (const pl of this.poolList) pl.end();
   }
 }

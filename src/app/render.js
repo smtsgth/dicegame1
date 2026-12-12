@@ -14,8 +14,8 @@ import { popup, updateHUD } from './hud.js';
 import { ghostY } from './puzzle-mode.js';
 
 const _v = new THREE.Vector3();
-const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(), _scl = new THREE.Vector3(1, 1, 1);
-const _mat = new THREE.Matrix4(), _col = new THREE.Color(), _v2 = new THREE.Vector3(), _qr = new THREE.Quaternion(), _qt = new THREE.Quaternion(), _white = new THREE.Color(1, 1, 1);
+const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
+const _col = new THREE.Color(), _v2 = new THREE.Vector3(), _qr = new THREE.Quaternion(), _qt = new THREE.Quaternion(), _white = new THREE.Color(1, 1, 1);
 const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
 
 // 位置と向きを求め、拡大率を返す
@@ -88,10 +88,17 @@ export function render(dt) {
   if (G.diceMesh && dice.size > G.diceMesh.userData.cap) makeDiceMesh(Math.max(dice.size + 64, G.diceMesh.userData.cap * 2));
   if (G.diceMesh) {
     let i = 0;
+    // 行列と色は配列へ直接書く（Matrix4.compose と同じ式。大きさは3方向とも同じ）
+    const ma = G.diceMesh.instanceMatrix.array, ca = G.diceMesh.instanceColor.array;
     for (const d of dice) {
-      _scl.setScalar(diePose(d, _pos, _quat));
-      _mat.compose(_pos, _quat, _scl);
-      G.diceMesh.setMatrixAt(i, _mat);
+      const s = diePose(d, _pos, _quat);
+      const x = _quat.x, y = _quat.y, z = _quat.z, w = _quat.w;
+      const x2 = x + x, y2 = y + y, z2 = z + z, xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = w * x2, wy = w * y2, wz = w * z2;
+      const o = i * 16;
+      ma[o] = (1 - (yy + zz)) * s; ma[o + 1] = (xy + wz) * s; ma[o + 2] = (xz - wy) * s; ma[o + 3] = 0;
+      ma[o + 4] = (xy - wz) * s; ma[o + 5] = (1 - (xx + zz)) * s; ma[o + 6] = (yz + wx) * s; ma[o + 7] = 0;
+      ma[o + 8] = (xz + wy) * s; ma[o + 9] = (yz - wx) * s; ma[o + 10] = (1 - (xx + yy)) * s; ma[o + 11] = 0;
+      ma[o + 12] = _pos.x; ma[o + 13] = _pos.y; ma[o + 14] = _pos.z; ma[o + 15] = 1;
       if (d.state === 'sinking') {
         const pulse = 0.5 + 0.5 * Math.sin(clockT * 10 + d.x + d.z);
         _col.copy(_pipCols[d.top]).lerp(_white, 0.55).multiplyScalar(1.0 + pulse * 0.35 + Math.min(d.chain, 5) * 0.05);
@@ -99,14 +106,14 @@ export function render(dt) {
       } else if (d.state === 'rising') {
         _col.setRGB(0.7, 0.72, 0.8);
       } else _col.setRGB(1, 1, 1);
-      G.diceMesh.setColorAt(i, _col);
+      ca[i * 3] = _col.r; ca[i * 3 + 1] = _col.g; ca[i * 3 + 2] = _col.b;
       i++;
     }
     G.diceMesh.count = i;
     // 使っている所だけ GPU へ送る
     G.diceMesh.instanceMatrix.clearUpdateRanges(); G.diceMesh.instanceMatrix.addUpdateRange(0, Math.max(1, i) * 16);
     G.diceMesh.instanceMatrix.needsUpdate = true;
-    if (G.diceMesh.instanceColor) { G.diceMesh.instanceColor.clearUpdateRanges(); G.diceMesh.instanceColor.addUpdateRange(0, Math.max(1, i) * 3); G.diceMesh.instanceColor.needsUpdate = true; }
+    { G.diceMesh.instanceColor.clearUpdateRanges(); G.diceMesh.instanceColor.addUpdateRange(0, Math.max(1, i) * 3); G.diceMesh.instanceColor.needsUpdate = true; }
   }
 
   for (const c of creatures) poseCreature(c, dt);

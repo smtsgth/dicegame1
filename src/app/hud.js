@@ -26,6 +26,76 @@ mm.addEventListener('click', () => cycleMap());
 $('mapbtn').addEventListener('click', () => cycleMap('small'));
 applyMap();
 let hudTick = 0, lastCompass = '';
+// 地図の盤面は回さない絵として別のキャンバスに描いておき、変わった区画（MT×MT マス）だけを描き直す。
+// 区画を描き直すときは、そこへはみ出して描かれうる周りのマスも、全体を描くときと同じ順に描く
+// （区画の外へは描かない）ので、毎回全部を描き直すのと同じ絵になる
+const mmLayer = document.createElement('canvas'), mlg = mmLayer.getContext('2d');
+const MT = 8;
+let mmCodes = new Int32Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1;
+// マスの見た目を1つの数に（段数・一番上の目・様子・沈み具合）
+function mapCode(col) {
+  const d = col[col.length - 1];
+  if (!d) return 0;
+  const st = d.state === 'sinking' ? 1 + Math.round(d.h * 4096) : d.state === 'rising' ? 0 : 4098;
+  return (col.length * 8 + d.top) * 8192 + st + 1;
+}
+// x0..x1, z0..z1 のマスを、全体を描くときと同じ順に描く
+function drawMapCells(x0, z0, x1, z1, pad, cs) {
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    const col = grid[z * N + x], d = col[col.length - 1];
+    if (!d) continue;
+    mlg.globalAlpha = d.state === 'sinking' ? 0.35 + d.h * 0.4 : d.state === 'rising' ? 0.45 : 1;
+    mlg.fillStyle = PIP_COLORS[d.top];
+    mlg.fillRect(pad + x * cs + 0.5, pad + z * cs + 0.5, cs - 1, cs - 1);
+    if (col.length > 1) { // 積んである所は白い枠（段数ぶん太く）
+      mlg.strokeStyle = '#fff'; mlg.lineWidth = col.length - 0.5;
+      mlg.strokeRect(pad + x * cs + 1, pad + z * cs + 1, cs - 2, cs - 2);
+    }
+  }
+  mlg.globalAlpha = 1;
+}
+function drawMapBoard(W, pad, cs) {
+  const size = `${W},${N}`;
+  const nt = Math.ceil(N / MT);
+  let all = size !== mmSize;
+  if (all) {
+    mmSize = size; mmLayer.width = mmLayer.height = W;
+    mmCodes = new Int32Array(N * N).fill(-1); mmTiles = new Uint8Array(nt * nt);
+  }
+  let maxL = 1, dirty = 0;
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    const i = z * N + x, col = grid[i], c = mapCode(col);
+    if (col.length > maxL) maxL = col.length;
+    if (c !== mmCodes[i]) { mmCodes[i] = c; const t = ((z / MT) | 0) * nt + ((x / MT) | 0); if (!mmTiles[t]) { mmTiles[t] = 1; dirty++; } }
+  }
+  // 枠がはみ出す幅（前より細くなった分も消すため、前の太さとの大きい方）
+  const spill = Math.max(maxL, mmMaxL) / 2 + 1;
+  mmMaxL = maxL;
+  if (all || dirty * 2 > nt * nt) {
+    mlg.clearRect(0, 0, W, W);
+    mlg.fillStyle = '#3f6b45'; mlg.fillRect(pad, pad, cs * N, cs * N);
+    drawMapCells(0, 0, N - 1, N - 1, pad, cs);
+    mmTiles.fill(0);
+    return;
+  }
+  if (!dirty) return;
+  const r = Math.ceil(spill * 2 / cs) + 1; // 区画へはみ出しうる周りのマスの数
+  for (let tz = 0; tz < nt; tz++) for (let tx = 0; tx < nt; tx++) {
+    const t = tz * nt + tx;
+    if (!mmTiles[t]) continue;
+    mmTiles[t] = 0;
+    const x0 = tx * MT, z0 = tz * MT, x1 = Math.min(N, x0 + MT) - 1, z1 = Math.min(N, z0 + MT) - 1;
+    // 区画のマスとその枠のはみ出しを覆う、画素の境目にそろえた範囲
+    const px0 = Math.floor(pad + x0 * cs - spill), pz0 = Math.floor(pad + z0 * cs - spill);
+    const px1 = Math.ceil(pad + (x1 + 1) * cs + spill), pz1 = Math.ceil(pad + (z1 + 1) * cs + spill);
+    mlg.save();
+    mlg.beginPath(); mlg.rect(px0, pz0, px1 - px0, pz1 - pz0); mlg.clip();
+    mlg.clearRect(px0, pz0, px1 - px0, pz1 - pz0);
+    mlg.fillStyle = '#3f6b45'; mlg.fillRect(pad, pad, cs * N, cs * N);
+    drawMapCells(Math.max(0, x0 - r), Math.max(0, z0 - r), Math.min(N - 1, x1 + r), Math.min(N - 1, z1 + r), pad, cs);
+    mlg.restore();
+  }
+}
 const PIP_LAYOUT = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 function setPips(el, v) {
   el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i${PIP_LAYOUT[v]?.includes(i) ? ` style="background:${PIP_COLORS[v]}"` : ''}></i>`).join('');
@@ -90,22 +160,11 @@ export function updateHUD() {
 
   if ((hudTick++ & 3) !== 0) return;
   const W = mm.width, pad = 6, cs = (W - pad * 2) / N;
+  drawMapBoard(W, pad, cs);
   mmg.clearRect(0, 0, W, W);
   mmg.save();
   mmg.translate(W / 2, W / 2); mmg.rotate(cam.yaw); mmg.translate(-W / 2, -W / 2);
-  mmg.fillStyle = '#3f6b45'; mmg.fillRect(pad, pad, cs * N, cs * N);
-  for (const col of grid) {
-    const d = col[col.length - 1];
-    if (!d) continue;
-    mmg.globalAlpha = d.state === 'sinking' ? 0.35 + d.h * 0.4 : d.state === 'rising' ? 0.45 : 1;
-    mmg.fillStyle = PIP_COLORS[d.top];
-    mmg.fillRect(pad + d.x * cs + 0.5, pad + d.z * cs + 0.5, cs - 1, cs - 1);
-    if (col.length > 1) { // 積んである所は白い枠（段数ぶん太く）
-      mmg.strokeStyle = '#fff'; mmg.lineWidth = col.length - 0.5;
-      mmg.strokeRect(pad + d.x * cs + 1, pad + d.z * cs + 1, cs - 2, cs - 2);
-    }
-  }
-  mmg.globalAlpha = 1;
+  mmg.drawImage(mmLayer, 0, 0);
   for (const c of creatures) {
     mmg.fillStyle = c.slotColor; mmg.strokeStyle = c === G.human ? '#fff' : '#000'; mmg.lineWidth = 2;
     mmg.beginPath(); mmg.arc(pad + (c.x + 0.5) * cs, pad + (c.z + 0.5) * cs, Math.max(3.5, cs * 0.7), 0, Math.PI * 2);
