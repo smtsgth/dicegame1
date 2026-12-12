@@ -136,6 +136,26 @@ function addWind(material, uniforms, strength, heightFromUv) {
   };
 }
 
+// たくさんの小物（草・花・葉・幹）を、地面の区画ごとのインスタンスメッシュに分ける。
+// 1つにまとめると画面の外の分も毎回すべて描くが、区画に分けると画面（と影の範囲）に入らない区画は描かずに済む
+// items: [{ m: Matrix4, c?: Color }]。R は景色の広さ（-R〜R）、cells は一辺の区画の数
+function chunked(geo, mat, items, R, cells, { castShadow = false } = {}) {
+  const out = new THREE.Group();
+  const buckets = Array.from({ length: cells * cells }, () => []);
+  const cellOf = (v) => Math.min(cells - 1, Math.max(0, Math.floor(((v + R) / (2 * R)) * cells)));
+  for (const it of items) buckets[cellOf(it.m.elements[14]) * cells + cellOf(it.m.elements[12])].push(it);
+  for (const b of buckets) {
+    if (!b.length) continue;
+    const inst = new THREE.InstancedMesh(geo, mat, b.length);
+    b.forEach((it, i) => { inst.setMatrixAt(i, it.m); if (it.c) inst.setColorAt(i, it.c); });
+    inst.computeBoundingSphere();
+    inst.boundingSphere.radius += 0.5; // 風で揺れる分
+    inst.castShadow = castShadow;
+    out.add(inst);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 export function buildScenery(renderer, N, quality = 'medium') {
   const Q = SCENERY_LEVELS[quality] || SCENERY_LEVELS.medium;
@@ -204,7 +224,7 @@ export function buildScenery(renderer, N, quality = 'medium') {
   const bladeMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   addWind(bladeMat, uniforms, 0.12, true);
   const BLADES = Q.blades;
-  const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, BLADES);
+  const bladeItems = [];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0), tilt = new THREE.Euler();
   for (let i = 0; i < BLADES; i++) {
@@ -217,11 +237,10 @@ export function buildScenery(renderer, N, quality = 'medium') {
     sc.set(rand(0.8, 1.4), s, 1);
     p.set(x, GROUND_Y, z);
     m.compose(p, q, sc);
-    blades.setMatrixAt(i, m);
     col.setHSL(rand(0.2, 0.3), rand(0.4, 0.6), rand(0.65, 1.0) * 0.6 + 0.4);
-    blades.setColorAt(i, col);
+    bladeItems.push({ m: m.clone(), c: col.clone() });
   }
-  group.add(blades);
+  group.add(chunked(bladeGeo, bladeMat, bladeItems, R, 6));
 
   // ---- 花 ----
   const flowerGeo = new THREE.CircleGeometry(0.07, 6);
@@ -229,15 +248,14 @@ export function buildScenery(renderer, N, quality = 'medium') {
   const flowerMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   addWind(flowerMat, uniforms, 0.05, false);
   const FLOWERS = Q.flowers;
-  const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, FLOWERS);
+  const flowerItems = [];
   const fcols = [0xffffff, 0xfff27a, 0xff9ec4, 0xb9a6ff, 0xffb14d];
   for (let i = 0; i < FLOWERS; i++) {
     const [x, z] = outside(half + 0.3, R * 0.8);
     m.compose(p.set(x, GROUND_Y, z), q.setFromEuler(tilt.set(rand(-0.3, 0.3), rand(0, 6), rand(-0.3, 0.3))), sc.setScalar(rand(0.7, 1.3)));
-    flowers.setMatrixAt(i, m);
-    flowers.setColorAt(i, col.set(fcols[i % fcols.length]));
+    flowerItems.push({ m: m.clone(), c: new THREE.Color(fcols[i % fcols.length]) });
   }
-  group.add(flowers);
+  group.add(chunked(flowerGeo, flowerMat, flowerItems, R, 1));
 
   // ---- 岩 ----
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d8a82, roughness: 0.95, flatShading: true });
@@ -355,10 +373,7 @@ export function buildScenery(renderer, N, quality = 'medium') {
   for (let i = 0; i < Q.bushes; i++) { const [x, z] = outside(half + 1.5, R - 4); bush(x, z, rand(0.7, 1.3)); }
   for (const [kind, list] of Object.entries(limbs)) {
     if (!list.length) continue;
-    const inst = new THREE.InstancedMesh(cyl, barkMats[kind], list.length);
-    list.forEach((mm, i) => inst.setMatrixAt(i, mm));
-    inst.castShadow = true;
-    group.add(inst);
+    group.add(chunked(cyl, barkMats[kind], list.map((mm) => ({ m: mm })), R, 1, { castShadow: true }));
   }
 
   const leafGeo = new THREE.PlaneGeometry(1, 1);
@@ -366,13 +381,8 @@ export function buildScenery(renderer, N, quality = 'medium') {
     if (!L.cards.length) continue;
     const mat = new THREE.MeshLambertMaterial({ map: L.tex, alphaTest: kind === 'needle' ? 0.3 : 0.45, side: THREE.DoubleSide });
     addWind(mat, uniforms, 0.05, false);
-    const inst = new THREE.InstancedMesh(leafGeo, mat, L.cards.length);
-    L.cards.forEach((cd, i) => {
-      m.compose(cd.p, q.setFromEuler(cd.r), sc.setScalar(cd.s));
-      inst.setMatrixAt(i, m);
-      inst.setColorAt(i, col.setRGB(cd.shade, cd.shade, cd.shade * 0.95));
-    });
-    group.add(inst);
+    const items = L.cards.map((cd) => ({ m: new THREE.Matrix4().compose(cd.p, q.setFromEuler(cd.r), sc.setScalar(cd.s)), c: new THREE.Color(cd.shade, cd.shade, cd.shade * 0.95) }));
+    group.add(chunked(leafGeo, mat, items, R, 1));
   }
 
   return {

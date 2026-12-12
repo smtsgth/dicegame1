@@ -7,7 +7,8 @@ function mergeGeometries(geos) {
   let total = 0;
   for (const g of geos) total += g.attributes.position.count;
   const out = new THREE.BufferGeometry();
-  for (const name of ATTRS) {
+  const names = geos[0].attributes.color ? [...ATTRS, 'color'] : ATTRS;
+  for (const name of names) {
     const size = name === 'uv' ? 2 : 3;
     const arr = new Float32Array(total * size);
     let off = 0;
@@ -22,8 +23,15 @@ function mergeGeometries(geos) {
   return out;
 }
 
+// 色だけが違う材質を見分ける鍵（模様の画像を使うもの・特別な材質は、その材質だけで1つ）
+function lookKey(m) {
+  if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial) || m.map || m.transparent || m.vertexColors) return m;
+  return [m.type, m.roughness, m.metalness, m.side, m.emissive ? m.emissive.getHex() : 0, m.flatShading].join('|');
+}
+
 // container の子孫のメッシュを材質ごとに1つへまとめる（skip の中には入らない）
-export function mergeByMaterial(container, skip = null) {
+// byColor：色だけが違う材質もまとめ、色は頂点の色として持つ（描画の回数がさらに減る）
+export function mergeByMaterial(container, skip = null, { byColor = false } = {}) {
   container.updateMatrixWorld(true);
   const inv = container.matrixWorld.clone().invert();
   const buckets = new Map();
@@ -34,10 +42,11 @@ export function mergeByMaterial(container, skip = null) {
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       for (const k of Object.keys(g.attributes)) if (!ATTRS.includes(k)) g.deleteAttribute(k);
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-      const key = o.material;
-      if (!buckets.has(key)) buckets.set(key, { geos: [], cast: false, receive: false });
+      const key = byColor ? lookKey(o.material) : o.material;
+      if (!buckets.has(key)) buckets.set(key, { geos: [], mats: new Set(), cast: false, receive: false });
       const b = buckets.get(key);
-      b.geos.push(g); b.cast ||= o.castShadow; b.receive ||= o.receiveShadow;
+      g.userData.mat = o.material;
+      b.geos.push(g); b.mats.add(o.material); b.cast ||= o.castShadow; b.receive ||= o.receiveShadow;
       victims.push(o);
     }
     for (const ch of o.children) visit(ch);
@@ -49,7 +58,17 @@ export function mergeByMaterial(container, skip = null) {
     for (const ch of keep) { ch.applyMatrix4(v.matrix); v.parent.add(ch); }
     v.parent.remove(v);
   }
-  for (const [mat, b] of buckets) {
+  for (const b of buckets.values()) {
+    let mat = [...b.mats][0];
+    if (b.mats.size > 1) {
+      // 色の違う材質をまとめる：材質は白にして、もとの色を頂点の色にする
+      for (const g of b.geos) {
+        const c = g.userData.mat.color, n = g.attributes.position.count, arr = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+        g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      }
+      mat = mat.clone(); mat.color.setRGB(1, 1, 1); mat.vertexColors = true;
+    }
     const m = new THREE.Mesh(mergeGeometries(b.geos), mat);
     m.castShadow = b.cast; m.receiveShadow = b.receive;
     container.add(m);

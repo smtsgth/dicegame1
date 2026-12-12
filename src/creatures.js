@@ -252,8 +252,8 @@ export function buildCreature(speciesIdx, colorIdx) {
   const g = builders[sp.id](sp.colors[colorIdx % 5]);
   // 部品を材質ごとにまとめて描画を軽く（体は弾むので足とは別にまとめる）
   const body = g.userData.body;
-  mergeByMaterial(body);
-  mergeByMaterial(g, body);
+  mergeByMaterial(body, null, { byColor: true });
+  mergeByMaterial(g, body, { byColor: true });
   g.scale.setScalar(1.15);
   return g;
 }

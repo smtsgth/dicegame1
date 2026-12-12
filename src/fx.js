@@ -4,6 +4,46 @@ import * as THREE from '../vendor/three.module.min.js';
 const MAX_SPARKS = 3000;
 const MAX_BITS = 700;
 
+// 同じ形・同じ材質の演出をまとめて1回で描く入れ物（インスタンスメッシュ）。毎フレーム begin → put → end
+// 色と不透明度はインスタンスごとに持つ（不透明度はシェーダーに足す）
+class Pool {
+  constructor(scene, geo, mat, cap, { renderOrder = 0 } = {}) {
+    this.cap = cap;
+    this.mesh = new THREE.InstancedMesh(geo, mat, cap);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.setColorAt(0, new THREE.Color());
+    this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    // インスタンスごとの不透明度：形は入れ物ごとに写しを使う（属性を足すので）
+    this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
+    this.mesh.geometry = geo.clone();
+    this.mesh.geometry.setAttribute('iAlpha', this.alpha);
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'attribute float iAlpha;\nvarying float vIAlpha;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvIAlpha = iAlpha;');
+      // 材質の opacity と同じく、色を出す前の不透明度に掛ける
+      sh.fragmentShader = 'varying float vIAlpha;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vIAlpha;');
+    };
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = renderOrder;
+    this.mesh.count = 0;
+    this.n = 0;
+    scene.add(this.mesh);
+  }
+  begin() { this.n = 0; }
+  put(m, c, a = 1) {
+    if (this.n >= this.cap) return;
+    this.mesh.setMatrixAt(this.n, m);
+    this.mesh.setColorAt(this.n, c);
+    this.alpha.array[this.n] = a;
+    this.n++;
+  }
+  end() {
+    this.mesh.count = this.n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceColor.needsUpdate = true;
+    this.alpha.needsUpdate = true;
+  }
+}
+
 export class FX {
   constructor(scene, pixelRatio) {
     this.scene = scene;
@@ -58,11 +98,13 @@ export class FX {
     // ---- 衝撃波リング ----
     this.rings = [];
     this.ringGeo = new THREE.RingGeometry(0.85, 1, 64);
+    const additive = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 
     // ---- 土ぼこり ----
     this.dusts = [];
     this.dustGeo = new THREE.SphereGeometry(0.12, 8, 6);
-    this.dustMat = new THREE.MeshStandardMaterial({ color: 0xf2ead8, transparent: true, opacity: 0.8, roughness: 1 });
+    this.dustMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 1 });
+    this.dustCol = new THREE.Color(0xf2ead8);
 
     // ---- 地面の光・光の柱・きらめく十字光 ----
     const tex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -93,8 +135,16 @@ export class FX {
     this.planeGeo = new THREE.PlaneGeometry(1, 1);
     this.beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, true).translate(0, 0.5, 0);
     this.glows = [];
+    this.pools = {
+      ring: new Pool(scene, this.ringGeo, additive(null), 256),
+      ground: new Pool(scene, this.planeGeo, additive(this.glowTex), 256, { renderOrder: 2 }),
+      star: new Pool(scene, this.planeGeo, additive(this.starTex), 512, { renderOrder: 2 }),
+      beam: new Pool(scene, this.beamGeo, additive(this.beamTex), 256),
+      dust: new Pool(scene, this.dustGeo, this.dustMat, 512),
+    };
 
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._c = new THREE.Color();
+    this._qz = new THREE.Quaternion(); this._z = new THREE.Vector3(0, 0, 1);
   }
 
   spark(x, y, z, vx, vy, vz, color, size = 0.35, life = 1, grav = -1.5, extra = null) {
@@ -108,26 +158,14 @@ export class FX {
 
   // 平たい加算合成の板（地面の光・十字のきらめき）
   _quad(pos, color, size, life, kind) {
-    const mat = new THREE.MeshBasicMaterial({ map: kind === 'star' ? this.starTex : this.glowTex, color, transparent: true,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const m = new THREE.Mesh(this.planeGeo, mat);
-    m.position.copy(pos);
-    if (kind === 'ground') m.rotation.x = -Math.PI / 2;
-    m.renderOrder = 2;
-    this.scene.add(m);
-    this.glows.push({ m, life, max: life, size, kind, spin: (Math.random() - 0.5) * 3 });
+    this.glows.push({ p: pos.clone(), c: new THREE.Color(color), life, max: life, size, kind, spin: (Math.random() - 0.5) * 3 });
   }
   glow(pos, color, size = 3, life = 0.9) { this._quad(pos, color, size, life, 'ground'); }
   star(pos, color, size = 1.4, life = 0.5) { this._quad(pos, color, size, life, 'star'); }
 
   // 足元から立ちのぼる光の柱
   beam(pos, color, height = 4, life = 1, radius = 0.55) {
-    const mat = new THREE.MeshBasicMaterial({ map: this.beamTex, color, transparent: true,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const m = new THREE.Mesh(this.beamGeo, mat);
-    m.position.copy(pos);
-    this.scene.add(m);
-    this.glows.push({ m, life, max: life, kind: 'beam', height, radius });
+    this.glows.push({ p: pos.clone(), c: new THREE.Color(color), life, max: life, kind: 'beam', height, radius });
   }
 
   // 打ち上げ花火：尾を引いて上がり、頂点ではじける
@@ -195,31 +233,21 @@ export class FX {
   }
 
   ring(pos, color, maxR = 3, life = 0.7) {
-    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const m = new THREE.Mesh(this.ringGeo, mat);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(pos.x, pos.y, pos.z);
-    m.scale.setScalar(0.1);
-    this.scene.add(m);
-    this.rings.push({ m, life, max: life, maxR });
+    this.rings.push({ p: new THREE.Vector3(pos.x, pos.y, pos.z), c: new THREE.Color(color), life, max: life, maxR });
   }
 
   dust(pos, n = 6) {
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(this.dustGeo, this.dustMat.clone());
       const th = (i / n) * Math.PI * 2 + Math.random() * 0.5;
-      m.position.set(pos.x + Math.cos(th) * 0.25, pos.y + 0.05, pos.z + Math.sin(th) * 0.25);
-      this.scene.add(m);
-      this.dusts.push({ m, v: new THREE.Vector3(Math.cos(th) * 1.2, 0.4 + Math.random() * 0.4, Math.sin(th) * 1.2), life: 0.45, max: 0.45 });
+      const p = new THREE.Vector3(pos.x + Math.cos(th) * 0.25, pos.y + 0.05, pos.z + Math.sin(th) * 0.25);
+      this.dusts.push({ p, v: new THREE.Vector3(Math.cos(th) * 1.2, 0.4 + Math.random() * 0.4, Math.sin(th) * 1.2), life: 0.45, max: 0.45 });
     }
   }
 
   clear() {
     this.sparks = []; this.bits = [];
-    for (const r of this.rings) { this.scene.remove(r.m); r.m.material.dispose(); }
-    for (const d of this.dusts) { this.scene.remove(d.m); d.m.material.dispose(); }
-    for (const g of this.glows) { this.scene.remove(g.m); g.m.material.dispose(); }
     this.rings = []; this.dusts = []; this.glows = [];
+    for (const pl of Object.values(this.pools)) { pl.begin(); pl.end(); }
   }
 
   update(dt) {
@@ -289,46 +317,50 @@ export class FX {
     this.bitMesh.instanceMatrix.needsUpdate = true;
     if (this.bitMesh.instanceColor) this.bitMesh.instanceColor.needsUpdate = true;
 
-    // リング
+    // リング・地面の光・光の柱・十字光・土ぼこり：まとめて描く入れ物へ
+    const P = this.pools, m = this._m, q = this._q, sc = this._s;
+    for (const pl of Object.values(P)) pl.begin();
+    const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); // 地面に寝かせる
     this.rings = this.rings.filter((r) => {
       r.life -= dt;
-      if (r.life <= 0) { this.scene.remove(r.m); r.m.material.dispose(); return false; }
+      if (r.life <= 0) return false;
       const f = 1 - r.life / r.max;
-      r.m.scale.setScalar(0.1 + (1 - Math.pow(1 - f, 3)) * r.maxR);
-      r.m.material.opacity = 0.9 * (1 - f);
+      P.ring.put(m.compose(r.p, FLAT, sc.setScalar(0.1 + (1 - Math.pow(1 - f, 3)) * r.maxR)), r.c, 0.9 * (1 - f));
       return true;
     });
-    // 地面の光・光の柱・十字光
     this.glows = this.glows.filter((g) => {
       g.life -= dt;
-      if (g.life <= 0) { this.scene.remove(g.m); g.m.material.dispose(); return false; }
+      if (g.life <= 0) return false;
       const f = 1 - g.life / g.max;
       if (g.kind === 'beam') {
         const r = g.radius * (1 - f * 0.6);
-        g.m.scale.set(r * 2, g.height * (0.4 + Math.min(1, f * 4) * 0.6), r * 2);
-        g.m.material.opacity = Math.min(1, (1 - f) * 2) * 0.6;
+        P.beam.put(m.compose(g.p, q.identity(), sc.set(r * 2, g.height * (0.4 + Math.min(1, f * 4) * 0.6), r * 2)), g.c, Math.min(1, (1 - f) * 2) * 0.6);
       } else if (g.kind === 'star') {
-        const sc = g.size * Math.sin(Math.PI * Math.min(1, f * 1.1));
-        g.m.scale.setScalar(Math.max(0.01, sc));
-        if (this.camera) g.m.quaternion.copy(this.camera.quaternion);
-        g.m.rotateZ(f * g.spin);
-        g.m.material.opacity = 1 - f * 0.5;
+        if (this.camera) q.copy(this.camera.quaternion); else q.identity();
+        q.multiply(this._qz.setFromAxisAngle(this._z, f * g.spin));
+        P.star.put(m.compose(g.p, q, sc.setScalar(Math.max(0.01, g.size * Math.sin(Math.PI * Math.min(1, f * 1.1))))), g.c, 1 - f * 0.5);
       } else {
-        g.m.scale.setScalar(g.size * (0.6 + f * 0.6));
-        g.m.material.opacity = (1 - f) * (1 - f) * 0.5;
+        P.ground.put(m.compose(g.p, FLAT, sc.setScalar(g.size * (0.6 + f * 0.6))), g.c, (1 - f) * (1 - f) * 0.5);
       }
       return true;
     });
-    // 土ぼこり
     this.dusts = this.dusts.filter((d) => {
       d.life -= dt;
-      if (d.life <= 0) { this.scene.remove(d.m); d.m.material.dispose(); return false; }
-      const f = 1 - d.life / d.max;
-      d.m.position.addScaledVector(d.v, dt);
+      if (d.life <= 0) return false;
+      d.p.addScaledVector(d.v, dt);
       d.v.multiplyScalar(Math.exp(-5 * dt));
-      d.m.scale.setScalar(0.6 + f * 1.4);
-      d.m.material.opacity = 0.8 * (1 - f);
       return true;
     });
+    // 土ぼこりは半透明なので、奥から順に描く（1つずつ描いていた時と同じ重なり方に）
+    if (this.camera) {
+      const cp = this.camera.position;
+      for (const d of this.dusts) d.dist = d.p.distanceToSquared(cp);
+      this.dusts.sort((a, b) => b.dist - a.dist);
+    }
+    for (const d of this.dusts) {
+      const f = 1 - d.life / d.max;
+      P.dust.put(m.compose(d.p, q.identity(), sc.setScalar(0.6 + f * 1.4)), this.dustCol, 0.8 * (1 - f));
+    }
+    for (const pl of Object.values(P)) pl.end();
   }
 }
