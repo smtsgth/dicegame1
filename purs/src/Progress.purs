@@ -23,7 +23,7 @@ module Progress
 import Prelude
 
 import Data.Array as A
-import Data.Foldable (any, foldl)
+import Data.Foldable (any)
 import Data.Int (ceil, floor, toNumber)
 import Data.Maybe (Maybe(..))
 import Data.Nullable (Nullable, toNullable)
@@ -124,12 +124,12 @@ riseStep riseTime dt h0 =
 -- ---------------------------------------------------------------------------
 
 -- 盤面の埋まり具合（0〜1）：沈んでいないサイコロが1つでもあるマスの割合。grid はマスごとの列
+-- 毎フレーム全部のマスを見るので、マスごとに関数を作らないよう「A.any standing」を先に1つだけ作って使い回す
 boardFill :: Array (Array { state :: String }) -> Number
-boardFill grid =
-  let
-    filled = foldl (\m col -> if any (\d -> d.state /= "sinking") col then m + 1 else m) 0 grid
-  in
-    toNumber filled / toNumber (A.length grid)
+boardFill grid = toNumber (A.length (A.filter hasStanding grid)) / toNumber (A.length grid)
+
+hasStanding :: Array { state :: String } -> Boolean
+hasStanding = A.any \d -> d.state /= "sinking"
 
 -- 終わる条件："fill"（盤面が埋まった）・"time"（時間切れ。time が 0 なら時間切れなし）・""（続く）
 endReason :: { fill :: Number, endFill :: Number, time :: Number, elapsed :: Number } -> String
