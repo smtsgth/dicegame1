@@ -814,17 +814,16 @@ export class AudioSys {
         this._note('glock', 100, t + 0.04, L * 0.6);
         break;
       case 'match': {
-        // 消した目と連鎖の数で高さが上がる分散和音（低い所はビブラフォン、高い所はグロッケン）と、ベルツリーのきらめき
+        // 消した目と連鎖の数で高さが上がる、短い分散和音（低い所はビブラフォン、高い所はグロッケン）。一音ずつすぐ止めて短く
         const base = 60 + [0, 0, 2, 4, 5, 7, 9][a1] + Math.min(a2 - 1, 8) * 2;
-        [0, 4, 7, 12, 16, 19].forEach((iv, i) => {
+        [0, 4, 7, 12].forEach((iv, i) => {
           const m = base + iv;
-          this._note(m <= 88 ? 'vibes' : 'glock', m, t + i * 0.045, L * (m <= 88 ? 1 : 0.8));
+          this._note(m <= 88 ? 'vibes' : 'glock', m, t + i * 0.03, L * (m <= 88 ? 1.1 : 0.9), 0.1);
         });
-        this._hit('belltree', t + 0.12, L * 0.3);
         break;
       }
       case 'one':
-        for (let i = 0; i < 6; i++) this._note('glock', 84 + i * 3, t + i * 0.035, L);
+        for (let i = 0; i < 4; i++) this._note('glock', 84 + i * 4, t + i * 0.03, L, 0.08);
         break;
       case 'chain': {
         const root = 60 + Math.min(a1, 10);
@@ -854,19 +853,15 @@ export class AudioSys {
   _match(t, v, face, chain) {
     const S = this.se;
     const base = 60 + [0, 0, 2, 4, 5, 7, 9][face] + Math.min(chain - 1, 8) * 2;
-    const arp = [0, 4, 7, 12, 16, 19];
-    arp.forEach((iv, i) => {
+    [0, 4, 7, 12].forEach((iv, i) => {
       const f = mtof(base + iv);
-      this.tone(S, f, t + i * 0.045, 0.45, { type: 'triangle', vol: 0.09 * v });
-      this.tone(S, f * 2, t + i * 0.045, 0.3, { type: 'sine', vol: 0.03 * v });
+      this.tone(S, f, t + i * 0.03, 0.18, { type: 'triangle', vol: 0.1 * v });
+      this.tone(S, f * 2, t + i * 0.03, 0.12, { type: 'sine', vol: 0.03 * v });
     });
-    for (let i = 0; i < 5; i++) {
-      this.tone(S, 1800 + Math.random() * 3000, t + 0.15 + Math.random() * 0.5, 0.12, { type: 'sine', vol: 0.03 * v });
-    }
-    this.noise(S, t, 0.5, { vol: 0.05 * v, type: 'highpass', f: 6000, sweep: 12000 });
+    this.noise(S, t, 0.15, { vol: 0.04 * v, type: 'highpass', f: 6000, sweep: 12000 });
   }
   _one(t, v) {
-    for (let i = 0; i < 6; i++) this.tone(this.se, mtof(84 + i * 3), t + i * 0.035, 0.2, { type: 'sine', vol: 0.06 * v });
+    for (let i = 0; i < 4; i++) this.tone(this.se, mtof(84 + i * 4), t + i * 0.03, 0.12, { type: 'sine', vol: 0.06 * v });
   }
   _chain(t, v, chain) {
     const S = this.se;
