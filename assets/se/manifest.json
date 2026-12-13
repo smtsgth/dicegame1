@@ -123,6 +123,11 @@
    "rms": 0.00741,
    "src": "Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_v1_rr1_Sum.wav"
   },
+  "loghi": {
+   "file": "se-loghi.mp3",
+   "rms": 0.01197,
+   "src": "Idiophones/Struck Idiophones/Slit Drum/LogDrumHi_MedM_v1_rr1_Sum.wav"
+  },
   "bongo": {
    "file": "se-bongo.mp3",
    "rms": 0.00882,

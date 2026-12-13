@@ -55,6 +55,11 @@ export function update(dt) {
           snapQuat(d.q);
           d.top = topValue(d.q);
         }
+        if (A.type === 'roll' && A.fromLv <= d.lv) {
+          // 次の面に倒れた「コトン」
+          const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
+          audio.sfx('rollend', volAt(p, creatures[d.owner]) * 0.8);
+        }
         if (A.type === 'roll' && A.fromLv > d.lv) {
           // 積んだ上から転がり落ちた：下まで落とす
           d.anim = { type: 'fall', t: 0, dur: 0.1 + 0.09 * (A.fromLv - d.lv), y0: A.fromLv + 0.5 };

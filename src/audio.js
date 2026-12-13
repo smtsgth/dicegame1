@@ -169,7 +169,7 @@ function impulse(ctx, secs, decay) {
 
 // ---------------------------------------------------------------------------
 // 同じ効果音を続けて鳴らす最短の間（秒）、0.25 秒の間に鳴らす数の上限、上限を超えても鳴らす大事な音
-const SE_GAP = { step: 0.07, roll: 0.06, land: 0.06, jump: 0.08, hop: 0.08, climb: 0.08, spawn: 0.1, push: 0.08, bump: 0.08, match: 0.08, chain: 0.12, one: 0.12 };
+const SE_GAP = { step: 0.07, roll: 0.06, rollend: 0.05, land: 0.06, jump: 0.08, hop: 0.08, climb: 0.08, spawn: 0.1, push: 0.08, bump: 0.08, match: 0.08, chain: 0.12, one: 0.12 };
 const SE_MAX = 5;
 const SE_PRIO = { over: 1, win: 1, ui: 1, chain: 1, one: 1 };
 
@@ -194,7 +194,7 @@ const INST_PLAY = {
   piccolo: { gain: 0.0184, tilt: -3.1, mid: 90, rel: 0.06 }, marimba: { gain: 0.0249, tilt: 1.09, mid: 78, rel: 0 },
 };
 // 録音の効果音の大きさ（合成の効果音と同じ条件で鳴らして、同じくらいの大きさになるよう測った値）
-const SE_LV = { step: 0.064, roll: 0.185, climb: 0.079, jump: 0.086, hop: 0.103, land: 0.240, push: 0.041, spawn: 0.281, bump: 0.040, match: 0.106, one: 0.093, chain: 0.114, over: 0.209, win: 0.095, ui: 0.074 };
+const SE_LV = { step: 0.064, roll: 0.185, rollend: 0.114, climb: 0.079, jump: 0.086, hop: 0.103, land: 0.240, push: 0.041, spawn: 0.281, bump: 0.040, match: 0.106, one: 0.093, chain: 0.114, over: 0.209, win: 0.095, ui: 0.074 };
 const CHORDS_TRIM = 0.42;
 // メロディの高い音を控えめにする：LEAD_HI_FROM（MIDI）より上を 1オクターブにつき LEAD_HI_DB dB、LEAD_HI_TO まで
 const LEAD_HI_FROM = 88, LEAD_HI_TO = 104, LEAD_HI_DB = -5;
@@ -730,6 +730,10 @@ export class AudioSys {
         this.noise(S, t, 0.07, { vol: 0.12 * v, type: 'bandpass', f: 700, q: 2 });
         this.tone(S, 150 + Math.random() * 20, t, 0.1, { type: 'sine', vol: 0.18 * v, slide: 80 });
         break;
+      case 'rollend':
+        this.tone(S, 260 + Math.random() * 30, t, 0.09, { type: 'sine', vol: 0.12 * v, slide: 170 });
+        this.noise(S, t, 0.04, { vol: 0.05 * v, type: 'bandpass', f: 900, q: 1.5 });
+        break;
       case 'climb':
         this.tone(S, 420, t, 0.12, { type: 'sine', vol: 0.08 * v, slide: 880 });
         break;
@@ -795,7 +799,9 @@ export class AudioSys {
     const L = v * SE_LV[name], r = () => 1 + (Math.random() - 0.5) * 0.08; // 毎回少しだけ高さを変えて、同じ音の繰り返しに聞こえないように
     switch (name) {
       case 'step': this._hit('handhi', t, L, 1.15 * r()); break; // 手でそっと叩く「ポン」
-      case 'roll': this._hit('loglo', t, L, 0.9 * r()); break;
+      // サイコロを転がす：押し出す「ゴロッ」（低いスリットドラムと、かすかなシェイカー）と、次の面に倒れた「コトン」
+      case 'roll': this._hit('loglo', t, L, 0.9 * r()); this._hit('shaker', t + 0.02, L * 0.25, 0.8 * r()); break;
+      case 'rollend': this._hit('loghi', t, L, 0.85 * r()); break;
       case 'climb': this._note('marimba', 74, t, L); this._note('marimba', 79, t + 0.05, L * 0.8); break;
       case 'jump': this._note('marimba', 76, t, L); this._note('marimba', 83, t + 0.06, L * 0.8); break;
       case 'hop': this._hit('bongo', t, L, r()); break;

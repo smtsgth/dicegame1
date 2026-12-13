@@ -66,6 +66,7 @@ SE = [
     ('handhi', 'vcsl', MS + 'Frame Drum/HDrumS_Hand_v1_rr1_Sum.wav', 0.4),
     ('handlo', 'vcsl', MS + 'Frame Drum/HDrumL_Hand_rr1_Sum.wav', 0.6),
     ('loglo', 'vcsl', IS + 'Slit Drum/LogDrumLo_MedM_v1_rr1_Sum.wav', 0.6),
+    ('loghi', 'vcsl', IS + 'Slit Drum/LogDrumHi_MedM_v1_rr1_Sum.wav', 0.5),
     ('bongo', 'vcsl', MS + 'Bongos/BongoH_HitMuted1_v1_rr1_Mid.wav', 0.3),
     ('frame', 'vcsl', MS + 'Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav', 0.6),
     ('framesoft', 'vcsl', MS + 'Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav', 0.5),
