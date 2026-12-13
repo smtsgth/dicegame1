@@ -262,6 +262,7 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pzpanel button.glow { background: #ff9a1f; color: #fff; animation: tutglow 1s ease-in-out infinite alternate; }
 #pzpanel button:disabled { opacity: .4; }
 #pzlist .panel { width: min(760px, 96vw); }
+#pzlist { z-index: 21; } /* お題の問題の窓（上のパネル）より前に出す */
 #pztabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0; }
 #pztabs .sp { padding: 6px 4px; font-size: 15px; }
 #pztabs .sp small { display: block; font-size: 11px; opacity: .8; white-space: nowrap; }
