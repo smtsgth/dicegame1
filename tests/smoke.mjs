@@ -55,12 +55,19 @@ try {
   await steps(0.2);
   check('一時停止からタイトルへ戻る', await visible('title'), await state());
 
+  // 設定の窓（タイトルの設定はすべてここにまとめてある）
+  check('設定の窓は最初は閉じている', !(await visible('setpanel')));
+  await page.click('#setbtn');
+  check('設定の窓が開く', await visible('setpanel'));
+  check('設定の項目が並ぶ', (await ev(() => document.querySelectorAll('#setpanel input, #setpanel select').length)) > 20);
   // CPU の設定画面
   await page.click('#aibtn');
   check('CPU の設定画面が開く', await visible('aipanel'));
   check('CPU の設定項目が並ぶ', (await ev(() => document.querySelectorAll('#aipanel input, #aipanel select').length)) > 20);
   await page.click('#aiclose');
   check('CPU の設定画面が閉じる', !(await visible('aipanel')));
+  await page.click('#setclose');
+  check('設定の窓が閉じる', !(await visible('setpanel')));
 
   // チュートリアル
   await page.click('#tutbtn');

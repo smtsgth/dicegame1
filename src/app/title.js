@@ -54,6 +54,7 @@ export function syncTitleUI() {
   for (const k of PARTS) { audio.partVol[k] = (settings.partVol[k] ?? 100) / 100; const el = $('pv_' + k); if (el) { el.value = settings.partVol[k] ?? 100; $('pvv_' + k).textContent = `${settings.partVol[k] ?? 100}%`; } }
   audio.applyVolume();
   renderPicker();
+  if ($('setsumlist')) syncSetSummary();
 }
 sizeIn.addEventListener('input', () => { settings.size = Number(sizeIn.value); syncTitleUI(); });
 densIn.addEventListener('input', () => {
@@ -142,7 +143,7 @@ $('aichar').addEventListener('click', (e) => {
   audio.sfx('ui'); renderAiPanel();
 });
 $('aibtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
-$('aiclose').addEventListener('click', () => { $('aipanel').classList.add('hidden'); saveSettings(); syncAiSummary(); if (G.state === 'pause') applyAiToGame(); });
+$('aiclose').addEventListener('click', () => { $('aipanel').classList.add('hidden'); saveSettings(); syncAiSummary(); syncSetSummary(); if (G.state === 'pause') applyAiToGame(); });
 // 一時停止中に CPU設定 を開く。閉じたら、いま遊んでいる CPU にすぐ反映する
 $('pauseaibtn').addEventListener('click', () => { audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
 function applyAiToGame() {
@@ -378,3 +379,19 @@ export function setupTitleScene() {
   for (const c of creatures) c.label.visible = false;
   cam.target.set(0, 0, 0); cam.dist = 22;
 }
+
+// ---- 設定の窓（ゲームの設定はすべてこの窓にまとめる）とタイトルの「いまの設定」 ----
+export function syncSetSummary() {
+  const SUM_ROWS = [['フィールド', 'sizeval'], ['人数', 'playersval'], ['操作', 'control'], ['CPU', 'ailevel'], ['制限時間', 'timeval'], ['サイコロの湧く速さ', 'spawnval'], ['連鎖倍率', 'chainval'], ['BGM', 'bgmsel']];
+  const txt = (el) => (el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].textContent : '') : el.textContent);
+  $('setsumlist').innerHTML = SUM_ROWS.map(([k, id]) => `<dt>${k}</dt><dd>${txt($(id)).replace(/[<>&]/g, '')}</dd>`).join('');
+}
+const setOpen = () => !$('setpanel').classList.contains('hidden');
+function closeSettings() { $('setpanel').classList.add('hidden'); saveSettings(); syncSetSummary(); }
+$('setbtn').addEventListener('click', () => { audio.sfx('ui'); syncTitleUI(); $('setpanel').classList.remove('hidden'); $('setpanel').scrollTop = 0; });
+$('setclose').addEventListener('click', () => { audio.sfx('ui'); closeSettings(); });
+// 窓の外側（暗いところ）を押しても閉じる
+$('setpanel').addEventListener('click', (e) => { if (e.target === $('setpanel')) closeSettings(); });
+window.addEventListener('keydown', (e) => {
+  if (G.state === 'title' && e.code === 'Escape' && setOpen() && $('aipanel').classList.contains('hidden')) { e.preventDefault(); closeSettings(); }
+});

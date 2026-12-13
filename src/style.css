@@ -151,8 +151,8 @@ h2 { margin: 0 0 12px; }
   color: transparent; filter: drop-shadow(0 2px 0 var(--c, #7a4a00)) drop-shadow(0 0 8px rgba(255,210,90,.9)); text-shadow: none; }
 
 /* ---- 最初の選ぶ画面（白基調） ---- */
-#title, #aipanel, #pzlist { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
-#title .panel, #aipanel .panel, #pzlist .panel { background: rgba(255,255,255,.97); color: #2c3550;
+#title, #aipanel, #pzlist, #setpanel { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
+#title .panel, #aipanel .panel, #pzlist .panel, #setpanel .panel { background: rgba(255,255,255,.97); color: #2c3550;
   box-shadow: 0 12px 40px rgba(60,80,120,.25), 0 0 0 1px rgba(40,60,100,.06); }
 #title h1 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; } #title h1 small { color: #ff6f9a; }
 #title .lead { color: #3a4566; }
@@ -167,17 +167,17 @@ h2 { margin: 0 0 12px; }
 #title .sp, #aipanel .sp, #pzlist .sp { background: #eef2f8; color: #3a4566; border: 1px solid #dfe6f1; }
 #title .sp:hover, #aipanel .sp:hover { background: #e3eaf5; }
 #title .sp.on, #aipanel .sp.on, #pzlist .sp.on { background: #ffcf4a; color: #3a2a00; border-color: #ffbf20; }
-#title .settings label, #aipanel .settings label { color: #3a4566; }
-#title .settings label span, #aipanel .settings label span { color: #ff8a00; }
-#title .settings select, #aipanel .settings select { background: #f4f7fc; border: 1px solid #dbe3ef; color: #2c3550; }
-#title input[type=range], #aipanel input[type=range] { accent-color: #ff9a1f; }
-#title .mini, #aipanel .big.alt, #pzlist .big.alt { background: #e3eaf5; color: #3a4566; }
-#title .note, #aipanel .note, #aipanel .aichead { color: #6a7696; }
+#title .settings label, #aipanel .settings label, #setpanel .settings label { color: #3a4566; }
+#title .settings label span, #aipanel .settings label span, #setpanel .settings label span { color: #ff8a00; }
+#title .settings select, #aipanel .settings select, #setpanel .settings select { background: #f4f7fc; border: 1px solid #dbe3ef; color: #2c3550; }
+#title input[type=range], #aipanel input[type=range], #setpanel input[type=range] { accent-color: #ff9a1f; }
+#title .mini, #aipanel .big.alt, #pzlist .big.alt, #setpanel .mini { background: #e3eaf5; color: #3a4566; }
+#title .note, #aipanel .note, #aipanel .aichead, #setpanel .note { color: #6a7696; }
 #aipanel .aichead b { color: #ff8a00; }
 #aipanel .aiwrap { background: #f4f7fc; border: 1px solid #e3e9f3; }
 #aipanel .sw.rnd { background: #e3eaf5; color: #ff8a00; }
 #aipanel #aipresets .custom { border-color: #c9d3e3; color: #7a86a6; }
-#title .settings .hint { display: block; font-size: 11px; color: #8a94b0; margin-top: 2px; }
+#title .settings .hint, #setpanel .settings .hint { display: block; font-size: 11px; color: #8a94b0; margin-top: 2px; }
 
 /* 人数が多いときは順位表を詰める */
 #board.many .row { font-size: 12px; line-height: 1.38; gap: 6px; }
@@ -394,3 +394,14 @@ body.maplarge #songtoast { top: 324px; }
 .settings .sgroup { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; padding: 8px 12px 12px; border: 1px solid #dfe6f1; border-radius: 12px; background: rgba(244,247,252,.6); min-width: 0; }
 @media (max-width: 480px) { .settings .sgroup { grid-template-columns: minmax(0, 1fr); } }
 .settings .sgroup legend { padding: 0 6px; font-size: 13px; font-weight: bold; color: #ff8a00; }
+/* タイトル：右側は「いまの設定」のまとめと、設定の窓を開くボタン */
+#setsum { background: #f4f7fc; border: 1px solid #e3e9f3; border-radius: 14px; padding: 10px 16px 16px; display: flex; flex-direction: column; }
+#setsumlist { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 8px 0 14px; font-size: 14px; }
+#setsumlist dt { color: #7a86a6; }
+#setsumlist dd { margin: 0; color: #2c3550; font-weight: bold; }
+#setsum #setbtn { margin-top: auto; align-self: center; }
+#title #setbtn { background: #fff; border: 2px solid #c9d3e3; border-bottom-width: 4px; color: #3a4566; }
+#setpanel { z-index: 15; }
+#setpanel .panel { text-align: left; }
+#setpanel h2 { text-align: center; color: #2c3550; margin-top: 0; }
+#setpanel #setclose { display: block; margin: 14px auto 0; }
