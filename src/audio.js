@@ -394,9 +394,14 @@ export class AudioSys {
   // ・高い倍音は叩いた直後だけ強く、すぐに消える。弦の硬さで倍音が少し高めにずれる（インハーモニシティ。高い音ほど強い）
   // ・音量は2段で減る（叩いた直後にすっと落ち、そのあと長く残る）。低い音ほど長く響く
   // ・叩いた瞬間のフェルトの「コッ」と、響板が叩かれて鳴る低い「トン」
+  // ・響板と胴の響き（全部の音で共有）：響板が得意な帯域が少し持ち上がり、弦の音に短い「胴鳴り」が付く
+  // ・弾く人から聞いた広がり：低い音は左、高い音は右から少し聞こえる
+  // ・鍵盤を離すとダンパーのフェルトが弦に触れる小さな「スッ」
   _piano(B, f, t, dur, v) {
     const ctx = this.ctx, end = t + dur;
     const dk = Math.min(1.5, 440 / f + 0.5), peak = 0.037 * v;
+    const pan = ctx.createStereoPanner(); pan.pan.value = Math.max(-0.45, Math.min(0.45, Math.log2(f / 262) * 0.22));
+    pan.connect(this._pianoBody(B)); B = pan;
     // 本体：基音と低い倍音。強く弾くほど明るく、時間とともに高い倍音から消えてまろやかになる
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.4;
     lp.frequency.setValueAtTime(Math.min(9000, f * (5 + 4 * v)), t); lp.frequency.setTargetAtTime(Math.max(f * 1.5, Math.min(2600, f * 2.2)), t + 0.02, 0.25 * dk);
@@ -426,6 +431,35 @@ export class AudioSys {
     // フェルトのハンマーが弦に当たる「コッ」（強く弾くほど明るい）と、響板の低い「トン」
     this.noise(B, t, 0.025, { vol: 0.016 * v * v, type: 'bandpass', f: Math.min(4500, f * (3 + 2 * v)), q: 0.9 });
     this.noise(B, t, 0.06, { vol: 0.01 * v, type: 'lowpass', f: 320, q: 0.7 });
+    // ダンパーが弦に触れる「スッ」（とても小さく）
+    if (dur > 0.12) this.noise(B, end - 0.1, 0.05, { vol: 0.0025 * v, type: 'bandpass', f: Math.min(2500, f * 2), q: 1.2 });
+  }
+  // ピアノの響板と胴（声部の出口ごとに1つ作って、全部の音で共有する）
+  _pianoBody(B) {
+    if (!this._pbody) this._pbody = new WeakMap();
+    let n = this._pbody.get(B);
+    if (n) return n;
+    const ctx = this.ctx;
+    n = ctx.createGain(); n.gain.value = 1.3; // 左右に振った分（中央で左右それぞれ約0.7倍）と高い所を丸めた分を戻して、前と同じ大きさに
+    // 響板が得意な帯域（低めの胴鳴りと、明るさの出る中高域）を少し持ち上げ、とても高い所は少し丸める
+    const lo = ctx.createBiquadFilter(); lo.type = 'peaking'; lo.frequency.value = 230; lo.Q.value = 0.9; lo.gain.value = 2.5;
+    const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 2400; mid.Q.value = 1.1; mid.gain.value = 1.5;
+    const hs = ctx.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 7000; hs.gain.value = -4;
+    n.connect(lo).connect(mid).connect(hs).connect(B);
+    // 胴鳴り：ごく短い響き（0.35秒）を少しだけ混ぜる
+    if (!this._sbBuf) {
+      const len = Math.floor(ctx.sampleRate * 0.35), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch); let y = 0;
+        for (let i = 0; i < len; i++) { y += 0.35 * ((Math.random() * 2 - 1) - y); d[i] = y * Math.exp(-i / (ctx.sampleRate * 0.07)); }
+      }
+      this._sbBuf = buf;
+    }
+    const cv = ctx.createConvolver(); cv.buffer = this._sbBuf;
+    const wet = ctx.createGain(); wet.gain.value = 0.22;
+    hs.connect(cv).connect(wet).connect(B);
+    this._pbody.set(B, n);
+    return n;
   }
   // 倍音の強さの並びから波形を作る（同じものは使い回す）
   _wave(name, amps) {
