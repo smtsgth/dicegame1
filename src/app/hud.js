@@ -31,14 +31,7 @@ let hudTick = 0, lastCompass = '';
 // （区画の外へは描かない）ので、毎回全部を描き直すのと同じ絵になる
 const mmLayer = document.createElement('canvas'), mlg = mmLayer.getContext('2d');
 const MT = 8;
-let mmCodes = new Int32Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1;
-// マスの見た目を1つの数に（段数・一番上の目・様子・沈み具合）
-function mapCode(col) {
-  const d = col[col.length - 1];
-  if (!d) return 0;
-  const st = d.state === 'sinking' ? 1 + Math.round(d.h * 4096) : d.state === 'rising' ? 0 : 4098;
-  return (col.length * 8 + d.top) * 8192 + st + 1;
-}
+let mmCodes = new Float64Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1, mmComposite = '';
 // x0..x1, z0..z1 のマスを、全体を描くときと同じ順に描く
 function drawMapCells(x0, z0, x1, z1, pad, cs) {
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
@@ -60,26 +53,39 @@ function drawMapBoard(W, pad, cs) {
   let all = size !== mmSize;
   if (all) {
     mmSize = size; mmLayer.width = mmLayer.height = W;
-    mmCodes = new Int32Array(N * N).fill(-1); mmTiles = new Uint8Array(nt * nt);
+    mmCodes = new Float64Array(N * N).fill(-1); mmTiles = new Uint8Array(nt * nt);
   }
   let maxL = 1, dirty = 0;
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const i = z * N + x, col = grid[i], c = mapCode(col);
-    if (col.length > maxL) maxL = col.length;
-    if (c !== mmCodes[i]) { mmCodes[i] = c; const t = ((z / MT) | 0) * nt + ((x / MT) | 0); if (!mmTiles[t]) { mmTiles[t] = 1; dirty++; } }
+  const codes = mmCodes, tiles = mmTiles;
+  for (let z = 0, i = 0; z < N; z++) {
+    const trow = ((z / MT) | 0) * nt;
+    for (let x = 0; x < N; x++, i++) {
+      const col = grid[i], len = col.length;
+      let c = 0;
+      if (len) {
+        const d = col[len - 1], st = d.state;
+        c = (len * 8 + d.top) * 8192 + (st === 'sinking' ? 1 + d.h * 4096 : st === 'rising' ? 0 : 4098) + 1; // マスの見た目を1つの数に（段数・一番上の目・様子・沈み具合）
+        if (len > maxL) maxL = len;
+      }
+      if (c !== codes[i]) { codes[i] = c; const t = trow + ((x / MT) | 0); if (!tiles[t]) { tiles[t] = 1; dirty++; } }
+    }
   }
-  // 枠がはみ出す幅（前より細くなった分も消すため、前の太さとの大きい方）
-  const spill = Math.max(maxL, mmMaxL) / 2 + 1;
+  // 白い枠が自分のマスの外へはみ出す幅（前より細くなった分も消すため、前の太さとの大きい方）。
+  // 枠は線の太さ (段数 - 0.5) で、マスの端から min(1, cs - 1) 内側の四角をなぞるので、外へは 太さ/2 - min(1, cs - 1) まで。
+  // ぼかし（アンチエイリアス）で1画素広がる分を足す
+  const L = Math.max(maxL, mmMaxL);
+  const spill = (L > 1 ? Math.max(0, (L - 0.5) / 2 - Math.min(1, cs - 1)) : 0) + 2;
   mmMaxL = maxL;
   if (all || dirty * 2 > nt * nt) {
     mlg.clearRect(0, 0, W, W);
     mlg.fillStyle = '#3f6b45'; mlg.fillRect(pad, pad, cs * N, cs * N);
     drawMapCells(0, 0, N - 1, N - 1, pad, cs);
     mmTiles.fill(0);
-    return;
+    return true;
   }
-  if (!dirty) return;
-  const r = Math.ceil(spill * 2 / cs) + 1; // 区画へはみ出しうる周りのマスの数
+  if (!dirty) return false;
+  // 区画へはみ出して描かれうる周りのマスの数（区画の端から k マス目のマスは、(k - 1)·cs < 2·spill なら届きうる）
+  const r = Math.ceil(spill * 2 / cs) + 1;
   for (let tz = 0; tz < nt; tz++) for (let tx = 0; tx < nt; tx++) {
     const t = tz * nt + tx;
     if (!mmTiles[t]) continue;
@@ -95,6 +101,7 @@ function drawMapBoard(W, pad, cs) {
     drawMapCells(Math.max(0, x0 - r), Math.max(0, z0 - r), Math.min(N - 1, x1 + r), Math.min(N - 1, z1 + r), pad, cs);
     mlg.restore();
   }
+  return true;
 }
 const PIP_LAYOUT = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 function setPips(el, v) {
@@ -160,7 +167,12 @@ export function updateHUD() {
 
   if ((hudTick++ & 3) !== 0) return;
   const W = mm.width, pad = 6, cs = (W - pad * 2) / N;
-  drawMapBoard(W, pad, cs);
+  const boardChanged = drawMapBoard(W, pad, cs);
+  // 盤面の絵・向き・生き物の位置と色が前と同じなら、地図は描き直さない（同じ絵になる）
+  let ck = `${W},${cam.yaw}`;
+  for (const c of creatures) ck += `|${c.x},${c.z},${c.slotColor},${c === G.human ? 1 : 0}`;
+  if (!boardChanged && ck === mmComposite) return;
+  mmComposite = ck;
   mmg.clearRect(0, 0, W, W);
   mmg.save();
   mmg.translate(W / 2, W / 2); mmg.rotate(cam.yaw); mmg.translate(-W / 2, -W / 2);
