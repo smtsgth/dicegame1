@@ -388,23 +388,44 @@ export class AudioSys {
   }
 
   // ---- ピアノ（ハンマーが弦を叩く音） ----
-  // 1つの音に弦2本（わずかに音程がずれてうなる）。倍音は高いものほど早く消え、
-  // ピアノ特有のわずかに高めにずれた倍音（インハーモニシティ）を持つ。叩いた瞬間のハンマーの「コッ」も入れる
+  // 本物のピアノに近づけるところ：
+  // ・1つの鍵盤で同じ音程の弦を2〜3本同時に叩く。弦ごとにほんのわずか音程がずれていて、ゆっくりうなる（コーラスのような広がり）
+  // ・ハンマーは弦の端から約1/8の所を叩くので、8番目の倍音がほとんど出ない
+  // ・高い倍音は叩いた直後だけ強く、すぐに消える。弦の硬さで倍音が少し高めにずれる（インハーモニシティ。高い音ほど強い）
+  // ・音量は2段で減る（叩いた直後にすっと落ち、そのあと長く残る）。低い音ほど長く響く
+  // ・叩いた瞬間のフェルトの「コッ」と、響板が叩かれて鳴る低い「トン」
   _piano(B, f, t, dur, v) {
     const ctx = this.ctx, end = t + dur;
+    const dk = Math.min(1.5, 440 / f + 0.5), peak = 0.037 * v;
+    // 本体：基音と低い倍音。強く弾くほど明るく、時間とともに高い倍音から消えてまろやかになる
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.4;
-    // 強く弾くほど明るく、時間とともに高い倍音から消えてまろやかになる
-    lp.frequency.setValueAtTime(Math.min(9000, f * (6 + 4 * v)), t); lp.frequency.setTargetAtTime(Math.max(f * 1.5, Math.min(3000, f * 2.5)), t + 0.02, 0.2);
-    const g = ctx.createGain(), peak = 0.037 * v, dk = Math.min(1.5, 440 / f + 0.5);
+    lp.frequency.setValueAtTime(Math.min(9000, f * (5 + 4 * v)), t); lp.frequency.setTargetAtTime(Math.max(f * 1.5, Math.min(2600, f * 2.2)), t + 0.02, 0.25 * dk);
+    const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.003);
-    g.gain.setTargetAtTime(peak * 0.3, t + 0.004, dk * 0.25); // 叩いた直後に一段落ちる
-    g.gain.setTargetAtTime(0.0001, t + 0.004 + dk * 0.6, dk * 0.8); // その後ゆっくり減衰
-    g.gain.setTargetAtTime(0.00001, Math.max(t + 0.01, end - 0.1), 0.025); // 鍵盤を離すとダンパーで止まる
-    // 弦2本（わずかにずらしてうなる）。倍音はピアノらしい並びを1つの波形にまとめる
-    const w = this._wave('piano', [0, 1, 0.5, 0.28, 0.16, 0.1, 0.06, 0.03]);
-    const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = f; o.detune.value = (Math.random() - 0.5) * 4;
-    o.connect(lp); o.start(t); o.stop(end + 0.02);
-    lp.connect(g).connect(B);
+    g.gain.setTargetAtTime(peak * 0.3, t + 0.004, dk * 0.22); // 叩いた直後に一段落ちる
+    g.gain.setTargetAtTime(0.0001, t + 0.004 + dk * 0.6, dk * 1.1); // その後ゆっくり減衰
+    g.gain.setTargetAtTime(0.00001, Math.max(t + 0.01, end - 0.1), 0.03); // 鍵盤を離すとダンパーで止まる
+    const w = this._wave('piano', [0, 1, 0.42, 0.3, 0.17, 0.11, 0.07, 0.035, 0.004, 0.02, 0.012]);
+    // 弦：真ん中より上は3本、下は2本（わずかにずらしてうなる）
+    // （うなりの速さが音の高さによらず同じくらいになるよう、高い音ほどずれを小さくする）
+    const strings = f > 260 ? [-0.8, 0.1, 0.9] : [-0.7, 0.7], sc = Math.min(1, 262 / f);
+    const sg = ctx.createGain(); sg.gain.value = 1.2 / strings.length;
+    for (const c of strings) {
+      const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = f; o.detune.value = (c + (Math.random() - 0.5) * 0.4) * sc;
+      o.connect(sg); o.start(t); o.stop(end + 0.02);
+    }
+    sg.connect(lp).connect(g).connect(B);
+    // 高い倍音の層：叩いた直後だけ鳴ってすぐ消える。弦の硬さで少し高めにずれる
+    const hw = this._wave('pianoHi', [0, 0, 0, 0, 0.5, 0.36, 0.24, 0.1, 0.01, 0.12, 0.09, 0.06, 0.04, 0.025]);
+    const ho = ctx.createOscillator(), hg = ctx.createGain();
+    ho.setPeriodicWave(hw); ho.frequency.value = f; ho.detune.value = Math.max(2, Math.min(14, 4 + 5 * Math.log2(f / 262)));
+    const hp = peak * 0.35 * v;
+    hg.gain.setValueAtTime(0.0001, t); hg.gain.linearRampToValueAtTime(hp, t + 0.002);
+    hg.gain.setTargetAtTime(0.00001, t + 0.003, 0.035 + 0.06 * dk);
+    ho.connect(hg).connect(B); ho.start(t); ho.stop(Math.min(end, t + 0.6 * dk + 0.2) + 0.02);
+    // フェルトのハンマーが弦に当たる「コッ」（強く弾くほど明るい）と、響板の低い「トン」
+    this.noise(B, t, 0.025, { vol: 0.016 * v * v, type: 'bandpass', f: Math.min(4500, f * (3 + 2 * v)), q: 0.9 });
+    this.noise(B, t, 0.06, { vol: 0.01 * v, type: 'lowpass', f: 320, q: 0.7 });
   }
   // 倍音の強さの並びから波形を作る（同じものは使い回す）
   _wave(name, amps) {
