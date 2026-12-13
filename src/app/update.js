@@ -30,11 +30,11 @@ export function update(dt) {
     if (cd.go) {
       // GO! と同時に全員動ける（CPU もすぐ考え始める）
       G.state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = rand() * 0.05;
-      bigText('GO!', 3); audio.sfx('ui', 1); audio.sfx('match', 0.8, 6, 1); }
+      bigText('GO!', 3); audio.sfx('ui', 1); audio.sfx('go', 0.8); }
     else if (cd.show) { bigText(String(cd.show), 2); audio.sfx('ui', 0.9); }
     return;
   }
-  if (G.state !== 'play') return;
+  if (G.state !== 'play') { audio.sinkHiss(0); return; }
   if (G.tut) tutUpdate(dt);
   if (G.pz) pzUpdate(dt);
   // 時計・レベル・湧き上がり（PureScript：src/game/progress.js）
@@ -42,6 +42,7 @@ export function update(dt) {
   ({ elapsed: G.elapsed, level: G.level, spawnTimer: G.spawnTimer } = tk.clock);
   for (let i = 0; i < tk.spawns; i++) spawnDie();
 
+  let sinkLv = 0, sinkH = 0;
   for (const d of [...dice]) {
     if (d.anim) {
       d.anim.t += dt / d.anim.dur;
@@ -85,6 +86,8 @@ export function update(dt) {
     } else if (d.state === 'sinking') {
       // お題では、次にサイコロを動かす手が終わるまで沈みかけで残り（チェインを繋げられる）、その後は最後まで沈んで消える
       const sk = sinkStep(d, dt, !!G.pz, PZ_VANISH);
+      // 「しゅー」の大きさ：実際に沈んでいるサイコロ（お題で沈みかけのまま止まっているものは数えない）を、近いほど大きく数える
+      if (sk.h < d.h - 1e-6) { const w = volAt({ x: worldX(d.x), z: worldZ(d.z) }); sinkLv += w; sinkH += d.h * w; }
       d.h = sk.h;
       if (sk.gone) {
         // 消える瞬間：かけらと小さなきらめき
@@ -98,6 +101,7 @@ export function update(dt) {
       if (rs.done) { d.state = 'normal'; checkMatch(d); }
     }
   }
+  audio.sinkHiss(sinkLv, sinkLv > 0 ? sinkH / sinkLv : 0.5);
 
   for (const c of creatures) {
     const a = c.anim;

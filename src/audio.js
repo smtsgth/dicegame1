@@ -760,6 +760,7 @@ export class AudioSys {
         break;
       case 'match': this._match(t, v, arg1, arg2); break;
       case 'one': this._one(t, v); break;
+      case 'go': this._shoo(t, 0.19 * v, 3000); break;
       case 'chain': this._chain(t, v, arg1); break;
       case 'over': this._over(t); break;
       case 'win': this._win(t); break;
@@ -852,14 +853,32 @@ export class AudioSys {
     src.connect(bp).connect(g).connect(this.se);
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
-  _match(t, v, face, chain) {
-    this._shoo(t, 0.19 * v, Math.min(2400 + face * 120 + (chain - 1) * 150, 3800));
-  }
+  // 消えるときの「しゅー」は沈んでいる間ずっと鳴らす（sinkHiss）。ここではそろった瞬間の音は出さない
+  _match() {}
   _one(t, v) {
     // 1の目のボーナス：しゅーに、小さな「キラッ」を添える
-    this._shoo(t, 0.15 * v, 3600, 0.42);
     this.tone(this.se, mtof(96), t + 0.05, 0.1, { type: 'sine', vol: 0.04 * v });
     this.tone(this.se, mtof(100), t + 0.09, 0.12, { type: 'sine', vol: 0.03 * v });
+  }
+  // サイコロが沈んでいる間の「しゅー」：毎フレーム、沈んでいる量（近いサイコロほど大きく数える）と沈み具合 h（1→0）を受け取る。
+  // 雑音を帯域で絞り、沈むほど低く・こもった音へ。呼ばれなくなったら（一時停止・画面を隠した）0.15秒で自然に消える
+  sinkHiss(level, h = 0.5) {
+    if (!this.ctx || !this.noiseBuf) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    if (!this.hiss) {
+      const src = ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8; bp.frequency.value = 2000;
+      const g = ctx.createGain(); g.gain.value = 0;
+      src.connect(bp).connect(g).connect(this.se); src.start();
+      this.hiss = { bp, g, on: false };
+    }
+    const H = this.hiss, amp = this.muted || level <= 0.02 ? 0 : 0.06 * Math.min(1.5, Math.sqrt(level / 3));
+    if (amp === 0 && !H.on) return;
+    H.on = amp > 0;
+    H.g.gain.cancelScheduledValues(now);
+    H.g.gain.setTargetAtTime(amp, now, amp > H.g.gain.value ? 0.015 : 0.06);
+    if (amp > 0) H.g.gain.setTargetAtTime(0, now + 0.15, 0.05);
+    H.bp.frequency.setTargetAtTime(900 + 2600 * Math.max(0, Math.min(1, h)), now, 0.03);
   }
   _chain(t, v, chain) {
     const S = this.se;
