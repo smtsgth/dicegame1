@@ -26,6 +26,7 @@ mm.addEventListener('click', () => cycleMap());
 $('mapbtn').addEventListener('click', () => cycleMap('small'));
 applyMap();
 let hudTick = 0, lastCompass = '';
+const cmpMemo = [NaN, NaN, NaN, NaN, NaN, NaN]; // コンパスを前に計算したときの、サイコロの向き・上の目・カメラの向き
 // 地図の盤面は回さない絵として別のキャンバスに描いておき、変わった区画（MT×MT マス）だけを描き直す。
 // 区画を描き直すときは、そこへはみ出して描かれうる周りのマスも、全体を描くときと同じ順に描く
 // （区画の外へは描かない）ので、毎回全部を描き直すのと同じ絵になる
@@ -159,7 +160,10 @@ export function updateHUD() {
   const here = fc && at(fc.x, fc.z);
   if (here && here.state === 'normal') {
     // 転がっている最中は前の表示をそのまま残す（暗転させない）
-    if (!here.anim) {
+    // 目は「サイコロの向き・上の目・カメラの向き（4方向のどれか）」だけで決まるので、どれも前と同じなら何もしない
+    const q = here.q, s0 = screenToWorldDir(0);
+    if (!here.anim && (lastCompass === 'off' || q.x !== cmpMemo[0] || q.y !== cmpMemo[1] || q.z !== cmpMemo[2] || q.w !== cmpMemo[3] || here.top !== cmpMemo[4] || s0 !== cmpMemo[5])) {
+      cmpMemo[0] = q.x; cmpMemo[1] = q.y; cmpMemo[2] = q.z; cmpMemo[3] = q.w; cmpMemo[4] = here.top; cmpMemo[5] = s0;
       comp.classList.remove('off');
       const vals = [here.top];
       for (let i = 0; i < 4; i++) { const [dx, dz] = DIRS[screenToWorldDir(i)]; vals.push(faceToward(here.q, -dx, -dz)); }
