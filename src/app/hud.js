@@ -115,29 +115,39 @@ export const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((
 const hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function setHTML(id, v) { if (hudCache['h' + id] !== v) { hudCache['h' + id] = v; $(id).innerHTML = v; } }
-export function updateHUD() {
-  if (G.state === 'title' || !creatures.length) return;
-  if ((hudTick & 3) === 0) {
-    const sorted = [...creatures].sort((a, b) => b.score - a.score);
-    const row = (c, i) => `
+// スコア表：表の中身を決める値（レベル・追っている相手・あなた・みんなの点数・名前・CPU の名前・色）が前と同じなら、
+// 同じ表になるので作り直さない（並べ替えや文字列づくり、点数の桁区切りを毎回しない）
+let boardKey = '';
+const numFmt = new Intl.NumberFormat(); // 点数の桁区切り（toLocaleString() と同じ結果。毎回作らずに使い回す）
+function updateBoard() {
+  let key = `${G.level}|${G.followIdx}|${creatures.length}`;
+  for (const c of creatures) key += `|${c.score},${c === G.human ? 1 : 0},${c.slotColor},${c.name},${c.isAI ? 1 : 0},${c.aiName || ''}`;
+  if (key === boardKey) return;
+  boardKey = key;
+  const sorted = [...creatures].sort((a, b) => b.score - a.score);
+  // （表の HTML の空白も前と同じにするため、字下げは前のまま）
+  const row = (c, i) => `
       <div class="row${c === G.human ? ' me' : ''}${creatures[G.followIdx] === c ? ' follow' : ''}">
         <span class="rk">${i + 1}</span><span class="dot" style="background:${c.slotColor}"></span>
-        <span class="nm">${c.name}${c.isAI && c.aiName ? `<small>${c.aiName}</small>` : ''}</span><span class="sc">${c.score.toLocaleString()}</span>
+        <span class="nm">${c.name}${c.isAI && c.aiName ? `<small>${c.aiName}</small>` : ''}</span><span class="sc">${numFmt.format(c.score)}</span>
       </div>`;
-    // 17人以上のときは上位15人と、あなた・追っている相手だけを出す（画面からはみ出さないように）
-    let rows;
-    if (sorted.length <= 16) rows = sorted.map(row).join('');
-    else {
-      const TOP = 15;
-      rows = sorted.slice(0, TOP).map(row).join('');
-      const extra = sorted.map((c, i) => [c, i]).filter(([c, i]) => i >= TOP && (c === G.human || creatures[G.followIdx] === c));
-      if (extra.length) rows += `<div class="more">⋯</div>` + extra.map(([c, i]) => row(c, i)).join('');
-      rows += `<div class="more">ほか${sorted.length - TOP - extra.length}人</div>`;
-    }
-    const html = rows + `<div class="lv">LEVEL ${G.level}</div>`;
-    setHTML('board', html);
-    $('board').classList.toggle('many', creatures.length > 8);
+  // 17人以上のときは上位15人と、あなた・追っている相手だけを出す（画面からはみ出さないように）
+  let rows;
+  if (sorted.length <= 16) rows = sorted.map(row).join('');
+  else {
+    const TOP = 15;
+    rows = sorted.slice(0, TOP).map(row).join('');
+    const extra = sorted.map((c, i) => [c, i]).filter(([c, i]) => i >= TOP && (c === G.human || creatures[G.followIdx] === c));
+    if (extra.length) rows += `<div class="more">⋯</div>` + extra.map(([c, i]) => row(c, i)).join('');
+    rows += `<div class="more">ほか${sorted.length - TOP - extra.length}人</div>`;
   }
+  const html = rows + `<div class="lv">LEVEL ${G.level}</div>`;
+  setHTML('board', html);
+  $('board').classList.toggle('many', creatures.length > 8);
+}
+export function updateHUD() {
+  if (G.state === 'title' || !creatures.length) return;
+  if ((hudTick & 3) === 0) updateBoard();
   setText('timer', settings.time > 0 ? `残り ${fmtTime(Math.max(0, settings.time - G.elapsed))}` : fmtTime(G.elapsed));
   const fw = `${Math.min(100, (G.fill / endFill()) * 100).toFixed(1)}%`;
   if (hudCache.fw !== fw) { hudCache.fw = fw; $('fill').style.width = fw; }
