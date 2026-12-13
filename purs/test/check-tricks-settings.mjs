@@ -113,7 +113,7 @@ function oldNormalize(saved) {
   settings.throwMax = Math.max(1, Math.min(20, Math.round(settings.throwMax ?? 3)));
   settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
   settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);
-  settings.chainRate = snap(settings.chainRate ?? 1, 1 / 32, 0, 50);
+  settings.chainRate = snap(settings.chainRate ?? 1, 0.25, 0, 50);
   {
     const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] });
     if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];

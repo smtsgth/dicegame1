@@ -96,7 +96,7 @@ migrate i =
     -- 湧き上がる・消える速さは 60 秒まで 1/8 秒きざみ、連鎖倍率は 1/32 きざみ
     , riseTime: snap (fromMaybe i.riseDefault rise2) 0.125 0.0 60.0
     , sinkTime: snap (fromMaybe i.sinkDefault sink2) 0.125 0.125 60.0
-    , chainRate: snap (fromMaybe 1.0 (toMaybe i.chainRate)) (1.0 / 32.0) 0.0 50.0
+    , chainRate: snap (fromMaybe 1.0 (toMaybe i.chainRate)) 0.25 0.0 50.0
     , players: jsMin i.maxPlayers players0
     , spawn
     }

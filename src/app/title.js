@@ -81,7 +81,7 @@ $('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.v
 $('riseTime').addEventListener('input', (e) => { settings.riseTime = Number(e.target.value); syncTitleUI(); });
 $('sinkTime').addEventListener('input', (e) => { settings.sinkTime = Number(e.target.value); syncTitleUI(); });
 for (const [id, key, el0, d] of [['riseminus', 'riseTime', 'riseTime', -0.125], ['riseplus', 'riseTime', 'riseTime', 0.125], ['sinkminus', 'sinkTime', 'sinkTime', -0.125], ['sinkplus', 'sinkTime', 'sinkTime', 0.125],
-  ['chainminus', 'chainRate', 'chainrate', -1 / 32], ['chainplus', 'chainRate', 'chainrate', 1 / 32]]) {
+  ['chainminus', 'chainRate', 'chainrate', -0.25], ['chainplus', 'chainRate', 'chainrate', 0.25]]) {
   $(id).addEventListener('click', () => {
     const el = $(el0); settings[key] = snap(settings[key] + d, Math.abs(d), Number(el.min), Number(el.max));
     audio.sfx('ui'); syncTitleUI();

@@ -9,7 +9,7 @@ import { act } from './actions.js';
 import { humanTrick } from './render.js';
 import { cycleMap, toast } from './hud.js';
 import { nextSong, prevSong, toggleShuffle } from './music.js';
-import { toTitle, togglePause } from './flow.js';
+import { closeSub, partOpen, subOpen, toTitle, togglePart, togglePause } from './flow.js';
 import { pzUndo } from './puzzle-mode.js';
 
 export const held = new Map();
@@ -43,9 +43,13 @@ window.addEventListener('keydown', (e) => {
   // 一時停止中のキー：P/Esc/Enter/Space 再開・N/→ 次の曲・B/← 前の曲・S シャッフル・T タイトルへ
   if (G.state === 'pause') {
     if (!$('aipanel').classList.contains('hidden')) { if (e.code === 'Escape') $('aiclose').click(); return; } // CPU設定を開いている間
+    if (subOpen()) { if (e.code === 'Escape') { e.preventDefault(); closeSub(); } return; } // サイコロの速さの窓を開いている間
+    if (e.code === 'Escape' && partOpen()) { e.preventDefault(); togglePart(); return; } // 声部ごとの音量の小窓は Esc でまず閉じる
     if (document.activeElement && document.activeElement.type === 'range' && !['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) return; // 音量のつまみを動かしている間は矢印で曲を変えない
     if (['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); togglePause(); }
     else if (e.code === 'KeyC' && !G.tut && !G.pz) $('pauseaibtn').click();
+    else if (e.code === 'KeyV') togglePart();
+    else if (e.code === 'KeyD' && !G.tut && !G.pz) $('pdicebtn').click();
     else if (e.code === 'KeyN' || e.code === 'ArrowRight') nextSong();
     else if (e.code === 'KeyB' || e.code === 'ArrowLeft') prevSong();
     else if (e.code === 'KeyS') toggleShuffle();
