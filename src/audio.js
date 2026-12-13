@@ -183,6 +183,19 @@ const PIANO_SMP = [
 const PIANO_ONSET = 0.008; // 録音の頭の無音（約 0.01〜0.015 秒）を飛ばして、叩いた瞬間から鳴らす
 const PIANO_GAIN = 0.49; // 合成のピアノと同じくらいの大きさにする
 
+// 録音の楽器の鳴らし方（合成の音と録音を同じ条件で鳴らして測った値）：
+//   gain＝合成の音と同じくらいの大きさにする倍率、tilt と mid＝高さによる大きさの傾き（1オクターブあたりの dB。mid の高さで gain ちょうど）。
+//   録音そのものの「高い音ほど小さい（大きい）」傾きを半分だけ残し、曲の中のつり合いが大きく崩れないようにしてある。
+//   rel＝鳴らし終わりに消える速さ（秒。0＝自然に消えるまで鳴らす）
+const INST_PLAY = {
+  ebass: { gain: 0.4816, tilt: -0.87, mid: 50, rel: 0.06 }, ubass: { gain: 0.4743, tilt: 1.77, mid: 48, rel: 0.08 },
+  strings: { gain: 0.0149, tilt: 2.17, mid: 71, rel: 0.18 }, organ: { gain: 0.0156, tilt: -0.52, mid: 71, rel: 0.08 },
+  horn: { gain: 0.0165, tilt: -3.28, mid: 67, rel: 0.12 }, flute: { gain: 0.0103, tilt: -3.67, mid: 88, rel: 0.08 },
+  piccolo: { gain: 0.0184, tilt: -3.1, mid: 90, rel: 0.06 }, marimba: { gain: 0.0249, tilt: 1.09, mid: 78, rel: 0 },
+};
+const CHORDS_TRIM = 0.42;
+const DRUM_GAIN = { kick: 2.158, snare: 1.074, rim: 0.71, hat: 0.896, ohat: 2.214, crash: 1.846 };
+
 export class AudioSys {
   constructor() {
     this.ctx = null;
@@ -270,6 +283,7 @@ export class AudioSys {
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     this.noiseBuf = nb;
     this._loadPiano(ctx);
+    this._loadInst(ctx);
     this.applyVolume();
   }
 
@@ -336,6 +350,8 @@ export class AudioSys {
   // エレキベース：はじいた瞬間は明るく、すぐ丸くなる（フィルタが閉じていく）。音量もはじいた後ゆっくり減る
   // upright：ウッドベース（ジャズのウォーキング）。こもった「ボン」という胴鳴りで、減りが早い
   _bass(B, f, t, dur, v, upright = false) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpNote(upright ? 'ubass' : 'ebass', B, f, t, dur, v)) return;
     const ctx = this.ctx, end = t + Math.max(0.08, dur);
     const out = ctx.createGain(), lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.Q.value = upright ? 0.5 : 0.9;
@@ -364,6 +380,8 @@ export class AudioSys {
   // 吹き始めは唇で音程を少し下からすくい上げ、息の「フッ」と一緒に音がふくらんで明るくなる。
   // players 人で少しずつずらして吹く（合奏の厚み）。長い音には遅れてゆるいビブラート
   _horn(B, f, t, dur, v, players = 1, bright = false) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpNote('horn', B, f, t, dur, v * Math.sqrt(players))) return;
     const ctx = this.ctx, end = t + Math.max(0.12, dur);
     const att = Math.min(bright ? 0.04 : 0.09, dur * 0.3), rel = Math.min(bright ? 0.1 : 0.18, dur * 0.3);
     const out = ctx.createGain();
@@ -396,6 +414,77 @@ export class AudioSys {
     }
     // 息の「フッ」（吹き始めだけ）
     this.noise(B, t, Math.max(0.05, att * 1.2), { vol: 0.012 * v, type: 'bandpass', f: Math.min(1400, f * 2.5), q: 1.4 });
+  }
+
+  // ---- 実際の楽器の録音で鳴らす（ピアノ以外） ----
+  // 録音は assets/inst/（作り方と出どころは scripts/build-instruments.py と assets/inst/README.md）。
+  // 楽器ごとに、近い高さの録音の再生速度を変えて音程を作る。録音の範囲から外れすぎる高さと、読み込み前は合成の音で鳴らす
+  _smpNote(inst, B, f, t, dur, v, det = 0) {
+    const S = this.instSmp && this.instSmp.ready && this.instSmp.inst[inst];
+    if (!S) return false;
+    const midi = 69 + 12 * Math.log2(f / 440);
+    if (midi < S.lo - 3 || midi > S.hi + 4) return false;
+    let best = S.list[0];
+    for (const x of S.list) if (Math.abs(x.midi - midi) < Math.abs(best.midi - midi)) best = x;
+    const ctx = this.ctx, P = INST_PLAY[inst];
+    const src = ctx.createBufferSource(); src.buffer = best.buf;
+    src.playbackRate.value = Math.pow(2, (midi - best.midi) / 12); if (det) src.detune.value = det;
+    // 伴奏の和音（低めの長い音を3つ重ねる）は、録音だと合成より響きが厚く大きくなるので、その分だけ下げる（曲を書き出して測った値）
+    const trim = B === this.parts.chords ? CHORDS_TRIM : 1;
+    const g = ctx.createGain(), lvl = P.gain * Math.pow(10, (P.tilt / 20) * (midi - P.mid) / 12) * best.gain * v * trim;
+    // 弾き終わり：弦・管楽器・オルガンは鳴らす長さで止める（すっと消える）。マリンバは自然に消えるまで鳴らす
+    const len = best.buf.duration / src.playbackRate.value;
+    g.gain.setValueAtTime(lvl, t);
+    let end = t + len;
+    if (dur > 0 && P.rel) {
+      end = Math.min(end, t + dur + P.rel * 5);
+      g.gain.setTargetAtTime(0, t + Math.max(0.01, dur), P.rel);
+    }
+    src.connect(g).connect(B);
+    src.start(t); src.stop(end + 0.02);
+    return true;
+  }
+  _smpDrum(name, B, t, v) {
+    const S = this.instSmp && this.instSmp.ready && this.instSmp.drums[name];
+    if (!S) return false;
+    const x = S[(this._rr = (this._rr || 0) + 1) % S.length]; // 同じ太鼓でも毎回少し違う叩き方の録音を順に使う
+    const src = this.ctx.createBufferSource(); src.buffer = x.buf;
+    const g = this.ctx.createGain(); g.gain.value = DRUM_GAIN[name] * x.gain * v;
+    src.connect(g).connect(B); src.start(t);
+    return true;
+  }
+  // 録音の読み込み：一覧（manifest.json）を読み、楽器ごとに録音を音にする。録音ごとの大きさのばらつきはならす
+  _loadInst(ctx) {
+    const S = (this.instSmp = { ready: false, inst: {}, drums: {} });
+    if (typeof fetch !== 'function' || !ctx.decodeAudioData) return;
+    const base = new URL('../assets/inst/', import.meta.url);
+    if (!AudioSys._instFiles) {
+      AudioSys._instFiles = fetch(new URL('manifest.json', base)).then((r) => r.json()).then((man) => {
+        const names = [...Object.values(man.inst).flat().map((x) => x.file), ...Object.values(man.drums).map((x) => x.file)];
+        return Promise.all(names.map((n) => fetch(new URL(n, base)).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })))
+          .then((bufs) => ({ man, files: Object.fromEntries(names.map((n, i) => [n, bufs[i]])) }));
+      });
+      AudioSys._instFiles.catch(() => { AudioSys._instFiles = null; });
+    }
+    const dec = (b) => new Promise((ok, ng) => { const p = ctx.decodeAudioData(b.slice(0), ok, ng); if (p && p.catch) p.catch(ng); });
+    AudioSys._instFiles.then(async ({ man, files }) => {
+      const inst = {}, drums = {};
+      for (const [k, rows] of Object.entries(man.inst)) {
+        // 高さと大きさ（対数）の直線に合わせて、録音ごとのばらつきだけを消す
+        const xs = rows.map((r) => r.midi), ys = rows.map((r) => Math.log(r.rms)), n = rows.length;
+        const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+        const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0), b = sxx ? xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / sxx : 0;
+        const list = await Promise.all(rows.map(async (r) => ({ midi: r.midi, buf: await dec(files[r.file]), gain: Math.exp(my + b * (r.midi - mx)) / r.rms / Math.exp(my) })));
+        inst[k] = { list, lo: xs[0], hi: xs[n - 1] };
+      }
+      const groups = { kick: ['kick1', 'kick2'], snare: ['snare1', 'snare2'], rim: ['rim'], hat: ['hat1', 'hat2', 'hat3'], ohat: ['ohat'], crash: ['crash'] };
+      for (const [k, ids] of Object.entries(groups)) {
+        const ref = man.drums[ids[0]].rms;
+        drums[k] = await Promise.all(ids.map(async (id) => ({ buf: await dec(files[man.drums[id].file]), gain: ref / man.drums[id].rms })));
+      }
+      if (this.instSmp !== S) return;
+      S.inst = inst; S.drums = drums; S.ready = true;
+    }).catch(() => { /* 読み込めないときは合成の音のまま */ });
   }
 
   // ---- ピアノ（実際のグランドピアノの録音） ----
@@ -525,6 +614,8 @@ export class AudioSys {
   // ---- ドラム（生の楽器に近い音） ----
   // バスドラム：皮の胴鳴り（音程が下がりながら響く）＋ビーターの当たる「ドッ」
   _kick(B, t, v) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpDrum('kick', B, t, v)) return;
     const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.09); o.frequency.exponentialRampToValueAtTime(44, t + 0.4);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.6 * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
@@ -534,6 +625,8 @@ export class AudioSys {
   }
   // スネア：胴の2つの響き＋裏のスナッピー（響き線）のザーッ
   _snare(B, t, v) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpDrum('snare', B, t, v)) return;
     this.tone(B, 185, t, 0.11, { type: 'triangle', vol: 0.16 * v, slide: 168 });
     this.tone(B, 330, t, 0.07, { type: 'sine', vol: 0.08 * v, slide: 300 });
     this.noise(B, t, 0.2, { vol: 0.16 * v, type: 'highpass', f: 2000, q: 0.6 });
@@ -541,6 +634,8 @@ export class AudioSys {
   }
   // クロススティック（ボサノバのリム）：木と金属の「コッ」
   _rim(B, t, v) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpDrum('rim', B, t, v)) return;
     this.tone(B, 1650, t, 0.035, { type: 'triangle', vol: 0.08 * v });
     this.tone(B, 520, t, 0.05, { type: 'sine', vol: 0.07 * v });
     this.noise(B, t, 0.02, { vol: 0.06 * v, type: 'bandpass', f: 3000, q: 2 });
@@ -569,6 +664,8 @@ export class AudioSys {
   }
   // ハイハット：スティックの先が当たる「チッ」＋短い「ツ」（閉じた音）／長く鳴る「シャーン」（開いた音）
   _hat(B, t, open, v) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpDrum(open ? 'ohat' : 'hat', B, t, v)) return;
     if (open) {
       this._sizzle(B, t, 0.45, 0.075 * v, 0.004);
       this._metal(B, t, 0.35, 0.008 * v, 8000); // かすかな金属の鳴り
@@ -578,6 +675,8 @@ export class AudioSys {
   }
   // クラッシュシンバル（ループの頭）：当たった瞬間の「バシャ」と、長く広がる「シャーン」
   _crash(B, t, v) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpDrum('crash', B, t, v)) return;
     this.noise(B, t, 0.08, { vol: 0.07 * v, type: 'bandpass', f: 2500, q: 0.6 });
     this._sizzle(B, t, 1.8, 0.09 * v, 0.003);
     this.noise(B, t, 1.2, { vol: 0.03 * v, type: 'bandpass', f: 4500, q: 0.8 });
@@ -842,6 +941,8 @@ export class AudioSys {
   // 弓でこする弦の倍音（のこぎり波に近い並び）を、2人ぶん少しずらして重ねる。
   // 弓が当たって音がふくらむようにゆっくり立ち上がり、明るさも少しずつ開く。ビブラートは共有
   _strings(B, f, t, dur, v, att = 0.18, voices = 2) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpNote('strings', B, f, t, dur, v * Math.sqrt(voices / 2))) return;
     const ctx = this.ctx, end = t + Math.max(0.15, dur);
     const a = Math.min(att, dur * 0.45), rel = Math.min(0.3, Math.max(0.08, dur * 0.3));
     const amps = [0]; for (let n = 1; n <= 12; n++) amps.push((n === 1 ? 1.4 : 1) / n);
@@ -865,6 +966,8 @@ export class AudioSys {
   // 足の長さの違うパイプ（16'・8'・4'・2 2/3'・2'）を重ねる。鍵盤を押した瞬間の「カチッ」というキークリック、
   // 回転スピーカーのようなゆっくりした揺れ（音量と音程がわずかに波打つ）で、電子音ではなくオルガンらしく
   _organ(B, f, t, dur, v, reg = 'soft') {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpNote('organ', B, f, t, dur, v)) return;
     const ctx = this.ctx, end = t + Math.max(0.08, dur);
     // 1オクターブ下を基準にした倍音で、16'・8'・4'・2 2/3'・2' のパイプをまとめて1つの波形に
     const w = reg === 'lead' ? this._wave('organL', [0, 0.25, 1, 0, 0.6, 0, 0.3, 0, 0.25]) : this._wave('organS', [0, 0.45, 1, 0, 0.45, 0, 0.15]);
@@ -886,6 +989,8 @@ export class AudioSys {
   // 基音が中心で倍音は少なめ（reedy＝リコーダー・ファイフのように奇数倍音が多め）。
   // 吹き始めの「フッ」というタンギングと、鳴っている間もかすかに混じる息の「サー」、遅れてかかるビブラート
   _flute(B, f, t, dur, v, det = 0, reedy = false) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpNote(reedy ? 'piccolo' : 'flute', B, f, t, dur, v, det)) return;
     const ctx = this.ctx, end = t + Math.max(0.1, dur);
     const att = Math.min(reedy ? 0.03 : 0.05, dur * 0.3), rel = Math.min(0.12, dur * 0.3);
     const out = ctx.createGain();
@@ -910,6 +1015,8 @@ export class AudioSys {
   // ---- マリンバ（木の板をマレットで叩く） ----
   // 板の基音（下の共鳴管で長めに響く）＋約4倍・約10倍の高い響き（すぐ消える）＋マレットの「トッ」
   _marimba(B, f, t, v) {
+    // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
+    if (this._smpNote('marimba', B, f, t, 0, v)) return;
     const ctx = this.ctx;
     const tau = Math.max(0.12, Math.min(0.6, 0.28 * Math.sqrt(440 / f))); // 低い音ほど長く響く
     for (const [ratio, amp, k] of [[1, 1, 1], [3.93, 0.3, 0.16], [9.2, 0.08, 0.05]]) {

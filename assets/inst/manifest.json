@@ -1,0 +1,650 @@
+{
+ "inst": {
+  "ebass": [
+   {
+    "file": "ebass-00.mp3",
+    "midi": 30.97,
+    "rms": 0.17556,
+    "src": "bass-electric/G1.mp3"
+   },
+   {
+    "file": "ebass-01.mp3",
+    "midi": 34.0,
+    "rms": 0.16415,
+    "src": "bass-electric/As1.mp3"
+   },
+   {
+    "file": "ebass-02.mp3",
+    "midi": 37.0,
+    "rms": 0.17933,
+    "src": "bass-electric/Cs2.mp3"
+   },
+   {
+    "file": "ebass-03.mp3",
+    "midi": 39.99,
+    "rms": 0.19795,
+    "src": "bass-electric/E2.mp3"
+   },
+   {
+    "file": "ebass-04.mp3",
+    "midi": 42.98,
+    "rms": 0.21036,
+    "src": "bass-electric/G2.mp3"
+   },
+   {
+    "file": "ebass-05.mp3",
+    "midi": 45.99,
+    "rms": 0.18038,
+    "src": "bass-electric/As2.mp3"
+   },
+   {
+    "file": "ebass-06.mp3",
+    "midi": 49.0,
+    "rms": 0.18928,
+    "src": "bass-electric/Cs3.mp3"
+   },
+   {
+    "file": "ebass-07.mp3",
+    "midi": 51.98,
+    "rms": 0.20644,
+    "src": "bass-electric/E3.mp3"
+   },
+   {
+    "file": "ebass-08.mp3",
+    "midi": 55.0,
+    "rms": 0.22177,
+    "src": "bass-electric/G3.mp3"
+   },
+   {
+    "file": "ebass-09.mp3",
+    "midi": 58.0,
+    "rms": 0.2661,
+    "src": "bass-electric/As3.mp3"
+   },
+   {
+    "file": "ebass-10.mp3",
+    "midi": 60.99,
+    "rms": 0.25031,
+    "src": "bass-electric/Cs4.mp3"
+   },
+   {
+    "file": "ebass-11.mp3",
+    "midi": 63.98,
+    "rms": 0.27433,
+    "src": "bass-electric/E4.mp3"
+   },
+   {
+    "file": "ebass-12.mp3",
+    "midi": 67.0,
+    "rms": 0.33194,
+    "src": "bass-electric/G4.mp3"
+   },
+   {
+    "file": "ebass-13.mp3",
+    "midi": 70.04,
+    "rms": 0.3342,
+    "src": "bass-electric/As4.mp3"
+   }
+  ],
+  "ubass": [
+   {
+    "file": "ubass-00.mp3",
+    "midi": 34.05,
+    "rms": 0.0114,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-01.mp3",
+    "midi": 36.13,
+    "rms": 0.01348,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C1_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-02.mp3",
+    "midi": 38.06,
+    "rms": 0.0169,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_D1_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-03.mp3",
+    "midi": 39.75,
+    "rms": 0.00576,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-04.mp3",
+    "midi": 42.25,
+    "rms": 0.01202,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_F#1_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-05.mp3",
+    "midi": 44.21,
+    "rms": 0.03359,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G#1_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-06.mp3",
+    "midi": 45.21,
+    "rms": 0.0256,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A1_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-07.mp3",
+    "midi": 48.99,
+    "rms": 0.01303,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C#2_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-08.mp3",
+    "midi": 52.0,
+    "rms": 0.00835,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E2_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-09.mp3",
+    "midi": 55.89,
+    "rms": 0.00729,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G#2_v1_rr1.wav"
+   },
+   {
+    "file": "ubass-10.mp3",
+    "midi": 58.85,
+    "rms": 0.00519,
+    "src": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_B2_v1_rr1.wav"
+   }
+  ],
+  "strings": [
+   {
+    "file": "strings-00.mp3",
+    "midi": 42.93,
+    "rms": 0.0186,
+    "src": "Strings/Cello Section/susvib/susvib_G1_v1_1.wav"
+   },
+   {
+    "file": "strings-01.mp3",
+    "midi": 47.03,
+    "rms": 0.02055,
+    "src": "Strings/Cello Section/susvib/susvib_B1_v1_1.wav"
+   },
+   {
+    "file": "strings-02.mp3",
+    "midi": 50.03,
+    "rms": 0.01031,
+    "src": "Strings/Cello Section/susvib/susvib_D2_v1_1.wav"
+   },
+   {
+    "file": "strings-03.mp3",
+    "midi": 53.04,
+    "rms": 0.01131,
+    "src": "Strings/Cello Section/susvib/susvib_F2_v1_1.wav"
+   },
+   {
+    "file": "strings-04.mp3",
+    "midi": 55.0,
+    "rms": 0.00213,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_G2_v1.wav"
+   },
+   {
+    "file": "strings-05.mp3",
+    "midi": 57.0,
+    "rms": 0.00208,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_A2_v1.wav"
+   },
+   {
+    "file": "strings-06.mp3",
+    "midi": 59.0,
+    "rms": 0.00191,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_B2_v1.wav"
+   },
+   {
+    "file": "strings-07.mp3",
+    "midi": 62.01,
+    "rms": 0.00311,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav"
+   },
+   {
+    "file": "strings-08.mp3",
+    "midi": 66.01,
+    "rms": 0.00202,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v1.wav"
+   },
+   {
+    "file": "strings-09.mp3",
+    "midi": 68.99,
+    "rms": 0.00504,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav"
+   },
+   {
+    "file": "strings-10.mp3",
+    "midi": 72.01,
+    "rms": 0.011,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v1.wav"
+   },
+   {
+    "file": "strings-11.mp3",
+    "midi": 76.0,
+    "rms": 0.00213,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav"
+   },
+   {
+    "file": "strings-12.mp3",
+    "midi": 79.02,
+    "rms": 0.00292,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v1.wav"
+   },
+   {
+    "file": "strings-13.mp3",
+    "midi": 82.98,
+    "rms": 0.00307,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav"
+   },
+   {
+    "file": "strings-14.mp3",
+    "midi": 86.04,
+    "rms": 0.00341,
+    "src": "Strings/Violin Section/susVib/VlnEns_susVib_D5_v1.wav"
+   },
+   {
+    "file": "strings-15.mp3",
+    "midi": 88.01,
+    "rms": 0.00242,
+    "src": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E6_p.wav"
+   },
+   {
+    "file": "strings-16.mp3",
+    "midi": 91.0,
+    "rms": 0.00055,
+    "src": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G6_p.wav"
+   },
+   {
+    "file": "strings-17.mp3",
+    "midi": 92.95,
+    "rms": 0.00199,
+    "src": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A6_p.wav"
+   },
+   {
+    "file": "strings-18.mp3",
+    "midi": 96.03,
+    "rms": 0.00759,
+    "src": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C7_p.wav"
+   }
+  ],
+  "organ": [
+   {
+    "file": "organ-00.mp3",
+    "midi": 35.99,
+    "rms": 0.00167,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_122_rr1.wav"
+   },
+   {
+    "file": "organ-01.mp3",
+    "midi": 39,
+    "rms": 0.00755,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_125_rr1.wav"
+   },
+   {
+    "file": "organ-02.mp3",
+    "midi": 42.12,
+    "rms": 0.0075,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_128_rr1.wav"
+   },
+   {
+    "file": "organ-03.mp3",
+    "midi": 45.01,
+    "rms": 0.02494,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_131_rr1.wav"
+   },
+   {
+    "file": "organ-04.mp3",
+    "midi": 48.03,
+    "rms": 0.02749,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_134_rr1.wav"
+   },
+   {
+    "file": "organ-05.mp3",
+    "midi": 51.0,
+    "rms": 0.0174,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_137_rr1.wav"
+   },
+   {
+    "file": "organ-06.mp3",
+    "midi": 54.06,
+    "rms": 0.03826,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_140_rr1.wav"
+   },
+   {
+    "file": "organ-07.mp3",
+    "midi": 57.05,
+    "rms": 0.01144,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_143_rr1.wav"
+   },
+   {
+    "file": "organ-08.mp3",
+    "midi": 60.01,
+    "rms": 0.00891,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_146_rr1.wav"
+   },
+   {
+    "file": "organ-09.mp3",
+    "midi": 63.01,
+    "rms": 0.0202,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_149_rr1.wav"
+   },
+   {
+    "file": "organ-10.mp3",
+    "midi": 66.0,
+    "rms": 0.02795,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_152_rr1.wav"
+   },
+   {
+    "file": "organ-11.mp3",
+    "midi": 68.97,
+    "rms": 0.01138,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_155_rr1.wav"
+   },
+   {
+    "file": "organ-12.mp3",
+    "midi": 71.96,
+    "rms": 0.00934,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_158_rr1.wav"
+   },
+   {
+    "file": "organ-13.mp3",
+    "midi": 74.98,
+    "rms": 0.01816,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_161_rr1.wav"
+   },
+   {
+    "file": "organ-14.mp3",
+    "midi": 78.0,
+    "rms": 0.02256,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_164_rr1.wav"
+   },
+   {
+    "file": "organ-15.mp3",
+    "midi": 80.99,
+    "rms": 0.01439,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_167_rr1.wav"
+   },
+   {
+    "file": "organ-16.mp3",
+    "midi": 83.97,
+    "rms": 0.02731,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_170_rr1.wav"
+   },
+   {
+    "file": "organ-17.mp3",
+    "midi": 86.92,
+    "rms": 0.01779,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_173_rr1.wav"
+   },
+   {
+    "file": "organ-18.mp3",
+    "midi": 89.96,
+    "rms": 0.02205,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_176_rr1.wav"
+   },
+   {
+    "file": "organ-19.mp3",
+    "midi": 92.97,
+    "rms": 0.01313,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_179_rr1.wav"
+   },
+   {
+    "file": "organ-20.mp3",
+    "midi": 95.99,
+    "rms": 0.00968,
+    "src": "Keys/Organ/Quiet/NT5_Man3Quiet_182_rr1.wav"
+   }
+  ],
+  "horn": [
+   {
+    "file": "horn-00.mp3",
+    "midi": 45.96,
+    "rms": 0.01051,
+    "src": "Brass/F Horn/sus/MOHorn_sus_A#1_v2_1.wav"
+   },
+   {
+    "file": "horn-01.mp3",
+    "midi": 49.9,
+    "rms": 0.01806,
+    "src": "Brass/F Horn/sus/MOHorn_sus_D2_v2_1.wav"
+   },
+   {
+    "file": "horn-02.mp3",
+    "midi": 52.94,
+    "rms": 0.02638,
+    "src": "Brass/F Horn/sus/MOHorn_sus_F2_v2_1.wav"
+   },
+   {
+    "file": "horn-03.mp3",
+    "midi": 57.0,
+    "rms": 0.0613,
+    "src": "Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav"
+   },
+   {
+    "file": "horn-04.mp3",
+    "midi": 59.96,
+    "rms": 0.04519,
+    "src": "Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav"
+   },
+   {
+    "file": "horn-05.mp3",
+    "midi": 63.01,
+    "rms": 0.01029,
+    "src": "Brass/Tenor Trombone/sus/tenortbn_sus_D#3_v2_1.wav"
+   },
+   {
+    "file": "horn-06.mp3",
+    "midi": 65.0,
+    "rms": 0.03618,
+    "src": "Brass/Tenor Trombone/sus/tenortbn_sus_F3_v2_1.wav"
+   },
+   {
+    "file": "horn-07.mp3",
+    "midi": 70.01,
+    "rms": 0.03189,
+    "src": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_A#3_v1_rr1.wav"
+   },
+   {
+    "file": "horn-08.mp3",
+    "midi": 74.06,
+    "rms": 0.15401,
+    "src": "Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav"
+   },
+   {
+    "file": "horn-09.mp3",
+    "midi": 77.01,
+    "rms": 0.13414,
+    "src": "Brass/F Horn/sus/MOHorn_sus_F4_v1_1.wav"
+   },
+   {
+    "file": "horn-10.mp3",
+    "midi": 80.98,
+    "rms": 0.12089,
+    "src": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_A4_v1_rr1.wav"
+   },
+   {
+    "file": "horn-11.mp3",
+    "midi": 84.0,
+    "rms": 0.15942,
+    "src": "Brass/Trumpet/sus/Sum_SHTrumpet_sus_C5_v1_rr1.wav"
+   }
+  ],
+  "flute": [
+   {
+    "file": "flute-00.mp3",
+    "midi": 68.99,
+    "rms": 0.03577,
+    "src": "Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav"
+   },
+   {
+    "file": "flute-01.mp3",
+    "midi": 72.0,
+    "rms": 0.03527,
+    "src": "Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav"
+   },
+   {
+    "file": "flute-02.mp3",
+    "midi": 76.0,
+    "rms": 0.05656,
+    "src": "Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav"
+   },
+   {
+    "file": "flute-03.mp3",
+    "midi": 81.03,
+    "rms": 0.06714,
+    "src": "Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav"
+   },
+   {
+    "file": "flute-04.mp3",
+    "midi": 84.02,
+    "rms": 0.10408,
+    "src": "Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav"
+   },
+   {
+    "file": "flute-05.mp3",
+    "midi": 88.04,
+    "rms": 0.13892,
+    "src": "Woodwinds/Flute/susvib/LDFlute_susvib_E5_v1_1.wav"
+   },
+   {
+    "file": "flute-06.mp3",
+    "midi": 93.0,
+    "rms": 0.11131,
+    "src": "Woodwinds/Flute/susvib/LDFlute_susvib_A5_v1_1.wav"
+   },
+   {
+    "file": "flute-07.mp3",
+    "midi": 95.98,
+    "rms": 0.30622,
+    "src": "Woodwinds/Flute/susvib/LDFlute_susvib_C6_v1_1.wav"
+   }
+  ],
+  "piccolo": [
+   {
+    "file": "piccolo-00.mp3",
+    "midi": 79.02,
+    "rms": 0.02822,
+    "src": "Woodwinds/Piccolo/Sus/piccolo_G4_sustain1.wav"
+   },
+   {
+    "file": "piccolo-01.mp3",
+    "midi": 83.97,
+    "rms": 0.03133,
+    "src": "Woodwinds/Piccolo/Sus/piccolo_C5_sustain1.wav"
+   },
+   {
+    "file": "piccolo-02.mp3",
+    "midi": 91.08,
+    "rms": 0.03515,
+    "src": "Woodwinds/Piccolo/Sus/piccolo_G5_sustain1.wav"
+   },
+   {
+    "file": "piccolo-03.mp3",
+    "midi": 96.1,
+    "rms": 0.10995,
+    "src": "Woodwinds/Piccolo/Sus/piccolo_C6_sustain1.wav"
+   },
+   {
+    "file": "piccolo-04.mp3",
+    "midi": 103,
+    "rms": 0.07818,
+    "src": "Woodwinds/Piccolo/Sus/piccolo_G6_sustain1.wav"
+   }
+  ],
+  "marimba": [
+   {
+    "file": "marimba-00.mp3",
+    "midi": 55.01,
+    "rms": 0.00508,
+    "src": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G2_med_01.wav"
+   },
+   {
+    "file": "marimba-01.mp3",
+    "midi": 59.03,
+    "rms": 0.00619,
+    "src": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B2_med_01.wav"
+   },
+   {
+    "file": "marimba-02.mp3",
+    "midi": 65.0,
+    "rms": 0.00985,
+    "src": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F3_med_01.wav"
+   },
+   {
+    "file": "marimba-03.mp3",
+    "midi": 72.04,
+    "rms": 0.00668,
+    "src": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C4_med_01.wav"
+   },
+   {
+    "file": "marimba-04.mp3",
+    "midi": 78.98,
+    "rms": 0.00756,
+    "src": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G4_med_01.wav"
+   },
+   {
+    "file": "marimba-05.mp3",
+    "midi": 83.0,
+    "rms": 0.00445,
+    "src": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B4_med_01.wav"
+   },
+   {
+    "file": "marimba-06.mp3",
+    "midi": 89,
+    "rms": 0.00167,
+    "src": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F5_med_01.wav"
+   },
+   {
+    "file": "marimba-07.mp3",
+    "midi": 96,
+    "rms": 0.00194,
+    "src": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C6_med_01.wav"
+   }
+  ]
+ },
+ "drums": {
+  "kick1": {
+   "file": "drum-kick1.mp3",
+   "rms": 0.05276
+  },
+  "kick2": {
+   "file": "drum-kick2.mp3",
+   "rms": 0.04054
+  },
+  "snare1": {
+   "file": "drum-snare1.mp3",
+   "rms": 0.02184
+  },
+  "snare2": {
+   "file": "drum-snare2.mp3",
+   "rms": 0.04359
+  },
+  "rim": {
+   "file": "drum-rim.mp3",
+   "rms": 0.0105
+  },
+  "hat1": {
+   "file": "drum-hat1.mp3",
+   "rms": 0.00323
+  },
+  "hat2": {
+   "file": "drum-hat2.mp3",
+   "rms": 0.00333
+  },
+  "hat3": {
+   "file": "drum-hat3.mp3",
+   "rms": 0.00172
+  },
+  "ohat": {
+   "file": "drum-ohat.mp3",
+   "rms": 0.00769
+  },
+  "crash": {
+   "file": "drum-crash.mp3",
+   "rms": 0.019
+  }
+ }
+}
