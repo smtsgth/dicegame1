@@ -269,7 +269,7 @@ $('setshufflebtn').addEventListener('click', () => {
   audio.sfx('ui'); syncSetSong(); saveSettings();
 });
 let setWheelT = 0;
-$('setsong').addEventListener('wheel', (e) => {
+$('setsongwrap').addEventListener('wheel', (e) => {
   e.preventDefault();
   const now = performance.now();
   if (now - setWheelT < 250 || Math.abs(e.deltaY) < 1) return; // 1回の回転で何曲も飛ばないように

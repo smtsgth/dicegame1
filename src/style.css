@@ -395,7 +395,12 @@ body.maplarge #songtoast { top: 324px; }
 @media (max-width: 480px) { .settings .sgroup { grid-template-columns: minmax(0, 1fr); } }
 .settings .sgroup .scol { display: flex; flex-direction: column; gap: 8px; min-width: 0; } /* BGM と効果音を同じ列にそろえる */
 /* 設定の BGM：一時停止中と同じ見た目の曲名と、前・次・シャッフルのボタン（少し小さめ） */
-#setsong { font-size: 18px; font-weight: 900; color: #2c3550; padding: 8px 12px; border-radius: 12px; text-align: center;
+/* プルダウンは曲名の表示に重ねて透明にしてある（曲名を押すと一覧が開く） */
+#setsongwrap { position: relative; display: block; margin-top: 4px; cursor: pointer; }
+#setsongwrap::after { content: '▾'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 16px; color: #c08a10; pointer-events: none; }
+#setpanel .settings #setsongwrap select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+#setsongwrap:focus-within #setsong { box-shadow: 0 0 0 3px rgba(255,180,0,.35); }
+#setsong { display: block; font-size: 18px; font-weight: 900; color: #2c3550; padding: 8px 30px; border-radius: 12px; text-align: center;
   background: linear-gradient(#fffef6, #fff3c8); border: 2px solid #ffd36a; cursor: ns-resize; user-select: none; line-height: 1.3; }
 #setsong small { display: block; font-size: 13px; font-weight: bold; color: #c08a10; margin-bottom: 1px; }
 #setpanel .songbtns { display: flex; gap: 12px; justify-content: center; align-items: center; }
@@ -424,11 +429,12 @@ body.maplarge #songtoast { top: 324px; }
 #creditbtn svg { width: 16px; height: 16px; fill: currentColor; }
 #creditbtn .lbl { position: static; }
 #creditpanel { z-index: 16; background: rgba(236,242,250,.45); backdrop-filter: blur(4px); }
-#creditpanel .panel { position: relative; max-width: 440px; padding: 18px 22px 20px; background: rgba(255,255,255,.98); color: #2c3550; text-align: left; }
+#creditpanel .panel { position: relative; width: auto; max-width: min(820px, 96vw); padding: 16px 48px 18px 22px; background: rgba(255,255,255,.98); color: #2c3550; text-align: left; }
 #creditpanel h3 { margin: 0 0 6px; font-size: 17px; }
-#creditpanel .note { color: #6a7696; font-size: 12px; margin: 0 0 10px; }
-#creditpanel .credits { margin: 0; font-size: 13px; line-height: 1.5; }
-#creditpanel .credits dt { color: #7a86a6; font-size: 12px; margin-top: 8px; }
+#creditpanel .note { color: #6a7696; font-size: 12px; margin: 0 0 12px; text-align: left; }
+#creditpanel .credits { display: grid; grid-template-columns: auto auto; gap: 6px 16px; align-items: center; margin: 0; font-size: 13px; line-height: 1.5; white-space: nowrap; }
+#creditpanel .credits dt { color: #5a6688; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
+#creditpanel .credits .ic { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: 8px; background: #f1f5fb; font-size: 16px; }
 #creditpanel .credits dd { margin: 0; }
 #creditpanel a { color: #3d6bd1; }
 #creditpanel .sideclose { position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #eef2f8; color: #3a4566; font-size: 18px; line-height: 1; cursor: pointer; }
