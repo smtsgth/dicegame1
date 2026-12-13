@@ -3,7 +3,7 @@ import { SONGS } from '../audio.js';
 import { settings } from '../game/settings.js';
 import { $, audio, saveSettings } from './core.js';
 import { toast } from './hud.js';
-import { bgmSel } from './title.js';
+import { bgmSel, syncSetSong } from './title.js';
 
 let songQueuePos = Math.floor(Math.random() * SONGS.length);
 // 聞いた曲の順番（前の曲へ戻るため。シャッフルでも聞いた順に戻る）
@@ -14,6 +14,7 @@ audio.onSongChange = (i, title) => {
   songBack = false;
   toast(`♪ ${i + 1}. ${title}`);
   $('pausesong').innerHTML = `<small>♪ ${i + 1} / ${SONGS.length}</small>${title}`;
+  syncSetSong(); // 設定の窓の曲名も、おまかせ・シャッフルなら流れている曲にする
 };
 audio.onSongEnd = () => {
   if (settings.bgm === 'auto' || settings.bgm === 'shuffle') nextSong();

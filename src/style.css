@@ -388,7 +388,7 @@ body.maplarge #songtoast { top: 324px; }
 #partvols .pv b { min-width: 3.2em; text-align: right; color: #ff8a00; font-weight: 600; }
 /* 設定の「音」：BGM（曲名とボタン）を真ん中に、その下の左に BGM・効果音の音量、右に声部ごとの音量 */
 .settings .sgroup .sbgm { grid-column: 1 / -1; width: min(420px, 100%); justify-self: center; display: flex; flex-direction: column; gap: 8px; }
-.settings .sgroup .sbgm > .hint { text-align: center; margin-top: -4px; }
+.settings .sgroup .sbgm > .hint { text-align: center; margin-top: -4px; white-space: nowrap; }
 .settings .sgroup .sbgm > label { text-align: center; }
 .settings .sgroup .scol { align-self: start; }
 .settings .sgroup .spart { min-width: 0; font-size: 14px; color: #3a4566; }

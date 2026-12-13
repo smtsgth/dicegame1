@@ -253,8 +253,12 @@ bgmSel.addEventListener('change', (e) => {
 // 前・次で選んだ曲はその曲に決まる（プルダウンも同じ曲になる）。シャッフルは押すたびにオン・オフ
 export function syncSetSong() {
   const b = settings.bgm, on = b === 'shuffle', sb = $('setshufflebtn');
-  if (b === 'auto' || on) $('setsong').innerHTML = `<small>${on ? '🔀 シャッフル' : '🔁 おまかせ（順番）'}</small>${on ? 'ばらばらの順に流れる' : '曲順どおりに流れる'}`;
-  else { const i = Number(b); $('setsong').innerHTML = `<small>♪ ${i + 1} / ${SONGS.length}</small>${SONGS[i].title.replace(/[<>&]/g, '')}`; }
+  const esc = (x) => x.replace(/[<>&]/g, '');
+  if (b === 'auto' || on) {
+    // おまかせ・シャッフルでも、いま流れている曲の名前を出す（まだ流れていなければ流れ方を出す）
+    const i = audio.song, mode = on ? '🔀 シャッフル' : '🔁 おまかせ（順番）';
+    $('setsong').innerHTML = i >= 0 ? `<small>${mode}　♪ ${i + 1} / ${SONGS.length}</small>${esc(SONGS[i].title)}` : `<small>${mode}</small>${on ? 'ばらばらの順に流れる' : '曲順どおりに流れる'}`;
+  } else { const i = Number(b); $('setsong').innerHTML = `<small>♪ ${i + 1} / ${SONGS.length}</small>${esc(SONGS[i].title)}`; }
   sb.classList.toggle('on', on); sb.setAttribute('aria-pressed', String(on)); sb.title = `シャッフル：${on ? 'オン' : 'オフ'}`;
 }
 function stepSetSong(d) {
