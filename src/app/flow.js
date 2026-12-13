@@ -96,7 +96,7 @@ export function endGame(reason) {
 function syncPauseVol() {
   $('pbgmvol').value = settings.bgmVol; $('pbgmval').textContent = `${settings.bgmVol}%`;
   $('psevol').value = settings.seVol; $('pseval').textContent = `${settings.seVol}%`;
-  for (const k of PARTS) { const v = settings.partVol[k] ?? 100; $('ppv_' + k).value = v; $('ppvv_' + k).textContent = `${v}%`; }
+  for (const k of PARTS) { const v = settings.partVol[k] ?? 100; $('ppv_' + k).value = v; $('ppvv_' + k).textContent = `${v}%`; const b = $('ppv_' + k).parentElement.querySelector('.pv1'); if (b) b.disabled = v === 100; }
   // サイコロの速さ（表示の書き方はタイトルの設定と同じものを写す）
   $('pspawn').value = settings.spawn; $('pspawnval').textContent = $('spawnval').textContent;
   $('priseTime').value = settings.riseTime; $('priseval').textContent = $('riseval').textContent;
@@ -131,10 +131,16 @@ $('pdicebtn').addEventListener('click', () => openSub('dicepanel'));
 $('partclose').addEventListener('click', togglePart);
 $('diceclose').addEventListener('click', () => { audio.sfx('ui'); $('dicepanel').classList.add('hidden'); saveSettings(); });
 // 一時停止中の声部ごとの音量（すぐに鳴っている曲へ反映）
-$('ppartvols').innerHTML = PARTS.map((k) => `<label><b><i class="pic" aria-hidden="true">${PART_ICONS[k]}</i>${PART_NAMES[k]}</b><input id="ppv_${k}" type="range" min="0" max="200" step="5" value="100" /><span id="ppvv_${k}">100%</span></label>`).join('');
+$('ppartvols').innerHTML = PARTS.map((k) => `<label><b><i class="pic" aria-hidden="true">${PART_ICONS[k]}</i>${PART_NAMES[k]}</b><input id="ppv_${k}" type="range" min="0" max="200" step="5" value="100" /><span id="ppvv_${k}">100%</span><button type="button" class="pv1" data-k="${k}" title="${PART_NAMES[k]}を 100%（そのまま）に戻す" aria-label="${PART_NAMES[k]}を 100% に戻す">↺</button></label>`).join('');
 $('ppartvols').addEventListener('input', (e) => {
   const k = e.target.id.replace('ppv_', ''); if (!PARTS.includes(k)) return;
   settings.partVol[k] = Number(e.target.value); syncTitleUI(); syncPauseVol();
+});
+// 声部ごとに 100%（そのまま）に戻す
+$('ppartvols').addEventListener('click', (e) => {
+  const b = e.target.closest('.pv1'); if (!b) return;
+  e.preventDefault(); settings.partVol[b.dataset.k] = 100;
+  audio.sfx('ui'); syncTitleUI(); syncPauseVol(); saveSettings();
 });
 // すべての声部を 100%（そのまま）に戻す
 $('partreset').addEventListener('click', () => {

@@ -3,6 +3,8 @@
 @font-face { font-family: "MofuMaru"; src: url("../assets/font/MPLUSRounded1c-Bold.subset.woff2") format("woff2"); font-weight: 600 750; font-display: swap; }
 @font-face { font-family: "MofuMaru"; src: url("../assets/font/MPLUSRounded1c-Black.subset.woff2") format("woff2"); font-weight: 800 1000; font-display: swap; }
 button, input, select, textarea { font-family: inherit; }
+/* 字体のなめらかな表示（アンチエイリアス） */
+html, body, button, input, select, textarea { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-smooth: always; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2433;
   font-family: "MofuMaru", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; color: #fff;
@@ -365,7 +367,7 @@ body.maplarge #songtoast { top: 324px; }
 #pause .ibtn .lbl { position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: bold; color: #3a4566; }
 #pause .ibtn.go { width: 84px; height: 84px; }
 #pause .ibtn.go svg.rollico { width: 56px; height: 56px; }
-#pause .ptitle { margin: 0 0 8px; font: 800 44px/1.15 "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", "Varela Round", "Nunito", system-ui, sans-serif; letter-spacing: .12em; padding-left: .12em; }
+#pause .ptitle { margin: 0 0 8px; font: 900 44px/1.15 "MofuMaru", "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", "Varela Round", "Nunito", system-ui, sans-serif; letter-spacing: .12em; padding-left: .12em; }
 #pause .ptitle span { display: inline-block; background: linear-gradient(180deg, #ffc46e 0%, #ff9d74 50%, #ff7f9c 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 2px 0 rgba(255,160,150,.45)) drop-shadow(0 6px 10px rgba(255,140,140,.25)); animation: ptbob 2.4s ease-in-out infinite; }
 #pause .ptitle span:nth-child(2) { animation-delay: .12s; } #pause .ptitle span:nth-child(3) { animation-delay: .24s; }
@@ -404,9 +406,12 @@ body.maplarge #songtoast { top: 324px; }
 #pause .sidepanel .pvols label { gap: 6px; font-size: 13px; }
 #pause .sidepanel .pvols b { width: 7.6em; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 #pause .sidepanel .pic { display: inline-flex; flex: none; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 7px; background: #f1f5fb; font-style: normal; }
-#partpanel { width: 320px; padding-top: 8px; }
+#partpanel { width: 350px; padding-top: 8px; }
 #partpanel .sidehead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 #partpanel .sidehead .sideclose { position: static; }
+#partpanel .pv1 { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #eef2f8; color: #3a4566; font-size: 13px; line-height: 1; cursor: pointer; }
+#partpanel .pv1:hover { background: #e3eaf5; }
+#partpanel .pv1:disabled { opacity: .35; cursor: default; }
 #partpanel #partreset { font-size: 12px; padding: 5px 10px; background: #e3eaf5; color: #3a4566; }
 #pause .sidepanel .pvols input { min-width: 0; width: 0; }
 #pause .sidepanel .pvols span { width: 3.2em; }

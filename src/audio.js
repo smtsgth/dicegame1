@@ -198,6 +198,8 @@ const INST_PLAY = {
 // 録音の効果音の大きさ（合成の効果音と同じ条件で鳴らして、同じくらいの大きさになるよう測った値）
 const SE_LV = { step: 0.065, roll: 0.192, climb: 0.102, jump: 0.109, hop: 0.102, land: 0.236, push: 0.037, spawn: 0.276, bump: 0.037, match: 0.121, one: 0.092, chain: 0.115, over: 0.185, win: 0.110, ui: 0.073 };
 const CHORDS_TRIM = 0.42;
+// メロディの高い音を控えめにする：LEAD_HI_FROM（MIDI）より上を 1オクターブにつき LEAD_HI_DB dB、LEAD_HI_TO まで
+const LEAD_HI_FROM = 88, LEAD_HI_TO = 104, LEAD_HI_DB = -5;
 const DRUM_GAIN = { kick: 2.158, snare: 1.074, rim: 0.71, hat: 0.896, ohat: 2.214, crash: 1.846 };
 
 export class AudioSys {
@@ -1124,6 +1126,9 @@ export class AudioSys {
   // light：ハモリの声部は楽器1つだけで軽く鳴らす
   _lead(f, t, dur, v, light = false) {
     const L = this.leadBus, type = this.def.lead;
+    // 高い音ほど耳に強く響くので、ミ（E6）より上は 1オクターブにつき LEAD_HI_DB dB 控えめにする（LEAD_HI_TO より上は同じ）
+    const m = 69 + 12 * Math.log2(f / 440);
+    if (m > LEAD_HI_FROM) v *= Math.pow(10, (LEAD_HI_DB / 20) * (Math.min(m, LEAD_HI_TO) - LEAD_HI_FROM) / 12);
     if (type === 'bell') {
       // マリンバ：1オクターブ下でも重ねて叩き、弦楽器がその音をやわらかく伸ばして支える
       this._marimba(L, f, t, v);
