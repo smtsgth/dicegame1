@@ -8,12 +8,17 @@ canvas { display: block; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #board { position: absolute; top: 12px; left: 12px; background: rgba(20,26,40,.75); border-radius: 12px;
-  padding: 8px 10px; min-width: 210px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  padding: 8px 10px; width: 250px; box-sizing: border-box; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 #board .row { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.7; padding: 0 4px; border-radius: 6px; }
 #board .row.me { background: rgba(255,226,122,.18); }
 #board .row.follow .nm::after { content: " 👁"; font-size: 11px; }
 #board .rk { width: 14px; color: #9fb3d9; font-size: 12px; }
-#board .nm { flex: 1; }
+#board .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 生き物の顔：まわりの輪の色が、地図などでのその生き物の色 */
+#board .av { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #f1f5fb; box-shadow: 0 0 0 2px var(--c); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
+#board .av img { width: 30px; height: 30px; margin-top: 4px; }
+#board.many .av { width: 16px; height: 16px; box-shadow: 0 0 0 1.5px var(--c); }
+#board.many .av img { width: 20px; height: 20px; margin-top: 3px; }
 #board .sc { font-weight: bold; color: #ffe27a; font-variant-numeric: tabular-nums; }
 #board .lv { font-size: 11px; color: #9fb3d9; text-align: right; margin-top: 2px; }
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); margin-right: 4px; vertical-align: -1px; }
@@ -298,6 +303,10 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pause .pvols span { width: 4.2em; flex: none; white-space: nowrap; text-align: right; font-weight: bold; color: #ff8a00; }
 #pause .pvolrow { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 auto 14px; max-width: 400px; }
 #pause .pvolrow .pvols { flex: 1; margin: 0; }
+/* 声部ごとの音量のボタン：BGM のつまみの右に小さく（効果音の行は同じ幅をあけて、つまみの長さをそろえる） */
+#pause #ppartbtn, #pause .ppartsp { width: 34px; height: 34px; flex: none; }
+#pause #ppartbtn svg { width: 18px; height: 18px; }
+#pause #ppartbtn kbd { right: -8px; bottom: -6px; transform: scale(.85); }
 #pause .ibtn.small { width: 46px; height: 46px; flex: none; }
 #pause .ibtn.small svg { width: 24px; height: 24px; }
 /* 一時停止から開く小窓（声部ごとの音量・サイコロの速さ） */

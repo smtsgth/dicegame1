@@ -9,6 +9,7 @@ import { chainMul } from '../game/rules.js';
 import { makeLabel } from '../gfx/label.js';
 import { SPECIES, buildCreature } from '../creatures.js';
 import { G } from './state.js';
+import { speciesIcon } from './icons.js';
 import { $, COUNT_STEP, applyQuality, audio, cam, camera, dynRes, renderer, saveSettings, scene } from './core.js';
 import { buildBoard } from './build.js';
 import { fmtMul } from './match.js';
@@ -315,32 +316,6 @@ export let pvMesh = null;
 const pvPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.08, 40), new THREE.MeshStandardMaterial({ color: 0xffe9a8 }));
 pvPedestal.position.y = -0.04; pvScene.add(pvPedestal);
 
-// 生き物選びのボタンに付けるアイコン（種類と色ごとに1度だけ小さく描いて画像にしておく）
-const iconCache = new Map();
-let iconR = null, iconScene = null, iconCam = null;
-function speciesIcon(i, c = 0) {
-  const key = i + ',' + c;
-  if (iconCache.has(key)) return iconCache.get(key);
-  let url = '';
-  try {
-    if (!iconR) {
-      iconR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-      iconR.setPixelRatio(1); iconR.setSize(96, 96, false); iconR.outputColorSpace = THREE.SRGBColorSpace;
-      iconScene = new THREE.Scene();
-      iconScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.9));
-      const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(2, 3, 3); iconScene.add(l);
-      iconCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
-      iconCam.position.set(0.3, 0.85, 1.85); iconCam.lookAt(0, 0.45, 0);
-    }
-    const m = buildCreature(i, c);
-    m.rotation.y = 0.35;
-    iconScene.add(m); iconR.render(iconScene, iconCam);
-    url = iconR.domElement.toDataURL('image/png');
-    iconScene.remove(m);
-  } catch (e) { url = ''; }
-  iconCache.set(key, url);
-  return url;
-}
 // 選んでいる生き物は選んだ色で、ほかは1番目の色で
 const spIcon = (i, c = 0) => { const u = speciesIcon(i, Math.max(0, c)); return u ? `<img class="ic" src="${u}" alt=""/>` : ''; };
 

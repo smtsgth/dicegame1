@@ -6,6 +6,7 @@ import { N, at, creatures, grid } from '../game/board.js';
 import { G } from './state.js';
 import { $, cam, camera, saveSettings } from './core.js';
 import { screenToWorldDir } from './input.js';
+import { speciesIcon } from './icons.js';
 
 const mm = $('minimap'), mmg = mm.getContext('2d');
 // 右上の地図：小 → 大 → 非表示 を切り替える（L キー・地図をクリック・非表示のときは地図ボタン）
@@ -120,16 +121,18 @@ function setHTML(id, v) { if (hudCache['h' + id] !== v) { hudCache['h' + id] = v
 // 同じ表になるので作り直さない（並べ替えや文字列づくり、点数の桁区切りを毎回しない）
 let boardKey = '';
 const numFmt = new Intl.NumberFormat(); // 点数の桁区切り（toLocaleString() と同じ結果。毎回作らずに使い回す）
+// 点数の表の生き物の顔（描けないときは色の丸だけ）
+const avatar = (c) => { const u = c.species >= 0 ? speciesIcon(c.species, Math.max(0, c.color)) : ''; return u ? `<img src="${u}" alt=""/>` : ''; };
 function updateBoard() {
   let key = `${G.level}|${G.followIdx}|${creatures.length}`;
-  for (const c of creatures) key += `|${c.score},${c === G.human ? 1 : 0},${c.slotColor},${c.name},${c.isAI ? 1 : 0},${c.aiName || ''}`;
+  for (const c of creatures) key += `|${c.score},${c === G.human ? 1 : 0},${c.slotColor},${c.name},${c.isAI ? 1 : 0},${c.aiName || ''},${c.species},${c.color}`;
   if (key === boardKey) return;
   boardKey = key;
   const sorted = [...creatures].sort((a, b) => b.score - a.score);
   // （表の HTML の空白も前と同じにするため、字下げは前のまま）
   const row = (c, i) => `
       <div class="row${c === G.human ? ' me' : ''}${creatures[G.followIdx] === c ? ' follow' : ''}">
-        <span class="rk">${i + 1}</span><span class="dot" style="background:${c.slotColor}"></span>
+        <span class="rk">${i + 1}</span><span class="av" style="--c:${c.slotColor}">${avatar(c)}</span>
         <span class="nm">${c.name}${c.isAI && c.aiName ? `<small>${c.aiName}</small>` : ''}</span><span class="sc">${numFmt.format(c.score)}</span>
       </div>`;
   // 17人以上のときは上位15人と、あなた・追っている相手だけを出す（画面からはみ出さないように）
