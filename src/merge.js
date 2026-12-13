@@ -19,6 +19,17 @@ function mergeGeometries(geos) {
     }
     out.setAttribute(name, new THREE.BufferAttribute(arr, size));
   }
+  // 三角形は頂点の番号で指す（元の形が頂点を共有していればそのまま使う。頂点の計算が1つの頂点につき1回で済む）
+  let nIdx = 0;
+  for (const g of geos) nIdx += g.index ? g.index.count : g.attributes.position.count;
+  const idx = total > 65535 ? new Uint32Array(nIdx) : new Uint16Array(nIdx);
+  let at = 0, base = 0;
+  for (const g of geos) {
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx[at++] = g.index.array[i] + base;
+    else for (let i = 0; i < g.attributes.position.count; i++) idx[at++] = i + base;
+    base += g.attributes.position.count;
+  }
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
   out.computeBoundingSphere();
   return out;
 }
@@ -39,7 +50,7 @@ export function mergeByMaterial(container, skip = null, { byColor = false } = {}
   const visit = (o) => {
     if (o === skip) return;
     if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position) {
-      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      const g = o.geometry.clone();
       for (const k of Object.keys(g.attributes)) if (!ATTRS.includes(k)) g.deleteAttribute(k);
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
       const key = byColor ? lookKey(o.material) : o.material;
