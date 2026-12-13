@@ -156,6 +156,53 @@ function chunked(geo, mat, items, R, cells, { castShadow = false } = {}) {
   return out;
 }
 
+// chunked で分けた区画のうち、カメラに映る区画だけを1つのインスタンスメッシュへ詰めて、1回で描く。
+// 映るかどうかは three.js が区画ごとに調べるのと同じ式（区画の包む球と視野）で決め、詰める順も three.js が描く順
+// （手前から）にそろえるので、描かれる草は区画ごとに描くときと同じ。映る区画の組が変わったときだけ詰め直す
+function batched(chunks) {
+  const parts = chunks.children.filter((o) => o.isInstancedMesh);
+  const total = parts.reduce((n, p) => n + p.count, 0);
+  const batch = new THREE.InstancedMesh(parts[0].geometry, parts[0].material, total);
+  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const withColor = !!parts[0].instanceColor;
+  if (withColor) { batch.setColorAt(0, new THREE.Color()); batch.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+  batch.frustumCulled = false; // 区画ごとに調べる
+  batch.count = 0;
+  for (const p of parts) p.visible = false; // 区画は形と位置を持つだけ（描かない）
+  chunks.add(batch);
+  const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(), v = new THREE.Vector3();
+  const vis = [];
+  let key = '';
+  return function update(camera) {
+    pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(pm);
+    vis.length = 0;
+    for (const p of parts) {
+      sph.copy(p.boundingSphere).applyMatrix4(p.matrixWorld);
+      if (!frustum.intersectsSphere(sph)) continue;
+      p.userData.z = v.copy(p.boundingSphere.center).applyMatrix4(p.matrixWorld).applyMatrix4(pm).z;
+      vis.push(p);
+    }
+    vis.sort((a, b) => (a.userData.z !== b.userData.z ? a.userData.z - b.userData.z : a.id - b.id));
+    let k = '';
+    for (const p of vis) k += p.id + ',';
+    if (k === key) return;
+    key = k;
+    let n = 0;
+    const ma = batch.instanceMatrix.array, ca = withColor ? batch.instanceColor.array : null;
+    for (const p of vis) {
+      ma.set(p.instanceMatrix.array.subarray(0, p.count * 16), n * 16);
+      if (ca) ca.set(p.instanceColor.array.subarray(0, p.count * 3), n * 3);
+      n += p.count;
+    }
+    batch.count = n;
+    if (n > 0) {
+      batch.instanceMatrix.clearUpdateRanges(); batch.instanceMatrix.addUpdateRange(0, n * 16); batch.instanceMatrix.needsUpdate = true;
+      if (ca) { batch.instanceColor.clearUpdateRanges(); batch.instanceColor.addUpdateRange(0, n * 3); batch.instanceColor.needsUpdate = true; }
+    }
+  };
+}
+
 // ---------------------------------------------------------------------------
 export function buildScenery(renderer, N, quality = 'medium') {
   const Q = SCENERY_LEVELS[quality] || SCENERY_LEVELS.medium;
@@ -173,6 +220,8 @@ export function buildScenery(renderer, N, quality = 'medium') {
       void main(){ float h = normalize(vP).y; vec3 c = h > 0.15 ? mix(mid, top, smoothstep(0.15, 0.7, h)) : mix(bot, mid, smoothstep(-0.05, 0.15, h));
       gl_FragColor = vec4(c, 1.0); }`,
   }));
+  // 空はいつもほかの物より奥にあるので、不透明な物の最後に描く（ほかの物に隠れる所の空を塗らずに済む。見え方は同じ）
+  sky.renderOrder = 1;
   group.add(sky);
 
   // ---- 地面 ----
@@ -240,7 +289,9 @@ export function buildScenery(renderer, N, quality = 'medium') {
     col.setHSL(rand(0.2, 0.3), rand(0.4, 0.6), rand(0.65, 1.0) * 0.6 + 0.4);
     bladeItems.push({ m: m.clone(), c: col.clone() });
   }
-  group.add(chunked(bladeGeo, bladeMat, bladeItems, R, 6));
+  const bladeChunks = chunked(bladeGeo, bladeMat, bladeItems, R, 6);
+  group.add(bladeChunks);
+  const updateBlades = batched(bladeChunks);
 
   // ---- 花 ----
   const flowerGeo = new THREE.CircleGeometry(0.07, 6);
@@ -388,5 +439,7 @@ export function buildScenery(renderer, N, quality = 'medium') {
   return {
     group,
     update(t) { uniforms.uTime.value = t; },
+    // 描く直前（カメラが決まった後）に呼ぶ：映る草の区画をまとめる
+    beforeRender(camera) { updateBlades(camera); },
   };
 }

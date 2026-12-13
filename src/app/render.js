@@ -102,6 +102,9 @@ function shareShadowDepth() {
   });
 }
 
+// 描くたび（結果画面の写真など別のカメラでも）、カメラが決まった後で景色の準備をする
+scene.onBeforeRender = (r, sc, camera) => { if (G.scenery && G.scenery.beforeRender) G.scenery.beforeRender(camera); };
+
 let clockT = 0;
 export function render(dt) {
   clockT += dt;
