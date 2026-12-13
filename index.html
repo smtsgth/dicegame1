@@ -100,7 +100,7 @@
     <button id="startbtn" class="big">スタート</button>
     <button id="tutbtn" class="big alt">チュートリアル</button>
     <button id="pzbtn" class="big alt">お題解き</button>
-    <p class="credit">BGM の楽器の音（実際の楽器の録音）：ピアノ <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano V3</a>（Alexander Holm／<a href="https://creativecommons.org/licenses/by/3.0/deed.ja" target="_blank" rel="noopener">CC BY 3.0</a>）・エレキベース <a href="https://www.karoryfer.com/karoryfer-samples" target="_blank" rel="noopener">Karoryfer Samples</a>（<a href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noopener">tonejs-instruments</a>／CC BY 3.0）・弦楽器、管楽器、オルガン、ウッドベース <a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">VSCO 2 CE</a>・マリンバ <a href="https://github.com/sgossner/VCSL" target="_blank" rel="noopener">VCSL</a>・ドラム <a href="https://github.com/sfzinstruments/virtuosity_drums" target="_blank" rel="noopener">Virtuosity Drums</a>（Versilian Studios／CC0）</p>
+    <button id="creditbtn" class="ibtn alt small" type="button" title="音の提供元" aria-label="音の提供元"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.6v10.2a3.4 3.4 0 1 0 2 3.1V8.4l8-1.8v6.2a3.4 3.4 0 1 0 2 3.1V2.6z"/></svg><span class="lbl">音の提供元</span></button>
   </div>
 </div>
 
@@ -162,15 +162,35 @@
         <select id="quality"><option value="auto">自動（おすすめ）</option><option value="high">高</option><option value="medium">中</option><option value="low">低（軽い）</option></select></label>
     </fieldset>
     <fieldset class="sgroup"><legend>音</legend>
-      <label>BGM
-        <select id="bgmsel"></select></label>
-      <label>BGM音量 <input id="bgmvol" type="range" min="0" max="100" value="50" /></label>
-      <label>効果音音量 <input id="sevol" type="range" min="0" max="100" value="80" /></label>
+      <div class="scol">
+        <label>BGM
+          <select id="bgmsel"></select></label>
+        <div id="setsong" title="ここでホイールを回すと曲を切り替えられる"></div>
+        <div class="songbtns"><button id="setprevbtn" type="button" class="ibtn alt" title="前の曲" aria-label="前の曲"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="3" height="14" rx="1"/><path d="M20 5.5v13a1 1 0 0 1-1.5.86L8.5 13.2a1.4 1.4 0 0 1 0-2.4l10-6.16A1 1 0 0 1 20 5.5z"/></svg></button><button id="setnextbtn" type="button" class="ibtn alt" title="次の曲" aria-label="次の曲"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="17" y="5" width="3" height="14" rx="1"/><path d="M4 5.5v13a1 1 0 0 0 1.5.86l10-6.16a1.4 1.4 0 0 0 0-2.4l-10-6.16A1 1 0 0 0 4 5.5z"/></svg></button><button id="setshufflebtn" type="button" class="ibtn alt" title="シャッフル" aria-label="シャッフル" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6c1.1 1.7 2.3 2.7 4.3 2.7H20M3 17h3.5c1.4 0 2.4-.5 3.3-1.4M14.2 8.4c.9-.9 1.9-1.4 3.3-1.4H20"/><path d="M18.5 3.6 22 7l-3.5 3.4zM18.5 13.6 22 17l-3.5 3.4z"/></svg></button></div>
+        <small class="hint">曲名の上でホイールを回しても切り替えられる</small>
+        <label>BGM音量 <input id="bgmvol" type="range" min="0" max="100" value="50" /></label>
+        <label>効果音音量 <input id="sevol" type="range" min="0" max="100" value="80" /></label>
+      </div>
       <label>BGMの声部ごとの音量 <small class="hint">曲ごとのつり合いは自動で整えてあります。ここでさらに好みに調整できます（100%＝そのまま）</small>
         <span id="partvols"></span></label>
     </fieldset>
   </div>
   <button id="setclose" class="big">閉じる</button>
+</div></div>
+
+<!-- 音の提供元の小窓（タイトルの ♪ アイコンで開く） -->
+<div id="creditpanel" class="overlay hidden"><div class="panel">
+  <button id="creditclose" class="sideclose" title="閉じる（Esc）" aria-label="閉じる">×</button>
+  <h3>音の提供元</h3>
+  <p class="note">BGM の楽器と効果音は、自由に使える実際の楽器の録音で鳴らしています。</p>
+  <dl class="credits">
+    <dt>ピアノ</dt><dd><a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano V3</a>（Alexander Holm／<a href="https://creativecommons.org/licenses/by/3.0/deed.ja" target="_blank" rel="noopener">CC BY 3.0</a>）</dd>
+    <dt>エレキベース</dt><dd><a href="https://www.karoryfer.com/karoryfer-samples" target="_blank" rel="noopener">Karoryfer Samples</a>（<a href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noopener">tonejs-instruments</a>／CC BY 3.0）</dd>
+    <dt>弦楽器・管楽器・オルガン・ウッドベース</dt><dd><a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">VSCO 2 CE</a>（Versilian Studios／CC0）</dd>
+    <dt>マリンバ</dt><dd><a href="https://github.com/sgossner/VCSL" target="_blank" rel="noopener">VCSL</a>（Versilian Studios／CC0）</dd>
+    <dt>ドラム</dt><dd><a href="https://github.com/sfzinstruments/virtuosity_drums" target="_blank" rel="noopener">Virtuosity Drums</a>（Versilian Studios／CC0）</dd>
+    <dt>効果音</dt><dd>打楽器・グロッケン・ビブラフォン：<a href="https://github.com/sgossner/VCSL" target="_blank" rel="noopener">VCSL</a>、トランペット：<a href="https://github.com/sgossner/VSCO-2-CE" target="_blank" rel="noopener">VSCO 2 CE</a>（Versilian Studios／CC0）</dd>
+  </dl>
 </div></div>
 
 <div id="pzlist" class="overlay hidden"><div class="panel">

@@ -376,7 +376,7 @@ body.maplarge #songtoast { top: 324px; }
 #aitip::after { content: ''; position: absolute; left: var(--ax, 50%); top: 100%; transform: translateX(-50%); border: 8px solid transparent; border-top-color: #ffb347; }
 #aitip.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #ffb347; }
 #pause .ibtn.go .lbl { top: calc(100% - 3px); }
-#pause .ibtn.on { background: #ffd04d; color: #3a2a00; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #ffb300; }
+#pause .ibtn.on, #setpanel .ibtn.on { background: #ffd04d; color: #3a2a00; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #ffb300; }
 #resumeshot, #pause .playbadge { display: none; }
 #resumebtn.shot { padding: 0; box-shadow: 0 0 0 4px #ffd04d, 0 4px 12px rgba(30,40,70,.3); }
 #resumebtn.shot .rollico { display: none; }
@@ -393,6 +393,18 @@ body.maplarge #songtoast { top: 324px; }
 /* タイトルの設定：同じ種類の設定をひとまとめにして見出しを付ける */
 .settings .sgroup { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; padding: 8px 12px 12px; border: 1px solid #dfe6f1; border-radius: 12px; background: rgba(244,247,252,.6); min-width: 0; }
 @media (max-width: 480px) { .settings .sgroup { grid-template-columns: minmax(0, 1fr); } }
+.settings .sgroup .scol { display: flex; flex-direction: column; gap: 8px; min-width: 0; } /* BGM と効果音を同じ列にそろえる */
+/* 設定の BGM：一時停止中と同じ見た目の曲名と、前・次・シャッフルのボタン（少し小さめ） */
+#setsong { font-size: 18px; font-weight: 900; color: #2c3550; padding: 8px 12px; border-radius: 12px; text-align: center;
+  background: linear-gradient(#fffef6, #fff3c8); border: 2px solid #ffd36a; cursor: ns-resize; user-select: none; line-height: 1.3; }
+#setsong small { display: block; font-size: 13px; font-weight: bold; color: #c08a10; margin-bottom: 1px; }
+#setpanel .songbtns { display: flex; gap: 12px; justify-content: center; align-items: center; }
+#setpanel .ibtn { position: relative; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 3px 10px rgba(30,40,70,.15); transition: transform .1s; background: #e3eaf5; color: #3a4566; }
+#setpanel .ibtn:hover { transform: scale(1.07); }
+#setpanel .ibtn:active { transform: scale(.95); }
+#setpanel .ibtn svg { width: 22px; height: 22px; fill: currentColor; }
+#setpanel .scol > .hint { text-align: center; margin-top: -4px; }
 .settings .sgroup legend { padding: 0 6px; font-size: 13px; font-weight: bold; color: #ff8a00; }
 /* タイトル：右側は「いまの設定」のまとめと、設定の窓を開くボタン */
 #setsum { background: #f4f7fc; border: 1px solid #e3e9f3; border-radius: 14px; padding: 10px 16px 16px; display: flex; flex-direction: column; }
@@ -406,5 +418,17 @@ body.maplarge #songtoast { top: 324px; }
 #setpanel h2 { text-align: center; color: #2c3550; margin-top: 0; }
 #setpanel #setclose { display: block; margin: 14px auto 0; }
 /* タイトルの一番下：使っている素材のクレジット */
-#title .credit { margin: 14px 0 0; font-size: 11px; color: #8a94b0; }
-#title .credit a { color: #6a7aa6; }
+/* 音の提供元：タイトルの右下の ♪ アイコンから小窓で開く */
+#creditbtn { display: flex; align-items: center; gap: 6px; margin: 14px auto 0; padding: 5px 12px; font-size: 12px; border-radius: 999px; background: #fff; border: 1px solid #d6deea; color: #6a7aa6; cursor: pointer; }
+#creditbtn:hover { background: #f4f7fc; }
+#creditbtn svg { width: 16px; height: 16px; fill: currentColor; }
+#creditbtn .lbl { position: static; }
+#creditpanel { z-index: 16; background: rgba(236,242,250,.45); backdrop-filter: blur(4px); }
+#creditpanel .panel { position: relative; max-width: 440px; padding: 18px 22px 20px; background: rgba(255,255,255,.98); color: #2c3550; text-align: left; }
+#creditpanel h3 { margin: 0 0 6px; font-size: 17px; }
+#creditpanel .note { color: #6a7696; font-size: 12px; margin: 0 0 10px; }
+#creditpanel .credits { margin: 0; font-size: 13px; line-height: 1.5; }
+#creditpanel .credits dt { color: #7a86a6; font-size: 12px; margin-top: 8px; }
+#creditpanel .credits dd { margin: 0; }
+#creditpanel a { color: #3d6bd1; }
+#creditpanel .sideclose { position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #eef2f8; color: #3a4566; font-size: 18px; line-height: 1; cursor: pointer; }

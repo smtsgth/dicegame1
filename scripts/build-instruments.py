@@ -1,6 +1,7 @@
-# BGM の楽器の録音を作る：python3 scripts/build-instruments.py 作業フォルダ
+# BGM の楽器と効果音の録音を作る：python3 scripts/build-instruments.py 作業フォルダ [inst|se]（省くと両方）
 # 自由に使える録音（CC0 / CC BY 3.0）から必要な音だけを取り出し、頭の無音を削って短く切り、mp3 にして
-# assets/inst/ に置く。あわせて、録音ごとの本当の音の高さ（実際に測る）と大きさを assets/inst/manifest.json に書く。
+# assets/inst/（BGM）と assets/se/（効果音）に置く。あわせて、録音ごとの本当の音の高さ（実際に測る）と大きさを
+# それぞれの manifest.json に書く。
 # 元の録音（作業フォルダへ取りに行く）：
 #   VSCO 2 CE（CC0）              https://github.com/sgossner/VSCO-2-CE
 #   VCSL（CC0）                   https://github.com/sgossner/VCSL
@@ -13,6 +14,7 @@ import numpy as np
 WORK = sys.argv[1] if len(sys.argv) > 1 else '/tmp/inst-work'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'assets', 'inst')
+SE_OUT = os.path.join(ROOT, 'assets', 'se')
 SR = 44100
 
 REPOS = {
@@ -51,6 +53,32 @@ INST = {
     'piccolo': {'len': 1.4, 'src': src('vsco', 'Woodwinds/Piccolo/Sus/piccolo_%s_sustain1.wav', ['G4', 'C5', 'G5', 'C6', 'G6'], 'yam')},
     'marimba': {'len': 1.6, 'src': src('vcsl', 'Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_%s_med_01.wav', ['G2', 'B2', 'F3', 'C4', 'G4', 'B4', 'F5', 'C6'], 'yam')},
 }
+# 効果音で使う、音程のある楽器（効果音の旋律・和音に使う）
+IS = 'Idiophones/Struck Idiophones/'
+MS = 'Membranophones/Struck Membranophones/'
+SE_INST = {
+    'glock': {'len': 1.5, 'src': src('vcsl', IS + 'Glockenspiel/glock_medium_%s_01.wav', ['G4', 'C5', 'G5', 'C6', 'G6', 'C7'], 'yam')},
+    'vibes': {'len': 2.4, 'src': src('vcsl', IS + 'Vibraphone/Hard Mallets/Vibes_hard_%s_v2_rr1_Main.wav', ['F2', 'A2', 'C3', 'E3', 'G3', 'B3', 'D4', 'F4', 'A4', 'C5', 'E5'], 'yam')},
+    'tpt': {'len': 0.8, 'src': src('vsco', 'Brass/Trumpet/stac/Sum_SHTrumpet_stac_%s_v2_rr1.wav', ['F2', 'A2', 'C3', 'D#3', 'F3', 'G3', 'A#3', 'D4', 'F4', 'A4', 'C5'], 'yam')},
+}
+# 効果音の1回鳴らす録音（名前, リポジトリ, パス, 切る長さ）
+SE = [
+    ('wood1', 'vcsl', IS + 'Woodblock/wood_click_pp_rr1.wav', 0.3),
+    ('wood2', 'vcsl', IS + 'Woodblock/wood_click_pp_rr2.wav', 0.3),
+    ('loglo', 'vcsl', IS + 'Slit Drum/LogDrumLo_MedM_v2_rr1_Sum.wav', 0.6),
+    ('loghi', 'vcsl', IS + 'Slit Drum/LogDrumHi_MedM_v2_rr1_Sum.wav', 0.6),
+    ('guiro', 'vcsl', IS + 'Guiro/Legacy/guiro_short.wav', 0.5),
+    ('guirohit', 'vcsl', IS + 'Guiro/Guiro_Hit_rr1_Mid.wav', 0.4),
+    ('bongo', 'vcsl', MS + 'Bongos/BongoH_HitMuted1_v2_rr1_Mid.wav', 0.3),
+    ('frame', 'vcsl', MS + 'Frame Drum/HDrumL_HitMuted_v3_rr1_Sum.wav', 0.6),
+    ('frameopen', 'vcsl', MS + 'Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav', 1.2),
+    ('shaker', 'vcsl', IS + 'Shaker, Small/Mid_ShakerDouble_Up_rr1.wav', 0.6),
+    ('cajon', 'vcsl', IS + 'Cajon/Cajon_hit2_mp_rr1.wav', 0.4),
+    ('claves', 'vcsl', IS + 'Claves/Legacy/claves_mp.wav', 0.3),
+    ('belltree', 'vcsl', IS + 'Bell Tree/Stroke/BellTree_Stroke_1_Mid.wav', 2.0),
+    ('chimes', 'vcsl', IS + 'Mark Trees/Legacy/windchimes_desc1.wav', 3.0),
+]
+
 def kit(name, length, parts):
     return (name, length, parts)
 def vd(mic, path):
@@ -137,11 +165,9 @@ def level(x):
     s = x[: int(0.4 * SR)]
     return float(np.sqrt((s ** 2).mean()))
 
-def main():
-    os.makedirs(WORK, exist_ok=True)
-    os.makedirs(OUT, exist_ok=True)
-    man = {'inst': {}, 'drums': {}}
-    for name, d in INST.items():
+def pitched(table, out):
+    res = {}
+    for name, d in table.items():
         rows = []
         for i, src in enumerate(d['src']):
             x = load(fetch(src), 1)
@@ -153,11 +179,16 @@ def main():
                 print('  音名 %d と測った高さ %.2f が違うので、音名の高さを使う' % (want, m), file=sys.stderr)
                 m = want
             fn = '%s-%02d.mp3' % (name, i)
-            encode(x, os.path.join(OUT, fn), d['len'], 64)
+            encode(x, os.path.join(out, fn), d['len'], 64)
             rows.append({'file': fn, 'midi': round(m, 2), 'rms': round(level(x), 5), 'src': src[1]})
             print(name, src[1], 'midi %.2f' % m, file=sys.stderr)
         rows.sort(key=lambda r: r['midi'])
-        man['inst'][name] = rows
+        res[name] = rows
+    return res
+
+def build_inst():
+    os.makedirs(OUT, exist_ok=True)
+    man = {'inst': pitched(INST, OUT), 'drums': {}}
     for name, length, parts in DRUMS:
         mix = None
         for mic, path, g in parts:
@@ -171,5 +202,28 @@ def main():
         print('drum', name, file=sys.stderr)
     with open(os.path.join(OUT, 'manifest.json'), 'w') as f:
         json.dump(man, f, ensure_ascii=False, indent=1)
+
+def build_se():
+    os.makedirs(SE_OUT, exist_ok=True)
+    man = {'inst': pitched(SE_INST, SE_OUT), 'se': {}}
+    for name, repo, path, length in SE:
+        x = load(fetch((repo, path)), 1)
+        x = x[onset(x):]
+        fn = 'se-%s.mp3' % name
+        encode(x, os.path.join(SE_OUT, fn), length, 64)
+        # 1回鳴らす音の大きさは、鳴り始め 0.4 秒（短い音はその長さ）で測る
+        s = x[: int(min(0.4, length) * SR)]
+        man['se'][name] = {'file': fn, 'rms': round(float(np.sqrt((s ** 2).mean())), 5), 'src': path}
+        print('se', name, file=sys.stderr)
+    with open(os.path.join(SE_OUT, 'manifest.json'), 'w') as f:
+        json.dump(man, f, ensure_ascii=False, indent=1)
+
+def main():
+    os.makedirs(WORK, exist_ok=True)
+    what = sys.argv[2] if len(sys.argv) > 2 else 'all'
+    if what in ('all', 'inst'):
+        build_inst()
+    if what in ('all', 'se'):
+        build_se()
 
 main()

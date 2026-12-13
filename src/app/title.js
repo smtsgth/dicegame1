@@ -27,7 +27,7 @@ export function syncTitleUI() {
   $('camfix').value = settings.camFix ? 'fix' : 'follow';
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
   $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; syncAiSummary();
-  bgmSel.value = settings.bgm; $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
+  bgmSel.value = settings.bgm; syncSetSong(); $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
   $('sizeval').textContent = `${settings.size} × ${settings.size}`;
   $('densval').textContent = `${settings.dens}%`;
   $('endfill').value = settings.endFill; $('endfillval').textContent = `${settings.endFill}%`;
@@ -245,7 +245,37 @@ for (const [id, d] of [['timeminus', -15], ['timeplus', 15]]) {
 bgmSel.addEventListener('change', (e) => {
   settings.bgm = e.target.value; audio.init();
   if (settings.bgm !== 'auto' && settings.bgm !== 'shuffle') audio.play(Number(settings.bgm));
+  syncSetSong(); saveSettings();
 });
+// 設定の BGM：一時停止中と同じ見た目の曲名と、前・次・シャッフルのボタン。曲名の上のホイールでも曲を切り替える。
+// 前・次で選んだ曲はその曲に決まる（プルダウンも同じ曲になる）。シャッフルは押すたびにオン・オフ
+export function syncSetSong() {
+  const b = settings.bgm, on = b === 'shuffle', sb = $('setshufflebtn');
+  if (b === 'auto' || on) $('setsong').innerHTML = `<small>${on ? '🔀 シャッフル' : '🔁 おまかせ（順番）'}</small>${on ? 'ばらばらの順に流れる' : '曲順どおりに流れる'}`;
+  else { const i = Number(b); $('setsong').innerHTML = `<small>♪ ${i + 1} / ${SONGS.length}</small>${SONGS[i].title.replace(/[<>&]/g, '')}`; }
+  sb.classList.toggle('on', on); sb.setAttribute('aria-pressed', String(on)); sb.title = `シャッフル：${on ? 'オン' : 'オフ'}`;
+}
+function stepSetSong(d) {
+  audio.init();
+  const cur = settings.bgm === 'auto' || settings.bgm === 'shuffle' ? (audio.song >= 0 ? audio.song : (d > 0 ? -1 : 0)) : Number(settings.bgm);
+  const i = (((cur + d) % SONGS.length) + SONGS.length) % SONGS.length;
+  settings.bgm = String(i); bgmSel.value = settings.bgm; audio.play(i);
+  syncSetSong(); saveSettings();
+}
+$('setprevbtn').addEventListener('click', () => stepSetSong(-1));
+$('setnextbtn').addEventListener('click', () => stepSetSong(1));
+$('setshufflebtn').addEventListener('click', () => {
+  settings.bgm = settings.bgm === 'shuffle' ? 'auto' : 'shuffle'; bgmSel.value = settings.bgm;
+  audio.sfx('ui'); syncSetSong(); saveSettings();
+});
+let setWheelT = 0;
+$('setsong').addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const now = performance.now();
+  if (now - setWheelT < 250 || Math.abs(e.deltaY) < 1) return; // 1回の回転で何曲も飛ばないように
+  setWheelT = now;
+  stepSetSong(e.deltaY > 0 ? 1 : -1);
+}, { passive: false });
 $('bgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.target.value); syncTitleUI(); });
 // BGMの声部ごとの音量（0〜200%）
 $('partvols').innerHTML = PARTS.map((k) => `<span class="row2 pv">${PART_NAMES[k]} <input id="pv_${k}" type="range" min="0" max="200" step="5" value="100" style="flex:1" /><b id="pvv_${k}">100%</b></span>`).join('');
@@ -392,6 +422,12 @@ $('setbtn').addEventListener('click', () => { audio.sfx('ui'); syncTitleUI(); $(
 $('setclose').addEventListener('click', () => { audio.sfx('ui'); closeSettings(); });
 // 窓の外側（暗いところ）を押しても閉じる
 $('setpanel').addEventListener('click', (e) => { if (e.target === $('setpanel')) closeSettings(); });
+// 音の提供元の小窓（タイトルの ♪ アイコン）
+const creditOpen = () => !$('creditpanel').classList.contains('hidden');
+$('creditbtn').addEventListener('click', () => { audio.sfx('ui'); $('creditpanel').classList.remove('hidden'); });
+$('creditclose').addEventListener('click', () => { audio.sfx('ui'); $('creditpanel').classList.add('hidden'); });
+$('creditpanel').addEventListener('click', (e) => { if (e.target === $('creditpanel')) $('creditpanel').classList.add('hidden'); });
 window.addEventListener('keydown', (e) => {
+  if (G.state === 'title' && e.code === 'Escape' && creditOpen()) { e.preventDefault(); $('creditpanel').classList.add('hidden'); return; }
   if (G.state === 'title' && e.code === 'Escape' && setOpen() && $('aipanel').classList.contains('hidden')) { e.preventDefault(); closeSettings(); }
 });

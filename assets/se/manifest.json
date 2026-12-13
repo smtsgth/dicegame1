@@ -1,0 +1,250 @@
+{
+ "inst": {
+  "glock": [
+   {
+    "file": "glock-00.mp3",
+    "midi": 78.61,
+    "rms": 0.00841,
+    "src": "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G4_01.wav"
+   },
+   {
+    "file": "glock-01.mp3",
+    "midi": 84.0,
+    "rms": 0.00949,
+    "src": "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C5_01.wav"
+   },
+   {
+    "file": "glock-02.mp3",
+    "midi": 91.07,
+    "rms": 0.00853,
+    "src": "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G5_01.wav"
+   },
+   {
+    "file": "glock-03.mp3",
+    "midi": 96.1,
+    "rms": 0.00728,
+    "src": "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C6_01.wav"
+   },
+   {
+    "file": "glock-04.mp3",
+    "midi": 103,
+    "rms": 0.00893,
+    "src": "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_G6_01.wav"
+   },
+   {
+    "file": "glock-05.mp3",
+    "midi": 108,
+    "rms": 0.00441,
+    "src": "Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C7_01.wav"
+   }
+  ],
+  "vibes": [
+   {
+    "file": "vibes-00.mp3",
+    "midi": 53,
+    "rms": 0.0396,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_F2_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-01.mp3",
+    "midi": 56.73,
+    "rms": 0.06564,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_A2_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-02.mp3",
+    "midi": 60.25,
+    "rms": 0.03626,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_C3_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-03.mp3",
+    "midi": 64.0,
+    "rms": 0.04584,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_E3_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-04.mp3",
+    "midi": 67.0,
+    "rms": 0.02806,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_G3_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-05.mp3",
+    "midi": 71.0,
+    "rms": 0.04303,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_B3_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-06.mp3",
+    "midi": 74.0,
+    "rms": 0.06862,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_D4_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-07.mp3",
+    "midi": 77.0,
+    "rms": 0.03943,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_F4_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-08.mp3",
+    "midi": 81.0,
+    "rms": 0.05166,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_A4_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-09.mp3",
+    "midi": 84.0,
+    "rms": 0.06937,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_C5_v2_rr1_Main.wav"
+   },
+   {
+    "file": "vibes-10.mp3",
+    "midi": 88.0,
+    "rms": 0.07282,
+    "src": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_E5_v2_rr1_Main.wav"
+   }
+  ],
+  "tpt": [
+   {
+    "file": "tpt-00.mp3",
+    "midi": 53.2,
+    "rms": 0.0045,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_F2_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-01.mp3",
+    "midi": 57.03,
+    "rms": 0.00923,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_A2_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-02.mp3",
+    "midi": 60.07,
+    "rms": 0.00935,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_C3_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-03.mp3",
+    "midi": 62.99,
+    "rms": 0.01277,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_D#3_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-04.mp3",
+    "midi": 65.0,
+    "rms": 0.01155,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_F3_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-05.mp3",
+    "midi": 67.0,
+    "rms": 0.01243,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_G3_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-06.mp3",
+    "midi": 70.0,
+    "rms": 0.01822,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_A#3_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-07.mp3",
+    "midi": 74.0,
+    "rms": 0.03682,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_D4_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-08.mp3",
+    "midi": 77.01,
+    "rms": 0.03525,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_F4_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-09.mp3",
+    "midi": 81.0,
+    "rms": 0.04485,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_A4_v2_rr1.wav"
+   },
+   {
+    "file": "tpt-10.mp3",
+    "midi": 84.0,
+    "rms": 0.04831,
+    "src": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_C5_v2_rr1.wav"
+   }
+  ]
+ },
+ "se": {
+  "wood1": {
+   "file": "se-wood1.mp3",
+   "rms": 0.00287,
+   "src": "Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr1.wav"
+  },
+  "wood2": {
+   "file": "se-wood2.mp3",
+   "rms": 0.00244,
+   "src": "Idiophones/Struck Idiophones/Woodblock/wood_click_pp_rr2.wav"
+  },
+  "loglo": {
+   "file": "se-loglo.mp3",
+   "rms": 0.01496,
+   "src": "Idiophones/Struck Idiophones/Slit Drum/LogDrumLo_MedM_v2_rr1_Sum.wav"
+  },
+  "loghi": {
+   "file": "se-loghi.mp3",
+   "rms": 0.02002,
+   "src": "Idiophones/Struck Idiophones/Slit Drum/LogDrumHi_MedM_v2_rr1_Sum.wav"
+  },
+  "guiro": {
+   "file": "se-guiro.mp3",
+   "rms": 0.00342,
+   "src": "Idiophones/Struck Idiophones/Guiro/Legacy/guiro_short.wav"
+  },
+  "guirohit": {
+   "file": "se-guirohit.mp3",
+   "rms": 0.00133,
+   "src": "Idiophones/Struck Idiophones/Guiro/Guiro_Hit_rr1_Mid.wav"
+  },
+  "bongo": {
+   "file": "se-bongo.mp3",
+   "rms": 0.02373,
+   "src": "Membranophones/Struck Membranophones/Bongos/BongoH_HitMuted1_v2_rr1_Mid.wav"
+  },
+  "frame": {
+   "file": "se-frame.mp3",
+   "rms": 0.02872,
+   "src": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr1_Sum.wav"
+  },
+  "frameopen": {
+   "file": "se-frameopen.mp3",
+   "rms": 0.05977,
+   "src": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav"
+  },
+  "shaker": {
+   "file": "se-shaker.mp3",
+   "rms": 0.00289,
+   "src": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Up_rr1.wav"
+  },
+  "cajon": {
+   "file": "se-cajon.mp3",
+   "rms": 0.06745,
+   "src": "Idiophones/Struck Idiophones/Cajon/Cajon_hit2_mp_rr1.wav"
+  },
+  "claves": {
+   "file": "se-claves.mp3",
+   "rms": 0.01008,
+   "src": "Idiophones/Struck Idiophones/Claves/Legacy/claves_mp.wav"
+  },
+  "belltree": {
+   "file": "se-belltree.mp3",
+   "rms": 0.0003,
+   "src": "Idiophones/Struck Idiophones/Bell Tree/Stroke/BellTree_Stroke_1_Mid.wav"
+  },
+  "chimes": {
+   "file": "se-chimes.mp3",
+   "rms": 0.00188,
+   "src": "Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_desc1.wav"
+  }
+ }
+}

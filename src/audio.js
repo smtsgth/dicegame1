@@ -192,7 +192,11 @@ const INST_PLAY = {
   strings: { gain: 0.0149, tilt: 2.17, mid: 71, rel: 0.18 }, organ: { gain: 0.0156, tilt: -0.52, mid: 71, rel: 0.08 },
   horn: { gain: 0.0165, tilt: -3.28, mid: 67, rel: 0.12 }, flute: { gain: 0.0103, tilt: -3.67, mid: 88, rel: 0.08 },
   piccolo: { gain: 0.0184, tilt: -3.1, mid: 90, rel: 0.06 }, marimba: { gain: 0.0249, tilt: 1.09, mid: 78, rel: 0 },
+  // 効果音用（assets/se/）。大きさは効果音ごとの SE_LV で合わせる
+  glock: { gain: 0.1, tilt: 0, mid: 93, rel: 0 }, vibes: { gain: 0.1, tilt: 0, mid: 70, rel: 0 }, tpt: { gain: 0.1, tilt: 0, mid: 70, rel: 0.05 },
 };
+// 録音の効果音の大きさ（合成の効果音と同じ条件で鳴らして、同じくらいの大きさになるよう測った値）
+const SE_LV = { step: 0.065, roll: 0.192, climb: 0.102, jump: 0.109, hop: 0.102, land: 0.236, push: 0.037, spawn: 0.276, bump: 0.037, match: 0.121, one: 0.092, chain: 0.115, over: 0.185, win: 0.110, ui: 0.073 };
 const CHORDS_TRIM = 0.42;
 const DRUM_GAIN = { kick: 2.158, snare: 1.074, rim: 0.71, hat: 0.896, ohat: 2.214, crash: 1.846 };
 
@@ -455,35 +459,43 @@ export class AudioSys {
   }
   // 録音の読み込み：一覧（manifest.json）を読み、楽器ごとに録音を音にする。録音ごとの大きさのばらつきはならす
   _loadInst(ctx) {
-    const S = (this.instSmp = { ready: false, inst: {}, drums: {} });
+    const S = (this.instSmp = { ready: false, inst: {}, drums: {}, se: {} });
     if (typeof fetch !== 'function' || !ctx.decodeAudioData) return;
-    const base = new URL('../assets/inst/', import.meta.url);
-    if (!AudioSys._instFiles) {
-      AudioSys._instFiles = fetch(new URL('manifest.json', base)).then((r) => r.json()).then((man) => {
-        const names = [...Object.values(man.inst).flat().map((x) => x.file), ...Object.values(man.drums).map((x) => x.file)];
+    // BGM の楽器（assets/inst/）と効果音（assets/se/）。一覧を読み、載っている録音を全部取ってくる
+    const get = (dir) => {
+      const base = new URL(`../assets/${dir}/`, import.meta.url);
+      return fetch(new URL('manifest.json', base)).then((r) => r.json()).then((man) => {
+        const names = [...Object.values(man.inst).flat(), ...Object.values(man.drums || {}), ...Object.values(man.se || {})].map((x) => x.file);
         return Promise.all(names.map((n) => fetch(new URL(n, base)).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })))
           .then((bufs) => ({ man, files: Object.fromEntries(names.map((n, i) => [n, bufs[i]])) }));
       });
+    };
+    if (!AudioSys._instFiles) {
+      AudioSys._instFiles = Promise.all([get('inst'), get('se')]);
       AudioSys._instFiles.catch(() => { AudioSys._instFiles = null; });
     }
     const dec = (b) => new Promise((ok, ng) => { const p = ctx.decodeAudioData(b.slice(0), ok, ng); if (p && p.catch) p.catch(ng); });
-    AudioSys._instFiles.then(async ({ man, files }) => {
-      const inst = {}, drums = {};
-      for (const [k, rows] of Object.entries(man.inst)) {
-        // 高さと大きさ（対数）の直線に合わせて、録音ごとのばらつきだけを消す
-        const xs = rows.map((r) => r.midi), ys = rows.map((r) => Math.log(r.rms)), n = rows.length;
-        const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
-        const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0), b = sxx ? xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / sxx : 0;
-        const list = await Promise.all(rows.map(async (r) => ({ midi: r.midi, buf: await dec(files[r.file]), gain: Math.exp(my + b * (r.midi - mx)) / r.rms / Math.exp(my) })));
-        inst[k] = { list, lo: xs[0], hi: xs[n - 1] };
+    AudioSys._instFiles.then(async ([I, E]) => {
+      const inst = {}, drums = {}, se = {};
+      for (const { man, files } of [I, E]) {
+        for (const [k, rows] of Object.entries(man.inst)) {
+          // 高さと大きさ（対数）の直線に合わせて、録音ごとのばらつきだけを消す
+          const xs = rows.map((r) => r.midi), ys = rows.map((r) => Math.log(r.rms)), n = rows.length;
+          const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+          const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0), b = sxx ? xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / sxx : 0;
+          const list = await Promise.all(rows.map(async (r) => ({ midi: r.midi, buf: await dec(files[r.file]), gain: Math.exp(my + b * (r.midi - mx)) / r.rms / Math.exp(my) })));
+          inst[k] = { list, lo: xs[0], hi: xs[n - 1] };
+        }
       }
       const groups = { kick: ['kick1', 'kick2'], snare: ['snare1', 'snare2'], rim: ['rim'], hat: ['hat1', 'hat2', 'hat3'], ohat: ['ohat'], crash: ['crash'] };
       for (const [k, ids] of Object.entries(groups)) {
-        const ref = man.drums[ids[0]].rms;
-        drums[k] = await Promise.all(ids.map(async (id) => ({ buf: await dec(files[man.drums[id].file]), gain: ref / man.drums[id].rms })));
+        const ref = I.man.drums[ids[0]].rms;
+        drums[k] = await Promise.all(ids.map(async (id) => ({ buf: await dec(I.files[I.man.drums[id].file]), gain: ref / I.man.drums[id].rms })));
       }
+      // 効果音の録音は、どれも同じくらいの大きさ（2乗平均 0.1）になる倍率をつけておく
+      for (const [k, x] of Object.entries(E.man.se)) se[k] = { buf: await dec(E.files[x.file]), gain: 0.1 / x.rms };
       if (this.instSmp !== S) return;
-      S.inst = inst; S.drums = drums; S.ready = true;
+      S.inst = inst; S.drums = drums; S.se = se; S.ready = true;
     }).catch(() => { /* 読み込めないときは合成の音のまま */ });
   }
 
@@ -706,6 +718,7 @@ export class AudioSys {
     if (!this._ok() || v <= 0.02) return;
     if (!this._seGate(name, v)) return;
     const t = this.ctx.currentTime + 0.005, S = this.se;
+    if (this._sfxSmp(name, t, v, arg1, arg2)) return;
     switch (name) {
       case 'step':
         this.tone(S, 520 + Math.random() * 60, t, 0.06, { type: 'sine', vol: 0.06 * v, slide: 700 });
@@ -748,6 +761,84 @@ export class AudioSys {
         this.tone(S, 1320, t + 0.04, 0.08, { type: 'triangle', vol: 0.06 });
         break;
     }
+  }
+  // ---- 録音の効果音 ----
+  // 録音は assets/se/（木魚・スリットドラム・ギロ・ボンゴ・フレームドラム・シェイカー・カホン・ベルツリー・ウィンドチャイム、
+  // 旋律はグロッケン・ビブラフォン・トランペット。出どころは assets/se/README.md）。読み込み前は合成の音で鳴らす
+  _hit(id, t, vol, rate = 1) {
+    const x = this.instSmp.se[id];
+    if (!x) return;
+    const src = this.ctx.createBufferSource(); src.buffer = x.buf; src.playbackRate.value = rate;
+    const g = this.ctx.createGain(); g.gain.value = x.gain * vol;
+    src.connect(g).connect(this.se); src.start(t);
+  }
+  _note(inst, m, t, vol, dur = 0) {
+    const S = this.instSmp.inst[inst], P = INST_PLAY[inst];
+    if (!S) return;
+    // 録音の範囲から少し外れても、効果音では再生速度を変えて鳴らす
+    let best = S.list[0];
+    for (const x of S.list) if (Math.abs(x.midi - m) < Math.abs(best.midi - m)) best = x;
+    const src = this.ctx.createBufferSource(); src.buffer = best.buf;
+    src.playbackRate.value = Math.pow(2, (m - best.midi) / 12);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(P.gain * best.gain * vol, t);
+    if (dur > 0) g.gain.setTargetAtTime(0, t + dur, 0.06);
+    src.connect(g).connect(this.se); src.start(t);
+    src.stop(t + (dur > 0 ? dur + 0.4 : best.buf.duration / src.playbackRate.value) + 0.02);
+  }
+  _sfxSmp(name, t, v, a1, a2) {
+    if (!this.instSmp || !this.instSmp.ready || !this.instSmp.se.wood1) return false;
+    const L = v * SE_LV[name], r = () => 1 + (Math.random() - 0.5) * 0.08; // 毎回少しだけ高さを変えて、同じ音の繰り返しに聞こえないように
+    switch (name) {
+      case 'step': this._hit((this._stepRR = !this._stepRR) ? 'wood1' : 'wood2', t, L, 1.1 * r()); break;
+      case 'roll': this._hit('loglo', t, L, r()); break;
+      case 'climb': this._hit('loghi', t, L, 1.12 * r()); break;
+      case 'jump': this._hit('guiro', t, L, 1.1 * r()); break;
+      case 'hop': this._hit('bongo', t, L, r()); break;
+      case 'land': this._hit('frame', t, L, r()); break;
+      case 'push': this._hit('guirohit', t, L, 0.8 * r()); break;
+      case 'spawn': this._hit('shaker', t, L, r()); break;
+      case 'bump': this._hit('cajon', t, L, r()); break;
+      case 'ui':
+        this._note('glock', 93, t, L);
+        this._note('glock', 100, t + 0.04, L * 0.6);
+        break;
+      case 'match': {
+        // 消した目と連鎖の数で高さが上がる分散和音（低い所はビブラフォン、高い所はグロッケン）と、ベルツリーのきらめき
+        const base = 60 + [0, 0, 2, 4, 5, 7, 9][a1] + Math.min(a2 - 1, 8) * 2;
+        [0, 4, 7, 12, 16, 19].forEach((iv, i) => {
+          const m = base + iv;
+          this._note(m <= 88 ? 'vibes' : 'glock', m, t + i * 0.045, L * (m <= 88 ? 1 : 0.8));
+        });
+        this._hit('belltree', t + 0.12, L * 0.35);
+        break;
+      }
+      case 'one':
+        for (let i = 0; i < 6; i++) this._note('glock', 84 + i * 3, t + i * 0.035, L);
+        break;
+      case 'chain': {
+        const root = 60 + Math.min(a1, 10);
+        for (const [dt, ivs] of [[0, [0, 4, 7]], [0.14, [0, 4, 7]], [0.28, [5, 9, 12]], [0.42, [7, 12, 16]]]) {
+          for (const iv of ivs) this._note('vibes', root + iv, t + dt, L);
+          this._note('glock', root + 24 + ivs[2], t + dt, L * 0.5);
+        }
+        this._hit('frameopen', t, L * 1.2);
+        this._hit('belltree', t, L * 0.5);
+        break;
+      }
+      case 'over':
+        [67, 63, 60, 55, 48].forEach((m, i) => this._note('vibes', m, t + i * 0.16, L));
+        break;
+      case 'win':
+        [[0, 60], [0.12, 64], [0.24, 67], [0.36, 72], [0.6, 72], [0.72, 76], [0.84, 79], [0.96, 84]].forEach(([dt, m]) => {
+          this._note('tpt', m, t + dt, L, dt < 0.9 ? 0.3 : 0.8);
+          this._note('vibes', m - 12, t + dt, L * 0.7);
+        });
+        this._hit('chimes', t + 0.96, L * 0.6);
+        break;
+      default: return false;
+    }
+    return true;
   }
   _match(t, v, face, chain) {
     const S = this.se;
