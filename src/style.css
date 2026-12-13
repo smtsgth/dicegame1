@@ -405,3 +405,6 @@ body.maplarge #songtoast { top: 324px; }
 #setpanel .panel { text-align: left; }
 #setpanel h2 { text-align: center; color: #2c3550; margin-top: 0; }
 #setpanel #setclose { display: block; margin: 14px auto 0; }
+/* タイトルの一番下：使っている素材のクレジット */
+#title .credit { margin: 14px 0 0; font-size: 11px; color: #8a94b0; }
+#title .credit a { color: #6a7aa6; }

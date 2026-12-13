@@ -173,6 +173,16 @@ const SE_GAP = { step: 0.07, roll: 0.06, land: 0.06, jump: 0.08, hop: 0.08, clim
 const SE_MAX = 5;
 const SE_PRIO = { over: 1, win: 1, ui: 1, chain: 1, one: 1 };
 
+// ピアノの録音（名前、MIDI の音の高さ、大きさの補正）。補正は録音ごとの大きさのばらつきをならし、
+// 高い音ほど小さくなる本物の傾き（1オクターブで約 -4.5dB）を半分だけ残す値（鳴り始め 0.5 秒の左右それぞれの大きさから計算。
+// この録音は2本のマイクで左右の位相がずれているので、左右を混ぜずに測る）
+const PIANO_SMP = [
+  ['C4', 60, 1.144], ['Ds4', 63, 1.362], ['Fs4', 66, 1.152], ['A4', 69, 0.956], ['C5', 72, 0.914], ['Ds5', 75, 0.955], ['Fs5', 78, 0.691], ['A5', 81, 0.987],
+  ['C6', 84, 1.150], ['Ds6', 87, 0.574], ['Fs6', 90, 0.960], ['A6', 93, 0.888], ['C7', 96, 0.924], ['Ds7', 99, 1.254], ['Fs7', 102, 1.062], ['A7', 105, 1.415],
+].map(([n, m, g]) => [n, m, g * Math.pow(10, (2.27 / 20) * (m - 86) / 12)]);
+const PIANO_ONSET = 0.008; // 録音の頭の無音（約 0.01〜0.015 秒）を飛ばして、叩いた瞬間から鳴らす
+const PIANO_GAIN = 0.49; // 合成のピアノと同じくらいの大きさにする
+
 export class AudioSys {
   constructor() {
     this.ctx = null;
@@ -259,6 +269,7 @@ export class AudioSys {
     const nd = nb.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     this.noiseBuf = nb;
+    this._loadPiano(ctx);
     this.applyVolume();
   }
 
@@ -387,6 +398,47 @@ export class AudioSys {
     this.noise(B, t, Math.max(0.05, att * 1.2), { vol: 0.012 * v, type: 'bandpass', f: Math.min(1400, f * 2.5), q: 1.4 });
   }
 
+  // ---- ピアノ（実際のグランドピアノの録音） ----
+  // Salamander Grand Piano V3（Alexander Holm, CC BY 3.0。assets/piano/README.md）を、短3度おきの16音（C4〜A7）で使う。
+  // 間の音程は、近い録音の再生速度を変えて作る（最大で半音1.5個分なので、音色はほとんど変わらない）。
+  // 録音を読み込み終わるまでの最初の数秒だけは、合成のピアノで鳴らす
+  _piano(B, f, t, dur, v) {
+    const S = this.pianoSmp;
+    const midi = 69 + 12 * Math.log2(f / 440);
+    // 録音が無い高さ（C4 より 3 半音以上低い・A7 より 3 半音以上高い）は合成のピアノで鳴らす（ゲームの BGM では使わない高さ）
+    if (!S || !S.ready || midi < 57 || midi > 108) return this._pianoSynth(B, f, t, dur, v);
+    const ctx = this.ctx, end = t + dur;
+    let best = S.list[0];
+    for (const x of S.list) if (Math.abs(x.midi - midi) < Math.abs(best.midi - midi)) best = x;
+    const src = ctx.createBufferSource(); src.buffer = best.buf; src.playbackRate.value = Math.pow(2, (midi - best.midi) / 12);
+    // 強く弾くほど大きく明るく（録音は1つの強さなので、音量と高い音の量で強弱をつける）
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = Math.min(18000, 7000 * Math.pow(2, (v - 0.85) * 3));
+    const g = ctx.createGain(), lvl = PIANO_GAIN * best.gain * v * v;
+    g.gain.setValueAtTime(lvl, t);
+    // 鍵盤を離すとダンパーが弦を止める（すっと消える）
+    g.gain.setTargetAtTime(0, Math.max(t + 0.02, end - 0.05), 0.07);
+    src.connect(lp).connect(g).connect(B);
+    src.start(t, PIANO_ONSET); src.stop(end + 0.5);
+  }
+  // 録音を読み込む（ファイルは1回だけ取りに行き、音の道を作り直すたびにその ctx で音にする）
+  _loadPiano(ctx) {
+    const S = (this.pianoSmp = { ready: false, list: [] });
+    if (typeof fetch !== 'function' || !ctx.decodeAudioData) return;
+    if (!AudioSys._pianoFiles) {
+      const base = new URL('../assets/piano/', import.meta.url);
+      AudioSys._pianoFiles = Promise.all(PIANO_SMP.map(([name]) => fetch(new URL(name + '.mp3', base)).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); })));
+      AudioSys._pianoFiles.catch(() => { AudioSys._pianoFiles = null; });
+    }
+    AudioSys._pianoFiles
+      .then((bufs) => Promise.all(bufs.map((b) => new Promise((ok, ng) => { const p = ctx.decodeAudioData(b.slice(0), ok, ng); if (p && p.catch) p.catch(ng); }))))
+      .then((decoded) => {
+        if (this.pianoSmp !== S) return; // 読み込み中に作り直された
+        S.list = decoded.map((buf, i) => ({ buf, midi: PIANO_SMP[i][1], gain: PIANO_SMP[i][2] }));
+        S.ready = true;
+      })
+      .catch(() => { /* 読み込めないときは合成のピアノのまま */ });
+  }
+
   // ---- ピアノ（ハンマーが弦を叩く音） ----
   // 本物のピアノに近づけるところ：
   // ・1つの鍵盤で同じ音程の弦を2〜3本同時に叩く。弦ごとにほんのわずか音程がずれていて、ゆっくりうなる（コーラスのような広がり）
@@ -397,7 +449,7 @@ export class AudioSys {
   // ・響板と胴の響き（全部の音で共有）：響板が得意な帯域が少し持ち上がり、弦の音に短い「胴鳴り」が付く
   // ・弾く人から聞いた広がり：低い音は左、高い音は右から少し聞こえる
   // ・鍵盤を離すとダンパーのフェルトが弦に触れる小さな「スッ」
-  _piano(B, f, t, dur, v) {
+  _pianoSynth(B, f, t, dur, v) {
     const ctx = this.ctx, end = t + dur;
     const dk = Math.min(1.5, 440 / f + 0.5), peak = 0.037 * v;
     const pan = ctx.createStereoPanner(); pan.pan.value = Math.max(-0.45, Math.min(0.45, Math.log2(f / 262) * 0.22));
