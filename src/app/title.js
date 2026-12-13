@@ -338,7 +338,7 @@ function aiPreviewSet(sp, col) {
     aiPvScene.add(aiPvMesh);
   } else {
     const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d'); g.fillStyle = '#ffe27a'; g.font = 'bold 100px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70);
+    const g = c.getContext('2d'); g.fillStyle = '#ffe27a'; g.font = 'bold 100px "MofuMaru", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     aiPvQ = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); aiPvQ.position.y = 0.45; aiPvQ.scale.setScalar(0.8);
     aiPvScene.add(aiPvQ);

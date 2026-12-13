@@ -1,6 +1,11 @@
+/* 字体：丸文字（M PLUS Rounded 1c。ゲームで使う文字だけに絞ったもの。scripts/build-font.py・assets/font/OFL.txt） */
+@font-face { font-family: "MofuMaru"; src: url("../assets/font/MPLUSRounded1c-Regular.subset.woff2") format("woff2"); font-weight: 100 500; font-display: swap; }
+@font-face { font-family: "MofuMaru"; src: url("../assets/font/MPLUSRounded1c-Bold.subset.woff2") format("woff2"); font-weight: 600 750; font-display: swap; }
+@font-face { font-family: "MofuMaru"; src: url("../assets/font/MPLUSRounded1c-Black.subset.woff2") format("woff2"); font-weight: 800 1000; font-display: swap; }
+button, input, select, textarea { font-family: inherit; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2433;
-  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; color: #fff;
+  font-family: "MofuMaru", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; color: #fff;
   user-select: none; -webkit-user-select: none; touch-action: none; }
 #app { position: fixed; inset: 0; }
 canvas { display: block; }
