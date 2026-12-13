@@ -22,6 +22,9 @@ const LEVELS = [
   { key: 'l9', N: 6, dice: [8, 9], moves: 'all', depth: [4, 4], slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 60000, ok: (g) => g === 'all' || /^clear([6-9]|1\d)/.test(g) || (g.startsWith('chain') && Number(g.slice(5)) >= 3) },
   { key: 'l10', N: 6, dice: [8, 10], moves: 'all', depth: [5, 5], walk: true, slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 100000, ok: (g) => g === 'all' || /^clear([7-9]|1\d)/.test(g) || (g.startsWith('chain') && Number(g.slice(5)) >= 3) },
 ];
+// GOAL=all：お題を「盤面のサイコロを全部消す」だけにする（サイコロの目は、全部消せる組み合わせになりやすいように選ぶ）
+const ALL = process.env.GOAL === 'all';
+if (ALL) for (const L of LEVELS) L.ok = (g) => g === 'all';
 const COUNT = Number(process.env.COUNT || 200);
 const DIRCH = 'urdl'; // ↑→↓←
 const MODECH = { 'normal,2': '', 'special,2': 's', 'jump,2': 'j', 'jump,1': 'J', 'flip,2': 'x', 'flip,1': 'X' };
@@ -35,6 +38,21 @@ function randomBoard(L) {
     if (cells.has(x + ',' + z)) continue;
     cells.add(x + ',' + z);
     dice.push([x, z, ri(0, 23)]);
+  }
+  if (ALL) {
+    // 目の組み合わせ：v の目を v 個以上まとめた組（2〜6）と、そばで一緒に消える 1 の目
+    const tops = [];
+    while (tops.length < n) {
+      const left = n - tops.length;
+      if (left === 1 || (tops.length && rnd() < 0.15)) { tops.push(1); continue; }
+      const v = ri(2, Math.min(6, left));
+      const c = Math.min(left, v + (rnd() < 0.2 ? 1 : 0));
+      for (let i = 0; i < c; i++) tops.push(v);
+    }
+    for (let i = tops.length - 1; i > 0; i--) { const j = ri(0, i); [tops[i], tops[j]] = [tops[j], tops[i]]; }
+    dice.forEach((d, i) => { const os = ORIENT.map((o, k) => [o, k]).filter(([o]) => o.t === tops[i]); d[2] = os[ri(0, os.length - 1)][1]; });
+    // 全部同じ組で 1 がそばにいなければ消えない形を避けるため、1 だけの盤面はやめる
+    if (tops.every((t) => t === 1)) return null;
   }
   // 最初から消える形・1 だけのサイコロが多すぎる盤面はやめる
   const topAt = new Map(dice.map(([x, z, o]) => [x + ',' + z, ORIENT[o].t]));
@@ -237,6 +255,7 @@ function pickGoal(found, L, B) {
     if (g.startsWith('chain') && found['chain' + (Number(g.slice(5)) + 1)]?.depth === f.depth) continue;
     if (w > 0) cand.push([g, f, w * (1 + f.depth / 10)]);
   }
+  if (ALL) { const c = cand.find((x) => x[0] === 'all'); return c || null; }
   if (!cand.length) return null;
   let r = rnd() * cand.reduce((a, c) => a + c[2], 0);
   for (const c of cand) { r -= c[2]; if (r <= 0) return c; }
