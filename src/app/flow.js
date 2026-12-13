@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { AI_LEVEL_NAMES, resolveAuto } from '../ai.js';
 import { PARTS, PART_NAMES } from '../audio.js';
+import { PART_ICONS } from './part-icons.js';
 import { MAX_PLAYERS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { settings, snap } from '../game/settings.js';
@@ -130,10 +131,15 @@ $('pdicebtn').addEventListener('click', () => openSub('dicepanel'));
 $('partclose').addEventListener('click', togglePart);
 $('diceclose').addEventListener('click', () => { audio.sfx('ui'); $('dicepanel').classList.add('hidden'); saveSettings(); });
 // 一時停止中の声部ごとの音量（すぐに鳴っている曲へ反映）
-$('ppartvols').innerHTML = PARTS.map((k) => `<label><b>${PART_NAMES[k]}</b><input id="ppv_${k}" type="range" min="0" max="200" step="5" value="100" /><span id="ppvv_${k}">100%</span></label>`).join('');
+$('ppartvols').innerHTML = PARTS.map((k) => `<label><b><i class="pic" aria-hidden="true">${PART_ICONS[k]}</i>${PART_NAMES[k]}</b><input id="ppv_${k}" type="range" min="0" max="200" step="5" value="100" /><span id="ppvv_${k}">100%</span></label>`).join('');
 $('ppartvols').addEventListener('input', (e) => {
   const k = e.target.id.replace('ppv_', ''); if (!PARTS.includes(k)) return;
   settings.partVol[k] = Number(e.target.value); syncTitleUI(); syncPauseVol();
+});
+// すべての声部を 100%（そのまま）に戻す
+$('partreset').addEventListener('click', () => {
+  for (const k of PARTS) settings.partVol[k] = 100;
+  audio.sfx('ui'); syncTitleUI(); syncPauseVol(); saveSettings();
 });
 // 一時停止中のサイコロの湧く速さ・湧き上がる速さ・消える速さ（再開した瞬間から新しい速さで動く）
 for (const [id, key] of [['pspawn', 'spawn'], ['priseTime', 'riseTime'], ['psinkTime', 'sinkTime'], ['pchainrate', 'chainRate']]) {

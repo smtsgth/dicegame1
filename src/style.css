@@ -402,7 +402,12 @@ body.maplarge #songtoast { top: 324px; }
 #pause .sidepanel .note { margin: 4px 22px 10px; }
 #pause .sidepanel .pvols { gap: 4px; margin-bottom: 10px; }
 #pause .sidepanel .pvols label { gap: 6px; font-size: 13px; }
-#pause .sidepanel .pvols b { width: 5.2em; }
+#pause .sidepanel .pvols b { width: 7.6em; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+#pause .sidepanel .pic { display: inline-flex; flex: none; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 7px; background: #f1f5fb; font-style: normal; }
+#partpanel { width: 320px; padding-top: 8px; }
+#partpanel .sidehead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#partpanel .sidehead .sideclose { position: static; }
+#partpanel #partreset { font-size: 12px; padding: 5px 10px; background: #e3eaf5; color: #3a4566; }
 #pause .sidepanel .pvols input { min-width: 0; width: 0; }
 #pause .sidepanel .pvols span { width: 3.2em; }
 /* タイトルの設定：同じ種類の設定をひとまとめにして見出しを付ける */
