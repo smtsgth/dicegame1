@@ -57,24 +57,20 @@ INST = {
 IS = 'Idiophones/Struck Idiophones/'
 MS = 'Membranophones/Struck Membranophones/'
 SE_INST = {
-    'glock': {'len': 1.5, 'src': src('vcsl', IS + 'Glockenspiel/glock_medium_%s_01.wav', ['G4', 'C5', 'G5', 'C6', 'G6', 'C7'], 'yam')},
-    'vibes': {'len': 2.4, 'src': src('vcsl', IS + 'Vibraphone/Hard Mallets/Vibes_hard_%s_v2_rr1_Main.wav', ['F2', 'A2', 'C3', 'E3', 'G3', 'B3', 'D4', 'F4', 'A4', 'C5', 'E5'], 'yam')},
-    'tpt': {'len': 0.8, 'src': src('vsco', 'Brass/Trumpet/stac/Sum_SHTrumpet_stac_%s_v2_rr1.wav', ['F2', 'A2', 'C3', 'D#3', 'F3', 'G3', 'A#3', 'D4', 'F4', 'A4', 'C5'], 'yam')},
+    # やわらかい音にするため、グロッケンはそっと叩いた録音、ビブラフォンはやわらかいマレットの録音
+    'glock': {'len': 1.5, 'src': [('vcsl', IS + 'Glockenspiel/glock_soft_%s.wav' % f, note(f[:2], 'yam')) for f in ['G4_01', 'C5_02', 'G5_01', 'C6_01', 'G6_01', 'C7_03']]},
+    'vibes': {'len': 2.4, 'src': src('vcsl', IS + 'Vibraphone/Soft Mallets/Vibes_soft_%s_v2_rr1_Main.wav', ['F2', 'A2', 'C3', 'E3', 'G3', 'B3', 'D4', 'F4', 'A4', 'C5', 'E5'], 'yam')},
 }
-# 効果音の1回鳴らす録音（名前, リポジトリ, パス, 切る長さ）
+# 効果音の1回鳴らす録音（名前, リポジトリ, パス, 切る長さ）。硬い音（木魚・ギロ・カホン・クラベス）はやめ、手で叩く太鼓などのやわらかい音に
 SE = [
-    ('wood1', 'vcsl', IS + 'Woodblock/wood_click_pp_rr1.wav', 0.3),
-    ('wood2', 'vcsl', IS + 'Woodblock/wood_click_pp_rr2.wav', 0.3),
-    ('loglo', 'vcsl', IS + 'Slit Drum/LogDrumLo_MedM_v2_rr1_Sum.wav', 0.6),
-    ('loghi', 'vcsl', IS + 'Slit Drum/LogDrumHi_MedM_v2_rr1_Sum.wav', 0.6),
-    ('guiro', 'vcsl', IS + 'Guiro/Legacy/guiro_short.wav', 0.5),
-    ('guirohit', 'vcsl', IS + 'Guiro/Guiro_Hit_rr1_Mid.wav', 0.4),
-    ('bongo', 'vcsl', MS + 'Bongos/BongoH_HitMuted1_v2_rr1_Mid.wav', 0.3),
-    ('frame', 'vcsl', MS + 'Frame Drum/HDrumL_HitMuted_v3_rr1_Sum.wav', 0.6),
-    ('frameopen', 'vcsl', MS + 'Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav', 1.2),
+    ('handhi', 'vcsl', MS + 'Frame Drum/HDrumS_Hand_v1_rr1_Sum.wav', 0.4),
+    ('handlo', 'vcsl', MS + 'Frame Drum/HDrumL_Hand_rr1_Sum.wav', 0.6),
+    ('loglo', 'vcsl', IS + 'Slit Drum/LogDrumLo_MedM_v1_rr1_Sum.wav', 0.6),
+    ('bongo', 'vcsl', MS + 'Bongos/BongoH_HitMuted1_v1_rr1_Mid.wav', 0.3),
+    ('frame', 'vcsl', MS + 'Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav', 0.6),
+    ('framesoft', 'vcsl', MS + 'Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav', 0.5),
+    ('frameopen', 'vcsl', MS + 'Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav', 1.2),
     ('shaker', 'vcsl', IS + 'Shaker, Small/Mid_ShakerDouble_Up_rr1.wav', 0.6),
-    ('cajon', 'vcsl', IS + 'Cajon/Cajon_hit2_mp_rr1.wav', 0.4),
-    ('claves', 'vcsl', IS + 'Claves/Legacy/claves_mp.wav', 0.3),
     ('belltree', 'vcsl', IS + 'Bell Tree/Stroke/BellTree_Stroke_1_Mid.wav', 2.0),
     ('chimes', 'vcsl', IS + 'Mark Trees/Legacy/windchimes_desc1.wav', 3.0),
 ]

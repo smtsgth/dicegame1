@@ -192,11 +192,9 @@ const INST_PLAY = {
   strings: { gain: 0.0149, tilt: 2.17, mid: 71, rel: 0.18 }, organ: { gain: 0.0156, tilt: -0.52, mid: 71, rel: 0.08 },
   horn: { gain: 0.0165, tilt: -3.28, mid: 67, rel: 0.12 }, flute: { gain: 0.0103, tilt: -3.67, mid: 88, rel: 0.08 },
   piccolo: { gain: 0.0184, tilt: -3.1, mid: 90, rel: 0.06 }, marimba: { gain: 0.0249, tilt: 1.09, mid: 78, rel: 0 },
-  // 効果音用（assets/se/）。大きさは効果音ごとの SE_LV で合わせる
-  glock: { gain: 0.1, tilt: 0, mid: 93, rel: 0 }, vibes: { gain: 0.1, tilt: 0, mid: 70, rel: 0 }, tpt: { gain: 0.1, tilt: 0, mid: 70, rel: 0.05 },
 };
 // 録音の効果音の大きさ（合成の効果音と同じ条件で鳴らして、同じくらいの大きさになるよう測った値）
-const SE_LV = { step: 0.065, roll: 0.192, climb: 0.102, jump: 0.109, hop: 0.102, land: 0.236, push: 0.037, spawn: 0.276, bump: 0.037, match: 0.121, one: 0.092, chain: 0.115, over: 0.185, win: 0.110, ui: 0.073 };
+const SE_LV = { step: 0.064, roll: 0.185, climb: 0.079, jump: 0.086, hop: 0.103, land: 0.240, push: 0.041, spawn: 0.281, bump: 0.040, match: 0.106, one: 0.093, chain: 0.114, over: 0.209, win: 0.095, ui: 0.074 };
 const CHORDS_TRIM = 0.42;
 // メロディの高い音を控えめにする：LEAD_HI_FROM（MIDI）より上を 1オクターブにつき LEAD_HI_DB dB、LEAD_HI_TO まで
 const LEAD_HI_FROM = 88, LEAD_HI_TO = 104, LEAD_HI_DB = -5;
@@ -260,7 +258,10 @@ export class AudioSys {
     const revOut = ctx.createGain(); revOut.gain.value = 0.5;
     this.rev.connect(revOut).connect(this.master);
 
-    this.se = ctx.createGain(); this.se.connect(this.seIn);
+    // 効果音はやわらかく：高い所（5kHz より上）をなだらかに削ってから混ぜる
+    this.se = ctx.createGain();
+    const seSoft = ctx.createBiquadFilter(); seSoft.type = 'lowpass'; seSoft.frequency.value = 5000; seSoft.Q.value = 0.5;
+    this.se.connect(seSoft).connect(this.seIn);
     const seSend = ctx.createGain(); seSend.gain.value = 0.35; this.se.connect(seSend).connect(this.rev);
 
     this.bgm = ctx.createGain(); this.bgm.connect(this.bgmIn);
@@ -765,17 +766,18 @@ export class AudioSys {
     }
   }
   // ---- 録音の効果音 ----
-  // 録音は assets/se/（木魚・スリットドラム・ギロ・ボンゴ・フレームドラム・シェイカー・カホン・ベルツリー・ウィンドチャイム、
-  // 旋律はグロッケン・ビブラフォン・トランペット。出どころは assets/se/README.md）。読み込み前は合成の音で鳴らす
+  // 録音は assets/se/（手で叩くフレームドラム・スリットドラム・ボンゴ・シェイカー・ベルツリー・ウィンドチャイム、
+  // 旋律はそっと叩いたグロッケン・やわらかいマレットのビブラフォン、BGM のマリンバ・ホルン。出どころは assets/se/README.md）。読み込み前は合成の音で鳴らす
   _hit(id, t, vol, rate = 1) {
     const x = this.instSmp.se[id];
     if (!x) return;
     const src = this.ctx.createBufferSource(); src.buffer = x.buf; src.playbackRate.value = rate;
-    const g = this.ctx.createGain(); g.gain.value = x.gain * vol;
+    // 立ち上がりを 6ms かけてふわっと（叩いた瞬間の硬い「カッ」をやわらげる）
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(x.gain * vol, t + 0.006);
     src.connect(g).connect(this.se); src.start(t);
   }
   _note(inst, m, t, vol, dur = 0) {
-    const S = this.instSmp.inst[inst], P = INST_PLAY[inst];
+    const S = this.instSmp.inst[inst];
     if (!S) return;
     // 録音の範囲から少し外れても、効果音では再生速度を変えて鳴らす
     let best = S.list[0];
@@ -783,24 +785,24 @@ export class AudioSys {
     const src = this.ctx.createBufferSource(); src.buffer = best.buf;
     src.playbackRate.value = Math.pow(2, (m - best.midi) / 12);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(P.gain * best.gain * vol, t);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.1 * best.gain * vol, t + 0.006); // どの楽器も2乗平均 0.1 くらいにそろう
     if (dur > 0) g.gain.setTargetAtTime(0, t + dur, 0.06);
     src.connect(g).connect(this.se); src.start(t);
     src.stop(t + (dur > 0 ? dur + 0.4 : best.buf.duration / src.playbackRate.value) + 0.02);
   }
   _sfxSmp(name, t, v, a1, a2) {
-    if (!this.instSmp || !this.instSmp.ready || !this.instSmp.se.wood1) return false;
+    if (!this.instSmp || !this.instSmp.ready || !this.instSmp.se.handhi) return false;
     const L = v * SE_LV[name], r = () => 1 + (Math.random() - 0.5) * 0.08; // 毎回少しだけ高さを変えて、同じ音の繰り返しに聞こえないように
     switch (name) {
-      case 'step': this._hit((this._stepRR = !this._stepRR) ? 'wood1' : 'wood2', t, L, 1.1 * r()); break;
-      case 'roll': this._hit('loglo', t, L, r()); break;
-      case 'climb': this._hit('loghi', t, L, 1.12 * r()); break;
-      case 'jump': this._hit('guiro', t, L, 1.1 * r()); break;
+      case 'step': this._hit('handhi', t, L, 1.15 * r()); break; // 手でそっと叩く「ポン」
+      case 'roll': this._hit('loglo', t, L, 0.9 * r()); break;
+      case 'climb': this._note('marimba', 74, t, L); this._note('marimba', 79, t + 0.05, L * 0.8); break;
+      case 'jump': this._note('marimba', 76, t, L); this._note('marimba', 83, t + 0.06, L * 0.8); break;
       case 'hop': this._hit('bongo', t, L, r()); break;
       case 'land': this._hit('frame', t, L, r()); break;
-      case 'push': this._hit('guirohit', t, L, 0.8 * r()); break;
+      case 'push': this._hit('handlo', t, L, 0.9 * r()); break;
       case 'spawn': this._hit('shaker', t, L, r()); break;
-      case 'bump': this._hit('cajon', t, L, r()); break;
+      case 'bump': this._hit('framesoft', t, L, r()); break;
       case 'ui':
         this._note('glock', 93, t, L);
         this._note('glock', 100, t + 0.04, L * 0.6);
@@ -812,7 +814,7 @@ export class AudioSys {
           const m = base + iv;
           this._note(m <= 88 ? 'vibes' : 'glock', m, t + i * 0.045, L * (m <= 88 ? 1 : 0.8));
         });
-        this._hit('belltree', t + 0.12, L * 0.35);
+        this._hit('belltree', t + 0.12, L * 0.3);
         break;
       }
       case 'one':
@@ -822,21 +824,22 @@ export class AudioSys {
         const root = 60 + Math.min(a1, 10);
         for (const [dt, ivs] of [[0, [0, 4, 7]], [0.14, [0, 4, 7]], [0.28, [5, 9, 12]], [0.42, [7, 12, 16]]]) {
           for (const iv of ivs) this._note('vibes', root + iv, t + dt, L);
-          this._note('glock', root + 24 + ivs[2], t + dt, L * 0.5);
+          this._note('glock', root + 24 + ivs[2], t + dt, L * 0.4);
         }
-        this._hit('frameopen', t, L * 1.2);
-        this._hit('belltree', t, L * 0.5);
+        this._hit('frameopen', t, L * 1.0);
+        this._hit('belltree', t, L * 0.4);
         break;
       }
       case 'over':
         [67, 63, 60, 55, 48].forEach((m, i) => this._note('vibes', m, t + i * 0.16, L));
         break;
       case 'win':
+        // やわらかい金管（BGM のホルン）とビブラフォンのファンファーレ、最後にウィンドチャイム
         [[0, 60], [0.12, 64], [0.24, 67], [0.36, 72], [0.6, 72], [0.72, 76], [0.84, 79], [0.96, 84]].forEach(([dt, m]) => {
-          this._note('tpt', m, t + dt, L, dt < 0.9 ? 0.3 : 0.8);
+          this._note('horn', m, t + dt, L, dt < 0.9 ? 0.3 : 0.8);
           this._note('vibes', m - 12, t + dt, L * 0.7);
         });
-        this._hit('chimes', t + 0.96, L * 0.6);
+        this._hit('chimes', t + 0.96, L * 0.5);
         break;
       default: return false;
     }
