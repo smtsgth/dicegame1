@@ -66,7 +66,6 @@ type Level =
   , randomness :: Number
   , chainLove :: Number
   , setup :: Number
-  , chainOne :: Number
   , oneLove :: Number
   , chainLong :: Number
   , bigLove :: Number
@@ -129,7 +128,6 @@ formatDef d v = case d.fmt of
 --  randomness 気まぐれ：でたらめに動く確率 (0〜1)
 --  chainLove  チェイン好き：チェインを狙う度合い (0〜10)
 --  setup      準備上手：同じ目を寄せ集める度合い (0〜20)
---  chainOne   連鎖に1つずつ繋ぐ：沈んでいる所へ1個ずつ繋いで連鎖数を伸ばす手を好む度合い (0〜20)
 --  oneLove    1の目を沈んでいる所へ繋ぐ（ワンボーナス）手を狙う度合い (0〜20)
 --  chainLong  長連鎖狙い：今の連鎖数が大きい所ほど繋ぎたがり、連鎖を長く伸ばそうとする度合い (0〜30)
 --  bigLove    大きい目の連鎖好き：大きい目（4〜6）の連鎖を好み、小さい目の連鎖を後回しにする度合い (0〜20)
@@ -169,7 +167,6 @@ aiParamDefs =
   , { key: "whimBurst", label: "気まぐれが続く手数", kind: RangeItem, min: 0.0, max: 20.0, step: 1.0, fmt: Just (Plain "" "手"), tip: Nothing, off: false }
   , { key: "chainLove", label: "チェイン好き", kind: RangeItem, min: 0.0, max: 10.0, step: 0.1, fmt: Just (Percent), tip: Just "沈んでいるサイコロに同じ目を繋げて消す（チェイン）手をどれだけ好むか", off: true }
   , { key: "setup", label: "準備上手", kind: RangeItem, min: 0.0, max: 20.0, step: 0.1, fmt: Just (Percent), tip: Just "同じ目を寄せ集めて、あとで消せるように準備する手をどれだけ好むか", off: true }
-  , { key: "chainOne", label: "連鎖に1つずつ繋ぐ", kind: RangeItem, min: 0.0, max: 20.0, step: 0.1, fmt: Just (Percent), tip: Just "連鎖に1個ずつ繋いで、連鎖の数を長く伸ばす手をどれだけ好むか", off: true }
   , { key: "oneLove", label: "1の目を連鎖に繋ぐ", kind: RangeItem, min: 0.0, max: 20.0, step: 0.1, fmt: Just (Percent), tip: Just "1の目を連鎖に巻き込んで一緒に消す手をどれだけ好むか", off: true }
   , { key: "bigLove", label: "大きい目の連鎖好き", kind: RangeItem, min: 0.0, max: 20.0, step: 0.1, fmt: Just (Percent), tip: Just "大きい目（5・6）で消す・連鎖する手をどれだけ好むか（小さい目の手は控えめに）", off: true }
   , { key: "chainLong", label: "長連鎖狙い", kind: RangeItem, min: 0.0, max: 30.0, step: 0.1, fmt: Just (Percent), tip: Just "今続いている連鎖を切らさず、長い連鎖を狙う手をどれだけ好むか", off: true }
@@ -223,19 +220,19 @@ offDefault = map _.key (A.filter (\d -> d.off && not (A.elem d.key offKeep)) aiP
 
 easyLevel :: Level
 easyLevel =
-  { depth: 1.0, radius: 4.0, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, chainOne: 0.0, oneLove: 0.5, chainLong: 0.0, bigLove: 0.0, jump1: 0.0, flip1: 0.0, push1: 0.0, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: false, push: false, flip: false, grab: true, grabRate: 0.1, trick: true, trickRate: 0.5, trickLv: 1.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
+  { depth: 1.0, radius: 4.0, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, oneLove: 0.5, chainLong: 0.0, bigLove: 0.0, jump1: 0.0, flip1: 0.0, push1: 0.0, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: false, push: false, flip: false, grab: true, grabRate: 0.1, trick: true, trickRate: 0.5, trickLv: 1.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
 
 normalLevel :: Level
 normalLevel =
-  { depth: 2.0, radius: 8.0, delay: 0.3, randomness: 0.08, chainLove: 1.0, setup: 1.0, chainOne: 0.3, oneLove: 1.0, chainLong: 0.5, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: false, flip: false, grab: true, grabRate: 0.2, trick: true, trickRate: 0.5, trickLv: 3.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
+  { depth: 2.0, radius: 8.0, delay: 0.3, randomness: 0.08, chainLove: 1.0, setup: 1.0, oneLove: 1.0, chainLong: 0.5, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: false, flip: false, grab: true, grabRate: 0.2, trick: true, trickRate: 0.5, trickLv: 3.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
 
 hardLevel :: Level
 hardLevel =
-  { depth: 3.0, radius: 12.0, delay: 0.14, randomness: 0.0, chainLove: 1.4, setup: 1.3, chainOne: 0.8, oneLove: 1.2, chainLong: 1.5, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, trick: true, trickRate: 0.5, trickLv: 5.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
+  { depth: 3.0, radius: 12.0, delay: 0.14, randomness: 0.0, chainLove: 1.4, setup: 1.3, oneLove: 1.2, chainLong: 1.5, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, trick: true, trickRate: 0.5, trickLv: 5.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
 
 oniLevel :: Level
 oniLevel =
-  { depth: 20.0, radius: 64.0, delay: 0.12, randomness: 0.0, chainLove: 1.5, setup: 1.4, chainOne: 1.2, oneLove: 1.5, chainLong: 3.0, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, trick: true, trickRate: 0.5, trickLv: 7.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
+  { depth: 20.0, radius: 64.0, delay: 0.12, randomness: 0.0, chainLove: 1.5, setup: 1.4, oneLove: 1.5, chainLong: 3.0, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, trick: true, trickRate: 0.5, trickLv: 7.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
 
 aiLevels :: Array (Tuple String Level)
 aiLevels = [ Tuple "easy" easyLevel, Tuple "normal" normalLevel, Tuple "hard" hardLevel, Tuple "oni" oniLevel ]
@@ -258,7 +255,6 @@ setZero k l = case k of
   "randomness" -> l { randomness = 0.0 }
   "chainLove" -> l { chainLove = 0.0 }
   "setup" -> l { setup = 0.0 }
-  "chainOne" -> l { chainOne = 0.0 }
   "oneLove" -> l { oneLove = 0.0 }
   "chainLong" -> l { chainLong = 0.0 }
   "bigLove" -> l { bigLove = 0.0 }
@@ -295,7 +291,6 @@ getNum k l = case k of
   "randomness" -> Just l.randomness
   "chainLove" -> Just l.chainLove
   "setup" -> Just l.setup
-  "chainOne" -> Just l.chainOne
   "oneLove" -> Just l.oneLove
   "chainLong" -> Just l.chainLong
   "bigLove" -> Just l.bigLove

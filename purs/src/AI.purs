@@ -114,7 +114,7 @@ type Move = { dir :: Int, mode :: String, dist :: Maybe Int }
 -- 性格の設定（JS 版の P。値はすべてそろえて渡す）
 type Params =
   { depth :: Number, radius :: Number, randomness :: Number
-  , chainLove :: Number, setup :: Number, chainOne :: Number, oneLove :: Number, chainLong :: Number, bigLove :: Number
+  , chainLove :: Number, setup :: Number, oneLove :: Number, chainLong :: Number, bigLove :: Number
   , jump1 :: Number, flip1 :: Number, push1 :: Number, whimBurst :: Number
   , jumpFar :: Number, flipFar :: Number, flipWalk :: Number, flipChain :: Number, flipPrefer :: Number, flipShow :: Number
   , stackLove :: Number, towerLove :: Number, pushSeek :: Number, pushSlide :: Number
@@ -346,10 +346,8 @@ evaluateF = mkFn8 \w p ex ez x z top landLv ->
           if flood.sinking then
             let
               v0 = 60.0 + (60.0 + topN * 4.0 + count * 3.0) * p.chainLove
-              one = p.chainOne
-              v1 = if one > 0.0 then fmax 61.0 (v0 + (if flood.count == 1 then 40.0 else -15.0 * (count - 1.0)) * one + toNumber flood.chain * 8.0 * one) else v0
               lng = p.chainLong
-              v2 = if lng > 0.0 then v1 + (toNumber flood.chain * 12.0 + (if flood.count == 1 then 20.0 else 0.0)) * lng else v1
+              v2 = if lng > 0.0 then v0 + (toNumber flood.chain * 12.0 + (if flood.count == 1 then 20.0 else 0.0)) * lng else v0
               big = p.bigLove
               v3 = if big > 0.0 then fmax (v2 + (topN - 3.5) * (16.0 + count * 2.0) * big) (fmin v2 61.0) else v2
             in { v: v3, sinking: true }
@@ -467,11 +465,14 @@ think w c p = do
       if p.grab && p.grabRate > 0.0 then
         case grabMove w c p of
           Just g -> do
-            r <- random
-            if r < (if g.score >= 15.0 then fmin 1.0 (p.grabRate * 3.0) else p.grabRate * 0.25) then do
-              when (g.score >= 15.0) (modifyMind _ { planned = true })
-              pure (Just (Just { dir: g.dir, mode: "grab", dist: Just 1 }))
-            else pure Nothing
+            -- 狙いの無い（点にならない）持ち上げはしない（無駄な動きになるので）
+            if g.score < 15.0 then pure Nothing
+            else do
+              r <- random
+              if r < fmin 1.0 (p.grabRate * 3.0) then do
+                modifyMind _ { planned = true }
+                pure (Just (Just { dir: g.dir, mode: "grab", dist: Just 1 }))
+              else pure Nothing
           Nothing -> pure Nothing
       else pure Nothing
   case early of
@@ -883,7 +884,8 @@ searchNode = mkFn3 \env st nd -> if st.acc.stopped then st else case runFn2 env.
           isTarget = case env.m.target of
             Just tg -> tg == die.id
             Nothing -> false
-          keep = (if isTarget then 5.0 else 0.0) + under
+          -- 狙っていたサイコロは続けて狙う（手ごとに狙いが変わって行ったり来たりしないように）
+          keep = (if isTarget then 30.0 else 0.0) + under
         in
           if acc.budget <= 0 then mkSt (mkSearch acc.best acc.bestV acc.budget true) st.stamp
           else
@@ -997,7 +999,8 @@ rollLoop e layer dir next depth used acc = case layer of
                         else runFn4 Scratch.memoPut e.buf ei e.stamp (runFn8 evaluateF w e.p die.x die.z nx nz t2 hn).v
                       fr = if s.fr < 0 then dir else s.fr
                       nd = e.nd
-                      total0 = v - toNumber (nd.dist + depth) * 2.2 + e.keep
+                      -- 遠い所の手ほど価値を割り引く（着く前にほかの生き物に取られたり、沈みきったりして無駄足になりやすいので）
+                      total0 = (if v > 0.0 then v / (1.0 + 0.2 * toNumber (nd.dist + depth)) else v) - toNumber (nd.dist + depth) * 2.2 + e.keep
                       total =
                         if v < 30.0 then
                           let
