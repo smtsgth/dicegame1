@@ -162,16 +162,19 @@
         <select id="quality"><option value="auto">自動（おすすめ）</option><option value="high">高</option><option value="medium">中</option><option value="low">低（軽い）</option></select></label>
     </fieldset>
     <fieldset class="sgroup"><legend>音</legend>
-      <div class="scol">
+      <div class="sbgm">
         <label>BGM
           <span id="setsongwrap" title="押すと曲の一覧・ホイールを回すと曲を切り替え"><span id="setsong"></span><select id="bgmsel" aria-label="BGM"></select></span></label>
         <div class="songbtns"><button id="setprevbtn" type="button" class="ibtn alt" title="前の曲" aria-label="前の曲"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="3" height="14" rx="1"/><path d="M20 5.5v13a1 1 0 0 1-1.5.86L8.5 13.2a1.4 1.4 0 0 1 0-2.4l10-6.16A1 1 0 0 1 20 5.5z"/></svg></button><button id="setnextbtn" type="button" class="ibtn alt" title="次の曲" aria-label="次の曲"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="17" y="5" width="3" height="14" rx="1"/><path d="M4 5.5v13a1 1 0 0 0 1.5.86l10-6.16a1.4 1.4 0 0 0 0-2.4l-10-6.16A1 1 0 0 0 4 5.5z"/></svg></button><button id="setshufflebtn" type="button" class="ibtn alt" title="シャッフル" aria-label="シャッフル" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6c1.1 1.7 2.3 2.7 4.3 2.7H20M3 17h3.5c1.4 0 2.4-.5 3.3-1.4M14.2 8.4c.9-.9 1.9-1.4 3.3-1.4H20"/><path d="M18.5 3.6 22 7l-3.5 3.4zM18.5 13.6 22 17l-3.5 3.4z"/></svg></button></div>
         <small class="hint">曲名を押すと一覧から選べる・ホイールを回しても切り替えられる</small>
+      </div>
+      <div class="scol">
         <label>BGM音量 <input id="bgmvol" type="range" min="0" max="100" value="50" /></label>
         <label>効果音音量 <input id="sevol" type="range" min="0" max="100" value="80" /></label>
       </div>
-      <label>BGMの声部ごとの音量 <small class="hint">曲ごとのつり合いは自動で整えてあります。ここでさらに好みに調整できます（100%＝そのまま）</small>
-        <span id="partvols"></span></label>
+      <div class="spart"><div class="sparthead">BGMの声部ごとの音量<button id="partresetall" class="mini" type="button" title="すべての声部を 100%（そのまま）に戻す">↺ 100%に戻す</button></div>
+        <small class="hint">曲ごとのつり合いは自動で整えてあります。好みに調整できます（100%＝そのまま）</small>
+        <div id="partvols"></div></div>
     </fieldset>
   </div>
   <button id="setclose" class="big">閉じる</button>

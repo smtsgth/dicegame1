@@ -10,6 +10,7 @@ import { makeLabel } from '../gfx/label.js';
 import { SPECIES, buildCreature } from '../creatures.js';
 import { G } from './state.js';
 import { speciesIcon } from './icons.js';
+import { PART_ICONS } from './part-icons.js';
 import { $, COUNT_STEP, applyQuality, audio, cam, camera, dynRes, renderer, saveSettings, scene } from './core.js';
 import { buildBoard } from './build.js';
 import { fmtMul } from './match.js';
@@ -52,7 +53,7 @@ export function syncTitleUI() {
   $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期1秒）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100;
-  for (const k of PARTS) { audio.partVol[k] = (settings.partVol[k] ?? 100) / 100; const el = $('pv_' + k); if (el) { el.value = settings.partVol[k] ?? 100; $('pvv_' + k).textContent = `${settings.partVol[k] ?? 100}%`; } }
+  for (const k of PARTS) { audio.partVol[k] = (settings.partVol[k] ?? 100) / 100; const el = $('pv_' + k); if (el) { el.value = settings.partVol[k] ?? 100; $('pvv_' + k).textContent = `${settings.partVol[k] ?? 100}%`; const b = el.parentElement.querySelector('.pv1'); if (b) b.disabled = (settings.partVol[k] ?? 100) === 100; } }
   audio.applyVolume();
   renderPicker();
   if ($('setsumlist')) syncSetSummary();
@@ -279,7 +280,10 @@ $('setsongwrap').addEventListener('wheel', (e) => {
 }, { passive: false });
 $('bgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.target.value); syncTitleUI(); });
 // BGMの声部ごとの音量（0〜200%）
-$('partvols').innerHTML = PARTS.map((k) => `<span class="row2 pv">${PART_NAMES[k]} <input id="pv_${k}" type="range" min="0" max="200" step="5" value="100" style="flex:1" /><b id="pvv_${k}">100%</b></span>`).join('');
+$('partvols').innerHTML = PARTS.map((k) => `<span class="row2 pv"><i class="pic" aria-hidden="true">${PART_ICONS[k]}</i><span class="pvn">${PART_NAMES[k]}</span><input id="pv_${k}" type="range" min="0" max="200" step="5" value="100" aria-label="${PART_NAMES[k]}の音量" style="flex:1" /><b id="pvv_${k}">100%</b><button type="button" class="pv1" data-k="${k}" title="${PART_NAMES[k]}を 100%（そのまま）に戻す" aria-label="${PART_NAMES[k]}を 100% に戻す">↺</button></span>`).join('');
+// 声部ごと・すべてを 100%（そのまま）に戻す
+$('partvols').addEventListener('click', (e) => { const b = e.target.closest('.pv1'); if (!b) return; settings.partVol[b.dataset.k] = 100; audio.sfx('ui'); syncTitleUI(); saveSettings(); });
+$('partresetall').addEventListener('click', () => { for (const k of PARTS) settings.partVol[k] = 100; audio.sfx('ui'); syncTitleUI(); saveSettings(); });
 $('partvols').addEventListener('input', (e) => { const k = e.target.id.replace('pv_', ''); if (!PARTS.includes(k)) return; settings.partVol[k] = Number(e.target.value); syncTitleUI(); });
 $('partvols').addEventListener('change', () => saveSettings());
 $('sevol').addEventListener('input', (e) => { settings.seVol = Number(e.target.value); syncTitleUI(); audio.sfx('ui'); });

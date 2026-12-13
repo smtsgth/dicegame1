@@ -383,6 +383,19 @@ body.maplarge #songtoast { top: 324px; }
 #partvols { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 #partvols .pv { display: flex; align-items: center; gap: 8px; font-size: .9em; }
 #partvols .pv b { min-width: 3.2em; text-align: right; color: #ff8a00; font-weight: 600; }
+/* 設定の「音」：BGM（曲名とボタン）を真ん中に、その下の左に BGM・効果音の音量、右に声部ごとの音量 */
+.settings .sgroup .sbgm { grid-column: 1 / -1; width: min(420px, 100%); justify-self: center; display: flex; flex-direction: column; gap: 8px; }
+.settings .sgroup .sbgm > .hint { text-align: center; margin-top: -4px; }
+.settings .sgroup .sbgm > label { text-align: center; }
+.settings .sgroup .scol { align-self: start; }
+.settings .sgroup .spart { min-width: 0; font-size: 14px; color: #3a4566; }
+.settings .sgroup .sparthead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings .sgroup .sparthead .mini { font-size: 12px; padding: 4px 9px; margin: 0; }
+#partvols .pv { gap: 6px; }
+#partvols .pvn { width: 5.6em; flex: none; white-space: nowrap; }
+#partvols .pic { display: inline-flex; flex: none; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 7px; background: #eef2f8; font-style: normal; }
+#partvols .pv1 { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #e3eaf5; color: #3a4566; font-size: 13px; line-height: 1; cursor: pointer; }
+#partvols .pv1:disabled { opacity: .35; cursor: default; }
 
 /* CPU設定：100% を超えられる項目の説明の吹き出し */
 #aitip { position: fixed; z-index: 40; max-width: min(320px, 90vw); padding: 8px 11px; border-radius: 10px; background: #fffbea; color: #3a4566;
@@ -434,7 +447,7 @@ body.maplarge #songtoast { top: 324px; }
 #setpanel .ibtn:hover { transform: scale(1.07); }
 #setpanel .ibtn:active { transform: scale(.95); }
 #setpanel .ibtn svg { width: 22px; height: 22px; fill: currentColor; }
-#setpanel .scol > .hint { text-align: center; margin-top: -4px; }
+
 .settings .sgroup legend { padding: 0 6px; font-size: 13px; font-weight: bold; color: #ff8a00; }
 /* タイトル：右側は「いまの設定」のまとめと、設定の窓を開くボタン */
 #setsum { background: #f4f7fc; border: 1px solid #e3e9f3; border-radius: 14px; padding: 10px 16px 16px; display: flex; flex-direction: column; }
