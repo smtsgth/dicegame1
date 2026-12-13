@@ -95,7 +95,7 @@ for (let g = 0; g < 200000; g++) {
 // ---- 設定の移行：もとの JavaScript ----
 const DEF = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 2, throwMax: 3, maxStack: 3, climb: 1, pushMax: 1, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 3, throwMax: 3, maxStack: 3, climb: 3, pushMax: 3, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
 };
 function oldNormalize(saved) {
   const settings = JSON.parse(JSON.stringify(DEF));
@@ -107,9 +107,9 @@ function oldNormalize(saved) {
   settings.partVol = { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100, ...(settings.partVol || {}) };
   if (!settings.defV2) { Object.assign(settings, { maxStack: 3, players: 4, spawn: 2000, riseTime: RISE_TIME, sinkTime: SINK_TIME }); settings.defV2 = true; }
   settings.maxStack = Math.max(1, Math.min(10, Math.round(settings.maxStack ?? 3)));
-  settings.climb = Math.max(1, Math.min(10, Math.round(settings.climb ?? 1)));
-  settings.pushMax = Math.max(1, Math.min(10, Math.round(settings.pushMax ?? 1)));
-  settings.jump1H = Math.max(1, Math.min(10, Math.round(settings.jump1H ?? 2)));
+  settings.climb = Math.max(1, Math.min(10, Math.round(settings.climb ?? 3)));
+  settings.pushMax = Math.max(1, Math.min(10, Math.round(settings.pushMax ?? 3)));
+  settings.jump1H = Math.max(1, Math.min(10, Math.round(settings.jump1H ?? 3)));
   settings.throwMax = Math.max(1, Math.min(20, Math.round(settings.throwMax ?? 3)));
   settings.riseTime = snap(settings.riseTime ?? RISE_TIME, 0.125, 0, 60);
   settings.sinkTime = snap(settings.sinkTime ?? SINK_TIME, 0.125, 0.125, 60);

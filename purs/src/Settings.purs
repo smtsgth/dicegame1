@@ -34,7 +34,7 @@ defaultSettings =
   , bgm: "auto", bgmVol: 50.0, seVol: 80.0
   , partVol: { melody: 100.0, piano: 100.0, chords: 100.0, bass: 100.0, drums: 100.0 }
   , species: 0.0, color: 0.0, aiSlots: toNullable Nothing, quality: "auto", fxLevel: "full"
-  , jump1H: 2.0, throwMax: 3.0, maxStack: 3.0, climb: 1.0, pushMax: 1.0, countdown: 3.0
+  , jump1H: 3.0, throwMax: 3.0, maxStack: 3.0, climb: 3.0, pushMax: 3.0, countdown: 3.0
   , chainRate: 1.0, oneRange: "link", spawn: 2000.0, riseTime: 0.875, sinkTime: 1.0
   , camFix: false, map: "small", endFill: 80.0 }
 
@@ -89,9 +89,9 @@ migrate i =
     steps hi d v = clampN 1.0 hi (Number.round (fromMaybe d v))
   in
     { maxStack: steps 10.0 3.0 maxStack0
-    , climb: steps 10.0 1.0 (toMaybe i.climb)
-    , pushMax: steps 10.0 1.0 (toMaybe i.pushMax)
-    , jump1H: steps 10.0 2.0 (toMaybe i.jump1H)
+    , climb: steps 10.0 3.0 (toMaybe i.climb)
+    , pushMax: steps 10.0 3.0 (toMaybe i.pushMax)
+    , jump1H: steps 10.0 3.0 (toMaybe i.jump1H)
     , throwMax: steps 20.0 3.0 (toMaybe i.throwMax)
     -- 湧き上がる・消える速さは 60 秒まで 1/8 秒きざみ、連鎖倍率は 1/32 きざみ
     , riseTime: snap (fromMaybe i.riseDefault rise2) 0.125 0.0 60.0
