@@ -813,18 +813,8 @@ export class AudioSys {
         this._note('glock', 93, t, L);
         this._note('glock', 100, t + 0.04, L * 0.6);
         break;
-      case 'match': {
-        // 消した目と連鎖の数で高さが上がる、短い分散和音（低い所はビブラフォン、高い所はグロッケン）。一音ずつすぐ止めて短く
-        const base = 60 + [0, 0, 2, 4, 5, 7, 9][a1] + Math.min(a2 - 1, 8) * 2;
-        [0, 4, 7, 12].forEach((iv, i) => {
-          const m = base + iv;
-          this._note(m <= 88 ? 'vibes' : 'glock', m, t + i * 0.03, L * (m <= 88 ? 1.1 : 0.9), 0.1);
-        });
-        break;
-      }
-      case 'one':
-        for (let i = 0; i < 4; i++) this._note('glock', 84 + i * 4, t + i * 0.03, L, 0.08);
-        break;
+      // 消える音（しゅー）は録音を使わず、下の合成の音で鳴らす
+      case 'match': case 'one': return false;
       case 'chain': {
         const root = 60 + Math.min(a1, 10);
         for (const [dt, ivs] of [[0, [0, 4, 7]], [0.14, [0, 4, 7]], [0.28, [5, 9, 12]], [0.42, [7, 12, 16]]]) {
@@ -850,18 +840,26 @@ export class AudioSys {
     }
     return true;
   }
+  // サイコロが消える「しゅー」：雑音を帯域で絞り、高い所から下へすべらせて、ふわっと立ち上げてすっと消す。
+  // 消した目と連鎖の数で、少しだけ明るく（高く）なる
+  _shoo(t, v, f0, dur = 0.38) {
+    const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+    bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f0 * 0.4, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.035);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(bp).connect(g).connect(this.se);
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
+  }
   _match(t, v, face, chain) {
-    const S = this.se;
-    const base = 60 + [0, 0, 2, 4, 5, 7, 9][face] + Math.min(chain - 1, 8) * 2;
-    [0, 4, 7, 12].forEach((iv, i) => {
-      const f = mtof(base + iv);
-      this.tone(S, f, t + i * 0.03, 0.18, { type: 'triangle', vol: 0.1 * v });
-      this.tone(S, f * 2, t + i * 0.03, 0.12, { type: 'sine', vol: 0.03 * v });
-    });
-    this.noise(S, t, 0.15, { vol: 0.04 * v, type: 'highpass', f: 6000, sweep: 12000 });
+    this._shoo(t, 0.19 * v, Math.min(2400 + face * 120 + (chain - 1) * 150, 3800));
   }
   _one(t, v) {
-    for (let i = 0; i < 4; i++) this.tone(this.se, mtof(84 + i * 4), t + i * 0.03, 0.12, { type: 'sine', vol: 0.06 * v });
+    // 1の目のボーナス：しゅーに、小さな「キラッ」を添える
+    this._shoo(t, 0.15 * v, 3600, 0.42);
+    this.tone(this.se, mtof(96), t + 0.05, 0.1, { type: 'sine', vol: 0.04 * v });
+    this.tone(this.se, mtof(100), t + 0.09, 0.12, { type: 'sine', vol: 0.03 * v });
   }
   _chain(t, v, chain) {
     const S = this.se;
