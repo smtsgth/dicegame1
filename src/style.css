@@ -15,7 +15,7 @@ canvas { display: block; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #board { position: absolute; top: 12px; left: 12px; background: rgba(20,26,40,.75); border-radius: 12px;
-  padding: 8px 10px; width: 250px; box-sizing: border-box; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  padding: 8px 10px; width: 290px; box-sizing: border-box; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 #board .row { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.7; padding: 0 4px; border-radius: 6px; }
 #board .row.me { background: rgba(255,226,122,.18); }
 #board .row.follow .nm::after { content: " 👁"; font-size: 11px; }
@@ -342,12 +342,15 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #minimap { pointer-events: auto; cursor: pointer; }
 #minimap.hidden { display: none; }
 #mapbtn { position: absolute; top: 12px; right: 12px; pointer-events: auto; width: 44px; height: 44px; font-size: 22px; border-radius: 10px;
-  border: none; background: rgba(255,255,255,.93); box-shadow: 0 4px 14px rgba(30,40,70,.18); cursor: pointer; }
+  border: none; background: rgba(255,255,255,.93); box-shadow: 0 4px 14px rgba(30,40,70,.18); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
 #mapbtn.hidden { display: none; }
 body.maplarge #songtoast { top: 324px; }
 /* 時間切れ（終わり）の窓：白基調 */
 #over { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
-#over .panel { background: rgba(255,255,255,.97); color: #2c3550; box-shadow: 0 10px 40px rgba(30,40,70,.25); }
+#over .panel { background: rgba(255,255,255,.97); color: #2c3550; box-shadow: 0 10px 40px rgba(30,40,70,.25); width: auto; max-width: min(920px, 96vw); }
+/* 終わりの窓：題と表の行を折り返さない（そのぶん窓を広げる） */
+#over #overtitle { white-space: nowrap; }
+#over #ranking td, #over #ranking th { white-space: nowrap; }
 #over .big.alt { background: #e3eaf5; color: #3a4566; }
 #over #ranking th { color: #8a93ab; }
 #over #ranking td { border-top-color: #e3e8f2; }
