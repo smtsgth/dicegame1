@@ -35,17 +35,39 @@ const cmpMemo = [NaN, NaN, NaN, NaN, NaN, NaN]; // コンパスを前に計算�
 const mmLayer = document.createElement('canvas'), mlg = mmLayer.getContext('2d');
 const MT = 8;
 let mmCodes = new Float64Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1, mmComposite = '';
-// x0..x1, z0..z1 のマスを、全体を描くときと同じ順に描く
+// 地図の地面：盤面と同じ2色の市松模様（x0..x1, z0..z1 のマス）
+const GROUND = ['#7cc07a', '#6fb46e'];
+function drawMapGround(x0, z0, x1, z1, pad, cs) {
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    mlg.fillStyle = GROUND[(x + z) & 1];
+    mlg.fillRect(pad + x * cs, pad + z * cs, cs + 0.5, cs + 0.5); // 隣のマスと少し重ねて、すき間の線が出ないように
+  }
+}
+// サイコロの目の位置（3×3 のどこか）
+const MAP_PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+// x0..x1, z0..z1 のマスを、全体を描くときと同じ順に描く。マスが大きければ白いサイコロに上の目を、小さければ目の色の四角
 function drawMapCells(x0, z0, x1, z1, pad, cs) {
+  const pips = cs >= 5;
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
     const col = grid[z * N + x], d = col[col.length - 1];
     if (!d) continue;
     mlg.globalAlpha = d.state === 'sinking' ? 0.35 + d.h * 0.4 : d.state === 'rising' ? 0.45 : 1;
-    mlg.fillStyle = PIP_COLORS[d.top];
-    mlg.fillRect(pad + x * cs + 0.5, pad + z * cs + 0.5, cs - 1, cs - 1);
-    if (col.length > 1) { // 積んである所は白い枠（段数ぶん太く）
-      mlg.strokeStyle = '#fff'; mlg.lineWidth = col.length - 0.5;
-      mlg.strokeRect(pad + x * cs + 1, pad + z * cs + 1, cs - 2, cs - 2);
+    const x0p = pad + x * cs, z0p = pad + z * cs;
+    if (pips) {
+      mlg.fillStyle = '#fbf7ee';
+      mlg.fillRect(x0p + 0.5, z0p + 0.5, cs - 1, cs - 1);
+      mlg.fillStyle = PIP_COLORS[d.top];
+      const r = d.top === 1 ? cs * 0.17 : Math.max(0.6, cs * 0.1), g = (cs - 1) / 4;
+      for (const k of MAP_PIPS[d.top]) {
+        mlg.beginPath(); mlg.arc(x0p + 0.5 + g * (1 + (k % 3)), z0p + 0.5 + g * (1 + ((k / 3) | 0)), r, 0, Math.PI * 2); mlg.fill();
+      }
+    } else {
+      mlg.fillStyle = PIP_COLORS[d.top];
+      mlg.fillRect(x0p + 0.5, z0p + 0.5, cs - 1, cs - 1);
+    }
+    if (col.length > 1) { // 積んである所は濃い枠（段数ぶん太く）
+      mlg.strokeStyle = pips ? '#56607e' : '#fff'; mlg.lineWidth = col.length - 0.5;
+      mlg.strokeRect(x0p + 1, z0p + 1, cs - 2, cs - 2);
     }
   }
   mlg.globalAlpha = 1;
@@ -81,7 +103,7 @@ function drawMapBoard(W, pad, cs) {
   mmMaxL = maxL;
   if (all || dirty * 2 > nt * nt) {
     mlg.clearRect(0, 0, W, W);
-    mlg.fillStyle = '#3f6b45'; mlg.fillRect(pad, pad, cs * N, cs * N);
+    drawMapGround(0, 0, N - 1, N - 1, pad, cs);
     drawMapCells(0, 0, N - 1, N - 1, pad, cs);
     mmTiles.fill(0);
     return true;
@@ -100,7 +122,7 @@ function drawMapBoard(W, pad, cs) {
     mlg.save();
     mlg.beginPath(); mlg.rect(px0, pz0, px1 - px0, pz1 - pz0); mlg.clip();
     mlg.clearRect(px0, pz0, px1 - px0, pz1 - pz0);
-    mlg.fillStyle = '#3f6b45'; mlg.fillRect(pad, pad, cs * N, cs * N);
+    drawMapGround(Math.max(0, x0 - r), Math.max(0, z0 - r), Math.min(N - 1, x1 + r), Math.min(N - 1, z1 + r), pad, cs);
     drawMapCells(Math.max(0, x0 - r), Math.max(0, z0 - r), Math.min(N - 1, x1 + r), Math.min(N - 1, z1 + r), pad, cs);
     mlg.restore();
   }
@@ -124,6 +146,20 @@ let boardKey = '';
 const numFmt = new Intl.NumberFormat(); // 点数の桁区切り（toLocaleString() と同じ結果。毎回作らずに使い回す）
 // 点数の表の生き物の顔（描けないときは色の丸だけ）
 // 顔のアイコン。体の平たい生き物（モチ）は顔が低いので、丸の中で上へずらして顔を見せる（sp-低い）
+// 地図に描く顔のアイコン（読み込み終わるまでは null。読み込めたら地図を描き直す）
+const mapIcons = new Map();
+function mapIcon(c) {
+  if (!(c.species >= 0)) return null;
+  const key = c.species + ',' + Math.max(0, c.color);
+  let e = mapIcons.get(key);
+  if (!e) {
+    const url = speciesIcon(c.species, Math.max(0, c.color));
+    e = { img: new Image(), ok: false };
+    mapIcons.set(key, e);
+    if (url) { e.img.onload = () => { e.ok = true; mmComposite = ''; }; e.img.src = url; }
+  }
+  return e.ok ? e.img : null;
+}
 export const avatar = (c) => { const u = c.species >= 0 ? speciesIcon(c.species, Math.max(0, c.color)) : ''; return u ? `<img src="${u}" alt=""${SPECIES[c.species]?.id === 'mochi' ? ' class="low"' : ''}/>` : ''; };
 function updateBoard() {
   let key = `${G.level}|${G.followIdx}|${creatures.length}`;
@@ -189,19 +225,33 @@ export function updateHUD() {
   const boardChanged = drawMapBoard(W, pad, cs);
   // 盤面の絵・向き・生き物の位置と色が前と同じなら、地図は描き直さない（同じ絵になる）
   let ck = `${W},${cam.yaw}`;
-  for (const c of creatures) ck += `|${c.x},${c.z},${c.slotColor},${c === G.human ? 1 : 0}`;
+  for (const c of creatures) ck += `|${c.x},${c.z},${c.slotColor},${c === G.human ? 1 : 0},${c.species},${c.color}`;
   if (!boardChanged && ck === mmComposite) return;
   mmComposite = ck;
   mmg.clearRect(0, 0, W, W);
   mmg.save();
   mmg.translate(W / 2, W / 2); mmg.rotate(cam.yaw); mmg.translate(-W / 2, -W / 2);
   mmg.drawImage(mmLayer, 0, 0);
-  for (const c of creatures) {
-    mmg.fillStyle = c.slotColor; mmg.strokeStyle = c === G.human ? '#fff' : '#000'; mmg.lineWidth = 2;
-    mmg.beginPath(); mmg.arc(pad + (c.x + 0.5) * cs, pad + (c.z + 0.5) * cs, Math.max(3.5, cs * 0.7), 0, Math.PI * 2);
-    mmg.fill(); mmg.stroke();
-  }
   mmg.restore();
+  // 生き物：顔のアイコン（輪は 1P〜 の色、あなたは外に白い輪）。地図が回っても顔はまっすぐ
+  const co = Math.cos(cam.yaw), si = Math.sin(cam.yaw), R = Math.min(14, Math.max(7, cs * 0.9));
+  for (const c of creatures) {
+    const dx = pad + (c.x + 0.5) * cs - W / 2, dz = pad + (c.z + 0.5) * cs - W / 2;
+    const px = W / 2 + dx * co - dz * si, py = W / 2 + dx * si + dz * co;
+    const img = mapIcon(c);
+    mmg.save();
+    mmg.beginPath(); mmg.arc(px, py, R, 0, Math.PI * 2);
+    mmg.fillStyle = img ? '#f1f5fb' : c.slotColor; mmg.fill();
+    if (img) {
+      mmg.clip();
+      const D = R * 2, low = SPECIES[c.species]?.id === 'mochi'; // モチは顔が低いので上へずらす（表のアイコンと同じ）
+      mmg.drawImage(img, px - D * 0.625, py - D * (low ? 0.75 : 0.54), D * 1.25, D * 1.25);
+    }
+    mmg.restore();
+    mmg.lineWidth = 2; mmg.strokeStyle = c.slotColor;
+    mmg.beginPath(); mmg.arc(px, py, R, 0, Math.PI * 2); mmg.stroke();
+    if (c === G.human) { mmg.lineWidth = 1.5; mmg.strokeStyle = '#fff'; mmg.beginPath(); mmg.arc(px, py, R + 1.75, 0, Math.PI * 2); mmg.stroke(); }
+  }
 }
 
 export function popup(pos, text, cls = '', color, name = '') {
