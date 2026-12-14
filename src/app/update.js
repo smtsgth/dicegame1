@@ -152,8 +152,8 @@ function spawnDie() {
     const { x, z } = spot;
     createDie(x, z, 0, 'rising');
     const p = new THREE.Vector3(worldX(x), 0.05, worldZ(z));
-    fx.ring(p, 0xffffff, 0.9, 0.5);
-    fx.beam(p, 0xcfe8ff, 2.2, 0.7, 0.6);
+    fx.spread(p, 0xffffff, 1.3, 0.3); // 中心から広がる小さな光の円（短く）
+    fx.beam(p, 0xcfe8ff, 2.2, 0.45, 0.6);
     audio.sfx('spawn', volAt(p) * 0.6);
   }
 }

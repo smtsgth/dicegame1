@@ -186,6 +186,8 @@ export class FX {
   }
   glow(pos, color, size = 3, life = 0.9) { this._quad(pos, color, size, life, 'ground'); }
   star(pos, color, size = 1.4, life = 0.5) { this._quad(pos, color, size, life, 'star'); }
+  // 中心から広がる光の円（中心が明るく外へ薄くなるグラデーション）。湧き上がるサイコロの足元に
+  spread(pos, color, size = 1.3, life = 0.3) { this._quad(pos, color, size, life, 'spread'); }
 
   // 足元から立ちのぼる光の柱
   beam(pos, color, height = 4, life = 1, radius = 0.55) {
@@ -384,6 +386,8 @@ export class FX {
         if (this.camera) q.copy(this.camera.quaternion); else q.identity();
         q.multiply(this._qz.setFromAxisAngle(this._z, f * g.spin));
         P.star.put(m.compose(g.p, q, sc.setScalar(Math.max(0.01, g.size * Math.sin(Math.PI * Math.min(1, f * 1.1))))), g.c, 1 - f * 0.5);
+      } else if (g.kind === 'spread') {
+        P.ground.put(m.compose(g.p, FLAT, sc.setScalar(g.size * (0.15 + 0.85 * (1 - (1 - f) * (1 - f))))), g.c, (1 - f) * 0.75);
       } else {
         P.ground.put(m.compose(g.p, FLAT, sc.setScalar(g.size * (0.6 + f * 0.6))), g.c, (1 - f) * (1 - f) * 0.5);
       }

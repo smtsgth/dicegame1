@@ -12,7 +12,7 @@ import { G } from './state.js';
 import { $, COUNT_STEP, audio, cam, camera, fx, renderer, saveSettings, scene } from './core.js';
 import { buildBoard } from './build.js';
 import { fixDist, held } from './input.js';
-import { bigText, fmtTime } from './hud.js';
+import { avatar, bigText, fmtTime } from './hud.js';
 import { startGameMusic, syncShuffleBtn } from './music.js';
 import { endTutorial } from './tutorial-mode.js';
 import { endPuzzle } from './puzzle-mode.js';
@@ -79,11 +79,11 @@ export function endGame(reason) {
   if (win) title = 'あなたの勝ち！🎉';
   else if (creatures.length > 1 && G.human) title += `　あなたは ${sorted.indexOf(G.human) + 1} 位`;
   $('overtitle').textContent = title;
-  $('ranking').innerHTML = '<tr><th></th><th>なまえ</th><th>しゅるい</th><th>スコア</th><th>最大チェイン</th><th>消した数</th></tr>' +
+  // 名前の前に、得点・名前の窓と同じ生き物の顔（輪は 1P〜 の色）。得点の字も同じ
+  $('ranking').innerHTML = '<tr><th></th><th>なまえ</th><th>スコア</th><th>最大チェイン</th><th>消した数</th></tr>' +
     sorted.map((c, i) => `<tr class="${c === G.human ? 'me' : ''}"><td>${i + 1}</td>
-      <td><span class="dot" style="background:${c.slotColor}"></span>${c.name}</td>
-      <td>${SPECIES[c.species].name}（${SPECIES[c.species].colorNames[c.color]}）</td>
-      <td class="num">${c.score.toLocaleString()}</td><td class="num">${c.maxChain}</td><td class="num">${c.cleared}</td></tr>`).join('');
+      <td class="who"><span class="av" style="--c:${c.slotColor}">${avatar(c)}</span>${c.name}</td>
+      <td class="num sc">${c.score.toLocaleString()}</td><td class="num">${c.maxChain}</td><td class="num">${c.cleared}</td></tr>`).join('');
   $('fdetail').textContent = `${N}×${N}　${fmtTime(G.elapsed)}`;
   $('over').classList.remove('hidden');
   if (win || (!G.human) || creatures.length === 1) {

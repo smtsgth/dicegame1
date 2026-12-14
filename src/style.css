@@ -70,7 +70,8 @@ canvas { display: block; }
 .popup { position: absolute; transform: translate(-50%, -50%); font-weight: bold; font-size: 22px; white-space: nowrap;
   color: #fff; text-shadow: 0 2px 0 var(--c, #000), 0 0 10px var(--c, rgba(0,0,0,.6)); animation: rise 1.5s ease-out forwards; }
 .popup.chain { font-size: 24px; color: #ffe27a; }
-.popup.chain.calm { font-size: 18px; animation-duration: .9s; }
+.popup.chain { animation-duration: 1s; white-space: pre-line; text-align: center; line-height: 1.1; }
+.popup.chain.calm { font-size: 18px; animation-duration: .7s; }
 .popup.one { color: #ffb3c0; }
 @keyframes rise { 0% { opacity: 0; scale: .4; } 12% { opacity: 1; scale: 1.25; } 25% { scale: 1; } 100% { opacity: 0; margin-top: -70px; } }
 #bigtext { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); pointer-events: none; font-weight: 900;
@@ -164,6 +165,9 @@ h2 { margin: 0 0 12px; }
 @keyframes hue { from { background-position: 0 0; } to { background-position: 200% 0; } }
 .popup.chain { background: linear-gradient(180deg, #fff8c8, #ffc94d); -webkit-background-clip: text; background-clip: text;
   color: transparent; filter: drop-shadow(0 2px 0 var(--c, #7a4a00)) drop-shadow(0 0 8px rgba(255,210,90,.9)); text-shadow: none; }
+/* 連鎖の表示の名前の行。CPU は名前だけを 1P〜 に割り当てた色で */
+.popup.chain .nm { display: block; }
+.popup.chain.cpu .nm { color: var(--c); -webkit-text-fill-color: var(--c); }
 
 /* ---- 最初の選ぶ画面（白基調） ---- */
 #title, #aipanel, #pzlist, #setpanel { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
@@ -359,7 +363,14 @@ body.maplarge #songtoast { top: 324px; }
 #over #ranking td { border-top-color: #e3e8f2; }
 #over #ranking tr.me td { background: #fff3c4; }
 #over #ranking tr:nth-child(2) td:first-child { color: #e08a00; }
-#over #fdetail { color: #6b7590; }
+#over #fdetail { color: #6b7590; font-weight: 700; }
+/* 順位の表：得点・名前の窓と同じ顔のアイコン・得点の字。ほかの字も太く */
+#over #ranking td { font-weight: 700; }
+#over #ranking th { font-weight: 700; }
+#over #ranking td.who { display: flex; align-items: center; gap: 8px; }
+#over #ranking .av { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #f1f5fb; box-shadow: 0 0 0 2px var(--c); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
+#over #ranking .av img { width: 30px; height: 30px; margin-top: 4px; }
+#over #ranking td.sc { font-weight: bold; color: #e08a00; font-size: 15px; font-variant-numeric: tabular-nums; }
 /* 最初の画面のスタート・チュートリアル・お題解き：白基調（色は縁と文字で見分ける） */
 #title #startbtn, #title #tutbtn, #title #pzbtn { background: #fff; border: 2px solid var(--bc); border-bottom-width: 4px; color: var(--tc);
   box-shadow: 0 3px 10px rgba(30,40,70,.12); }

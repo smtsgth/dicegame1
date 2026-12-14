@@ -80,7 +80,8 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
   const mul = chainMul(chain);
   if (chain > 1) {
-    popup(center, `${who}${chain} CHAIN! ×${fmtMul(mul)} +${pts}`, calm ? 'chain calm' : 'chain', owner?.slotColor);
+    // 名前・連鎖数・倍率と点の3行。CPU の名前は 1P〜 に割り当てた色
+    popup(center, `${chain} CHAIN!\n×${fmtMul(mul)} +${pts}`, `chain${calm ? ' calm' : ''}${owner?.isAI ? ' cpu' : ''}`, owner?.slotColor, who.trim());
     audio.sfx('match', vol, v, chain);
     audio.sfx('chain', Math.max(vol, owner === G.human ? 1 : 0.4), chain);
     if (!calm) G.shake = Math.max(G.shake, Math.min(0.5, 0.08 * chain) * Math.max(vol, 0.3));

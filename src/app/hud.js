@@ -122,7 +122,7 @@ function setHTML(id, v) { if (hudCache['h' + id] !== v) { hudCache['h' + id] = v
 let boardKey = '';
 const numFmt = new Intl.NumberFormat(); // 点数の桁区切り（toLocaleString() と同じ結果。毎回作らずに使い回す）
 // 点数の表の生き物の顔（描けないときは色の丸だけ）
-const avatar = (c) => { const u = c.species >= 0 ? speciesIcon(c.species, Math.max(0, c.color)) : ''; return u ? `<img src="${u}" alt=""/>` : ''; };
+export const avatar = (c) => { const u = c.species >= 0 ? speciesIcon(c.species, Math.max(0, c.color)) : ''; return u ? `<img src="${u}" alt=""/>` : ''; };
 function updateBoard() {
   let key = `${G.level}|${G.followIdx}|${creatures.length}`;
   for (const c of creatures) key += `|${c.score},${c === G.human ? 1 : 0},${c.slotColor},${c.name},${c.isAI ? 1 : 0},${c.aiName || ''},${c.species},${c.color}`;
@@ -202,17 +202,19 @@ export function updateHUD() {
   mmg.restore();
 }
 
-export function popup(pos, text, cls = '', color) {
+export function popup(pos, text, cls = '', color, name = '') {
   const p = pos.clone().project(camera);
   if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return;
   const el = document.createElement('div');
   el.className = `popup ${cls}`;
   el.textContent = text;
+  // 名前の行（連鎖の表示）：CPU は名前だけを 1P〜 の色に
+  if (name) { const n = document.createElement('span'); n.className = 'nm'; n.textContent = name; el.prepend(n); }
   if (color) el.style.setProperty('--c', color);
   el.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
   el.style.top = `${(-p.y * 0.5 + 0.5) * window.innerHeight}px`;
   $('popups').appendChild(el);
-  setTimeout(() => el.remove(), cls.includes('calm') ? 900 : 1500);
+  setTimeout(() => el.remove(), cls.includes('calm') ? 700 : cls.includes('chain') ? 1000 : 1500);
 }
 export function bigText(text, power = 1, sub = '', scale = 1, calm = false) {
   const el = $('bigtext');
