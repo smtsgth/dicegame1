@@ -108,6 +108,8 @@ function syncAiSummary() {
   sel.querySelector('option[value=mixed]').hidden = same;
   sel.value = same ? (used[0] === 'custom' ? 'custom' : used[0]) : 'mixed';
 }
+// ×1.0 に戻す釦を付ける項目（速さの倍率）
+const X1_KEYS = ['walkSpeed', 'rollSpeed', 'jumpSpeed'];
 function renderAiPanel() {
   const n = cpuCount();
   if (aiTab >= n) aiTab = 0;
@@ -123,7 +125,7 @@ function renderAiPanel() {
   $('aisliders').innerHTML = n === 0 ? '' : AI_PARAM_DEFS.map((d) => d.type === 'bool'
     ? `<label class="chk"><input type="checkbox" data-k="${d.key}" ${slot[d.key] ? 'checked' : ''}/> ${d.label}</label>`
     : d.off ? offRow(d)
-    : `<${d.auto ? 'div class="albl"' : 'label'}><span class="ttl">${d.label}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
+    : `<${d.auto ? 'div class="albl"' : 'label'}><span class="ttl">${d.label}${X1_KEYS.includes(d.key) ? ` <button type="button" class="x1" data-x1="${d.key}" title="${d.label}を ×1.0 に戻す" ${slot[d.key] === 1 ? 'disabled' : ''}>×1.0</button>` : ''}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
   $('aicopy').hidden = n < 2;
   // キャラクター
   if (n === 0) { $('aichar').innerHTML = ''; return; }
@@ -173,6 +175,14 @@ $('aipresets').addEventListener('click', (e) => {
   settings.aiSlots[aiTab] = { preset: b.dataset.p, ...AI_LEVELS[b.dataset.p], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: old.species ?? -1, color: old.color ?? -1 };
   renderAiPanel();
 });
+// 歩く・転がす・ジャンプの速さを ×1.0 に戻す
+$('aisliders').addEventListener('click', (e) => {
+  const b = e.target.closest('.x1'); if (!b) return;
+  e.preventDefault();
+  const slot = settings.aiSlots[aiTab];
+  slot[b.dataset.x1] = 1; slot.preset = 'custom';
+  audio.sfx('ui'); renderAiPanel();
+});
 $('aisliders').addEventListener('input', (e) => {
   const slot = settings.aiSlots[aiTab];
   const ak = e.target.dataset.auto;
@@ -195,6 +205,8 @@ $('aisliders').addEventListener('input', (e) => {
   const def = AI_PARAM_DEFS.find((d) => d.key === k);
   const vEl = $('aisliders').querySelector(`[data-v="${k}"]`);
   if (def.fmt && vEl) vEl.textContent = def.fmt(slot[k]);
+  const x1 = $('aisliders').querySelector(`[data-x1="${k}"]`);
+  if (x1) x1.disabled = slot[k] === 1;
   // 自動の項目は他の設定に合わせて変わるので表示を更新
   if (Array.isArray(slot.auto) && slot.auto.length) {
     const eff = resolveAuto(slot, settings);

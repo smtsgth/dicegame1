@@ -84,6 +84,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyN') nextSong();
   else if (e.code === 'KeyB') prevSong();
   else if (e.code === 'KeyL') cycleMap();
+  else if (e.code === 'KeyH') toggleHelp();
   else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
   else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') zoom(-2);
   else if (e.key === '-' || e.code === 'NumpadSubtract') zoom(2);
@@ -266,3 +267,14 @@ renderer.domElement.addEventListener('touchmove', (e) => {
     zoom((pinch - d) * 0.05); pinch = d;
   }
 }, { passive: true });
+
+// 下の操作説明を出す／しまう（H キー・右下の釦）。どちらにしたかは覚えておく
+const HELP_KEY = 'korokoro-help';
+function setHelp(on) {
+  document.body.classList.toggle('nohelp', !on);
+  $('helpbtn').textContent = on ? '⌨ しまう' : '⌨ 操作説明';
+  try { localStorage.setItem(HELP_KEY, on ? '1' : '0'); } catch (e) { /* 保存できなくても表示は切り替える */ }
+}
+export function toggleHelp() { setHelp(document.body.classList.contains('nohelp')); }
+$('helpbtn').addEventListener('click', (e) => { toggleHelp(); e.currentTarget.blur(); });
+setHelp((() => { try { return localStorage.getItem(HELP_KEY) !== '0'; } catch (e) { return true; } })());

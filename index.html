@@ -16,8 +16,8 @@
   <canvas id="minimap" width="180" height="180" title="クリック / L キーで 地図の大きさ・非表示を切り替え"></canvas>
   <button id="mapbtn" class="hidden" title="地図を出す（L キー）" aria-label="地図を出す"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="3.5" fill="#7cc46b" stroke="#a0763f" stroke-width="1.6"/><path d="M8.2 2.3v19.4M15.8 2.3v19.4M2.3 8.2h19.4M2.3 15.8h19.4" stroke="#62a955" stroke-width=".7"/><g stroke="#c9c2b0" stroke-width=".5"><rect x="3" y="3" width="4.6" height="4.6" rx="1" fill="#fff"/><rect x="16.4" y="9.7" width="4.6" height="4.6" rx="1" fill="#fff"/><rect x="9.7" y="16.4" width="4.6" height="4.6" rx="1" fill="#fff"/><rect x="9.7" y="9.7" width="4.6" height="4.6" rx="1" fill="#fff"/></g><circle cx="5.3" cy="5.3" r="1" fill="#e5484d"/><g fill="#3d6bd1"><circle cx="17.6" cy="10.9" r=".7"/><circle cx="19.8" cy="13.1" r=".7"/></g><g fill="#2f9e5a"><circle cx="10.9" cy="17.6" r=".6"/><circle cx="12" cy="18.7" r=".6"/><circle cx="13.1" cy="19.8" r=".6"/></g><g fill="#8a4fd1"><circle cx="10.9" cy="10.9" r=".6"/><circle cx="13.1" cy="10.9" r=".6"/><circle cx="10.9" cy="13.1" r=".6"/><circle cx="13.1" cy="13.1" r=".6"/></g><circle cx="5.3" cy="18.7" r="1.4" fill="#ff7fa0" stroke="#fff" stroke-width=".6"/></svg></button>
   <div id="topcenter">
-    <div id="timer">0:00</div>
-    <div id="filllabel">盤面の埋まり具合 <span id="fillpct">0%</span>（<span id="endtxt">80%</span>で終了）</div>
+    <div id="timerrow"><span id="timer">0:00</span><span id="lvtag">LEVEL 1</span></div>
+    <div id="filllabel">盤面のサイコロ <span id="fillpct">0個</span>（<span id="endtxt">0個</span>で終了）</div>
     <div id="fillbar"><div id="fill"></div></div>
   </div>
   <div id="compass">
@@ -30,10 +30,11 @@
   </div>
   <div id="songtoast"></div>
   <div id="help">
-    <div>矢印/WASD: 移動・転がす　Space+方向: 2マス跳ぶ　X+方向: サイコロごとジャンプ（床では1マス押し）　K: 持ち上げる・投げる（K+方向: その向きへ）　Shift+K: 置く　J: 空中技（Shift+J: 大技）</div>
-    <div>Shift+方向: 飛び降りる / 押し飛ばす　Shift+Space・Shift+X: 1マス　クリック: 移動（右: 跳ぶ / 中: サイコロごと・隣なら1マス）</div>
-    <div>ドラッグ/Q・E・R・F: 視点　ホイール: ズーム　Tab: 追う相手　G: 視点固定　N/B: 次/前の曲　L: 地図　M: 消音　P: ポーズ</div>
+    <div><span>矢印/WASD: 移動・転がす</span> <span>Space+方向: 2マス跳ぶ</span> <span>X+方向: サイコロごとジャンプ（床では1マス押し）</span> <span>K: 持ち上げる・投げる（K+方向: その向きへ）</span> <span>Shift+K: 置く</span> <span>J: 空中技（Shift+J: 大技）</span></div>
+    <div><span>Shift+方向: 飛び降りる / 押し飛ばす</span> <span>Shift+Space・Shift+X: 1マス</span> <span>クリック: 移動（右: 跳ぶ / 中: サイコロごと・隣なら1マス）</span></div>
+    <div><span>ドラッグ/Q・E・R・F: 視点</span> <span>ホイール: ズーム</span> <span>Tab: 追う相手</span> <span>G: 視点固定</span> <span>N/B: 次/前の曲</span> <span>L: 地図</span> <span>M: 消音</span> <span>P: ポーズ</span> <span>H: 操作説明</span></div>
   </div>
+  <button id="helpbtn" type="button" title="操作説明を出す・しまう（H キー）" aria-label="操作説明を出す・しまう">⌨ 操作説明</button>
   <div id="pad">
     <button data-dir="0" class="pbtn up">▲</button>
     <button data-dir="3" class="pbtn left">◀</button>

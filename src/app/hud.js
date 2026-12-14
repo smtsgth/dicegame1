@@ -22,7 +22,8 @@ function applyMap() {
 export function cycleMap(to) {
   const order = ['small', 'large', 'off'];
   settings.map = to || order[(order.indexOf(settings.map) + 1) % order.length];
-  applyMap(); saveSettings(); toast('🗺 ' + MAP_MODES[settings.map][1]);
+  // 左のアイコンは地図の釦と同じ盤面の絵
+  applyMap(); saveSettings(); toast(MAP_MODES[settings.map][1], $('mapbtn').querySelector('svg').outerHTML.replace(/width="28" height="28"/, 'width="18" height="18"'));
 }
 mm.addEventListener('click', () => cycleMap());
 $('mapbtn').addEventListener('click', () => cycleMap('small'));
@@ -183,17 +184,19 @@ function updateBoard() {
     if (extra.length) rows += `<div class="more">⋯</div>` + extra.map(([c, i]) => row(c, i)).join('');
     rows += `<div class="more">ほか${sorted.length - TOP - extra.length}人</div>`;
   }
-  const html = rows + `<div class="lv">LEVEL ${G.level}</div>`;
-  setHTML('board', html);
+  setHTML('board', rows);
   $('board').classList.toggle('many', creatures.length > 8);
 }
 export function updateHUD() {
   if (G.state === 'title' || !creatures.length) return;
   if ((hudTick & 3) === 0) updateBoard();
-  setText('timer', settings.time > 0 ? `残り ${fmtTime(Math.max(0, settings.time - G.elapsed))}` : fmtTime(G.elapsed));
+  setText('timer', settings.time > 0 ? fmtTime(Math.max(0, settings.time - G.elapsed)) : fmtTime(G.elapsed));
   const fw = `${Math.min(100, (G.fill / endFill()) * 100).toFixed(1)}%`;
   if (hudCache.fw !== fw) { hudCache.fw = fw; $('fill').style.width = fw; }
-  setText('fillpct', `${Math.round(G.fill * 100)}%`);
+  // 埋まり具合はサイコロの数で（同じマスに積んだサイコロは1つと数える。沈んでいるものは数えない）
+  setText('fillpct', `${numFmt.format(Math.round(G.fill * N * N))}個`);
+  setText('endtxt', `${numFmt.format(Math.ceil(endFill() * N * N - 1e-9))}個`);
+  setText('lvtag', `LEVEL ${G.level}`);
 
   const ids = ['cf-up', 'cf-right', 'cf-down', 'cf-left'];
   const comp = $('compass');
@@ -283,8 +286,10 @@ export function flash(color) {
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
 }
 let toastTimer = null;
-export function toast(text) {
+export function toast(text, icon = '') {
   const el = $('songtoast');
-  el.textContent = text; el.classList.add('show');
+  el.textContent = text;
+  if (icon) { const i = document.createElement('span'); i.className = 'ticon'; i.innerHTML = icon; el.prepend(i); } // 文の左のアイコン（決まった SVG だけ）
+  el.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
 }
