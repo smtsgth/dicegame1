@@ -66,7 +66,7 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   });
   // 足元に広がる光と衝撃波（二重）
   const ground = new THREE.Vector3(center.x, topY + 0.04, center.z);
-  if (calm) fx.ring(ground, col, spread + 1.4, 0.6);
+  if (calm) fx.ring(ground, col, spread * 0.6 + 0.9, 0.35, 0.5); // 控えめ：小さく・短く・薄く
   if (!calm) fx.glow(ground, col, (spread + 1.2) * 1.8, 0.9);
   if (!calm) fx.ring(ground, col, spread + 1.8 + chain * 0.6, 0.8);
   if (!calm) fx.ring(new THREE.Vector3(ground.x, ground.y + 0.01, ground.z), 0xffffff, spread + 1.2 + chain * 0.4, 0.5);

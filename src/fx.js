@@ -256,8 +256,8 @@ export class FX {
     }
   }
 
-  ring(pos, color, maxR = 3, life = 0.7) {
-    this.rings.push({ p: new THREE.Vector3(pos.x, pos.y, pos.z), c: new THREE.Color(color), life, max: life, maxR });
+  ring(pos, color, maxR = 3, life = 0.7, alpha = 0.9) {
+    this.rings.push({ p: new THREE.Vector3(pos.x, pos.y, pos.z), c: new THREE.Color(color), life, max: life, maxR, a: alpha });
   }
 
   dust(pos, n = 6) {
@@ -370,7 +370,7 @@ export class FX {
       r.life -= dt;
       if (r.life <= 0) return false;
       const f = 1 - r.life / r.max;
-      P.ring.put(m.compose(r.p, FLAT, sc.setScalar(0.1 + (1 - Math.pow(1 - f, 3)) * r.maxR)), r.c, 0.9 * (1 - f));
+      P.ring.put(m.compose(r.p, FLAT, sc.setScalar(0.1 + (1 - Math.pow(1 - f, 3)) * r.maxR)), r.c, r.a * (1 - f));
       return true;
     });
     this.glows = this.glows.filter((g) => {
