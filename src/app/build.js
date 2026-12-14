@@ -57,15 +57,31 @@ export function buildBoard(size, density, setups) {
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
   G.boardGroup.add(floor);
 
-  const base = new THREE.Mesh(new THREE.BoxGeometry(N + 1.2, 1.2, N + 1.2), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.9 }));
-  base.position.y = -0.61; base.receiveShadow = true;
-  G.boardGroup.add(base);
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xb8875a, roughness: 0.7 });
-  for (const [w, d, x, z] of [[N + 1.2, 0.6, 0, -N / 2 - 0.3], [N + 1.2, 0.6, 0, N / 2 + 0.3], [0.6, N, -N / 2 - 0.3, 0], [0.6, N, N / 2 + 0.3, 0]]) {
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, d), rimMat);
-    rim.position.set(x, 0.12, z); rim.castShadow = rim.receiveShadow = true;
-    G.boardGroup.add(rim);
+  // 台：角の丸い板。上の面は盤面と同じ高さ・同じ緑の縁で、肩も丸くして横へなめらかにつなげる（横は下へ向けて土の色に）
+  const half = (N + 1.2) / 2, bev = 0.22, rad = 0.6 - bev, h0 = half - bev - rad;
+  const shp = new THREE.Shape();
+  shp.moveTo(-h0, -h0 - rad);
+  shp.lineTo(h0, -h0 - rad); shp.absarc(h0, -h0, rad, -Math.PI / 2, 0, false);
+  shp.lineTo(h0 + rad, h0); shp.absarc(h0, h0, rad, 0, Math.PI / 2, false);
+  shp.lineTo(-h0, h0 + rad); shp.absarc(-h0, h0, rad, Math.PI / 2, Math.PI, false);
+  shp.lineTo(-h0 - rad, -h0); shp.absarc(-h0, -h0, rad, Math.PI, Math.PI * 1.5, false);
+  const baseGeo = new THREE.ExtrudeGeometry(shp, { depth: 1.0, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 5, curveSegments: 10 });
+  baseGeo.rotateX(-Math.PI / 2); // 押し出しの向き（z）を上（y）に
+  baseGeo.computeBoundingBox();
+  baseGeo.translate(0, -0.003 - baseGeo.boundingBox.max.y, 0); // 上の面が盤面のすぐ下（同じ高さに見える）
+  {
+    const pos = baseGeo.attributes.position, col = new Float32Array(pos.count * 3);
+    const top = new THREE.Color(0x74ba72), mid = new THREE.Color(0x5e9a55), bot = new THREE.Color(0x7a5a3c), c = new THREE.Color();
+    for (let k = 0; k < pos.count; k++) {
+      const d = -0.003 - pos.getY(k); // 上の面からの深さ
+      if (d < bev) c.copy(top).lerp(mid, d / bev); else c.copy(mid).lerp(bot, Math.min(1, (d - bev) / 0.6));
+      col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+    }
+    baseGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   }
+  const base = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
+  base.receiveShadow = true;
+  G.boardGroup.add(base);
   // 盤面の外の景色（草・木・花・岩・空）
   G.scenery = buildScenery(renderer, N, qcfg().scenery);
   G.boardGroup.add(G.scenery.group);

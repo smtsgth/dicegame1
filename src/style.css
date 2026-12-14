@@ -124,7 +124,6 @@ body.nohelp #helpbtn { opacity: .8; }
 h1 { margin: 0 0 6px; font-size: 34px; color: #ffe27a; } h1 small { font-size: 20px; color: #ffd0e0; }
 h2 { margin: 0 0 12px; }
 .lead { line-height: 1.6; margin: 6px 0; }
-.rules { text-align: left; font-size: 13px; line-height: 1.65; color: #d4def5; padding-left: 20px; margin: 6px 0 12px; }
 .titlegrid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; text-align: left; }
 @media (max-width: 720px) { .titlegrid { grid-template-columns: minmax(0, 1fr); } }
 #picker { background: rgba(255,255,255,.06); border-radius: 14px; padding: 10px; text-align: center; transition: opacity .2s; }
@@ -203,8 +202,6 @@ h2 { margin: 0 0 12px; }
   box-shadow: 0 12px 40px rgba(60,80,120,.25), 0 0 0 1px rgba(40,60,100,.06); }
 #title h1 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; } #title h1 small { color: #ff6f9a; }
 #title .lead { color: #3a4566; }
-#title .rules { color: #56607e; }
-#title .rules b { color: #2c3550; }
 #title #picker { background: #f4f7fc; border: 1px solid #e3e9f3; }
 #title .pickhead, #title #pickstats span { color: #7a86a6; }
 #title #pickname { color: #2c3550; }
@@ -365,7 +362,12 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 .subpanel .pvols label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #3a4566; }
 .subpanel .pvols b { width: 6.6em; flex: none; white-space: nowrap; text-align: left; font-weight: normal; }
 .subpanel .pvols input { flex: 1; }
-.subpanel .pvols select { flex: 1; min-width: 0; font-size: 13px; padding: 4px; }
+.subpanel .pvols select { flex: 1 0 auto; min-width: 0; max-width: 100%; font-size: 13px; padding: 4px; } /* 選んでいる項目の文字が全部見える幅（入らないときは次の行へ） */
+.subpanel .pvols label:has(select) { flex-wrap: wrap; row-gap: 4px; }
+.subpanel .pvols label:has(select) b { width: auto; } /* 見出しは切らずに全部見せる */
+.subpanel .pvols input[type=range] { min-width: 0; width: 0; }
+@media (max-width: 400px) { .subpanel .panel { padding-left: 14px; padding-right: 14px; } .subpanel .pvols label { gap: 4px; font-size: 13px; } .subpanel .pvols b { width: 4.9em; } .subpanel .pvols span { width: 4em; font-size: 12px; } .subpanel .pvols .pm { width: 22px; height: 22px; } }
+@media (max-width: 520px) { .subpanel .pvols span { width: 4.8em; } .subpanel .pvols label { gap: 6px; } .subpanel .pvols b { width: 5.6em; } }
 .subpanel .pvols .pm { flex: none; width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 1px solid #dfe6f1; background: #eef2f8; color: #3a4566; cursor: pointer; font-size: 14px; line-height: 1; }
 .subpanel .pvols .pm:hover { background: #e3eaf5; }
 .subpanel .phint { display: block; margin: -4px 0 2px calc(6.6em + 44px); font-size: 11px; color: #8a93ab; text-align: left; }
@@ -510,6 +512,7 @@ body.maplarge #songtoast { top: 324px; }
 #creditbtn { display: flex; align-items: center; gap: 6px; margin: 14px auto 0; padding: 5px 12px; font-size: 12px; border-radius: 999px; background: #fff; border: 1px solid #d6deea; color: #6a7aa6; cursor: pointer; }
 #creditbtn:hover { background: #f4f7fc; }
 #creditbtn svg { width: 16px; height: 16px; fill: currentColor; }
+#creditbtn .fontico { margin-left: -3px; }
 #creditbtn .lbl { position: static; }
 #creditpanel { z-index: 16; background: rgba(236,242,250,.45); backdrop-filter: blur(4px); }
 #creditpanel .panel { position: relative; width: auto; max-width: min(820px, 96vw); padding: 16px 48px 18px 22px; background: rgba(255,255,255,.98); color: #2c3550; text-align: left; }

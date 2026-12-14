@@ -8,19 +8,6 @@ const sinkGroup = (top, cells) => cells.map(([x, z]) => ({ x, z, top, sinking: t
 
 export const LESSONS = [
   {
-    title: '歩く・サイコロを転がす',
-    start: [1, 3],
-    dice: [{ x: 3, z: 3, top: 2, next: [1, 6] }],
-    steps: [
-      { cap: '矢印キー（または WASD）で歩く', key: '→', dir: 1 },
-      { cap: 'サイコロに向かって歩くと、上に登れる', key: '→', dir: 1 },
-      { cap: 'サイコロの上で歩くと、乗ったままサイコロが転がる', key: '→', dir: 1 },
-      { cap: '転がすたびに上の目が変わる。左下の表示で、転がした後の目がわかる', key: '↓', dir: 2, wait: 1.6 },
-    ],
-    task: 'サイコロに登って、転がしてみよう',
-    goal: (e) => e.type === 'roll',
-  },
-  {
     title: 'サイコロを消す',
     start: [2, 3],
     dice: [{ x: 2, z: 3, top: 5, next: [1, 3] }, { x: 3, z: 2, top: 3 }, { x: 3, z: 4, top: 3 }],
