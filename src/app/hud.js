@@ -212,13 +212,14 @@ export function popup(pos, text, cls = '', color) {
   el.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
   el.style.top = `${(-p.y * 0.5 + 0.5) * window.innerHeight}px`;
   $('popups').appendChild(el);
-  setTimeout(() => el.remove(), 1500);
+  setTimeout(() => el.remove(), cls.includes('calm') ? 900 : 1500);
 }
-export function bigText(text, power = 1, sub = '', scale = 1) {
+export function bigText(text, power = 1, sub = '', scale = 1, calm = false) {
   const el = $('bigtext');
   el.textContent = text;
   if (sub) { const sm = document.createElement('small'); sm.textContent = sub; el.appendChild(sm); }
   el.classList.toggle('hot', power >= 4);
+  el.classList.toggle('calm', calm); // 控えめ：短く、はねずに出て消える
   el.style.fontSize = `${Math.round(Math.min(110, 56 + power * 8) * scale)}px`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }

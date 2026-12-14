@@ -80,12 +80,12 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
   const mul = chainMul(chain);
   if (chain > 1) {
-    popup(center, `${who}${chain} CHAIN! ×${fmtMul(mul)} +${pts}`, 'chain', owner?.slotColor);
+    popup(center, `${who}${chain} CHAIN! ×${fmtMul(mul)} +${pts}`, calm ? 'chain calm' : 'chain', owner?.slotColor);
     audio.sfx('match', vol, v, chain);
     audio.sfx('chain', Math.max(vol, owner === G.human ? 1 : 0.4), chain);
     if (!calm) G.shake = Math.max(G.shake, Math.min(0.5, 0.08 * chain) * Math.max(vol, 0.3));
     if (owner === G.human || vol > 0.5) {
-      bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${fmtMul(mul)}`, 0.72); // 連鎖の表示は少し小さめ
+      bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${fmtMul(mul)}`, calm ? 0.5 : 0.72, calm); // 連鎖の表示は少し小さめ（控えめの時はさらに小さく短く）
       if (!calm) flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
     }
     if (chain >= 3 && !calm) fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
