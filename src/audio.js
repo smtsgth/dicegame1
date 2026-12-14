@@ -816,6 +816,12 @@ export class AudioSys {
       case 'match': {
         // 消した目と連鎖の数で高さが上がる分散和音（低い所はビブラフォン、高い所はグロッケン）と、ベルツリーのきらめき
         const base = 60 + [0, 0, 2, 4, 5, 7, 9][a1] + Math.min(a2 - 1, 8) * 2;
+        if (a2 >= 2) {
+          // 連鎖のとき：木琴・マリンバの音色で、短くはずむ分散和音
+          [0, 4, 7, 12, 16, 19].forEach((iv, i) => this._note('marimba', base + iv, t + i * 0.04, L * 1.1, 0.12));
+          this._hit('belltree', t + 0.1, L * 0.15);
+          break;
+        }
         [0, 4, 7, 12, 16, 19].forEach((iv, i) => {
           const m = base + iv;
           this._note(m <= 88 ? 'vibes' : 'glock', m, t + i * 0.045, L * (m <= 88 ? 1 : 0.8));
@@ -851,6 +857,7 @@ export class AudioSys {
     const S = this.se;
     const base = 60 + [0, 0, 2, 4, 5, 7, 9][face] + Math.min(chain - 1, 8) * 2;
     const arp = [0, 4, 7, 12, 16, 19];
+    if (chain >= 2) { arp.forEach((iv, i) => this._marimba(S, mtof(base + iv), t + i * 0.04, 1.6 * v)); return; } // 連鎖：木琴・マリンバ
     arp.forEach((iv, i) => {
       const f = mtof(base + iv);
       this.tone(S, f, t + i * 0.045, 0.45, { type: 'triangle', vol: 0.09 * v });

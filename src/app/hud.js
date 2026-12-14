@@ -172,7 +172,7 @@ function updateBoard() {
   const row = (c, i) => `
       <div class="row${c === G.human ? ' me' : ''}${creatures[G.followIdx] === c ? ' follow' : ''}">
         <span class="rk">${i + 1}</span><span class="av" style="--c:${c.slotColor}">${avatar(c)}</span>
-        <span class="nm">${c.name}${c.isAI && c.aiName ? `<small>${c.aiName}</small>` : ''}</span><span class="sc">${numFmt.format(c.score)}</span>
+        <span class="nm">${c.name}</span><small class="ai">${c.isAI && c.aiName ? c.aiName : ''}</small><span class="sc">${numFmt.format(c.score)}</span>
       </div>`;
   // 17人以上のときは上位15人と、あなた・追っている相手だけを出す（画面からはみ出さないように）
   let rows;
@@ -194,8 +194,8 @@ export function updateHUD() {
   const fw = `${Math.min(100, (G.fill / endFill()) * 100).toFixed(1)}%`;
   if (hudCache.fw !== fw) { hudCache.fw = fw; $('fill').style.width = fw; }
   // 埋まり具合はサイコロの数で（同じマスに積んだサイコロは1つと数える。沈んでいるものは数えない）
-  setText('fillpct', `${numFmt.format(Math.round(G.fill * N * N))}個`);
-  setText('endtxt', `${numFmt.format(Math.ceil(endFill() * N * N - 1e-9))}個`);
+  setText('fillpct', `${Math.round(G.fill * 100)}%`);
+  setText('endtxt', `${Math.round(endFill() * 100)}%`);
   setText('lvtag', `LEVEL ${G.level}`);
 
   const ids = ['cf-up', 'cf-right', 'cf-down', 'cf-left'];
@@ -257,12 +257,18 @@ export function updateHUD() {
   }
 }
 
+const DIE1_SVG = '<svg viewBox="0 0 24 24" aria-label="サイコロの1の目"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#fffaf0" stroke="#c9b9a0" stroke-width="1.5"/><circle cx="12" cy="12" r="4" fill="#e23b3b"/></svg>';
 export function popup(pos, text, cls = '', color, name = '') {
   const p = pos.clone().project(camera);
   if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return;
   const el = document.createElement('div');
   el.className = `popup ${cls}`;
-  el.textContent = text;
+  // 「⚀」はサイコロの1の目のアイコンにする（さいころ1の目 Bonus）
+  const parts = String(text).split('⚀');
+  parts.forEach((t, i) => {
+    if (i) { const ic = document.createElement('span'); ic.className = 'die1'; ic.innerHTML = DIE1_SVG; el.append(ic); }
+    if (t) el.append(t);
+  });
   // 名前の行（連鎖の表示）：CPU は名前だけを 1P〜 の色に
   if (name) { const n = document.createElement('span'); n.className = 'nm'; n.textContent = name; el.prepend(n); }
   if (color) el.style.setProperty('--c', color);

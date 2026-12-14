@@ -19,11 +19,14 @@ canvas { display: block; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #board { position: absolute; top: 12px; left: 12px; background: rgba(20,26,40,.75); border-radius: 12px;
   padding: 8px 10px; width: 290px; box-sizing: border-box; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-#board .row { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; line-height: 1.7; padding: 0 4px; border-radius: 6px; }
+/* 列をそろえる（CPUの強さの名前の左端がそろうように、行は subgrid で表全体の列を使う） */
+#board { display: grid; grid-template-columns: 14px auto minmax(0, max-content) auto 1fr; column-gap: 8px; }
+#board .row, #board .more { grid-column: 1 / -1; }
+#board .row { display: grid; grid-template-columns: subgrid; align-items: center; font-size: 15px; font-weight: 700; line-height: 1.7; padding: 0 4px; border-radius: 6px; }
 #board .row.me { background: rgba(255,226,122,.18); }
 #board .row.follow .nm::after { content: " 👁"; font-size: 11px; }
 #board .rk { width: 14px; color: #9fb3d9; font-size: 12px; }
-#board .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#board .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 生き物の顔：まわりの輪の色が、地図などでのその生き物の色 */
 #board .av { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #f1f5fb; box-shadow: 0 0 0 2px var(--c); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
 #board .av img { width: 30px; height: 30px; margin-top: 4px; }
@@ -32,7 +35,7 @@ canvas { display: block; }
 /* モチは顔が低いので上へずらす（得点・名前の窓、終わりの窓） */
 #board .av img.low, #over #ranking .av img.low { margin-top: -6px; }
 #board.many .av img.low { margin-top: -4px; }
-#board .sc { font-weight: bold; color: #ffe27a; font-variant-numeric: tabular-nums; }
+#board .sc { font-weight: bold; color: #ffe27a; font-variant-numeric: tabular-nums; text-align: right; }
 #board .lv { font-size: 11px; color: #9fb3d9; text-align: right; margin-top: 2px; }
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); margin-right: 4px; vertical-align: -1px; }
 #minimap { position: absolute; top: 12px; right: 12px; width: 180px; height: 180px; border-radius: 10px;
@@ -62,7 +65,12 @@ canvas { display: block; }
 #help { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #dfe8ff;
   background: rgba(20,26,40,.6); padding: 5px 12px; border-radius: 8px; text-align: center; line-height: 1.6;
   width: max-content; max-width: max(280px, calc(100vw - 400px)); }
-#help span { display: inline-block; white-space: nowrap; margin: 0 .45em; }
+#help span { display: inline-block; white-space: nowrap; margin: 1px .45em; }
+#help .hg { display: inline-block; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: #3a4566; color: #fff; margin-right: .2em; vertical-align: 1px; }
+#help kbd { display: inline-block; min-width: 1.5em; padding: 0 .35em; margin: 0 1px; font: inherit; font-size: 11px; font-weight: 700; line-height: 1.45; text-align: center; border-radius: 4px; background: #fff; color: #2c3550; border: 1px solid #b9c3d6; box-shadow: 0 1.5px 0 #b9c3d6; vertical-align: 1px; }
+#help .pl { margin: 0 1px; color: #8a94b0; }
+#help .ms { display: inline-block; width: 22px; height: 15px; vertical-align: -3px; margin-right: 2px; color: #3a4566; }
+#help .ms svg { width: 100%; height: 100%; display: block; }
 body.nohelp #help { display: none; }
 #helpbtn { position: absolute; right: 12px; bottom: 10px; pointer-events: auto; font: inherit; font-size: 12px; font-weight: 700;
   padding: 5px 10px; border-radius: 8px; border: none; cursor: pointer; background: rgba(255,255,255,.92); color: #3a4566; box-shadow: 0 3px 12px rgba(30,40,70,.16); }
@@ -91,6 +99,8 @@ body.nohelp #helpbtn { opacity: .8; }
 .popup.chain { animation-duration: 1s; white-space: pre-line; text-align: center; line-height: 1.1; }
 .popup.chain.calm { font-size: 18px; animation-duration: .7s; }
 .popup.one { color: #ffb3c0; }
+.popup .die1 { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.17em; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.popup .die1 svg { width: 100%; height: 100%; display: block; }
 @keyframes rise { 0% { opacity: 0; scale: .4; } 12% { opacity: 1; scale: 1.25; } 25% { scale: 1; } 100% { opacity: 0; margin-top: -70px; } }
 #bigtext { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); pointer-events: none; font-weight: 900;
   white-space: nowrap; opacity: 0; letter-spacing: .04em;
@@ -148,7 +158,7 @@ h2 { margin: 0 0 12px; }
 #ranking tr.me td { background: rgba(255,226,122,.15); }
 #ranking tr:nth-child(2) td:first-child { color: #ffe27a; font-weight: bold; }
 
-#board .nm small { font-size: 10px; color: #9fb3d9; margin-left: 5px; }
+#board .ai { font-size: 10px; color: #9fb3d9; white-space: nowrap; }
 .row2 { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 .row2 select { margin-top: 0 !important; flex: 1; }
 .mini { font-family: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: none; background: #6d7fa8; color: #fff; cursor: pointer; white-space: nowrap; }
@@ -218,7 +228,7 @@ h2 { margin: 0 0 12px; }
 
 /* 人数が多いときは順位表を詰める */
 #board.many .row { font-size: 12px; line-height: 1.38; gap: 6px; }
-#board.many .nm small { display: none; }
+#board.many .ai { display: none; }
 
 /* 生き物選びのアイコン */
 #species .sp, .aisp .sp { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 52px; padding: 4px 6px 5px; }
@@ -306,10 +316,10 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 /* 画面上のプレイヤー表示・画面下の操作説明：白基調 */
 #board { background: rgba(255,255,255,.93); color: #2c3550; box-shadow: 0 4px 14px rgba(30,40,70,.18); }
 #board .row.me { background: #fff3c4; }
-#board .rk, #board .lv, #board .more, #board .nm small { color: #8a93ab; }
+#board .rk, #board .lv, #board .more, #board .ai { color: #8a93ab; }
 #board .sc { color: #e08a00; }
 #board .dot { border-color: #fff; box-shadow: 0 0 0 1px rgba(44,53,80,.25); }
-#help { background: rgba(255,255,255,.92); color: #3a4566; box-shadow: 0 3px 12px rgba(30,40,70,.16); }
+#help { background: rgba(255,255,255,.72); color: #3a4566; box-shadow: 0 3px 12px rgba(30,40,70,.16); }
 /* 一時停止の窓：白基調・曲名を大きく */
 #pause { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
 #pause .panel { background: rgba(255,255,255,.97); color: #2c3550; box-shadow: 0 10px 40px rgba(30,40,70,.25); }
@@ -515,3 +525,26 @@ body.maplarge #songtoast { top: 324px; }
 #aisliders .x1 { font: inherit; font-size: 11px; font-weight: 700; padding: 0 7px; margin-left: 4px; border-radius: 8px; border: 1px solid #dfe6f1; background: #eef2f8; color: #3a4566; cursor: pointer; line-height: 1.6; }
 #aisliders .x1:hover:not(:disabled) { background: #ffcf4a; border-color: #ffbf20; }
 #aisliders .x1:disabled { opacity: .4; cursor: default; }
+/* CPU設定：設定の保存（8組）。番号を選んで、共通の釦で保存・呼出 */
+#aisaves { margin: 0 0 12px; }
+#aisaves .ttl { font-size: 13px; font-weight: 700; color: #6a7696; margin-bottom: 6px; }
+#aisaves .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#aisaves .sv { font: inherit; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; overflow: hidden; background: #f4f7fc; border: 2px solid #e3e9f3; border-radius: 10px; padding: 5px 7px; text-align: left; cursor: pointer; color: #3a4566; }
+#aisaves .sv.has { background: #fff8e0; border-color: #ffe08a; }
+#aisaves .sv.on { border-color: #ff9a1f; box-shadow: 0 0 0 2px rgba(255,154,31,.25); }
+#aisaves .sv:hover { background: #e3eaf5; }
+#aisaves .sv.flash { animation: svflash .6s; }
+@keyframes svflash { 0% { background: #ffcf4a; } 100% { } }
+#aisaves .sv { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; }
+#aisaves .sv b { font-size: 14px; color: #ff8a00; grid-row: span 2; }
+#aisaves .sv .nm { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+#aisaves .sv .nm i { font-style: normal; font-weight: 400; font-size: 11px; color: #9aa4bd; }
+#aisaves .svname { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: #6a7696; }
+#aisaves .svname input { font: inherit; font-weight: 700; width: 9em; padding: 5px 8px; border-radius: 8px; border: 1px solid #dbe3ef; background: #fff; color: #2c3550; }
+#aisaves .svname input:disabled { background: #f4f7fc; }
+#aisaves .sv small { font-size: 10px; color: #7a86a6; overflow: hidden; text-overflow: ellipsis; grid-column: 2; }
+#aisaves .bt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: center; margin-top: 8px; }
+#aisaves .bt button { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 14px; border-radius: 9px; border: 1px solid #dfe6f1; background: #e3eaf5; color: #3a4566; cursor: pointer; }
+#aisaves .bt button:hover:not(:disabled) { background: #ffcf4a; border-color: #ffbf20; }
+#aisaves .bt button:disabled { opacity: .4; cursor: default; }
+@media (max-width: 520px) { #aisaves .grid { grid-template-columns: repeat(2, 1fr); } }

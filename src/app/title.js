@@ -126,6 +126,7 @@ function renderAiPanel() {
     ? `<label class="chk"><input type="checkbox" data-k="${d.key}" ${slot[d.key] ? 'checked' : ''}/> ${d.label}</label>`
     : d.off ? offRow(d)
     : `<${d.auto ? 'div class="albl"' : 'label'}><span class="ttl">${d.label}${X1_KEYS.includes(d.key) ? ` <button type="button" class="x1" data-x1="${d.key}" title="${d.label}を ×1.0 に戻す" ${slot[d.key] === 1 ? 'disabled' : ''}>×1.0</button>` : ''}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
+  renderAiSaves(n);
   $('aicopy').hidden = n < 2;
   // キャラクター
   if (n === 0) { $('aichar').innerHTML = ''; return; }
@@ -174,6 +175,51 @@ $('aipresets').addEventListener('click', (e) => {
   const old = settings.aiSlots[aiTab];
   settings.aiSlots[aiTab] = { preset: b.dataset.p, ...AI_LEVELS[b.dataset.p], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: old.species ?? -1, color: old.color ?? -1 };
   renderAiPanel();
+});
+// ---- 強さ・性格の設定を 8 組まで保存して呼び出す（キャラクターは保存しない） ----
+const AI_SAVE_KEY = 'korokoro-aisaves', AI_SAVE_N = 8;
+const loadAiSaves = () => {
+  try { const a = JSON.parse(localStorage.getItem(AI_SAVE_KEY)); if (Array.isArray(a)) return Array.from({ length: AI_SAVE_N }, (_, i) => a[i] || null); } catch { /* 壊れていたら空 */ }
+  return Array(AI_SAVE_N).fill(null);
+};
+let aiSaves = loadAiSaves(), aiSaveSel = 0, aiSaveFlash = -1;
+const saveDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const saveName = (v, i) => (v && v.name) || `設定${i + 1}`;
+function storeAiSaves() { try { localStorage.setItem(AI_SAVE_KEY, JSON.stringify(aiSaves)); } catch { /* 保存できない環境 */ } }
+function renderAiSaves(n) {
+  const el = $('aisaves');
+  if (n === 0) { el.innerHTML = ''; return; }
+  const sel = aiSaves[aiSaveSel];
+  el.innerHTML = `<div class="ttl">設定の保存（${AI_SAVE_N}組まで）</div><div class="grid">${aiSaves.map((v, i) =>
+    `<button type="button" class="sv${v ? ' has' : ''}${i === aiSaveSel ? ' on' : ''}${i === aiSaveFlash ? ' flash' : ''}" data-sel="${i}"><b>${i + 1}</b><span class="nm">${v ? esc(saveName(v, i)) : '<i>空き</i>'}</span>${v ? `<small>${AI_LEVEL_NAMES[v.slot.preset] || ''} ${saveDate(v.t)}</small>` : ''}</button>`).join('')}</div>` +
+    `<div class="bt"><label class="svname">名前 <input type="text" id="aisavename" maxlength="16" placeholder="${esc(saveName(null, aiSaveSel))}" value="${sel ? esc(sel.name || '') : ''}" ${sel ? '' : 'disabled title="保存すると名前を付けられます"'}/></label>` +
+    `<button type="button" data-act="save" title="いまの CPU${aiTab + 1} の設定を ${aiSaveSel + 1} に保存">保存</button><button type="button" data-act="load" ${sel ? '' : 'disabled'} title="${aiSaveSel + 1} の設定を CPU${aiTab + 1} に呼び出す">呼出</button></div>`;
+  aiSaveFlash = -1;
+}
+// 名前の変更（入力するたびに保存し、番号の釦の表示も変える）
+$('aisaves').addEventListener('input', (e) => {
+  if (e.target.id !== 'aisavename') return;
+  const v = aiSaves[aiSaveSel]; if (!v) return;
+  v.name = e.target.value.trim().slice(0, 16); storeAiSaves();
+  const nm = $('aisaves').querySelector(`[data-sel="${aiSaveSel}"] .nm`); if (nm) nm.textContent = saveName(v, aiSaveSel);
+});
+$('aisaves').addEventListener('keydown', (e) => { if (e.target.id === 'aisavename') e.stopPropagation(); }); // 名前の入力中はゲームのキー操作にしない
+$('aisaves').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const slot = settings.aiSlots[aiTab], i = aiSaveSel;
+  if (b.dataset.sel !== undefined) { aiSaveSel = Number(b.dataset.sel); audio.sfx('ui'); renderAiSaves(cpuCount()); return; }
+  if (b.dataset.act === 'save') {
+    const { species, color, ...rest } = slot; // キャラクター以外（強さ・性格）を保存
+    aiSaves[i] = { t: Date.now(), name: aiSaves[i]?.name || '', slot: JSON.parse(JSON.stringify(rest)) }; // 名前は上書きしても残す
+    storeAiSaves();
+    aiSaveFlash = i; audio.sfx('ui'); renderAiPanel(); toast(`CPU${aiTab + 1} の設定を「${saveName(aiSaves[i], i)}」に保存しました`);
+  } else if (b.dataset.act === 'load') {
+    const v = aiSaves[i]; if (!v) return;
+    // 今の版の項目をもとに、保存した値で上書き（あとから増えた項目は今の値のまま）
+    settings.aiSlots[aiTab] = { ...slot, ...JSON.parse(JSON.stringify(v.slot)), species: slot.species ?? -1, color: slot.color ?? -1 };
+    aiSaveFlash = i; audio.sfx('ui'); renderAiPanel(); toast(`「${saveName(v, i)}」を CPU${aiTab + 1} に呼び出しました`);
+  }
 });
 // 歩く・転がす・ジャンプの速さを ×1.0 に戻す
 $('aisliders').addEventListener('click', (e) => {

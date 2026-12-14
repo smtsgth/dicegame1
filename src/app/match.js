@@ -68,9 +68,9 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   const ground = new THREE.Vector3(center.x, topY + 0.04, center.z);
   if (calm) fx.ring(ground, col, spread * 0.6 + 0.9, 0.35, 0.5); // 控えめ：小さく・短く・薄く
   if (!calm) fx.glow(ground, col, (spread + 1.2) * 1.8, 0.9);
-  if (!calm) fx.ring(ground, col, spread + 1.8 + chain * 0.6, 0.8);
-  if (!calm) fx.ring(new THREE.Vector3(ground.x, ground.y + 0.01, ground.z), 0xffffff, spread + 1.2 + chain * 0.4, 0.5);
-  if (chain >= 2 && !calm) fx.ring(new THREE.Vector3(center.x, topY + 0.08, center.z), 0xffe27a, spread + 3 + chain, 1.1);
+  if (!calm) fx.ring(ground, col, spread + 1.6 + chain * 0.35, 0.8);
+  if (!calm) fx.ring(new THREE.Vector3(ground.x, ground.y + 0.01, ground.z), 0xffffff, spread + 1.1 + chain * 0.25, 0.5);
+  if (chain >= 2 && !calm) fx.ring(new THREE.Vector3(center.x, topY + 0.08, center.z), 0xffe27a, spread * 0.7 + 1.6 + chain * 0.5, 1.1);
   // 得点の光が消した生き物へ飛んでいく
   if (owner && near && !calm) fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2));
   if (owner && !calm) owner.cheer = 0.7;
@@ -103,7 +103,7 @@ function celebrate(list, v, chain, pts, isOne, owner) {
       }
     }
   } else {
-    popup(center, isOne ? `${who}さいころ1の目 Bonus +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
+    popup(center, isOne ? `${who}⚀ Bonus +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
     audio.sfx(isOne ? 'one' : 'match', vol, v, 1);
     if (list.length >= 6 && !calm) { fx.confetti(center, 30); G.shake = Math.max(G.shake, 0.1 * vol); }
   }
