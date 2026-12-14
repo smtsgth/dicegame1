@@ -84,7 +84,6 @@ function celebrate(list, v, chain, pts, isOne, owner) {
     popup(center, `${chain} CHAIN!\n×${fmtMul(mul)} +${pts}`, `chain${calm ? ' calm' : ''}${owner?.isAI ? ' cpu' : ''}`, owner?.slotColor, who.trim());
     audio.sfx('match', vol, v, chain);
     audio.sfx('chain', Math.max(vol, owner === G.human ? 1 : 0.4), chain);
-    if (!calm) G.shake = Math.max(G.shake, Math.min(0.5, 0.08 * chain) * Math.max(vol, 0.3));
     if (owner === G.human || vol > 0.5) {
       bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${fmtMul(mul)}`, calm ? 0.5 : 0.72, calm); // 連鎖の表示は少し小さめ（控えめの時はさらに小さく短く）
       if (!calm) flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');

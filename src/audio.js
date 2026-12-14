@@ -818,7 +818,7 @@ export class AudioSys {
         const base = 60 + [0, 0, 2, 4, 5, 7, 9][a1] + Math.min(a2 - 1, 8) * 2;
         if (a2 >= 2) {
           // 連鎖のとき：木琴・マリンバの音色で、短くはずむ分散和音
-          [0, 4, 7, 12, 16, 19].forEach((iv, i) => this._note('marimba', base + iv, t + i * 0.04, L * 1.1, 0.12));
+          [0, 4, 7, 12, 16, 19].forEach((iv, i) => this._note('marimba', base - 12 + iv, t + i * 0.04, L * 1.1, 0.16)); // 低めの音域
           this._hit('belltree', t + 0.1, L * 0.15);
           break;
         }
@@ -834,7 +834,7 @@ export class AudioSys {
         break;
       case 'chain': {
         // 連鎖：マリンバ（木琴）で短く「タラララン」。連鎖が増えるほど高く
-        const root = 72 + Math.min(a1, 10);
+        const root = 60 + Math.min(a1, 10); // 低めの音域
         [0, 4, 7, 12].forEach((iv, i) => this._note('marimba', root + iv, t + i * 0.04, L * (i === 3 ? 1.2 : 1), i === 3 ? 0.3 : 0.12));
         break;
       }
@@ -857,7 +857,7 @@ export class AudioSys {
     const S = this.se;
     const base = 60 + [0, 0, 2, 4, 5, 7, 9][face] + Math.min(chain - 1, 8) * 2;
     const arp = [0, 4, 7, 12, 16, 19];
-    if (chain >= 2) { arp.forEach((iv, i) => this._marimba(S, mtof(base + iv), t + i * 0.04, 1.6 * v)); return; } // 連鎖：木琴・マリンバ
+    if (chain >= 2) { arp.forEach((iv, i) => this._marimba(S, mtof(base - 12 + iv), t + i * 0.04, 1.6 * v)); return; } // 連鎖：木琴・マリンバ
     arp.forEach((iv, i) => {
       const f = mtof(base + iv);
       this.tone(S, f, t + i * 0.045, 0.45, { type: 'triangle', vol: 0.09 * v });
@@ -873,7 +873,7 @@ export class AudioSys {
   }
   _chain(t, v, chain) {
     // 録音が読めていないときの連鎖：木琴らしい、すぐ減る丸い音で短く
-    const root = 72 + Math.min(chain, 10);
+    const root = 60 + Math.min(chain, 10);
     [0, 4, 7, 12].forEach((iv, i) => {
       const f = mtof(root + iv), tt = t + i * 0.04;
       this.tone(this.se, f, tt, 0.18, { type: 'sine', vol: 0.12 * v });

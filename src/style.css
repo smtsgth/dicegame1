@@ -18,9 +18,9 @@ canvas { display: block; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #board { position: absolute; top: 12px; left: 12px; background: rgba(20,26,40,.75); border-radius: 12px;
-  padding: 8px 10px; width: 290px; box-sizing: border-box; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  padding: 8px 10px; width: max-content; min-width: 260px; max-width: min(460px, calc(50vw - 30px)); box-sizing: border-box; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 /* 列をそろえる（CPUの強さの名前の左端がそろうように、行は subgrid で表全体の列を使う） */
-#board { display: grid; grid-template-columns: 14px auto minmax(0, max-content) auto 1fr; column-gap: 8px; }
+#board { display: grid; grid-template-columns: 14px auto minmax(0, max-content) auto minmax(4.6em, 1fr); column-gap: 8px; }
 #board .row, #board .more { grid-column: 1 / -1; }
 #board .row { display: grid; grid-template-columns: subgrid; align-items: center; font-size: 15px; font-weight: 700; line-height: 1.7; padding: 0 4px; border-radius: 6px; }
 #board .row.me { background: rgba(255,226,122,.18); }
@@ -41,7 +41,7 @@ canvas { display: block; }
 #minimap { position: absolute; top: 12px; right: 12px; width: 180px; height: 180px; border-radius: 10px;
   background: rgba(20,26,40,.72); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 /* 真ん中の上：左の名前・得点の窓（幅 290px）と右の地図（大 300px）に掛からない幅に */
-#topcenter { position: absolute; left: 50%; transform: translateX(-50%); top: 10px; width: max(160px, min(420px, calc(100vw - 660px))); text-align: center; }
+#topcenter { position: absolute; left: 50%; transform: translateX(-50%); top: 10px; width: max(160px, min(420px, calc(100vw - 2 * (var(--bw, 290px) + 32px) - 40px))); text-align: center; }
 #timerrow { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
 #timer { font-size: 24px; font-weight: bold; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
 #lvtag { font-size: 12px; font-weight: 800; color: #ffe27a; background: rgba(20,26,40,.7); padding: 1px 8px; border-radius: 9px; letter-spacing: .04em; white-space: nowrap; position: relative; top: -3px; }

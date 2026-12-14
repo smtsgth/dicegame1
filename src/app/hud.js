@@ -186,6 +186,8 @@ function updateBoard() {
   }
   setHTML('board', rows);
   $('board').classList.toggle('many', creatures.length > 8);
+  // 名前が切れないよう窓の幅は中身に合わせる。上の真ん中の表示がぶつからないよう幅を知らせる
+  document.documentElement.style.setProperty('--bw', `${$('board').offsetWidth}px`);
 }
 export function updateHUD() {
   if (G.state === 'title' || !creatures.length) return;
