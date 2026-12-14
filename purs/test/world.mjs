@@ -77,6 +77,8 @@ export function makeWorld() {
   // 床に立っている場面も多めに（空いたマスがあれば）
   if (trnd() < 0.4) { const free = []; for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (!at(x, z)) free.push([x, z]); if (free.length) [me.x, me.z] = free[ri(free.length)]; }
   if (trnd() < 0.15) { const f = ORIENT[ri(24)]; me.held = { id: 999, x: -1, z: -1, lv: 0, state: 'normal', top: f.t, f: { ...f }, anim: null, h: 1 }; } else me.held = null;
+  // 1手のあいだに沈んでいるサイコロが沈む分（半分の盤面は 0：沈みきる前に必ず間に合うものとして見る）
+  G.sinkPerMove = trnd() < 0.5 ? 0 : 0.05 + trnd() * 0.5;
   return { G, me, settings, creatures };
 }
 
@@ -91,7 +93,7 @@ export const conv = (d) => d && { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.s
 export const jsWorld = (G, me) => ({
   size: G.N, ...cellArrays(G, me), colAt: (x, z) => G.colAt(x, z).map(conv),
   grabbable: (d) => conv(G.grabbable(me, d)), throwTarget: (d) => G.throwTarget(me, d), placeTarget: (d) => G.placeTarget(me, d),
-  climbH: G.climbH, jumpH: G.jumpH, pushMax: G.pushMax, maxStack: G.MAX_STACK,
+  climbH: G.climbH, jumpH: G.jumpH, pushMax: G.pushMax, maxStack: G.MAX_STACK, sinkPerMove: G.sinkPerMove,
 });
 
 // 性格：プリセットから始めて、各項目を範囲の中でばらつかせる

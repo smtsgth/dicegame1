@@ -25,6 +25,7 @@ export function normalizeSettings(saved) {
   const slots = Array.isArray(s.aiSlots) ? s.aiSlots.map((sl) => ({ ...sl })) : [];
   while (slots.length < MAX_PLAYERS) slots.push(slots.length ? { ...slots[slots.length - 1] } : slotOf(PS.defaultSlot(String(s.ai))));
   for (const sl of slots) {
+    delete sl.chainOne; // なくした項目「連鎖に1つずつ繋ぐ」
     // 新しく増えたCPU設定の項目は、プリセットの値で補う
     const add = PS.slotMissing(typeof sl.preset === 'string' ? sl.preset : null)(Object.keys(sl).filter((k) => sl[k] !== undefined));
     for (const { key, v } of add.nums) sl[key] = v;

@@ -36,7 +36,7 @@ import Data.Array as A
 import Scratch as Scratch
 import FastArray as F
 import Data.Foldable (any, foldl)
-import Data.Function.Uncurried (Fn2, Fn3, Fn4, Fn5, Fn7, Fn8, mkFn2, mkFn3, mkFn4, mkFn5, mkFn7, mkFn8, runFn1, runFn2, runFn3, runFn4, runFn5, runFn7, runFn8)
+import Data.Function.Uncurried (Fn2, Fn3, Fn4, Fn5, Fn7, Fn8, Fn9, mkFn2, mkFn3, mkFn4, mkFn5, mkFn7, mkFn8, mkFn9, runFn1, runFn2, runFn3, runFn4, runFn5, runFn7, runFn8, runFn9)
 import Data.Int (floor, toNumber)
 import Data.Int.Bits (shr, (.&.))
 import Control.Monad.ST as ST
@@ -83,6 +83,8 @@ type World =
   , jumpH :: Number
   , pushMax :: Int
   , maxStack :: Int
+  -- この CPU が1手動くあいだに、沈んでいるサイコロがどれだけ沈むか（高さ 1 が沈みきるまで）。0 なら沈みきる前に必ず間に合うものとして見る
+  , sinkPerMove :: Number
   -- at・height・creatureAt の中身（マス z * size + x ごと）。範囲内か確かめてから直接読む（何度も読む探索で、関数を呼ばずに済むように）
   , cellsA :: Array (Nullable Die)
   , heightsA :: Array Int
@@ -288,9 +290,17 @@ blocked w x z = not (runFn2 w.inBounds x z) || runFn2 w.creatureAt x z
 evaluate :: World -> Params -> Int -> Int -> Int -> Int -> Int -> Int -> { v :: Number, sinking :: Boolean }
 evaluate w p ex ez x z top landLv = runFn8 evaluateF w p ex ez x z top landLv
 
+-- 今すぐ（1手目に）そこへ着くときの評価
+evaluateF :: Fn8 World Params Int Int Int Int Int Int { v :: Number, sinking :: Boolean }
+evaluateF = mkFn8 \w p ex ez x z top landLv -> runFn9 evaluateS w p ex ez x z top landLv 1
+
 -- 価値だけ（引数をまとめて受け取る形。runFn8 で呼ぶ）
 evalV :: Fn8 World Params Int Int Int Int Int Int Number
-evalV = mkFn8 \w p ex ez x z top landLv -> (runFn8 evaluateF w p ex ez x z top landLv).v
+evalV = mkFn8 \w p ex ez x z top landLv -> (runFn9 evaluateS w p ex ez x z top landLv 1).v
+
+-- evalV の手数つき
+evalVS :: Fn9 World Params Int Int Int Int Int Int Int Number
+evalVS = mkFn9 \w p ex ez x z top landLv steps -> (runFn9 evaluateS w p ex ez x z top landLv steps).v
 
 -- 数を比べる（Data.Ord の max / min と同じ結果。比べ方の辞書を通さないので速い）
 fmax :: Number -> Number -> Number
@@ -310,7 +320,8 @@ iabs a = if a >= 0 then a else -a
 
 -- 評価で使う盤面の見方（元の位置 (ex,ez) と行き先 (x,z) は空いているものとして見る）
 -- fs：塊を数えるときの印の番号（Scratch.floodBegin）
-type EvEnv = { w :: World, ex :: Int, ez :: Int, x :: Int, z :: Int, top :: Int, fs :: Int }
+-- need：着くまでに沈む分。沈んでいるサイコロは、高さ（残り）がこれより大きいものだけ繋がる（着く前に沈みきるものは追いかけない）
+type EvEnv = { w :: World, ex :: Int, ez :: Int, x :: Int, z :: Int, top :: Int, fs :: Int, need :: Number }
 
 -- 無ければ null（Maybe を作らない。F.nonNull で確かめてから F.unNull で取り出す）
 atE :: Fn3 EvEnv Int Int (Nullable Die)
@@ -324,13 +335,14 @@ atE = mkFn3 \e ax az ->
 sinkingAt :: Fn3 EvEnv Int Int Boolean
 sinkingAt = mkFn3 \e ax az ->
   let m = runFn3 atE e ax az
-  in F.nonNull m && (let n = F.unNull m in n.lv == 0 && n.state == "sinking" && not n.anim)
+  in F.nonNull m && (let n = F.unNull m in n.lv == 0 && n.state == "sinking" && not n.anim && n.h > e.need)
 
-evaluateF :: Fn8 World Params Int Int Int Int Int Int { v :: Number, sinking :: Boolean }
-evaluateF = mkFn8 \w p ex ez x z top landLv ->
+-- 今から steps 手目にそこへ着くときの評価（着く前に沈みきってしまうサイコロには繋がらないものとして見る）
+evaluateS :: Fn9 World Params Int Int Int Int Int Int Int { v :: Number, sinking :: Boolean }
+evaluateS = mkFn9 \w p ex ez x z top landLv steps ->
   if landLv > 0 then { v: -1.0, sinking: false }
   else
-    let e = { w, ex, ez, x, z, top, fs: runFn1 Scratch.floodBegin (w.size * w.size) }
+    let e = { w, ex, ez, x, z, top, fs: runFn1 Scratch.floodBegin (w.size * w.size), need: toNumber steps * w.sinkPerMove }
     in
       if top == 1 then
         -- 1の目を沈んでいる所へ繋ぐ（ワンボーナス）
@@ -382,7 +394,7 @@ floodGo e stack cx cz dir count sinking chain
         let
           m = runFn3 atE e nx nz
         in
-          if F.nonNull m && (let n = F.unNull m in evOk n && n.top == e.top) && not (runFn2 Scratch.floodTestSet (nz * e.w.size + nx) e.fs) then
+          if F.nonNull m && (let n = F.unNull m in evOk n && n.top == e.top && (n.state /= "sinking" || n.h > e.need)) && not (runFn2 Scratch.floodTestSet (nz * e.w.size + nx) e.fs) then
             let
               n = F.unNull m
               stack' = (nx * 1024 + nz) : stack
@@ -412,14 +424,14 @@ nearCells e i b =
     let
       o = runFn2 F.ixAny nearOffsets i
       m = runFn3 atE e (e.x + o.ddx) (e.z + o.ddz)
-    in nearCells e (i + 1) if F.nonNull m && (let n = F.unNull m in n.lv == 0 && n.state == "sinking" && n.h > 0.3) then runFn3 nearBest e b (F.unNull m) else b
+    in nearCells e (i + 1) if F.nonNull m && (let n = F.unNull m in n.lv == 0 && n.state == "sinking" && n.h > 0.3 && n.h > e.need) then runFn3 nearBest e b (F.unNull m) else b
 
 nearBest :: Fn3 EvEnv Number Die Number
 nearBest = mkFn3 \e b n ->
   let
     dist = iabs (n.x - e.x) + iabs (n.z - e.z)
   in
-    if dist < 2 || dist > 3 || n.top /= e.top || (n.x == e.ex && n.z == e.ez) then b
+    if dist < 2 || dist > 3 || n.top /= e.top || (n.x == e.ex && n.z == e.ez) || n.h <= e.need then b
     else fmax b ((10.0 + toNumber (chainOr1 n) * 3.0) / toNumber (dist - 1))
 
 -- サイコロが (ox,oz) から (tx,tz) へ動いて空いたマスへ、隣のサイコロを転がし込むと消せるか（2手先の読み）
@@ -435,7 +447,7 @@ vacateVals w p ox oz = map val [ 0, 1, 2, 3 ]
       if not (runFn2 w.inBounds nx nz) || runFn2 w.height nx nz /= 1 then 0.0
       else case runFn2 w.at nx nz of
         Just n | n.state == "normal" && not n.anim && n.h >= 1.0 ->
-          let v = runFn8 evalV w p n.x n.z ox oz (runFn2 rollFaces n.faces ((dir + 2) `mod` 4)).t 0
+          let v = runFn9 evalVS w p n.x n.z ox oz (runFn2 rollFaces n.faces ((dir + 2) `mod` 4)).t 0 2
           in if v > 30.0 then v else 0.0
         _ -> 0.0
 
@@ -465,8 +477,9 @@ think w c p = do
       if p.grab && p.grabRate > 0.0 then
         case grabMove w c p of
           Just g -> do
-            -- 狙いの無い（点にならない）持ち上げはしない（無駄な動きになるので）
-            if g.score < 15.0 then pure Nothing
+            -- 持ち上げるのは、消せる見込みが高いとき（下のサイコロが顔を出して消せる・置いて消せる・投げると半分ほどの目で消せる）だけ。
+            -- 狙いの無い持ち上げや、運まかせで1つの目だけが消せる投げは、無駄な手になりやすいのでしない
+            if g.score < 40.0 then pure Nothing
             else do
               r <- random
               if r < fmin 1.0 (p.grabRate * 3.0) then do
@@ -856,12 +869,17 @@ searchBest w p m nodes dense = ST.run do
   sc <- Scratch.take (imax 1 (w.size * w.size))
   let
     extra = imax 0 (floor p.depth - 20)
-    env = { w, p, m, hk: histKeys m, dense, buf: sc.buf, extra }
+    env = { w, p, m, hk: histKeys m, dense, buf: sc.buf, extra, prev: fromMaybe (-1) (A.last m.hist) }
     r = foldl (\st nd -> runFn3 searchNode env st nd) (mkSt (mkSearch Nothing 0.5 (6000 + extra * 200) false) sc.stamp0) nodes
   Scratch.setStamp sc.buf r.stamp
   pure r.acc.best
 
-type SearchEnv = { w :: World, p :: Params, m :: Mind, hk :: Array Int, dense :: Boolean, buf :: Scratch.Buf, extra :: Int }
+-- prev：1つ前にいたマス（xzKey。無ければ -1）。そこへすぐ戻る手は、行ったり来たりになるので控える
+type SearchEnv = { w :: World, p :: Params, m :: Mind, hk :: Array Int, dense :: Boolean, buf :: Scratch.Buf, extra :: Int, prev :: Int }
+
+-- 1つ前にいたマスへすぐ戻る手の罰
+turnBack :: Int -> Int -> Int -> Number
+turnBack prev x z = if prev >= 0 && xzKey x z == prev then 15.0 else 0.0
 
 offer :: Fn4 Number First Int Search Search
 offer = mkFn4 \total first target acc -> if total > acc.bestV then mkSearch (Just { dir: first.dir, mode: first.mode, dist: first.dist, x: first.x, z: first.z, target }) total acc.budget acc.stopped else acc
@@ -901,7 +919,7 @@ searchNode = mkFn3 \env st nd -> if st.acc.stopped then st else case runFn2 env.
 type RollEnv =
   { w :: World, p :: Params, buf :: Scratch.Buf, stamp :: Int, die :: Die, nd :: Node, keep :: Number
   , vac :: Lazy (Array Number), gFirst :: Maybe First, bp0 :: Number, bp1 :: Number, bp2 :: Number, bp3 :: Number
-  , cap :: Int, dense :: Boolean }
+  , cap :: Int, dense :: Boolean, tb0 :: Number, tb1 :: Number, tb2 :: Number, tb3 :: Number }
 
 -- 転がした途中の状態（場所・向き・段・最初の1歩の向き）
 type RollS = { x :: Int, z :: Int, o :: Int, lv :: Int, fr :: Int }
@@ -942,13 +960,17 @@ rollSearch = mkFn7 \env stamp nd die keep vac acc0 ->
     bpG = case gFirst of
       Just f -> backPenaltyK env.hk f.x f.z
       Nothing -> 0.0
+    tbD fr = case gFirst of
+      Just f -> turnBack env.prev f.x f.z
+      Nothing -> turnBack env.prev (die.x + dx fr) (die.z + dz fr)
     bpD fr = case gFirst of
       Just _ -> bpG
       Nothing -> backPenaltyK env.hk (die.x + dx fr) (die.z + dz fr)
     e =
       { w: env.w, p: env.p, buf: env.buf, stamp, die, nd, keep, vac, gFirst
       , bp0: bpD 0, bp1: bpD 1, bp2: bpD 2, bp3: bpD 3
-      , cap: imin acc0.budget (1500 + env.extra * 50), dense: env.dense }
+      , cap: imin acc0.budget (1500 + env.extra * 50), dense: env.dense
+      , tb0: tbD 0, tb1: tbD 1, tb2: tbD 2, tb3: tbD 3 }
     -- 始めの場所・向きに印を付けてから調べる（印を付ける呼び出しの結果を使うため if にしている）
     start = { x: die.x, z: die.z, o: faceCode die.faces, lv: die.lv, fr: -1 } : Nil
     layer0 = if runFn3 Scratch.testSet env.buf ((die.z * env.w.size + die.x) * 36 + (die.faces.t - 1) * 6 + (die.faces.n - 1)) stamp then start else start
@@ -996,11 +1018,17 @@ rollLoop e layer dir next depth used acc = case layer of
                       ei = ci * 6 + (t2 - 1)
                       v =
                         if runFn3 Scratch.memoHas e.buf ei e.stamp then runFn2 Scratch.memoRead e.buf ei
-                        else runFn4 Scratch.memoPut e.buf ei e.stamp (runFn8 evaluateF w e.p die.x die.z nx nz t2 hn).v
+                        -- 手数は 歩く手数 + 転がす回数（覚え書きは初めて着いた時＝いちばん少ない手数の評価）
+                        else runFn4 Scratch.memoPut e.buf ei e.stamp (runFn9 evaluateS w e.p die.x die.z nx nz t2 hn (e.nd.dist + depth + 1)).v
                       fr = if s.fr < 0 then dir else s.fr
                       nd = e.nd
                       -- 遠い所の手ほど価値を割り引く（着く前にほかの生き物に取られたり、沈みきったりして無駄足になりやすいので）
-                      total0 = (if v > 0.0 then v / (1.0 + 0.2 * toNumber (nd.dist + depth)) else v) - toNumber (nd.dist + depth) * 2.2 + e.keep
+                      tb = case fr of
+                        0 -> e.tb0
+                        1 -> e.tb1
+                        2 -> e.tb2
+                        _ -> e.tb3
+                      total0 = (if v > 0.0 then v / (1.0 + 0.2 * toNumber (nd.dist + depth)) else v) - toNumber (nd.dist + depth) * 2.2 + e.keep - tb
                       total =
                         if v < 30.0 then
                           let
@@ -1066,7 +1094,7 @@ flipOne = mkFn7 \env nd die keep vac top a ->
     tx = a.tx
     tz = a.tz
     th = a.th
-    ev = runFn8 evaluateF w p die.x die.z tx tz top th
+    ev = runFn9 evaluateS w p die.x die.z tx tz top th (nd.dist + 1)
     v = ev.v
     first = case nd.first of
       Just f | nd.dist > 0 -> f
@@ -1074,7 +1102,7 @@ flipOne = mkFn7 \env nd die keep vac top a ->
     -- 戻りの罰は、まだ消えない手（v < 30）の時だけ使うので、その時だけ求める
     bp = if v < 30.0 then backPenaltyK env.hk first.x first.z else 0.0
     same1 = dist == 1 && th == 0
-    t0 = if same1 then v - toNumber nd.dist * 2.2 + keep - 0.01 else v - toNumber (nd.dist + 1) * 2.2 - 1.5 + keep
+    t0 = (if same1 then v - toNumber nd.dist * 2.2 + keep - 0.01 else v - toNumber (nd.dist + 1) * 2.2 - 1.5 + keep) - turnBack env.prev first.x first.z
     t1 = if v < 30.0 then t0 - (bp + (if same1 then 0.0 else 3.0)) else t0
     t2 = if th > 0 then t1 + (p.stackLove * 12.0 + p.towerLove * toNumber (th + 1) * 6.0) else t1
     t3 = if v > 30.0 then t2 + p.flipPrefer * 4.0 else t2
@@ -1330,6 +1358,7 @@ type JsWorld =
   , jumpH :: Number
   , pushMax :: Int
   , maxStack :: Int
+  , sinkPerMove :: Number
   }
 
 type JsCreature = { x :: Int, z :: Int, held :: Nullable Die }
@@ -1353,6 +1382,7 @@ worldFromJs j =
   , jumpH: j.jumpH
   , pushMax: j.pushMax
   , maxStack: j.maxStack
+  , sinkPerMove: j.sinkPerMove
   , cellsA: cells
   , heightsA: heights
   , occA: creatures
