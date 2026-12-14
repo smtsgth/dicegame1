@@ -538,7 +538,8 @@ body.maplarge #songtoast { top: 324px; }
 #aisaves .sv:hover { background: #e3eaf5; }
 #aisaves .sv.flash { animation: svflash .6s; }
 @keyframes svflash { 0% { background: #ffcf4a; } 100% { } }
-#aisaves .sv { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; }
+#aisaves .sv { display: block; text-align: center; }
+#aisaves .sv:not(.has) .nm { font-weight: 400; color: #9aa4bd; }
 #aisaves .sv b { font-size: 14px; color: #ff8a00; grid-row: span 2; }
 #aisaves .sv .nm { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 #aisaves .sv .nm i { font-style: normal; font-weight: 400; font-size: 11px; color: #9aa4bd; }

@@ -192,7 +192,7 @@ function renderAiSaves(n) {
   if (n === 0) { el.innerHTML = ''; return; }
   const sel = aiSaves[aiSaveSel];
   el.innerHTML = `<div class="ttl">設定の保存（${AI_SAVE_N}組まで）</div><div class="grid">${aiSaves.map((v, i) =>
-    `<button type="button" class="sv${v ? ' has' : ''}${i === aiSaveSel ? ' on' : ''}${i === aiSaveFlash ? ' flash' : ''}" data-sel="${i}"><b>${i + 1}</b><span class="nm">${v ? esc(saveName(v, i)) : '<i>空き</i>'}</span>${v ? `<small>${AI_LEVEL_NAMES[v.slot.preset] || ''} ${saveDate(v.t)}</small>` : ''}</button>`).join('')}</div>` +
+    `<button type="button" class="sv${v ? ' has' : ''}${i === aiSaveSel ? ' on' : ''}${i === aiSaveFlash ? ' flash' : ''}" data-sel="${i}" title="${v ? `${AI_LEVEL_NAMES[v.slot.preset] || ''} ${saveDate(v.t)} に保存` : '空き'}"><span class="nm">${esc(saveName(v, i))}</span></button>`).join('')}</div>` +
     `<div class="bt"><label class="svname">名前 <input type="text" id="aisavename" maxlength="16" placeholder="${esc(saveName(null, aiSaveSel))}" value="${sel ? esc(sel.name || '') : ''}" ${sel ? '' : 'disabled title="保存すると名前を付けられます"'}/></label>` +
     `<button type="button" data-act="save" title="いまの CPU${aiTab + 1} の設定を ${aiSaveSel + 1} に保存">保存</button><button type="button" data-act="load" ${sel ? '' : 'disabled'} title="${aiSaveSel + 1} の設定を CPU${aiTab + 1} に呼び出す">呼出</button></div>`;
   aiSaveFlash = -1;
