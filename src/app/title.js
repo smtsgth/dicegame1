@@ -218,6 +218,7 @@ $('aisaves').addEventListener('click', (e) => {
     const v = aiSaves[i]; if (!v) return;
     // 今の版の項目をもとに、保存した値で上書き（あとから増えた項目は今の値のまま）
     settings.aiSlots[aiTab] = { ...slot, ...JSON.parse(JSON.stringify(v.slot)), species: slot.species ?? -1, color: slot.color ?? -1 };
+    { const ns = settings.aiSlots[aiTab], dd = AI_PARAM_DEFS.find((d) => d.key === 'delay'); if (dd && ns.delay > dd.max) ns.delay = dd.max; } // 上限を超えた古い保存値
     aiSaveFlash = i; audio.sfx('ui'); renderAiPanel(); toast(`「${saveName(v, i)}」を CPU${aiTab + 1} に呼び出しました`);
   }
 });

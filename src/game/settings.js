@@ -26,6 +26,7 @@ export function normalizeSettings(saved) {
   while (slots.length < MAX_PLAYERS) slots.push(slots.length ? { ...slots[slots.length - 1] } : slotOf(PS.defaultSlot(String(s.ai))));
   for (const sl of slots) {
     delete sl.chainOne; // なくした項目「連鎖に1つずつ繋ぐ」
+    if (typeof sl.delay === 'number' && sl.delay > AI_DELAY_MAX) sl.delay = AI_DELAY_MAX; // 考える時間の上限（前は 20 秒まで）
     // 新しく増えたCPU設定の項目は、プリセットの値で補う
     const add = PS.slotMissing(typeof sl.preset === 'string' ? sl.preset : null)(Object.keys(sl).filter((k) => sl[k] !== undefined));
     for (const { key, v } of add.nums) sl[key] = v;
@@ -38,6 +39,8 @@ export function normalizeSettings(saved) {
   s.aiAutoOff = true; s.aiOffV1 = true;
   return s;
 }
+
+export const AI_DELAY_MAX = 2; // CPU の「考える時間」の上限（秒）
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('korokoro-settings') || '{}'); } catch (e) { /* なし */ }

@@ -119,6 +119,7 @@ function oldNormalize(saved) {
     if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
     while (settings.aiSlots.length < MAX_PLAYERS) settings.aiSlots.push(settings.aiSlots.length ? { ...settings.aiSlots[settings.aiSlots.length - 1] } : def());
     settings.players = Math.min(MAX_PLAYERS, settings.players);
+    for (const sl of settings.aiSlots) if (typeof sl.delay === 'number' && sl.delay > 2) sl.delay = 2;
     for (const sl of settings.aiSlots) for (const d of AI_PARAM_DEFS) if (sl[d.key] === undefined) sl[d.key] = (AI_LEVELS[sl.preset] || AI_LEVELS.normal)[d.key];
     if (!settings.aiAutoOff) { for (const sl of settings.aiSlots) sl.auto = [...AUTO_DEFAULT]; settings.aiAutoOff = true; }
     for (const sl of settings.aiSlots) if (!Array.isArray(sl.auto)) sl.auto = [...AUTO_DEFAULT];
