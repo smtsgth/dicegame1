@@ -8,8 +8,11 @@ html, body, button, input, select, textarea { -webkit-font-smoothing: antialiase
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2433;
   font-family: "MofuMaru", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; color: #fff;
-  user-select: none; -webkit-user-select: none; touch-action: none; }
-#app { position: fixed; inset: 0; }
+  user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+/* 指の操作を止める（touch-action: none）のはゲームの画面と操作ボタンだけ。ページ全体に付けると、
+   iPhone・iPad の Safari ではタイトル・設定などの窓も指でスクロールできなくなる */
+#app { position: fixed; inset: 0; touch-action: none; }
+#hud { touch-action: none; }
 canvas { display: block; }
 .hidden { display: none !important; }
 
