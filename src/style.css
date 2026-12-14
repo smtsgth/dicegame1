@@ -93,11 +93,11 @@ body.nohelp #helpbtn { opacity: .8; }
 @media (pointer: coarse) { #pad { display: block; } #actpad { display: flex; } #help, #helpbtn { display: none; } }
 
 #popups { position: fixed; inset: 0; pointer-events: none; }
-.popup { position: absolute; transform: translate(-50%, -50%); font-weight: bold; font-size: 22px; white-space: nowrap;
+.popup { position: absolute; transform: translate(-50%, -50%); font-weight: bold; font-size: 18px; white-space: nowrap;
   color: #fff; text-shadow: 0 2px 0 var(--c, #000), 0 0 10px var(--c, rgba(0,0,0,.6)); animation: rise 1.5s ease-out forwards; }
-.popup.chain { font-size: 24px; color: #ffe27a; }
+.popup.chain { font-size: 19px; color: #ffe27a; }
 .popup.chain { animation-duration: 1s; white-space: pre-line; text-align: center; line-height: 1.1; }
-.popup.chain.calm { font-size: 18px; animation-duration: .7s; }
+.popup.chain.calm { font-size: 15px; animation-duration: .7s; }
 .popup.one { color: #ffb3c0; }
 .popup .die1 { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.17em; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 .popup .die1 svg { width: 100%; height: 100%; display: block; }
@@ -552,3 +552,44 @@ body.maplarge #songtoast { top: 324px; }
 #aisaves .bt button:hover:not(:disabled) { background: #ffcf4a; border-color: #ffbf20; }
 #aisaves .bt button:disabled { opacity: .4; cursor: default; }
 @media (max-width: 520px) { #aisaves .grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---- スマートフォン：名前・得点の窓、上の真ん中の表示、地図、転がした後の上面、終了の窓を画面に収める ---- */
+@media (max-width: 560px), (max-height: 500px) {
+  #minimap { max-width: min(36vw, 36vh) !important; max-height: min(36vw, 36vh) !important; }
+  #board { padding: 5px 7px; min-width: 0; column-gap: 6px; grid-template-columns: 12px auto minmax(0, max-content) auto minmax(3.6em, 1fr); }
+  #board .row { font-size: 13px; line-height: 1.45; padding: 0 3px; }
+  #board .rk { width: 12px; font-size: 11px; }
+  #board .av { width: 18px; height: 18px; box-shadow: 0 0 0 1.5px var(--c); }
+  #board .av img { width: 23px; height: 23px; margin-top: 3px; }
+  #board .av img.low { margin-top: -4px; }
+  #board .ai { font-size: 9px; }
+  #over .panel { padding: 14px 14px; }
+  #over #overtitle { font-size: 22px; margin: 0 0 4px; }
+  #over #ranking { font-size: 13px; margin: 4px auto; }
+  #over #ranking td, #over #ranking th { padding: 3px 5px; }
+  #over #ranking th { font-size: 11px; }
+  #over #ranking td.sc { font-size: 14px; }
+  #over #ranking td.who { gap: 5px; }
+  #over #ranking .av { width: 20px; height: 20px; }
+  #over #ranking .av img { width: 25px; height: 25px; margin-top: 3px; }
+  #over #ranking .av img.low { margin-top: -5px; }
+  #over .big { padding: 8px 18px; font-size: 15px; }
+}
+/* 縦長：上の真ん中（時間・埋まり具合）を一番上の全幅に置き、名前・得点の窓と地図はその下に */
+@media (max-width: 560px) {
+  #topcenter { top: 4px; width: calc(100vw - 16px); }
+  #timer { font-size: 20px; }
+  #filllabel { font-size: 11px; }
+  #board, #minimap, #mapbtn { top: 64px; }
+  #board .ai { display: none; } /* 幅が足りないので CPU の強さは出さない */
+  #board { grid-template-columns: 12px auto minmax(0, max-content) minmax(3.6em, 1fr); }
+  #board { max-width: calc(100vw - min(36vw, 36vh) - 32px); }
+}
+/* 横長（高さが低い）：転がした後の上面を小さく下へ */
+@media (max-height: 500px) {
+  #compass { bottom: 8px; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); gap: 3px; padding: 6px 6px 18px; }
+  #compass .cface { width: 34px; height: 34px; padding: 4px; }
+  #compasslbl { font-size: 9px; bottom: 3px; }
+  #over #ranking td, #over #ranking th { padding: 2px 6px; }
+  #over #fdetail { margin: 4px 0; }
+}
