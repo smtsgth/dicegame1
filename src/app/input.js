@@ -114,7 +114,27 @@ function tiltCam(d) { cam.pitchAdj = THREE.MathUtils.clamp(cam.pitchAdj + d, -0.
 function zoom(d) {
   if (G.state === 'pause') return; // 一時停止中は拡大縮小しない（ホイールで曲名や設定を操作しても視点が動かない）
   if (fitMode()) { cam.dist = THREE.MathUtils.clamp(Math.max(cam.dist, G.fitD) + d, G.fitD, G.fitD + 30); return; } // 全部収まる距離より近づかない
-  cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(45, N * 1.5));
+  cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(5, boardDist()));
+}
+// 盤面全体（四隅）がいまの注視点・向きで画面に入る距離（これより遠くへは引かない）
+export const camPitchAt = (dist) => THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
+function boardDist() {
+  const h = N / 2 + 0.3, t = settings.camFix ? _fc.set(0, 0, 0) : cam.target;
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * camera.aspect;
+  let dist = 30;
+  for (let it = 0; it < 3; it++) { // 距離で傾きが変わるので数回くり返して合わせる
+    const pitch = camPitchAt(dist), cp = Math.cos(pitch);
+    _fb.set(Math.sin(cam.yaw) * cp, Math.sin(pitch), Math.cos(cam.yaw) * cp);
+    _fr.crossVectors(_UP, _fb).normalize(); _fu.crossVectors(_fb, _fr);
+    let need = 5;
+    for (const [x, z] of [[-h, -h], [h, -h], [-h, h], [h, h]]) {
+      const rx = x - t.x, ry = -t.y, rz = z - t.z;
+      const px = rx * _fr.x + ry * _fr.y + rz * _fr.z, py = rx * _fu.x + ry * _fu.y + rz * _fu.z, pz2 = rx * _fb.x + ry * _fb.y + rz * _fb.z;
+      need = Math.max(need, Math.abs(px) / (tanH * 0.96) + pz2, Math.abs(py) / (tanV * 0.9) + pz2);
+    }
+    dist = need;
+  }
+  return dist;
 }
 // ---- 全体が収まる視点（チュートリアル・お題） ----
 export const fitMode = () => !!(G.tut || G.pz) && G.state !== 'title';
