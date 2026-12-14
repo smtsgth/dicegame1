@@ -26,6 +26,9 @@ canvas { display: block; }
 #board .av img { width: 30px; height: 30px; margin-top: 4px; }
 #board.many .av { width: 16px; height: 16px; box-shadow: 0 0 0 1.5px var(--c); }
 #board.many .av img { width: 20px; height: 20px; margin-top: 3px; }
+/* モチは顔が低いので上へずらす（得点・名前の窓、終わりの窓） */
+#board .av img.low, #over #ranking .av img.low { margin-top: -6px; }
+#board.many .av img.low { margin-top: -4px; }
 #board .sc { font-weight: bold; color: #ffe27a; font-variant-numeric: tabular-nums; }
 #board .lv { font-size: 11px; color: #9fb3d9; text-align: right; margin-top: 2px; }
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); margin-right: 4px; vertical-align: -1px; }

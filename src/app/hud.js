@@ -7,6 +7,7 @@ import { G } from './state.js';
 import { $, cam, camera, saveSettings } from './core.js';
 import { screenToWorldDir } from './input.js';
 import { speciesIcon } from './icons.js';
+import { SPECIES } from '../creatures.js';
 
 const mm = $('minimap'), mmg = mm.getContext('2d');
 // 右上の地図：小 → 大 → 非表示 を切り替える（L キー・地図をクリック・非表示のときは地図ボタン）
@@ -122,7 +123,8 @@ function setHTML(id, v) { if (hudCache['h' + id] !== v) { hudCache['h' + id] = v
 let boardKey = '';
 const numFmt = new Intl.NumberFormat(); // 点数の桁区切り（toLocaleString() と同じ結果。毎回作らずに使い回す）
 // 点数の表の生き物の顔（描けないときは色の丸だけ）
-export const avatar = (c) => { const u = c.species >= 0 ? speciesIcon(c.species, Math.max(0, c.color)) : ''; return u ? `<img src="${u}" alt=""/>` : ''; };
+// 顔のアイコン。体の平たい生き物（モチ）は顔が低いので、丸の中で上へずらして顔を見せる（sp-低い）
+export const avatar = (c) => { const u = c.species >= 0 ? speciesIcon(c.species, Math.max(0, c.color)) : ''; return u ? `<img src="${u}" alt=""${SPECIES[c.species]?.id === 'mochi' ? ' class="low"' : ''}/>` : ''; };
 function updateBoard() {
   let key = `${G.level}|${G.followIdx}|${creatures.length}`;
   for (const c of creatures) key += `|${c.score},${c === G.human ? 1 : 0},${c.slotColor},${c.name},${c.isAI ? 1 : 0},${c.aiName || ''},${c.species},${c.color}`;
