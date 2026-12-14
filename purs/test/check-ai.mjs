@@ -46,7 +46,7 @@ for (let r = 0; r < RUNS; r++) {
   }
   if (bench) continue;
   const text = lines.join('\n');
-  if (RECORD) { golden.hashes[r] = hash(text); if (r < golden.full.length) golden.full[r] = text; continue; }
+  if (RECORD) { golden.hashes[r] = hash(text); if (r in golden.full) golden.full[r] = text; continue; }
   if (hash(text) !== golden.hashes[r]) {
     if (fails++ < 10) {
       console.log(`NG 盤面${r}`);
@@ -56,7 +56,7 @@ for (let r = 0; r < RUNS; r++) {
   }
 }
 if (RECORD) {
-  golden.note = 'PureScript 版の think で記録した答え（もとは JavaScript 版。「連鎖に1つずつ繋ぐ」をなくし、遠い手の割り引き・狙いの続けやすさ・狙いの無い持ち上げをやめた時に記録し直した）。盤面ごとに6手の結果の sha1（先頭12文字）。先頭の盤面は中身も（違った時に見比べる用）';
+  golden.note = 'PureScript 版の think で記録した答え（もとは JavaScript 版。「連鎖に1つずつ繋ぐ」をなくし、遠い手の割り引き・狙いの続けやすさ・狙いの無い持ち上げをやめた時、着く前に沈みきる連鎖を追わない・見込みの低い持ち上げをしない・すぐ戻る手を控えるようにした時に記録し直した）。盤面ごとに6手の結果の sha1（先頭12文字）。先頭の盤面は中身も（違った時に見比べる用）';
   writeFileSync(new URL('./ai-golden.json', import.meta.url), JSON.stringify(golden));
 }
 console.log(JSON.stringify({ boards: RUNS, thinks, moves, sec: (Date.now() - t0) / 1000, msPerThink: +(tPS / thinks).toFixed(3), fails: bench ? null : fails }));

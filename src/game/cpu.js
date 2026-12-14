@@ -5,6 +5,7 @@ import { rand } from './rng.js';
 import { faces } from './orient.js';
 import { N, grid, inBounds, colAt, creatures } from './board.js';
 import { settings, maxStack } from './settings.js';
+import { ROLL_TIME } from './constants.js';
 import { grabbable, throwTarget, placeTarget, climbH, jumpH } from './rules.js';
 
 // 思考ルーチンに渡すサイコロ（読むだけ）。サイコロごとに1つ作って使い回し、考えるたびに中身を写し直す
@@ -37,6 +38,8 @@ function psWorld(c) {
     size: N, cells, heights, occupied, colAt: (x, z) => colAt(x, z).map(cv),
     grabbable: (dir) => cv(grabbable(c, dir)), throwTarget: (dir) => throwTarget(c, dir), placeTarget: (dir) => placeTarget(c, dir),
     climbH: climbH(), jumpH: jumpH(), pushMax: settings.pushMax, maxStack: maxStack(),
+    // 1手（考える間＋転がす時間）のあいだに沈んでいるサイコロが沈む分。着く前に沈みきる連鎖は追いかけない
+    sinkPerMove: ((c.ai?.delay ?? 0.3) + (c.rollT ?? ROLL_TIME)) / Math.max(0.01, settings.sinkTime),
   };
 }
 export const psStats = { think: 0, ms: 0, errors: 0 }; // CPU が考えた回数と時間・エラーの数（テスト用）
