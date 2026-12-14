@@ -19,6 +19,12 @@ for w in ['Regular', 'Bold', 'Black']:
     src = os.path.join(WORK, 'MPLUSRounded1c-%s.ttf' % w)
     if not os.path.exists(src):
         subprocess.run(['curl', '-sfL', '-o', src, URL % w], check=True)
-    subprocess.run(['pyftsubset', src, '--text-file=' + txt, '--flavor=woff2', '--layout-features=*',
-                    '--output-file=' + os.path.join(OUT, 'MPLUSRounded1c-%s.subset.woff2' % w)], check=True)
+    out = os.path.join(OUT, 'MPLUSRounded1c-%s.subset.woff2' % w)
+    # ヒンティングは外す。Windows の Chrome・Edge では、もとのヒンティングと gasp（版0・値2）のせいで、
+    # 縦方向のなめらかさ（アンチエイリアス）が効かずに字がギザギザになるため
+    subprocess.run(['pyftsubset', src, '--text-file=' + txt, '--flavor=woff2', '--layout-features=*', '--no-hinting',
+                    '--output-file=' + out], check=True)
+    # gasp を「どの大きさでもなめらかに」（版1・値15：グリッド合わせ・グレー・左右対称のグリッド合わせ・左右対称のなめらかさ）
+    from fontTools.ttLib import TTFont, newTable
+    f = TTFont(out); g = newTable('gasp'); g.version = 1; g.gaspRange = {65535: 0x0F}; f['gasp'] = g; f.flavor = 'woff2'; f.save(out)
 print(len(chars), 'chars')
