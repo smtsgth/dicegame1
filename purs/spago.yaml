@@ -1,0 +1,24 @@
+package:
+  name: dicegame-purs
+  dependencies:
+    - arrays
+    - control
+    - foldable-traversable
+    - functions
+    - integers
+    - lazy
+    - lists
+    - maybe
+    - nullable
+    - numbers
+    - ordered-collections
+    - partial
+    - prelude
+    - st
+    - strings
+    - transformers
+    - tuples
+workspace:
+  packageSet:
+    registry: 86.0.0
+  extraPackages: {}

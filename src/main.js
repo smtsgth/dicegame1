@@ -1,0 +1,75 @@
+// 入口：画面の部品（src/app/）を読み込み、タイトル画面を出して、毎フレーム ゲームを進めて描く
+// 部品の分け方は README の「ファイル構成」を参照
+import { aiStats } from './ai.js';
+import { DIRS } from './game/constants.js';
+import { seedRandom } from './game/rng.js';
+import { settings } from './game/settings.js';
+import { faceToward, topValue } from './game/orient.js';
+import { N, at, createDie, creatureAt, creatures, dice } from './game/board.js';
+import { psStats } from './game/cpu.js';
+import { pzSteps } from './game/puzzle-data.js';
+import { LESSONS } from './tutorial.js';
+import { PUZZLES } from './puzzles.js';
+import { G } from './app/state.js';
+import { $, applyQuality, audio, autoResolution, cam, camera, renderer, scene } from './app/core.js';
+import { removeDie } from './app/build.js';
+import { checkMatch } from './app/match.js';
+import { act, startMove } from './app/actions.js';
+import { update } from './app/update.js';
+import { humanTrick, render } from './app/render.js';
+import { startGame } from './app/flow.js';
+import { startTutorial } from './app/tutorial-mode.js';
+import { pzUndo, startPuzzle } from './app/puzzle-mode.js';
+import { aiPvMesh, aiPvRenderer, aiPvScene, pvCam, pvMesh, pvRenderer, pvScene, setupTitleScene, syncTitleUI } from './app/title.js';
+
+// 初回の操作で音を鳴らし始める
+let titleMusicStarted = false;
+window.addEventListener('pointerdown', () => {
+  if (!titleMusicStarted && G.state === 'title') {
+    titleMusicStarted = true; audio.init();
+    if (!audio.timer) audio.play(settings.bgm !== 'auto' && settings.bgm !== 'shuffle' ? Number(settings.bgm) : 0);
+  }
+});
+
+syncTitleUI();
+applyQuality();
+setupTitleScene();
+
+let last = performance.now();
+let testHold = false; // テスト用：true の間は画面の更新ループがゲームを進めない（テストが step で進める）
+function loop(now) {
+  const realDt = (now - last) / 1000;
+  const dt = Math.min(0.05, realDt);
+  last = now;
+  autoResolution(realDt);
+  if (G.state === 'title') {
+    cam.yawTarget += dt * 0.15;
+    // デモの生き物たちをのんびり歩かせる
+    for (const c of creatures) {
+      if (c.anim && c.anim.type === 'move') { c.anim.t += dt / c.anim.dur; if (c.anim.t >= 1) c.anim = null; }
+      else if (!c.anim && Math.random() < dt * 0.8) {
+        const dir = Math.floor(Math.random() * 4), [dx, dz] = DIRS[dir];
+        c.facing = dir;
+        if (at(c.x + dx, c.z + dz) && !creatureAt(c.x + dx, c.z + dz, c)) startMove(c, c.x + dx, c.z + dz, 'walk');
+      }
+    }
+    if (pvMesh) { pvMesh.rotation.y += dt * 0.9; pvMesh.userData.body.scale.y = 1 + Math.sin(now / 300) * 0.03; }
+    pvRenderer.render(pvScene, pvCam);
+    if (!$('aipanel').classList.contains('hidden')) {
+      if (aiPvMesh) aiPvMesh.rotation.y += dt * 0.9;
+      aiPvRenderer.render(aiPvScene, pvCam);
+    }
+  }
+  else if (!$('aipanel').classList.contains('hidden') && aiPvMesh) { aiPvMesh.rotation.y += dt * 0.9; aiPvRenderer.render(aiPvScene, pvCam); } // 一時停止中のCPU設定
+  if (!testHold) update(dt);
+  render(dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// テスト用
+window.__game = { renderer, scene, camera,
+  get state() { return G.state; }, get cam() { return cam; }, get creatures() { return creatures; }, get human() { return G.human; },
+  at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
+  settings, audio, aiStats, psStats, startTutorial, get pz() { return G.pz; }, startPuzzle, humanTrick, PUZZLES, pzSteps, pzUndo, get tut() { return G.tut; }, LESSONS, setState: (s) => { G.state = s; }, step: (dt) => update(dt), draw: (dt) => render(dt), seed: seedRandom, hold: (v) => { testHold = !!v; }, get elapsed() { return G.elapsed; }, get fill() { return G.fill; },
+};

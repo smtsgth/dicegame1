@@ -1,0 +1,118 @@
+// 画面の流れのテスト：タイトル → ゲーム → 一時停止 → タイトル、チュートリアル、お題、CPU の設定、ゲームの終わり、設定の保存
+//   node tests/smoke.mjs
+import { openGame } from './lib.mjs';
+
+const results = [];
+const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info }); console.log(`${ok ? 'OK' : 'NG'}  ${name}${info ? `  (${info})` : ''}`); };
+
+const { page, errors, close } = await openGame();
+const ev = (fn, arg) => page.evaluate(fn, arg);
+const steps = (sec) => ev((n) => { for (let i = 0; i < n; i++) window.__game.step(1 / 30); }, Math.round(sec * 30));
+// 見えているか：自分と親のどれも display:none / hidden でない
+const visible = (id) => ev((id) => {
+  for (let e = document.getElementById(id); e && e !== document.body; e = e.parentElement) {
+    const cs = getComputedStyle(e);
+    if (e.classList.contains('hidden') || e.hidden || cs.display === 'none' || cs.visibility === 'hidden') return false;
+  }
+  return !!document.getElementById(id);
+}, id);
+const state = () => ev(() => window.__game.state);
+
+try {
+  // タイトル
+  check('タイトルが出る', await visible('title'));
+  check('始めるボタンがある', await visible('startbtn'));
+
+  // 自分で遊ぶゲーム（CPU 3人）
+  await ev(() => { const g = window.__game; g.seed(7); Object.assign(g.settings, { players: 4, control: 'human', size: 12, countdown: 0, time: 0 }); });
+  await page.click('#startbtn');
+  await steps(0.5);
+  check('ゲームが始まる', (await state()) === 'play', await state());
+  check('ゲームの表示（HUD）が出る', await visible('hud'));
+  const me0 = await ev(() => { const h = window.__game.human; return h && [h.x, h.z]; });
+  check('自分のキャラクターがいる', !!me0);
+  // 矢印キーで動く（4方向のどれかで位置が変わる）
+  let moved = false;
+  for (const k of ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft']) {
+    await page.keyboard.down(k); await steps(0.1); await page.keyboard.up(k); await steps(1.0);
+    const p = await ev(() => { const h = window.__game.human; return [h.x, h.z]; });
+    if (p[0] !== me0[0] || p[1] !== me0[1]) { moved = true; break; }
+  }
+  check('矢印キーで動ける', moved);
+  await steps(5);
+  check('CPU が考えて動く', (await ev(() => window.__game.psStats.think)) > 0);
+
+  // 一時停止と再開
+  await page.keyboard.press('Escape');
+  check('Esc で一時停止', (await state()) === 'pause' && await visible('pause'));
+  check('再開の絵が作られる', await ev(() => { const e = document.getElementById('resumeshot'); return !!e && (e.src || e.style.backgroundImage || '').length > 30; }));
+  await page.keyboard.press('Escape');
+  check('Esc で再開', (await state()) === 'play' && !(await visible('pause')));
+
+  // 一時停止からタイトルへ
+  await page.keyboard.press('Escape');
+  await page.click('#quitbtn');
+  await steps(0.2);
+  check('一時停止からタイトルへ戻る', await visible('title'), await state());
+
+  // 設定の窓（タイトルの設定はすべてここにまとめてある）
+  check('設定の窓は最初は閉じている', !(await visible('setpanel')));
+  await page.click('#setbtn');
+  check('設定の窓が開く', await visible('setpanel'));
+  check('設定の項目が並ぶ', (await ev(() => document.querySelectorAll('#setpanel input, #setpanel select').length)) > 20);
+  // CPU の設定画面
+  await page.click('#aibtn');
+  check('CPU の設定画面が開く', await visible('aipanel'));
+  check('CPU の設定項目が並ぶ', (await ev(() => document.querySelectorAll('#aipanel input, #aipanel select').length)) > 20);
+  await page.click('#aiclose');
+  check('CPU の設定画面が閉じる', !(await visible('aipanel')));
+  await page.click('#setclose');
+  check('設定の窓が閉じる', !(await visible('setpanel')));
+
+  // チュートリアル
+  await page.click('#tutbtn');
+  await steps(3);
+  check('チュートリアルが始まる', await ev(() => !!window.__game.tut) && await visible('tutpanel'));
+  await page.click('#tutquit');
+  await steps(0.2);
+  check('チュートリアルからタイトルへ戻る', await visible('title'));
+
+  // お題：一覧 → 1問目 → 答えを見る（お手本が最後まで動く）
+  await page.click('#pzbtn');
+  check('お題の一覧が開く', await visible('pzlist'));
+  await page.click('#pzgrid button');
+  check('お題が始まる', await ev(() => !!window.__game.pz) && await visible('pzpanel'));
+  await page.click('#pzans');
+  let demoDone = false;
+  for (let t = 0; t < 40 && !demoDone; t++) { await steps(0.5); demoDone = await ev(() => window.__game.pz.demoDone); }
+  check('お題のお手本が最後まで動く', demoDone);
+  await page.click('#pzquit');
+  await steps(0.2);
+  check('お題からタイトルへ戻る', await visible('title') && await ev(() => !window.__game.pz));
+
+  // CPU だけで見るゲーム → 時間切れで終わる
+  await ev(() => { const g = window.__game; g.seed(11); Object.assign(g.settings, { players: 3, control: 'watch', size: 12, countdown: 0, time: 15 }); });
+  await page.click('#startbtn');
+  await steps(17);
+  check('時間切れでゲームが終わる', (await state()) === 'over' && await visible('over'), await state());
+  check('順位表が出る（3人）', (await ev(() => document.querySelectorAll('#ranking tr').length)) === 4);
+  await page.click('#titlebtn');
+  await steps(0.2);
+  check('終わりからタイトルへ戻る', await visible('title'));
+
+  // 設定は（ゲームを始めると保存され）再読み込みしても残る
+  await ev(() => { const e = document.getElementById('size'); e.value = '18'; e.dispatchEvent(new Event('input')); });
+  await page.click('#startbtn');
+  await steps(0.5);
+  await page.reload();
+  await page.waitForFunction(() => window.__game && window.__game.step);
+  await ev(() => window.__game.hold(true));
+  check('設定が保存される（盤面の広さ）', (await ev(() => window.__game.settings.size)) === 18, String(await ev(() => window.__game.settings.size)));
+} catch (e) {
+  check('テストの途中で失敗', false, e.message.split('\n')[0]);
+}
+check('ページのエラーが無い', errors.length === 0, errors.slice(0, 3).join(' / '));
+await close();
+const ng = results.filter((r) => !r.ok).length;
+console.log(JSON.stringify({ test: 'smoke', checks: results.length, fails: ng }));
+process.exit(ng ? 1 : 0);

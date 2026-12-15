@@ -1,0 +1,18 @@
+{
+  "name": "dicegame1",
+  "private": true,
+  "type": "module",
+  "description": "コロコロダイス × モフ（ブラウザで遊ぶ 3D サイコロパズル）のテスト用",
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:replay": "node tests/replay.mjs",
+    "test:puzzles": "node tests/puzzles.mjs",
+    "replay:update": "node tests/replay.mjs --update",
+    "bench": "node tests/bench.mjs",
+    "bench:save": "node tests/bench.mjs --save"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

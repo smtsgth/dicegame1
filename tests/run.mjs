@@ -1,0 +1,37 @@
+// テストをまとめて流す：npm test（または node tests/run.mjs）
+//   ゲーム全体（ブラウザ）：画面の流れ・再現・お題
+//   PureScript の部分：CPU の思考（記録した答えと同じか）・お題のシミュレーター・設定データ
+//     （purs/output が無い時は飛ばす。cd purs && npm install && npm run build で作る）
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from './lib.mjs';
+
+const RUNS = [
+  ['画面の流れ', 'tests/smoke.mjs'],
+  ['再現（乱数を固定した CPU どうしのゲーム）', 'tests/replay.mjs'],
+  ['お題（答えどおりに解ける）', 'tests/puzzles.mjs'],
+];
+const hasPurs = existsSync(join(ROOT, 'purs/output/AI/index.js'));
+if (hasPurs) {
+  RUNS.push(['そろい判定・連鎖・得点のルール（PureScript）', 'purs/test/check-rules.mjs']);
+  RUNS.push(['行動のルール（PureScript）', 'purs/test/check-act.mjs']);
+  RUNS.push(['ゲームの進行（PureScript）', 'purs/test/check-progress.mjs']);
+  RUNS.push(['CPU の思考（PureScript）', 'purs/test/check-ai.mjs']);
+  RUNS.push(['空中技・設定の移行（PureScript）', 'purs/test/check-tricks-settings.mjs']);
+  RUNS.push(['お題のシミュレーター（PureScript）', 'purs/test/compare.mjs', '3000']);
+  RUNS.push(['CPU の設定データ（PureScript）', 'purs/test/compare-aiconfig.mjs']);
+}
+const rows = [];
+let ng = 0;
+for (const [name, file, ...args] of RUNS) {
+  const t0 = Date.now();
+  const r = spawnSync(process.execPath, [join(ROOT, file), ...args], { cwd: ROOT, encoding: 'utf8' });
+  const ok = r.status === 0;
+  if (!ok) { ng++; console.log(`---- ${name} ----\n${(r.stdout || '').split('\n').filter((l) => l.startsWith('NG')).slice(0, 10).join('\n')}\n${r.stderr || ''}`); }
+  const last = (r.stdout || '').trim().split('\n').pop();
+  rows.push(`| ${name} | ${ok ? 'OK' : 'NG'} | ${last.length < 160 ? last : last.slice(0, 157) + '…'} | ${((Date.now() - t0) / 1000).toFixed(1)}秒 |`);
+}
+console.log('| テスト | 結果 | まとめ | 時間 |\n|---|---|---|---|\n' + rows.join('\n'));
+if (!hasPurs) console.log('（PureScript のテストは飛ばした：cd purs && npm install && npm run build でビルドすると流れる）');
+process.exit(ng ? 1 : 0);

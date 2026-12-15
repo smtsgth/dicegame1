@@ -1,0 +1,20 @@
+{
+  "name": "dicegame-purs",
+  "version": "1.0.0",
+  "description": "ゲームのルール・進行・CPU の思考・お題解きのルールシミュレーターなど（PureScript）",
+  "scripts": {
+    "deps": "node fetch-deps.mjs",
+    "build": "node fetch-deps.mjs && purs compile \".deps/*/src/**/*.purs\" \"src/**/*.purs\" -o output",
+    "build:spago": "spago build",
+    "test": "npm run build && npm run compare",
+    "compare": "node test/compare.mjs 3000 && node test/compare-aiconfig.mjs && node test/check-ai.mjs && node test/check-rules.mjs && node test/check-act.mjs && node test/check-progress.mjs && node test/check-tricks-settings.mjs",
+    "bundle": "spago bundle --module Bundle --bundle-type module --platform browser --minify --outfile ../src/ps.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "purescript": "^0.15.17",
+    "spago": "^1.0.6"
+  },
+  "private": true,
+  "type": "module"
+}
