@@ -11,7 +11,7 @@ import { SPECIES, buildCreature } from '../creatures.js';
 import { G } from './state.js';
 import { speciesIcon } from './icons.js';
 import { PART_ICONS } from './part-icons.js';
-import { $, COUNT_STEP, applyQuality, audio, cam, camera, dynRes, renderer, saveSettings, scene } from './core.js';
+import { $, COUNT_STEP, applyQuality, audio, maxPR, cam, camera, dynRes, renderer, saveSettings, scene } from './core.js';
 import { buildBoard } from './build.js';
 import { fmtMul } from './match.js';
 import { fmtTime, toast } from './hud.js';
@@ -439,6 +439,7 @@ $('colors').addEventListener('click', (e) => {
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  if (dynRes.pr > maxPR()) { dynRes.pr = maxPR(); renderer.setPixelRatio(dynRes.pr); } // 広げたときに細かすぎないように
   renderer.setSize(window.innerWidth, window.innerHeight);
   dynRes.cool = 2;
 });

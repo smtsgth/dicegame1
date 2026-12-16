@@ -48,7 +48,7 @@ export const COUNT_STEP = 0.4; // カウントダウン1つの長さ（秒）
 // 画質（自動のときはフレームの重さを見て解像度を上げ下げする）
 // ---------------------------------------------------------------------------
 export const saveSettings = () => saveSettingsWith(G.tut ? G.tut.saved : G.pz ? G.pz.saved : null);
-export const { qcfg, applyQuality, autoResolution, dynRes } = createQuality(renderer, scene, sun);
+export const { qcfg, applyQuality, autoResolution, dynRes, maxPR } = createQuality(renderer, scene, sun);
 
 export const cam = { yaw: 0, yawTarget: 0, dist: 13, pitch: 0.95, pitchAdj: 0, target: new THREE.Vector3() };
 // 入力方向の基準にする、カメラに一番近い 90° の向き
