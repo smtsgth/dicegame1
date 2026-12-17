@@ -10,8 +10,14 @@ export function createQuality(renderer, scene, sun) {
     auto: { pr: 2, shadow: 2048, soft: false, scenery: 'medium' },
   };
   const qcfg = () => QUALITY[settings.quality] || QUALITY.auto;
-  const maxPR = () => Math.min(window.devicePixelRatio || 1, qcfg().pr);
-  const dynRes = { pr: 0, frames: 0, time: 0, cool: 0 };
+  // 自動のときは、画面が広いほど細かさを下げて描く点の数を抑える（大きな画面・全画面で重くならないように）
+  const PIX_BUDGET = 2.4e6, MIN_PR = 0.5;
+  const fitPR = () => Math.sqrt(PIX_BUDGET / Math.max(1, window.innerWidth * window.innerHeight));
+  const maxPR = () => {
+    const pr = Math.min(window.devicePixelRatio || 1, qcfg().pr);
+    return settings.quality === 'auto' ? Math.max(MIN_PR, Math.min(pr, fitPR())) : pr;
+  };
+  const dynRes = { pr: 0, frames: 0, time: 0, cool: 0, slow: 0 };
   function applyQuality() {
     const q = qcfg();
     dynRes.pr = maxPR();
@@ -27,22 +33,30 @@ export function createQuality(renderer, scene, sun) {
       if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     }
   }
-  // 自動：1秒ごとに平均フレーム時間を見て、重ければ解像度を下げ、余裕があれば戻す
+  // 自動：0.5秒ごとに平均フレーム時間を見て、重ければ解像度を下げ、余裕があれば戻す
+  // とても重いときは大きく下げ、いちばん下げても重ければ影も粗くする
   function autoResolution(realDt) {
     if (settings.quality !== 'auto' || document.hidden) return;
+    if (realDt > 1) return; // 別のタブから戻ったときなど
     dynRes.frames++; dynRes.time += realDt;
-    if (dynRes.time < 1) return;
+    if (dynRes.time < 0.5) return;
     const ms = (dynRes.time / dynRes.frames) * 1000;
     dynRes.frames = 0; dynRes.time = 0;
     if (dynRes.cool > 0) { dynRes.cool--; return; }
     let pr = dynRes.pr;
-    if (ms > 22) pr = Math.max(0.6, pr * 0.85);
-    else if (ms < 14) pr = Math.min(maxPR(), pr * 1.1);
+    if (ms > 22) {
+      pr = Math.max(MIN_PR, pr * (ms > 45 ? 0.65 : 0.85));
+      if (pr === dynRes.pr && ++dynRes.slow >= 2 && sun.shadow.mapSize.x > 1024) {
+        sun.shadow.mapSize.set(1024, 1024);
+        if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      }
+    }
+    else if (ms < 14) { pr = Math.min(maxPR(), pr * 1.1); dynRes.slow = 0; }
     if (Math.abs(pr - dynRes.pr) > 0.02) {
       dynRes.pr = pr; dynRes.cool = 1;
       renderer.setPixelRatio(pr);
       renderer.setSize(window.innerWidth, window.innerHeight);
     }
   }
-  return { qcfg, applyQuality, autoResolution, dynRes };
+  return { qcfg, applyQuality, autoResolution, dynRes, maxPR };
 }
