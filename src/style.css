@@ -639,3 +639,14 @@ select.segsrc { display: none; }
   #pause .pausebtns .ibtn.go { width: 64px; height: 64px; }
   #pause .ibtn .lbl { font-size: 11px; }
 }
+
+.row2 > .seg { flex: 1; margin-top: 0; }
+.seg button:disabled { cursor: default; opacity: 1; }
+/* CPU設定：する・しないの項目と「無効」を押して切り替える釦に */
+#aisliders .tg { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid #dfe6f1; background: #eef2f8; color: #4a5578; transition: background .12s; }
+#aisliders .tg:hover { background: #e3eaf5; }
+#aisliders .tg.on { background: #ffd04d; border-color: #ffbf20; color: #3a2a00; }
+#aisliders .tg.chkb { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; font-weight: bold; text-align: left; }
+#aisliders .tg.chkb::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #c3cbdb; }
+#aisliders .tg.chkb.on::before { background: #3a2a00; }
+#aisliders .tg.offb { font-size: 11px; font-weight: 700; padding: 0 7px; margin-left: 4px; line-height: 1.6; border-radius: 8px; }
