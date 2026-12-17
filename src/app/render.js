@@ -6,7 +6,7 @@ import { settings } from '../game/settings.js';
 import { at, creatures, dice, surfaceY, worldX, worldZ } from '../game/board.js';
 import { startTricks } from '../game/tricks.js';
 import { G } from './state.js';
-import { audio, cam, camera, diceGeo, diceMat, fx, renderer, scene, sun } from './core.js';
+import { TOUCH, audio, cam, camera, diceGeo, diceMat, fx, renderer, scene, sun } from './core.js';
 import { HOLD_Y } from './actions.js';
 import { fitMode, fitView, updateMarker } from './input.js';
 import { ease } from './update.js';
@@ -210,6 +210,8 @@ export function render(dt) {
   fx.update(dt);
   updateMarker();
   if (G.scenery) G.scenery.update(clockT);
+  // スマートフォン・タブレットでは影の元になる絵を2コマに1回だけ描き直す（動く物の影が1コマ遅れるだけで、見え方はほぼ同じ）
+  if (TOUCH) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (shadowTick & 1) === 0; }
   if ((shadowTick++ % 30) === 0) shareShadowDepth();
   renderer.render(scene, camera);
   updateHUD();

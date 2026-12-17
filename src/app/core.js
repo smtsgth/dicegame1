@@ -11,7 +11,9 @@ import { G } from './state.js';
 // レンダラー・シーン
 // ---------------------------------------------------------------------------
 const app = document.getElementById('app');
-export const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// スマートフォン・タブレット（指で触る画面）。画素の細かい画面ではふちのなめらか処理（MSAA）の差がほとんど見えないので止めて軽くする
+export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const renderer = new THREE.WebGLRenderer({ antialias: !(TOUCH && window.devicePixelRatio >= 2), powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
