@@ -9,10 +9,12 @@ export function createQuality(renderer, scene, sun) {
     low: { pr: 0.85, shadow: 1024, soft: false, scenery: 'low' },
     auto: { pr: 2, shadow: 2048, soft: false, scenery: 'medium' },
   };
-  const qcfg = () => QUALITY[settings.quality] || QUALITY.auto;
-  // 自動のときは、画面が広いほど細かさを下げて描く点の数を抑える（大きな画面・全画面で重くならないように）
-  // スマートフォン・タブレット（指で触る画面）は描く力が小さいので、点の数をさらに抑え、影も粗くして始める
+  // スマートフォン・タブレット（指で触る画面）で「自動」のときは、景色（草・花・木）を減らし、影も粗くして始める
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const TOUCH_AUTO = { ...QUALITY.auto, shadow: 1024, scenery: 'low' };
+  const qcfg = () => (settings.quality === 'auto' && touch ? TOUCH_AUTO : QUALITY[settings.quality] || QUALITY.auto);
+  // 自動のときは、画面が広いほど細かさを下げて描く点の数を抑える（大きな画面・全画面で重くならないように）
+  // スマートフォン・タブレットは描く力が小さいので、点の数をさらに抑える
   const PIX_BUDGET = touch ? 1.1e6 : 2.4e6, MIN_PR = 0.5;
   const fitPR = () => Math.sqrt(PIX_BUDGET / Math.max(1, window.innerWidth * window.innerHeight));
   const maxPR = () => {
@@ -20,15 +22,17 @@ export function createQuality(renderer, scene, sun) {
     return settings.quality === 'auto' ? Math.max(MIN_PR, Math.min(pr, fitPR())) : pr;
   };
   const dynRes = { pr: 0, frames: 0, time: 0, cool: 0, slow: 0 };
+  const needsMat = () => scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
   function applyQuality() {
-    const q = settings.quality === 'auto' && touch ? { ...qcfg(), shadow: 1024 } : qcfg();
+    const q = qcfg();
+    if (!renderer.shadowMap.enabled) { renderer.shadowMap.enabled = true; dynRes.slow = 0; needsMat(); }
     dynRes.pr = maxPR();
     renderer.setPixelRatio(dynRes.pr);
     renderer.setSize(window.innerWidth, window.innerHeight);
     const type = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     if (renderer.shadowMap.type !== type) {
       renderer.shadowMap.type = type;
-      scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+      needsMat();
     }
     if (sun.shadow.mapSize.x !== q.shadow) {
       sun.shadow.mapSize.set(q.shadow, q.shadow);
@@ -48,9 +52,14 @@ export function createQuality(renderer, scene, sun) {
     let pr = dynRes.pr;
     if (ms > 22) {
       pr = Math.max(MIN_PR, pr * (ms > 45 ? 0.65 : 0.85));
-      if (pr === dynRes.pr && ++dynRes.slow >= 2 && sun.shadow.mapSize.x > 1024) {
-        sun.shadow.mapSize.set(1024, 1024);
-        if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      if (pr === dynRes.pr && ++dynRes.slow >= 2) {
+        if (sun.shadow.mapSize.x > 1024) {
+          sun.shadow.mapSize.set(1024, 1024); dynRes.slow = 0;
+          if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+        } else if (ms > 30 && dynRes.slow >= 4 && renderer.shadowMap.enabled) {
+          // それでもとても重いときは影を消す（画質を選び直すと戻る）
+          renderer.shadowMap.enabled = false; needsMat();
+        }
       }
     }
     else if (ms < 14) { pr = Math.min(maxPR(), pr * 1.1); dynRes.slow = 0; }
