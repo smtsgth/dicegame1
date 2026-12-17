@@ -1,0 +1,53 @@
+// 選ぶ項目をボタンの並びで見せる。元の <select> は隠して値の置き場に使う（読み書き・change の処理はそのまま）
+//   <select data-seg> …… すぐ後ろにボタンの並びを作る
+//   <div data-for="id"> …… 別の場所（一時停止の窓など）に、その <select> を操るボタンの並びを作る
+// ボタンの文字は option の data-s（短い名前）か、無ければ option の文字。プログラムから value を変えてもボタンが追従する
+const VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+const groups = new Map(); // select → その select を操るボタンの並び
+
+function refresh(sel) {
+  const v = VALUE.get.call(sel);
+  for (const box of groups.get(sel) || []) {
+    for (const b of box.children) { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+  }
+}
+
+function bind(sel, box) {
+  if (!sel) return;
+  if (!groups.has(sel)) {
+    groups.set(sel, []);
+    Object.defineProperty(sel, 'value', {
+      configurable: true,
+      get() { return VALUE.get.call(this); },
+      set(v) { VALUE.set.call(this, v); refresh(this); },
+    });
+    sel.addEventListener('change', () => refresh(sel));
+  }
+  box.classList.add('seg');
+  box.setAttribute('role', 'group');
+  for (const o of sel.options) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.v = o.value;
+    b.textContent = o.dataset.s || o.textContent;
+    b.title = o.textContent;
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      b.blur();
+      if (VALUE.get.call(sel) === o.value) return;
+      VALUE.set.call(sel, o.value);
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      refresh(sel);
+    });
+    box.appendChild(b);
+  }
+  groups.get(sel).push(box);
+  refresh(sel);
+}
+
+for (const sel of document.querySelectorAll('select[data-seg]')) {
+  const box = document.createElement('div');
+  sel.after(box);
+  sel.classList.add('segsrc');
+  bind(sel, box);
+}
+for (const box of document.querySelectorAll('div[data-for]')) bind(document.getElementById(box.dataset.for), box);

@@ -608,3 +608,34 @@ body.maplarge #songtoast { top: 324px; }
   #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
   #creditpanel { background: rgba(236,242,250,.66); }
 }
+
+/* ---- 選ぶ項目のボタンの並び（src/app/seg.js。元の select は隠す） ---- */
+select.segsrc { display: none; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin-top: 4px; border-radius: 12px; background: #e9eef6; }
+.seg button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: #4a5578;
+  font: inherit; font-size: 14px; font-weight: bold; cursor: pointer; white-space: nowrap; transition: background .12s, color .12s; }
+.seg button:hover { background: rgba(255,255,255,.7); }
+.seg button.on { background: #ffd04d; color: #3a2a00; box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+/* 一時停止の「サイコロの速さ・画面」窓：見出しの右（入らなければ下）にボタンの並び */
+.subpanel .psegs { display: flex; flex-direction: column; gap: 8px; margin: 0 auto 16px; max-width: 520px; }
+.subpanel .psegrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; color: #3a4566; }
+.subpanel .psegrow > b { width: 6.6em; flex: none; white-space: nowrap; text-align: left; font-weight: normal; }
+.subpanel .psegrow .seg { flex: 1 1 14em; margin-top: 0; }
+.subpanel .psegrow .seg button { font-size: 13px; padding: 6px 8px; }
+.subpanel .psubh { margin: 4px auto 8px; max-width: 520px; text-align: left; font-size: 15px; color: #ff8a00; }
+/* 一時停止の窓の下のボタン：狭い画面でも丸のまま（縮めて楕円にしない）。入らないときは小さく・間を詰める */
+#pause .pausebtns .ibtn { flex: none; }
+@media (max-width: 480px) {
+  #pause .pausebtns { gap: 22px; }
+  #pause .pausebtns .ibtn.alt { width: 54px; height: 54px; }
+  #pause .pausebtns .ibtn.alt svg { width: 26px; height: 26px; }
+  #pause .pausebtns .ibtn.go { width: 72px; height: 72px; }
+  #pause .pausebtns .ibtn.go svg.rollico { width: 48px; height: 48px; }
+  #pause .ibtn .lbl { font-size: 12px; }
+}
+@media (max-width: 380px) {
+  #pause .pausebtns { gap: 14px; }
+  #pause .pausebtns .ibtn.alt { width: 48px; height: 48px; }
+  #pause .pausebtns .ibtn.go { width: 64px; height: 64px; }
+  #pause .ibtn .lbl { font-size: 11px; }
+}

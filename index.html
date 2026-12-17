@@ -144,17 +144,17 @@
       <label>連鎖倍率 <span id="chainval">×1</span>
         <span class="row2"><button id="chainminus" type="button" class="mini">−0.25</button><input id="chainrate" type="range" min="0" max="50" step="0.25" value="1" style="flex:1" /><button id="chainplus" type="button" class="mini">＋0.25</button></span><small class="hint" id="chainhint"></small></label>
       <label>1の目が消える範囲
-        <select id="onerange"><option value="link">消えるサイコロに繋がった1の目</option><option value="all">盤面の1の目すべて</option></select><small class="hint">床の1段目の1の目だけ。積んだ上の1の目は消えない</small></label>
+        <select id="onerange" data-seg><option value="link" data-s="繋がった1の目">消えるサイコロに繋がった1の目</option><option value="all" data-s="盤面すべて">盤面の1の目すべて</option></select><small class="hint">床の1段目の1の目だけ。積んだ上の1の目は消えない</small></label>
     </fieldset>
     <fieldset class="sgroup"><legend>画面</legend>
       <label>視点
-        <select id="camfix"><option value="follow">生き物を追いかける</option><option value="fix">固定（盤面全体を見渡す）</option></select><small class="hint">ゲーム中も G キー / 📌 で切り替え</small></label>
+        <select id="camfix" data-seg><option value="follow" data-s="追いかける">生き物を追いかける</option><option value="fix" data-s="固定">固定（盤面全体を見渡す）</option></select><small class="hint">ゲーム中も G キー / 📌 で切り替え</small></label>
       <label>消える時の演出
-        <select id="fxlevel"><option value="full">はなやか</option><option value="calm">控えめ</option></select></label>
+        <select id="fxlevel" data-seg><option value="full">はなやか</option><option value="calm">控えめ</option></select></label>
       <label>画質
-        <select id="quality"><option value="auto">自動（おすすめ）</option><option value="high">高</option><option value="medium">中</option><option value="low">低（軽い）</option></select></label>
+        <select id="quality" data-seg><option value="auto" data-s="自動">自動（おすすめ）</option><option value="high">高</option><option value="medium">中</option><option value="low" data-s="低">低（軽い）</option></select></label>
       <label>影
-        <select id="shadows"><option value="on">あり</option><option value="off">なし（軽い）</option></select></label>
+        <select id="shadows" data-seg><option value="on">あり</option><option value="off" data-s="なし">なし（軽い）</option></select></label>
     </fieldset>
     <fieldset class="sgroup"><legend>音</legend>
       <div class="sbgm">
@@ -223,14 +223,15 @@
     <label><b>BGM</b><input id="pbgmvol" type="range" min="0" max="100" value="50" /><span id="pbgmval">50%</span><button id="ppartbtn" class="ibtn alt small" title="声部ごとの音量（V）" aria-label="声部ごとの音量"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.2" y="3" width="2" height="18" rx="1"/><rect x="11" y="3" width="2" height="18" rx="1"/><rect x="17.8" y="3" width="2" height="18" rx="1"/><rect x="2.2" y="13" width="6" height="3.6" rx="1.4"/><rect x="9" y="6" width="6" height="3.6" rx="1.4"/><rect x="15.8" y="11" width="6" height="3.6" rx="1.4"/></svg><kbd>V</kbd></button></label>
     <label><b>効果音</b><input id="psevol" type="range" min="0" max="100" value="80" /><span id="pseval">80%</span><i class="ppartsp" aria-hidden="true"></i></label>
   </div></div>
-  <div class="pausebtns"><button id="pdicebtn" class="ibtn alt" title="サイコロの速さ（D）" aria-label="サイコロの速さ"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M5.5 5h10A2.5 2.5 0 0 1 18 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-10A2.5 2.5 0 0 1 3 17.5v-10A2.5 2.5 0 0 1 5.5 5zm1.8 2.6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6.4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM10.5 11a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-3.2 3.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6.4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/><path d="M19.6 3.2l1.2 1.8M21.4 7.6l1.6.6M17.6 2.2l-.3 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><kbd>D</kbd><span class="lbl">サイコロの速さ</span></button><button id="pauseaibtn" class="ibtn alt" title="CPU設定（C）" aria-label="CPU設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="2.6" r="1.4"/><rect x="11.2" y="3.4" width="1.6" height="3"/><path fill-rule="evenodd" d="M6.5 6.2h11A3.5 3.5 0 0 1 21 9.7v6.6a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 16.3V9.7a3.5 3.5 0 0 1 3.5-3.5zM8.6 11a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm6.8 0a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM9 16.4v1.2h6v-1.2z"/><rect x="0.6" y="10.6" width="1.8" height="4.8" rx=".8"/><rect x="21.6" y="10.6" width="1.8" height="4.8" rx=".8"/></svg><kbd>C</kbd><span class="lbl">CPU設定</span></button><button id="resumebtn" class="ibtn go" title="再開（P）" aria-label="再開"><img id="resumeshot" alt="" /><span class="playbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.8v14.4a1.2 1.2 0 0 0 1.8 1l11.4-7.2a1.2 1.2 0 0 0 0-2L8.8 3.8A1.2 1.2 0 0 0 7 4.8z"/></svg></span><svg viewBox="0 0 48 48" aria-hidden="true" class="rollico"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 22h5M1 28h6M3 34h4"/></g><ellipse cx="11" cy="17.5" rx="3" ry="4.2" transform="rotate(-20 11 17.5)"/><ellipse cx="22" cy="16.5" rx="3" ry="4.2" transform="rotate(18 22 16.5)"/><circle cx="17" cy="28" r="11"/><ellipse cx="12.5" cy="39.5" rx="4" ry="2.4"/><ellipse cx="21.5" cy="39.5" rx="4" ry="2.4"/><ellipse cx="28.5" cy="27.5" rx="4" ry="2.8"/><circle cx="15.5" cy="26" r="1.9" fill="#fff"/><circle cx="22" cy="26" r="1.9" fill="#fff"/><ellipse cx="13" cy="31" rx="2" ry="1.2" fill="#ff8fa0"/><ellipse cx="24" cy="31" rx="2" ry="1.2" fill="#ff8fa0"/><g transform="rotate(18 38.5 27)"><rect x="30" y="18.5" width="17" height="17" rx="3.6" fill="#fff" stroke="currentColor" stroke-width="2.4"/><circle cx="34.4" cy="22.9" r="1.8"/><circle cx="38.5" cy="27" r="1.8"/><circle cx="42.6" cy="31.1" r="1.8"/></g><path d="M3 44h42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".45"/></svg><kbd>P</kbd><span class="lbl">再開</span></button><button id="quitbtn" class="ibtn alt" title="タイトルへ（T）" aria-label="タイトルへ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 2.6 11a1 1 0 0 0 .64 1.77H5V20a1 1 0 0 0 1 1h4.2v-5.6h3.6V21H18a1 1 0 0 0 1-1v-7.23h1.76A1 1 0 0 0 21.4 11z"/></svg><kbd>T</kbd><span class="lbl">タイトルへ</span></button></div></div>
+  <div class="pausebtns"><button id="pdicebtn" class="ibtn alt" title="サイコロの速さ・画面（D）" aria-label="サイコロの速さ・画面"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M5.5 5h10A2.5 2.5 0 0 1 18 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-10A2.5 2.5 0 0 1 3 17.5v-10A2.5 2.5 0 0 1 5.5 5zm1.8 2.6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6.4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM10.5 11a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm-3.2 3.4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm6.4 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/><path d="M19.6 3.2l1.2 1.8M21.4 7.6l1.6.6M17.6 2.2l-.3 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><kbd>D</kbd><span class="lbl">速さ・画面</span></button><button id="pauseaibtn" class="ibtn alt" title="CPU設定（C）" aria-label="CPU設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="2.6" r="1.4"/><rect x="11.2" y="3.4" width="1.6" height="3"/><path fill-rule="evenodd" d="M6.5 6.2h11A3.5 3.5 0 0 1 21 9.7v6.6a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 16.3V9.7a3.5 3.5 0 0 1 3.5-3.5zM8.6 11a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm6.8 0a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM9 16.4v1.2h6v-1.2z"/><rect x="0.6" y="10.6" width="1.8" height="4.8" rx=".8"/><rect x="21.6" y="10.6" width="1.8" height="4.8" rx=".8"/></svg><kbd>C</kbd><span class="lbl">CPU設定</span></button><button id="resumebtn" class="ibtn go" title="再開（P）" aria-label="再開"><img id="resumeshot" alt="" /><span class="playbadge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.8v14.4a1.2 1.2 0 0 0 1.8 1l11.4-7.2a1.2 1.2 0 0 0 0-2L8.8 3.8A1.2 1.2 0 0 0 7 4.8z"/></svg></span><svg viewBox="0 0 48 48" aria-hidden="true" class="rollico"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 22h5M1 28h6M3 34h4"/></g><ellipse cx="11" cy="17.5" rx="3" ry="4.2" transform="rotate(-20 11 17.5)"/><ellipse cx="22" cy="16.5" rx="3" ry="4.2" transform="rotate(18 22 16.5)"/><circle cx="17" cy="28" r="11"/><ellipse cx="12.5" cy="39.5" rx="4" ry="2.4"/><ellipse cx="21.5" cy="39.5" rx="4" ry="2.4"/><ellipse cx="28.5" cy="27.5" rx="4" ry="2.8"/><circle cx="15.5" cy="26" r="1.9" fill="#fff"/><circle cx="22" cy="26" r="1.9" fill="#fff"/><ellipse cx="13" cy="31" rx="2" ry="1.2" fill="#ff8fa0"/><ellipse cx="24" cy="31" rx="2" ry="1.2" fill="#ff8fa0"/><g transform="rotate(18 38.5 27)"><rect x="30" y="18.5" width="17" height="17" rx="3.6" fill="#fff" stroke="currentColor" stroke-width="2.4"/><circle cx="34.4" cy="22.9" r="1.8"/><circle cx="38.5" cy="27" r="1.8"/><circle cx="42.6" cy="31.1" r="1.8"/></g><path d="M3 44h42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".45"/></svg><kbd>P</kbd><span class="lbl">再開</span></button><button id="quitbtn" class="ibtn alt" title="タイトルへ（T）" aria-label="タイトルへ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 2.6 11a1 1 0 0 0 .64 1.77H5V20a1 1 0 0 0 1 1h4.2v-5.6h3.6V21H18a1 1 0 0 0 1-1v-7.23h1.76A1 1 0 0 0 21.4 11z"/></svg><kbd>T</kbd><span class="lbl">タイトルへ</span></button></div></div>
   <div id="partpanel" class="sidepanel hidden" role="dialog" aria-label="BGMの声部ごとの音量">
     <div class="sidehead"><button id="partreset" class="mini" type="button" title="すべての声部を 100%（そのまま）に戻す">↺ 100%に戻す</button><button id="partclose" class="sideclose" title="閉じる（V）" aria-label="閉じる">×</button></div>
     <div class="pvols" id="ppartvols"></div>
   </div></div>
 
 <div id="dicepanel" class="overlay hidden subpanel"><div class="panel">
-  <h2>サイコロの速さ</h2>
+  <h2>サイコロの速さ・画面</h2>
+  <div id="pdicesec">
   <p class="note">再開すると新しい設定で動きます</p>
   <div class="pvols">
     <label><b>湧く速さ</b><button type="button" class="pm" data-k="spawn" data-d="-10" title="−10%">−</button><input id="pspawn" type="range" min="0" max="5000" step="10" value="2000" /><button type="button" class="pm" data-k="spawn" data-d="10" title="＋10%">＋</button><span id="pspawnval">2000%</span></label>
@@ -238,7 +239,16 @@
     <label><b>消える</b><button type="button" class="pm" data-k="sinkTime" data-d="-0.125" title="−1/8秒">−</button><input id="psinkTime" type="range" min="0.125" max="60" step="0.125" value="1" /><button type="button" class="pm" data-k="sinkTime" data-d="0.125" title="＋1/8秒">＋</button><span id="psinkval">1秒</span></label>
     <label><b>連鎖倍率</b><button type="button" class="pm" data-k="chainRate" data-d="-0.25" title="−0.25">−</button><input id="pchainrate" type="range" min="0" max="50" step="0.25" value="1" /><button type="button" class="pm" data-k="chainRate" data-d="0.25" title="＋0.25">＋</button><span id="pchainval">×1</span></label>
     <small class="phint" id="pchainhint"></small>
-    <label><b>1の目が消える</b><select id="ponerange"><option value="link">消えるサイコロに繋がった1の目</option><option value="all">盤面の1の目すべて</option></select></label>
+  </div>
+  <div class="psegs">
+    <div class="psegrow"><b>1の目が消える</b><select id="ponerange" data-seg><option value="link" data-s="繋がった1の目">消えるサイコロに繋がった1の目</option><option value="all" data-s="盤面すべて">盤面の1の目すべて</option></select></div>
+  </div></div>
+  <h3 class="psubh">画面</h3>
+  <div class="psegs">
+    <div class="psegrow"><b>視点</b><div data-for="camfix"></div></div>
+    <div class="psegrow"><b>消える時の演出</b><div data-for="fxlevel"></div></div>
+    <div class="psegrow"><b>画質</b><div data-for="quality"></div></div>
+    <div class="psegrow"><b>影</b><div data-for="shadows"></div></div>
   </div>
   <button id="diceclose" class="big">閉じる</button></div></div>
 

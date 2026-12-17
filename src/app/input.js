@@ -49,7 +49,7 @@ window.addEventListener('keydown', (e) => {
     if (['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); togglePause(); }
     else if (e.code === 'KeyC' && !G.tut && !G.pz) $('pauseaibtn').click();
     else if (e.code === 'KeyV') togglePart();
-    else if (e.code === 'KeyD' && !G.tut && !G.pz) $('pdicebtn').click();
+    else if (e.code === 'KeyD') $('pdicebtn').click();
     else if (e.code === 'KeyN' || e.code === 'ArrowRight') nextSong();
     else if (e.code === 'KeyB' || e.code === 'ArrowLeft') prevSong();
     else if (e.code === 'KeyS') toggleShuffle();
@@ -102,13 +102,15 @@ window.addEventListener('pointerdown', () => audio.init());
 
 // 視点固定：盤面の真ん中を見たまま、全体が入る距離にする（回転・傾き・ズームはそのまま使える）
 export const fixDist = () => Math.min(Math.max(45, N * 1.5), N * 1.15 + 6);
-function toggleCamFix() {
-  settings.camFix = !settings.camFix; saveSettings();
-  cam.dist = settings.camFix ? fixDist() : 13;
+// 視点固定の切り替え（ゲーム中の 📌・G キー・設定のボタンから）
+export function setCamFix(v, quiet = false) {
+  settings.camFix = !!v; saveSettings();
+  if (G.state !== 'title') cam.dist = settings.camFix ? fixDist() : 13;
   $('camfixbtn').classList.toggle('on', settings.camFix);
-  toast(settings.camFix ? '📌 視点固定' : '🎥 視点：生き物を追う');
+  if (!quiet) toast(settings.camFix ? '📌 視点固定' : '🎥 視点：生き物を追う');
   if ($('camfix')) $('camfix').value = settings.camFix ? 'fix' : 'follow';
 }
+function toggleCamFix() { setCamFix(!settings.camFix); }
 function rotateCam(s) { cam.yawTarget = (Math.round(cam.yawTarget / (Math.PI / 2)) + s) * Math.PI / 2; }
 function tiltCam(d) { cam.pitchAdj = THREE.MathUtils.clamp(cam.pitchAdj + d, -0.6, 0.6); }
 function zoom(d) {
