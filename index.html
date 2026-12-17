@@ -137,9 +137,9 @@
     <fieldset class="sgroup"><legend>サイコロ・連鎖</legend>
       <label>サイコロの湧く速さ <span id="spawnval">2000%</span>
         <input id="spawn" type="range" min="0" max="5000" step="10" value="2000" /><small class="hint" id="spawnhint"></small></label>
-      <label>サイコロの湧き上がる速さ <span id="riseval">0.875秒</span>
+      <label>サイコロの湧き上がる速さ <span id="riseval">0.875秒</span> <button type="button" class="rst" data-rst="riseTime" title="初期値（0.875秒）に戻す">初期値</button>
         <span class="row2"><button id="riseminus" type="button" class="mini">−1/8</button><input id="riseTime" type="range" min="0" max="60" step="0.125" value="0.875" style="flex:1" /><button id="riseplus" type="button" class="mini">＋1/8</button></span><small class="hint" id="risehint"></small></label>
-      <label>サイコロの消える速さ <span id="sinkval">1秒</span>
+      <label>サイコロの消える速さ <span id="sinkval">1秒</span> <button type="button" class="rst" data-rst="sinkTime" title="初期値（1秒）に戻す">初期値</button>
         <span class="row2"><button id="sinkminus" type="button" class="mini">−1/8</button><input id="sinkTime" type="range" min="0.125" max="60" step="0.125" value="1" style="flex:1" /><button id="sinkplus" type="button" class="mini">＋1/8</button></span><small class="hint" id="sinkhint"></small></label>
       <label>連鎖倍率 <span id="chainval">×1</span>
         <span class="row2"><button id="chainminus" type="button" class="mini">−0.25</button><input id="chainrate" type="range" min="0" max="50" step="0.25" value="1" style="flex:1" /><button id="chainplus" type="button" class="mini">＋0.25</button></span><small class="hint" id="chainhint"></small></label>
@@ -234,10 +234,10 @@
   <div id="pdicesec">
   <p class="note">再開すると新しい設定で動きます</p>
   <div class="pvols">
-    <label><b>湧く速さ</b><button type="button" class="pm" data-k="spawn" data-d="-10" title="−10%">−</button><input id="pspawn" type="range" min="0" max="5000" step="10" value="2000" /><button type="button" class="pm" data-k="spawn" data-d="10" title="＋10%">＋</button><span id="pspawnval">2000%</span></label>
-    <label><b>湧き上がる</b><button type="button" class="pm" data-k="riseTime" data-d="-0.125" title="−1/8秒">−</button><input id="priseTime" type="range" min="0" max="60" step="0.125" value="0.875" /><button type="button" class="pm" data-k="riseTime" data-d="0.125" title="＋1/8秒">＋</button><span id="priseval">0.875秒</span></label>
-    <label><b>消える</b><button type="button" class="pm" data-k="sinkTime" data-d="-0.125" title="−1/8秒">−</button><input id="psinkTime" type="range" min="0.125" max="60" step="0.125" value="1" /><button type="button" class="pm" data-k="sinkTime" data-d="0.125" title="＋1/8秒">＋</button><span id="psinkval">1秒</span></label>
-    <label><b>連鎖倍率</b><button type="button" class="pm" data-k="chainRate" data-d="-0.25" title="−0.25">−</button><input id="pchainrate" type="range" min="0" max="50" step="0.25" value="1" /><button type="button" class="pm" data-k="chainRate" data-d="0.25" title="＋0.25">＋</button><span id="pchainval">×1</span></label>
+    <label><b>湧く速さ</b><button type="button" class="pm" data-k="spawn" data-d="-10" title="−10%">−</button><input id="pspawn" type="range" min="0" max="5000" step="10" value="2000" /><button type="button" class="pm" data-k="spawn" data-d="10" title="＋10%">＋</button><span id="pspawnval">2000%</span><i class="rstsp" aria-hidden="true"></i></label>
+    <label><b>湧き上がる</b><button type="button" class="pm" data-k="riseTime" data-d="-0.125" title="−1/8秒">−</button><input id="priseTime" type="range" min="0" max="60" step="0.125" value="0.875" /><button type="button" class="pm" data-k="riseTime" data-d="0.125" title="＋1/8秒">＋</button><span id="priseval">0.875秒</span><button type="button" class="rst" data-rst="riseTime" title="初期値（0.875秒）に戻す">初期値</button></label>
+    <label><b>消える</b><button type="button" class="pm" data-k="sinkTime" data-d="-0.125" title="−1/8秒">−</button><input id="psinkTime" type="range" min="0.125" max="60" step="0.125" value="1" /><button type="button" class="pm" data-k="sinkTime" data-d="0.125" title="＋1/8秒">＋</button><span id="psinkval">1秒</span><button type="button" class="rst" data-rst="sinkTime" title="初期値（1秒）に戻す">初期値</button></label>
+    <label><b>連鎖倍率</b><button type="button" class="pm" data-k="chainRate" data-d="-0.25" title="−0.25">−</button><input id="pchainrate" type="range" min="0" max="50" step="0.25" value="1" /><button type="button" class="pm" data-k="chainRate" data-d="0.25" title="＋0.25">＋</button><span id="pchainval">×1</span><i class="rstsp" aria-hidden="true"></i></label>
     <small class="phint" id="pchainhint"></small>
   </div>
   <div class="psegs">

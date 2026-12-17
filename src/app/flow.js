@@ -93,7 +93,7 @@ export function endGame(reason) {
 }
 
 // 一時停止中の音量（タイトルの設定と同じ値）
-function syncPauseVol() {
+export function syncPauseVol() {
   $('pbgmvol').value = settings.bgmVol; $('pbgmval').textContent = `${settings.bgmVol}%`;
   $('psevol').value = settings.seVol; $('pseval').textContent = `${settings.seVol}%`;
   for (const k of PARTS) { const v = settings.partVol[k] ?? 100; $('ppv_' + k).value = v; $('ppvv_' + k).textContent = `${v}%`; const b = $('ppv_' + k).parentElement.querySelector('.pv1'); if (b) b.disabled = v === 100; }

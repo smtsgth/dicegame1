@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { PARTS, PART_NAMES, SONGS } from '../audio.js';
 import { AI_LEVELS, AI_LEVEL_NAMES, AI_PARAM_DEFS, AUTO_DEFAULT, OFF_DEFAULT, aiTipText, resolveAuto } from '../ai.js';
-import { JUMP_TIME, ROLL_TIME, WALK_TIME } from '../game/constants.js';
+import { JUMP_TIME, RISE_TIME, ROLL_TIME, SINK_TIME, WALK_TIME } from '../game/constants.js';
 import { settings, snap } from '../game/settings.js';
 import { creatures } from '../game/board.js';
 import { chainMul } from '../game/rules.js';
@@ -16,7 +16,7 @@ import { buildBoard } from './build.js';
 import { fmtMul } from './match.js';
 import { fmtTime, toast } from './hud.js';
 import { nextSong, prevSong, toggleShuffle } from './music.js';
-import { startGame, toTitle, togglePause } from './flow.js';
+import { startGame, syncPauseVol, toTitle, togglePause } from './flow.js';
 import { setCamFix } from './input.js';
 
 // ---- タイトル画面の UI ----
@@ -51,6 +51,8 @@ export function syncTitleUI() {
   $('riseTime').value = settings.riseTime; $('riseval').textContent = fmtSec(settings.riseTime);
   $('risehint').textContent = settings.riseTime === 0 ? '一瞬で湧き上がる' : `${fmtSec(settings.riseTime)}かけて湧き上がる（初期0.875秒）`;
   $('sinkTime').value = settings.sinkTime; $('sinkval').textContent = fmtSec(settings.sinkTime);
+  // 湧き上がる・消える速さの「初期値」釦：初期値のときは押せない
+  for (const b of document.querySelectorAll('[data-rst]')) b.disabled = settings[b.dataset.rst] === RST_DEFAULT[b.dataset.rst];
   $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期1秒）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100;
@@ -109,6 +111,14 @@ function syncAiSummary() {
   sel.querySelector('option[value=mixed]').hidden = same;
   sel.value = same ? (used[0] === 'custom' ? 'custom' : used[0]) : 'mixed';
 }
+// 湧き上がる・消える速さの初期値（「初期値」釦）
+const RST_DEFAULT = { riseTime: RISE_TIME, sinkTime: SINK_TIME };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rst]'); if (!b || b.disabled) return;
+  e.preventDefault();
+  settings[b.dataset.rst] = RST_DEFAULT[b.dataset.rst];
+  audio.sfx('ui'); syncTitleUI(); saveSettings(); syncPauseVol();
+});
 // ×1.0 に戻す釦を付ける項目（速さ・跳ぶ高さの見た目の倍率）
 const X1_KEYS = ['walkSpeed', 'rollSpeed', 'jumpSpeed', 'jumpArc', 'flipArc'];
 function renderAiPanel() {

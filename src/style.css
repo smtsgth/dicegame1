@@ -650,3 +650,26 @@ select.segsrc { display: none; }
 #aisliders .tg.chkb::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #c3cbdb; }
 #aisliders .tg.chkb.on::before { background: #3a2a00; }
 #aisliders .tg.offb { font-size: 11px; font-weight: 700; padding: 0 7px; margin-left: 4px; line-height: 1.6; border-radius: 8px; }
+
+/* 初期値に戻す釦（湧き上がる速さ・消える速さ） */
+button.rst { font: inherit; font-size: 11px; font-weight: 700; padding: 0 8px; margin-left: 4px; line-height: 1.7; border-radius: 8px; border: 1px solid #dfe6f1; background: #eef2f8; color: #3a4566; cursor: pointer; white-space: nowrap; flex: none; }
+button.rst:hover:not(:disabled) { background: #ffcf4a; border-color: #ffbf20; }
+button.rst:disabled { opacity: .4; cursor: default; }
+.subpanel .pvols label > button.rst { margin-left: 0; }
+@media (max-width: 400px) { .subpanel .pvols label > button.rst { padding: 0 5px; font-size: 10px; } }
+
+/* 一時停止の窓：初期値釦がある行とない行で、スライダーの幅をそろえる（値の欄＋釦の欄の幅は全行で同じ） */
+.subpanel .pvols label > span { width: 5.6em; }
+.subpanel .pvols label > button.rst, .subpanel .pvols label > i.rstsp { width: 3.6em; flex: none; padding: 0; text-align: center; margin-left: 0; }
+.subpanel .pvols label > i.rstsp { height: 1px; }
+@media (max-width: 520px) { .subpanel .pvols label > span { width: 5.2em; } }
+@media (max-width: 400px) { .subpanel .pvols label > span { width: 4.6em; } .subpanel .pvols label > button.rst, .subpanel .pvols label > i.rstsp { width: 3.2em; } }
+/* とても狭い画面（〜360px）：初期値釦は次の行の右端に出し、スライダーの幅を確保する */
+@media (max-width: 360px) {
+  .subpanel .pvols label:has(button.rst) { flex-wrap: wrap; row-gap: 2px; }
+  .subpanel .pvols label > i.rstsp { display: none; }
+  .subpanel .pvols label > button.rst { order: 9; margin-left: auto; width: auto; padding: 0 10px; }
+  .subpanel .pvols label:has(button.rst) input[type=range] { flex: 1 1 9em; }
+  .subpanel .pvols label:has(button.rst) > span { order: 8; margin-left: auto; width: auto; }
+  .subpanel .pvols label > button.rst { margin-left: 0; }
+}
