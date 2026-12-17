@@ -13,5 +13,6 @@ export const G = {
   tut: null, // チュートリアル中の状態
   pz: null, // お題解き中の状態
   diceMesh: null, boardGroup: null, scenery: null, // 盤面の描画物（サイコロ全部・盤・景色）
+  training: false, // 画面を描かない対戦学習中（src/app/train.js）
   fitD: 0, // チュートリアル・お題で全部が収まる視点の距離
 };

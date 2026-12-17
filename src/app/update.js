@@ -7,6 +7,7 @@ import { snapQuat, topValue } from '../game/orient.js';
 import { createDie, creatures, dice, surfaceY, worldX, worldZ } from '../game/board.js';
 import { startTricks, tickTricks } from '../game/tricks.js';
 import { cpuThink } from '../game/cpu.js';
+import { brain, nnThink } from '../game/nn.js';
 import { boardFill, countdown, endReason, riseStep, sinkStep, spawnSpot, thinkTick, tickClock } from '../game/progress.js';
 import { PZ_VANISH } from '../game/puzzle-data.js';
 import { G } from './state.js';
@@ -126,7 +127,8 @@ export function update(dt) {
     if (c.isAI && c.tricks) continue;
     if (c.isAI) {
       if (thinkTick(c, dt)) {
-        const mv = cpuThink(c);
+        const mv = c.ai.nn ? nnThink(c) : cpuThink(c);
+        if (brain.watch && mv && !c.ai.nn) brain.watch(c, mv);
         if (mv) act(c, mv.dir, mv.mode, mv.dist ?? 2);
       }
     } else if (c === G.human && ptr.id !== null && !ptr.dragging && (ptr.moving || performance.now() - ptr.t0 > 260)) {

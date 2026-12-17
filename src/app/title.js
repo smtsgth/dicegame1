@@ -18,6 +18,7 @@ import { fmtTime, toast } from './hud.js';
 import { nextSong, prevSong, toggleShuffle } from './music.js';
 import { startGame, syncPauseVol, toTitle, togglePause } from './flow.js';
 import { setCamFix } from './input.js';
+import { hasSaved, loadBrain, loadDefault, resetBrain, startTraining, stopTraining, trainer } from './train.js';
 
 // ---- タイトル画面の UI ----
 const sizeIn = $('size'), densIn = $('dens'), playersIn = $('players');
@@ -125,11 +126,12 @@ function renderAiPanel() {
   const n = cpuCount();
   if (aiTab >= n) aiTab = 0;
   $('aitabs').innerHTML = n === 0 ? '<p>CPUはいません（人数を2人以上にしてください）</p>' :
-    Array.from({ length: n }, (_, i) => `<button class="sp${i === aiTab ? ' on' : ''}" data-i="${i}">CPU${i + 1}<small>${AI_LEVEL_NAMES[settings.aiSlots[i].preset]}</small></button>`).join('');
+    Array.from({ length: n }, (_, i) => `<button class="sp${i === aiTab ? ' on' : ''}" data-i="${i}">CPU${i + 1}<small>${settings.aiSlots[i].nn ? 'ニューラル' : AI_LEVEL_NAMES[settings.aiSlots[i].preset]}</small></button>`).join('');
   const slot = settings.aiSlots[aiTab];
   $('aipresets').innerHTML = n === 0 ? '' : Object.keys(AI_LEVELS).map((k) =>
     `<button class="sp${slot.preset === k ? ' on' : ''}" data-p="${k}">${AI_LEVEL_NAMES[k]}</button>`).join('') +
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
+  $('ainn').innerHTML = n === 0 ? '' : `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（強さ・性格の設定は使わない）">ニューラルネットで動く</button><button type="button" class="mini" id="trainopen">学習…</button>`;
   const auto = Array.isArray(slot.auto) ? slot.auto : [], off = Array.isArray(slot.off) ? slot.off : [];
   const eff = resolveAuto(slot, settings);
   // 各項目の「初期値」釦：初期値は「ふつう」の値（自動・無効の入り方も初期のものに）。いま初期値なら押せない
@@ -503,3 +505,47 @@ window.addEventListener('keydown', (e) => {
   if (G.state === 'title' && e.code === 'Escape' && creditOpen()) { e.preventDefault(); $('creditpanel').classList.add('hidden'); return; }
   if (G.state === 'title' && e.code === 'Escape' && setOpen() && $('aipanel').classList.contains('hidden')) { e.preventDefault(); closeSettings(); }
 });
+
+// ---- ニューラルCPU ----
+$('ainn').addEventListener('click', (e) => {
+  if (e.target.closest('[data-nn]')) {
+    const slot = settings.aiSlots[aiTab]; slot.nn = !slot.nn;
+    audio.sfx('ui'); loadBrain(); renderAiPanel(); return;
+  }
+  if (e.target.closest('#trainopen')) { audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden'); loadBrain().then(renderTrain); }
+});
+const fmtN = (v) => Math.round(v).toLocaleString();
+function drawChart() {
+  const cv = $('trainchart'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#f4f7fc'; g.fillRect(0, 0, W, H);
+  const line = (vals, col) => {
+    if (vals.length < 2) return;
+    const mx = Math.max(...vals, 1), n = vals.length;
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    vals.forEach((v, i) => { const x = 8 + (W - 16) * i / (n - 1), y = H - 8 - (H - 16) * v / mx; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  };
+  const sm = (a, k = 8) => a.map((_, i) => { const s = a.slice(Math.max(0, i - k + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
+  line(sm(trainer.hist), '#ff8a00');                       // 自己対戦の平均得点
+  line(trainer.evals.map((e) => e.nn), '#2a7de1');         // ふつうのCPUと対戦した時のニューラルCPUの得点
+}
+function renderTrain() {
+  const ev = trainer.evals.slice(-3), last = ev.length ? ev.reduce((a, b) => a + b.nn, 0) / ev.length : null, cpu = ev.length ? ev.reduce((a, b) => a + b.cpu, 0) / ev.length : null;
+  $('trainstat').innerHTML = `<div>${trainer.status || (trainer.running ? '' : '待機中')}</div>` +
+    `<div>段階：<b>${trainer.phase === 'imitate' ? 'まね（ふつうのCPU）' : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
+    (last == null ? '' : `<div>「ふつう」のCPUと対戦した平均得点：ニューラル <b>${fmtN(last)}</b> ／ 相手 <b>${fmtN(cpu)}</b></div>`);
+  $('trainlegend').innerHTML = '<span style="color:#ff8a00">━</span> 自己対戦の平均得点　<span style="color:#2a7de1">━</span> 「ふつう」のCPUと対戦した時のニューラルの得点';
+  $('trainstart').textContent = trainer.running ? '止める' : '学習を始める';
+  for (const id of ['trainreset', 'traindefault', 'trainclose']) $(id).disabled = trainer.running;
+  drawChart();
+}
+trainer.onChange = renderTrain;
+$('trainstart').addEventListener('click', async () => {
+  if (trainer.running) { stopTraining(); renderTrain(); return; }
+  if (G.state !== 'title') return;
+  audio.sfx('ui'); await startTraining(); renderTrain();
+});
+$('trainreset').addEventListener('click', () => { if (confirm('学習した内容を消して、最初からやり直します。よろしいですか？')) { resetBrain(); renderTrain(); } });
+$('traindefault').addEventListener('click', async () => { await loadDefault(); renderTrain(); });
+$('trainclose').addEventListener('click', () => { $('trainpanel').classList.add('hidden'); });

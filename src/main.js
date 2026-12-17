@@ -22,6 +22,8 @@ import { startGame } from './app/flow.js';
 import { startTutorial } from './app/tutorial-mode.js';
 import { pzUndo, startPuzzle } from './app/puzzle-mode.js';
 import { aiPvMesh, aiPvRenderer, aiPvScene, pvCam, pvMesh, pvRenderer, pvScene, setupTitleScene, syncTitleUI } from './app/title.js';
+import { loadBrain } from './app/train.js';
+loadBrain();
 
 // 初回の操作で音を鳴らし始める
 let titleMusicStarted = false;
@@ -42,6 +44,7 @@ function loop(now) {
   const realDt = (now - last) / 1000;
   const dt = Math.min(0.05, realDt);
   last = now;
+  if (G.training) { requestAnimationFrame(loop); return; } // 学習中は描かず、ゲームも進めない（学習が自分で進める）
   autoResolution(realDt);
   if (G.state === 'title') {
     cam.yawTarget += dt * 0.15;

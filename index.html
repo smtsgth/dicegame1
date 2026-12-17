@@ -209,11 +209,26 @@
     <div id="aichar"></div>
   </div>
   <div id="aipresets"></div>
+  <div id="ainn"></div>
   <div id="aisaves"></div>
   <div id="aisliders" class="settings"></div>
   <button id="aireset" class="big alt">このCPUを全項目 初期値に戻す</button>
   <button id="aicopy" class="big alt">この設定を全員にコピー</button>
   <button id="aiclose" class="big">決定</button>
+</div></div>
+
+<div id="trainpanel" class="overlay hidden"><div class="panel">
+  <h2>ニューラルCPUの学習</h2>
+  <p class="note">画面に描かず、ゲームの中身だけを高速で回して学びます。まず「ふつう」のCPUのまねで基礎を作り、そのあと自分どうしの対戦で育てます。学習中はこのタブを開いたままにしてください。重みはこの端末に保存されます。</p>
+  <div id="trainstat"></div>
+  <canvas id="trainchart" width="520" height="150"></canvas>
+  <p class="note" id="trainlegend"></p>
+  <div class="trainbtns">
+    <button id="trainstart" class="big">学習を始める</button>
+    <button id="trainreset" class="big alt">最初からやり直す</button>
+    <button id="traindefault" class="big alt">標準の重みに戻す</button>
+    <button id="trainclose" class="big alt">閉じる</button>
+  </div>
 </div></div>
 
 <div id="pause" class="overlay hidden"><div class="panel"><h2 class="ptitle" aria-label="ポーズ"><span>P</span><span>A</span><span>U</span><span>S</span><span>E</span></h2>
