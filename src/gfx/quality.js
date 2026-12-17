@@ -25,7 +25,10 @@ export function createQuality(renderer, scene, sun) {
   const needsMat = () => scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
   function applyQuality() {
     const q = qcfg();
-    if (!renderer.shadowMap.enabled) { renderer.shadowMap.enabled = true; dynRes.slow = 0; needsMat(); }
+    // 影：設定で「なし」なら消す。「あり」なら（自動で消していても）付け直す
+    const shadowOn = settings.shadows !== 'off';
+    if (renderer.shadowMap.enabled !== shadowOn) { renderer.shadowMap.enabled = shadowOn; needsMat(); }
+    dynRes.slow = 0;
     dynRes.pr = maxPR();
     renderer.setPixelRatio(dynRes.pr);
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -57,7 +60,7 @@ export function createQuality(renderer, scene, sun) {
           sun.shadow.mapSize.set(1024, 1024); dynRes.slow = 0;
           if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
         } else if (ms > 30 && dynRes.slow >= 4 && renderer.shadowMap.enabled) {
-          // それでもとても重いときは影を消す（画質を選び直すと戻る）
+          // それでもとても重いときは影を消す（画質か影を選び直すと戻る）
           renderer.shadowMap.enabled = false; needsMat();
         }
       }
