@@ -253,5 +253,9 @@
 </div>
 
 <script type="module" src="src/main.js"></script>
+<script>
+  // 公開ページ（GitHub Pages）では、更新したファイルをすぐ使うよう sw.js を登録する
+  if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
 </body>
 </html>
