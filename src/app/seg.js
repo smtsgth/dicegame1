@@ -2,13 +2,18 @@
 //   <select data-seg> …… すぐ後ろにボタンの並びを作る
 //   <div data-for="id"> …… 別の場所（一時停止の窓など）に、その <select> を操るボタンの並びを作る
 // ボタンの文字は option の data-s（短い名前）か、無ければ option の文字。プログラムから value を変えてもボタンが追従する
+// hidden の option（CPUの強さの「カスタム」など）は、選ばれているときだけ押せない印として出す
 const VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
 const groups = new Map(); // select → その select を操るボタンの並び
 
 function refresh(sel) {
   const v = VALUE.get.call(sel);
   for (const box of groups.get(sel) || []) {
-    for (const b of box.children) { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    [...box.children].forEach((b, i) => {
+      const on = b.dataset.v === v, o = sel.options[i];
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+      b.hidden = !!(o && o.hidden && !on); b.disabled = !!(o && o.hidden);
+    });
   }
 }
 
