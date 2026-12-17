@@ -132,11 +132,15 @@ function renderAiPanel() {
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
   const auto = Array.isArray(slot.auto) ? slot.auto : [], off = Array.isArray(slot.off) ? slot.off : [];
   const eff = resolveAuto(slot, settings);
-  const offRow = (d) => `<div class="albl"><span class="ttl">${d.label} <button type="button" class="tg offb${off.includes(d.key) ? ' on' : ''}" data-offb="${d.key}" aria-pressed="${off.includes(d.key)}" title="${d.label}を無効にする・戻す">無効</button> <span class="val" data-v="${d.key}">${off.includes(d.key) ? '無効' : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${slot[d.key]}" ${off.includes(d.key) ? 'disabled' : ''}/></div>`;
+  // 各項目の「初期値」釦：初期値は「ふつう」の値（自動・無効の入り方も初期のものに）。いま初期値なら押せない
+  const base = AI_LEVELS.normal;
+  const isDef = (d) => slot[d.key] === base[d.key] && auto.includes(d.key) === AUTO_DEFAULT.includes(d.key) && off.includes(d.key) === OFF_DEFAULT.includes(d.key);
+  const rstBtn = (d) => X1_KEYS.includes(d.key) ? '' : ` <button type="button" class="rst" data-ai0="${d.key}" title="${d.label}を初期値に戻す" ${isDef(d) ? 'disabled' : ''}>初期値</button>`;
+  const offRow = (d) => `<div class="albl"><span class="ttl">${d.label} <button type="button" class="tg offb${off.includes(d.key) ? ' on' : ''}" data-offb="${d.key}" aria-pressed="${off.includes(d.key)}" title="${d.label}を無効にする・戻す">無効</button>${rstBtn(d)} <span class="val" data-v="${d.key}">${off.includes(d.key) ? '無効' : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${slot[d.key]}" ${off.includes(d.key) ? 'disabled' : ''}/></div>`;
   $('aisliders').innerHTML = n === 0 ? '' : AI_PARAM_DEFS.map((d) => d.type === 'bool'
     ? `<button type="button" class="tg chkb${slot[d.key] ? ' on' : ''}" data-tg="${d.key}" aria-pressed="${!!slot[d.key]}">${d.label}</button>`
     : d.off ? offRow(d)
-    : `<${d.auto ? 'div class="albl"' : 'label'}><span class="ttl">${d.label}${X1_KEYS.includes(d.key) ? ` <button type="button" class="x1" data-x1="${d.key}" title="${d.label}を ×1.0 に戻す" ${slot[d.key] === 1 ? 'disabled' : ''}>×1.0</button>` : ''}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
+    : `<${d.auto ? 'div class="albl"' : 'label'}><span class="ttl">${d.label}${rstBtn(d)}${X1_KEYS.includes(d.key) ? ` <button type="button" class="x1" data-x1="${d.key}" title="${d.label}を ×1.0 に戻す" ${slot[d.key] === 1 ? 'disabled' : ''}>×1.0</button>` : ''}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
   renderAiSaves(n);
   $('aicopy').hidden = n < 2;
   // キャラクター
@@ -235,10 +239,14 @@ $('aisaves').addEventListener('click', (e) => {
 });
 // 釦：×1.0 に戻す（速さ・跳ぶ高さの見た目）、する・しないの項目の切り替え、「無効」の切り替え
 $('aisliders').addEventListener('click', (e) => {
-  const b = e.target.closest('.x1, .tg'); if (!b) return;
+  const b = e.target.closest('.x1, .tg, .rst'); if (!b) return;
   e.preventDefault();
   const slot = settings.aiSlots[aiTab];
-  if (b.dataset.x1) slot[b.dataset.x1] = 1;
+  if (b.dataset.ai0) {
+    const k = b.dataset.ai0, put = (arr, on) => { const a = (Array.isArray(arr) ? arr : []).filter((x) => x !== k); if (on) a.push(k); return a; };
+    slot[k] = AI_LEVELS.normal[k]; slot.auto = put(slot.auto, AUTO_DEFAULT.includes(k)); slot.off = put(slot.off, OFF_DEFAULT.includes(k));
+  }
+  else if (b.dataset.x1) slot[b.dataset.x1] = 1;
   else if (b.dataset.tg) slot[b.dataset.tg] = !slot[b.dataset.tg];
   else if (b.dataset.offb) {
     // 「無効」の切り替え（積みたがる度合いは自動の頻度にも効くので描き直す）
@@ -266,6 +274,8 @@ $('aisliders').addEventListener('input', (e) => {
   if (def.fmt && vEl) vEl.textContent = def.fmt(slot[k]);
   const x1 = $('aisliders').querySelector(`[data-x1="${k}"]`);
   if (x1) x1.disabled = slot[k] === 1;
+  const r0 = $('aisliders').querySelector(`[data-ai0="${k}"]`);
+  if (r0) r0.disabled = slot[k] === AI_LEVELS.normal[k] && (Array.isArray(slot.auto) ? slot.auto : []).includes(k) === AUTO_DEFAULT.includes(k) && (Array.isArray(slot.off) ? slot.off : []).includes(k) === OFF_DEFAULT.includes(k);
   // 自動の項目は他の設定に合わせて変わるので表示を更新
   if (Array.isArray(slot.auto) && slot.auto.length) {
     const eff = resolveAuto(slot, settings);
@@ -301,6 +311,12 @@ $('aisliders').addEventListener('focusin', (e) => { if (e.target.type === 'range
 for (const ev of ['pointerup', 'pointercancel', 'focusout']) $('aisliders').addEventListener(ev, () => hideAiTip());
 $('aisliders').addEventListener('scroll', () => hideAiTip(0), true);
 $('aiclose').addEventListener('click', () => hideAiTip(0));
+// 選んでいるCPUの全項目を初期値（「ふつう」）に戻す（キャラクターと色はそのまま）
+$('aireset').addEventListener('click', () => {
+  const o = settings.aiSlots[aiTab];
+  settings.aiSlots[aiTab] = { preset: 'normal', ...AI_LEVELS.normal, auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: o.species ?? -1, color: o.color ?? -1 };
+  audio.sfx('ui'); renderAiPanel(); syncAiSummary();
+});
 $('aicopy').addEventListener('click', () => {
   const src = settings.aiSlots[aiTab];
   settings.aiSlots = settings.aiSlots.map((o) => ({ ...src, auto: [...(src.auto || [])], off: [...(src.off || [])], species: o.species ?? -1, color: o.color ?? -1 }));
