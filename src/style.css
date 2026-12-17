@@ -593,3 +593,18 @@ body.maplarge #songtoast { top: 324px; }
   #over #ranking td, #over #ranking th { padding: 2px 6px; }
   #over #fdetail { margin: 4px 0; }
 }
+
+/* スマートフォン・タブレットと Firefox では、動き続ける 3D の上のぼかし（backdrop-filter）が毎コマ全画面で重くなるので、
+   ぼかしを止めて少し濃い地にする */
+@media (pointer: coarse) {
+  .overlay, #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
+  .overlay { background: rgba(12,16,28,.62); }
+  #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
+  #creditpanel { background: rgba(236,242,250,.66); }
+}
+@supports (-moz-appearance: none) {
+  .overlay, #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
+  .overlay { background: rgba(12,16,28,.62); }
+  #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
+  #creditpanel { background: rgba(236,242,250,.66); }
+}

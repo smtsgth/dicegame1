@@ -11,7 +11,9 @@ export function createQuality(renderer, scene, sun) {
   };
   const qcfg = () => QUALITY[settings.quality] || QUALITY.auto;
   // 自動のときは、画面が広いほど細かさを下げて描く点の数を抑える（大きな画面・全画面で重くならないように）
-  const PIX_BUDGET = 2.4e6, MIN_PR = 0.5;
+  // スマートフォン・タブレット（指で触る画面）は描く力が小さいので、点の数をさらに抑え、影も粗くして始める
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const PIX_BUDGET = touch ? 1.1e6 : 2.4e6, MIN_PR = 0.5;
   const fitPR = () => Math.sqrt(PIX_BUDGET / Math.max(1, window.innerWidth * window.innerHeight));
   const maxPR = () => {
     const pr = Math.min(window.devicePixelRatio || 1, qcfg().pr);
@@ -19,7 +21,7 @@ export function createQuality(renderer, scene, sun) {
   };
   const dynRes = { pr: 0, frames: 0, time: 0, cool: 0, slow: 0 };
   function applyQuality() {
-    const q = qcfg();
+    const q = settings.quality === 'auto' && touch ? { ...qcfg(), shadow: 1024 } : qcfg();
     dynRes.pr = maxPR();
     renderer.setPixelRatio(dynRes.pr);
     renderer.setSize(window.innerWidth, window.innerHeight);
