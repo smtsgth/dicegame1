@@ -17,6 +17,7 @@ import { fmtMul } from './match.js';
 import { fmtTime, toast } from './hud.js';
 import { nextSong, prevSong, toggleShuffle } from './music.js';
 import { startGame, toTitle, togglePause } from './flow.js';
+import { setCamFix } from './input.js';
 
 // ---- タイトル画面の UI ----
 const sizeIn = $('size'), densIn = $('dens'), playersIn = $('players');
@@ -294,7 +295,7 @@ $('aicopy').addEventListener('click', () => {
   settings.aiSlots = settings.aiSlots.map((o) => ({ ...src, auto: [...(src.auto || [])], off: [...(src.off || [])], species: o.species ?? -1, color: o.color ?? -1 }));
   audio.sfx('ui'); renderAiPanel();
 });
-$('camfix').addEventListener('change', (e) => { settings.camFix = e.target.value === 'fix'; saveSettings(); });
+$('camfix').addEventListener('change', (e) => setCamFix(e.target.value === 'fix', true));
 $('quality').addEventListener('change', (e) => {
   settings.quality = e.target.value; saveSettings(); applyQuality();
   if (G.state === 'title') setupTitleScene();

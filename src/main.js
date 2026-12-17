@@ -11,6 +11,7 @@ import { pzSteps } from './game/puzzle-data.js';
 import { LESSONS } from './tutorial.js';
 import { PUZZLES } from './puzzles.js';
 import { G } from './app/state.js';
+import './app/seg.js';
 import { $, applyQuality, audio, autoResolution, cam, camera, renderer, scene } from './app/core.js';
 import { removeDie } from './app/build.js';
 import { checkMatch } from './app/match.js';
