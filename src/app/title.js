@@ -28,7 +28,7 @@ const fmtSec = (t) => `${+t.toFixed(3)}秒`; // 1/8 秒きざみ（例 2.125秒�
 export function syncTitleUI() {
   $('camfix').value = settings.camFix ? 'fix' : 'follow';
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
-  $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; syncAiSummary();
+  $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; $('shadows').value = settings.shadows; syncAiSummary();
   bgmSel.value = settings.bgm; syncSetSong(); $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
   $('sizeval').textContent = `${settings.size} × ${settings.size}`;
   $('densval').textContent = `${settings.dens}%`;
@@ -299,6 +299,7 @@ $('quality').addEventListener('change', (e) => {
   settings.quality = e.target.value; saveSettings(); applyQuality();
   if (G.state === 'title') setupTitleScene();
 });
+$('shadows').addEventListener('change', (e) => { settings.shadows = e.target.value; saveSettings(); applyQuality(); });
 $('timelimit').addEventListener('input', (e) => { settings.time = Number(e.target.value); syncTitleUI(); });
 for (const [id, d] of [['timeminus', -15], ['timeplus', 15]]) {
   $(id).addEventListener('click', () => { settings.time = Math.max(0, Math.min(Number($("timelimit").max), settings.time + d)); audio.sfx('ui'); syncTitleUI(); });

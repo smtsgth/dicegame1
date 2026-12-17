@@ -95,7 +95,7 @@ for (let g = 0; g < 200000; g++) {
 // ---- 設定の移行：もとの JavaScript ----
 const DEF = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', fxLevel: 'full', jump1H: 3, throwMax: 3, maxStack: 3, climb: 3, pushMax: 3, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', shadows: 'on', fxLevel: 'full', jump1H: 3, throwMax: 3, maxStack: 3, climb: 3, pushMax: 3, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
 };
 function oldNormalize(saved) {
   const settings = JSON.parse(JSON.stringify(DEF));
