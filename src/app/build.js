@@ -110,11 +110,11 @@ function placeCreatures(setups) {
     }
     [x, z] = freeNear(Math.max(0, Math.min(N - 1, x)), Math.max(0, Math.min(N - 1, z)));
     taken.add(x + ',' + z);
-    const mesh = buildCreature(s.species, s.color);
-    scene.add(mesh);
-    const label = makeLabel(s.name, SLOT_COLORS[i]);
+    // 学習中（画面に描かない）は、見た目のない空の入れ物にする（生き物のモデルや名札の絵を毎試合作らない）
+    const mesh = G.training ? new THREE.Object3D() : buildCreature(s.species, s.color);
+    const label = G.training ? new THREE.Object3D() : makeLabel(s.name, SLOT_COLORS[i]);
     label.visible = n > 1 || s.isAI;
-    scene.add(label);
+    scene.add(mesh); scene.add(label);
     const c = {
       id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
       x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0, cheer: 0,
