@@ -104,7 +104,7 @@ export function syncPauseVol() {
   $('ponerange').value = settings.oneRange === 'all' ? 'all' : 'link';
 }
 // 一時停止から開く小窓：声部ごとの音量・サイコロの速さと画面（お題解き・チュートリアルではサイコロの速さは決まっているので画面の設定だけ出す）
-export function openSub(id) { audio.sfx('ui'); syncPauseVol(); $(id).classList.remove('hidden'); }
+function openSub(id) { audio.sfx('ui'); syncPauseVol(); $(id).classList.remove('hidden'); }
 export function closeSub() { closePart(); $('dicepanel').classList.add('hidden'); saveSettings(); }
 // サイコロの速さの窓は一時停止の窓の前に重ねて出す（開いている間は一時停止の窓を触れない）
 export const subOpen = () => !$('dicepanel').classList.contains('hidden');

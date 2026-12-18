@@ -75,7 +75,7 @@
 <!-- Title -->
 <div id="title" class="overlay">
   <div class="panel wide">
-    <h1>コロコロダイス <small>× モフ</small></h1>
+    <div class="ttlbar"><div class="ttlside" id="ttll"></div><h1><span class="ttlspark">✦</span>コロコロダイス <small>× モフ</small><span class="ttlspark r">✦</span></h1><div class="ttlside" id="ttlr"></div></div>
     <p class="lead">モフを動かしてサイコロを転がそう。上面の目が同じサイコロを <b>目の数以上</b> つなげると沈んで消える！</p>
     <div class="titlegrid">
     <div id="picker">
@@ -89,7 +89,7 @@
     <div id="setsum">
       <div class="pickhead">いまの設定</div>
       <dl id="setsumlist"></dl>
-      <button id="setbtn" type="button" class="big alt">⚙ 設定を変える</button>
+      <button id="setbtn" type="button" class="big alt">⚙ 設定</button>
     </div>
     </div>
     <button id="startbtn" class="big">スタート</button>
@@ -219,7 +219,12 @@
 
 <div id="trainpanel" class="overlay hidden"><div class="panel">
   <h2>ニューラルCPUの学習</h2>
-  <p class="note">画面に描かず、ゲームの中身だけを高速で回して学びます。まず「ふつう」のCPUのまねで基礎を作り、そのあと自分どうしの対戦で育てます。学習中はこのタブを開いたままにしてください。重みはこの端末に保存されます。</p>
+  <p class="note">画面に描かず、ゲームの中身だけを高速で回して学びます。まず選んだ設定のCPUのまねで基礎を作り、そのあと対戦で育てます。学習中はこのタブを開いたままにしてください。重みはこの端末に保存されます。</p>
+  <div class="settings trainopp">
+    <label>学習のしかた <select id="trainmode"><option value="self">自分どうしで対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
+    <label>他のCPUの設定 <select id="trainlevel"></select></label>
+    <p class="note">「他のCPUの設定」は、他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</p>
+  </div>
   <div id="trainstat"></div>
   <canvas id="trainchart" width="520" height="150"></canvas>
   <p class="note" id="trainlegend"></p>

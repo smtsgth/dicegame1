@@ -7,7 +7,7 @@ import { decideAct } from './rules.js';
 
 export const R = 3, W = 2 * R + 1, F = 10, EXTRA = 2;
 export const IN = W * W * F + EXTRA, H = 32, OUT = 8;
-export const ACTIONS = [0, 1, 2, 3].flatMap((dir) => [{ dir, mode: 'normal', dist: 2 }, { dir, mode: 'special', dist: 2 }]);
+const ACTIONS = [0, 1, 2, 3].flatMap((dir) => [{ dir, mode: 'normal', dist: 2 }, { dir, mode: 'special', dist: 2 }]);
 
 const sizeOf = () => IN * H + H + H * OUT + OUT;
 // 重み（1本の Float32Array。w1[H][IN], b1[H], w2[OUT][H], b2[OUT] の順）

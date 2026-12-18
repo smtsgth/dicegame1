@@ -485,7 +485,7 @@ export function setupTitleScene() {
 }
 
 // ---- 設定の窓（ゲームの設定はすべてこの窓にまとめる）とタイトルの「いまの設定」 ----
-export function syncSetSummary() {
+function syncSetSummary() {
   const SUM_ROWS = [['フィールド', 'sizeval'], ['人数', 'playersval'], ['操作', 'control'], ['CPU', 'ailevel'], ['制限時間', 'timeval'], ['サイコロの湧く速さ', 'spawnval'], ['連鎖倍率', 'chainval'], ['BGM', 'bgmsel']];
   const txt = (el) => (el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].textContent : '') : el.textContent);
   $('setsumlist').innerHTML = SUM_ROWS.map(([k, id]) => `<dt>${k}</dt><dd>${txt($(id)).replace(/[<>&]/g, '')}</dd>`).join('');
@@ -508,3 +508,11 @@ window.addEventListener('keydown', (e) => {
 
 // ニューラルCPUの切り替えと学習窓（train-ui.js）
 initTrainUi({ slot: () => settings.aiSlots[aiTab], render: renderAiPanel });
+
+// タイトルの題名の左右に、生き物を並べて飾る（アイコンは描けた順に出す）
+function fillTitleChars() {
+  const pick = [[0, 0], [1, 1], [2, 0], [3, 2], [4, 1], [0, 3]];
+  const html = (a) => a.map(([i, c], k) => { const u = speciesIcon(i % SPECIES.length, c); return u ? `<img src="${u}" alt="" style="animation-delay:${(k * 0.35).toFixed(2)}s"/>` : ''; }).join('');
+  $('ttll').innerHTML = html(pick.slice(0, 3)); $('ttlr').innerHTML = html(pick.slice(3));
+}
+try { fillTitleChars(); } catch (e) { /* 描けなくても題名は出る */ }
