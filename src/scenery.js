@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { mergeByMaterial } from './merge.js';
 
 // 画質ごとの景色の細かさ
-export const SCENERY_LEVELS = {
+const SCENERY_LEVELS = {
   high: { blades: 60000, flowers: 1600, trees: 70, bushes: 40, rocks: 26 },
   medium: { blades: 32000, flowers: 1000, trees: 50, bushes: 28, rocks: 18 },
   low: { blades: 12000, flowers: 500, trees: 30, bushes: 16, rocks: 10 },

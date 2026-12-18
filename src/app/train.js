@@ -1,9 +1,9 @@
 // ニューラル CPU の対戦学習：画面を描かず、ゲームの中身（update）だけを回して自己対戦し、方策勾配で重みを育てる
 // 4体すべてがニューラル CPU（同じ重みを共有）の自己対戦で学び、ときどき「ふつう」のCPUとも対戦して強さを測る
-import { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
+import { AI_LEVELS, AI_LEVEL_NAMES, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
 import { settings } from '../game/settings.js';
 import { N, creatures, grid } from '../game/board.js';
-import { IN, OUT, Net, actionIndex, brain, legalMask, observe, setBrain } from '../game/nn.js';
+import { Net, actionIndex, brain, legalMask, observe, setBrain } from '../game/nn.js';
 import { Learner, returns } from '../game/nn-learn.js';
 import { G } from './state.js';
 import { audio } from './core.js';
@@ -26,7 +26,6 @@ let learner = null;
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ net: brain.net.toJSON(), games: trainer.games, updates: trainer.updates, phase: trainer.phase, hist: trainer.hist.slice(-300), evals: trainer.evals.slice(-100) })); } catch (e) { /* 入りきらない */ }
 }
-export function hasSaved() { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } }
 function applySaved(o) {
   const net = o && Net.fromJSON(o.net); if (!net) return false;
   setBrain(net); learner = null;
@@ -84,8 +83,19 @@ function phi() {
   return total;
 }
 
+// ---- 対戦相手（他の CPU）の選び方：強さの段階と、自己対戦か他の CPU との対戦か。端末に覚えておく ----
+const OPP_KEY = 'korokoro-nn-opp';
+trainer.opp = { mode: 'self', level: 'normal' };
+try { const o = JSON.parse(localStorage.getItem(OPP_KEY) || 'null'); if (o) trainer.opp = { mode: o.mode === 'cpu' ? 'cpu' : 'self', level: AI_LEVELS[o.level] ? o.level : 'normal' }; } catch (e) { /* なし */ }
+const oppLevel = () => (AI_LEVELS[trainer.opp.level] ? trainer.opp.level : 'normal');
+export function setOpp(o) {
+  trainer.opp = { ...trainer.opp, ...o };
+  try { localStorage.setItem(OPP_KEY, JSON.stringify(trainer.opp)); } catch (e) { /* なし */ }
+  changed();
+}
+
 // ---- 1試合 ----
-const slotOf = (nn) => ({ preset: 'normal', ...AI_LEVELS.normal, auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: -1, color: -1, nn });
+const slotOf = (nn) => ({ preset: oppLevel(), ...AI_LEVELS[oppLevel()], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: -1, color: -1, nn });
 function playGame(nnFlags, { sink, imitate } = {}) {
   const saved = { ...settings, aiSlots: settings.aiSlots };
   Object.assign(settings, GAME);
@@ -146,6 +156,7 @@ async function keepAwake(on) {   // 画面が消えて止まらないように�
 function startNext() {
   if (mode === 'eval') cur = playGame([true, false, false, false], {});
   else if (trainer.phase === 'imitate') cur = playGame([false, false, false, false], { imitate: true });
+  else if (trainer.opp.mode === 'cpu') cur = playGame([true, false, false, false], { sink: true });
   else cur = playGame([true, true, true, true], { sink: true });
 }
 
@@ -178,7 +189,7 @@ function step() {
       const G_ = returns(steps, res.shaped[i], GAMMA);
       steps.forEach((s, k) => batch.push({ x: s.x, mask: s.mask, a: s.a, adv: G_[k] }));
     });
-    batchScores.push(res.scores.reduce((a, b) => a + b, 0) / res.scores.length);
+    batchScores.push(trainer.opp.mode === 'cpu' ? res.scores[0] : res.scores.reduce((a, b) => a + b, 0) / res.scores.length);
     if (++gamesInBatch >= GAMES_PER_UPDATE) {
       if (!learner) learner = new Learner(brain.net);
       learner.update(batch);
@@ -187,7 +198,7 @@ function step() {
       if (trainer.updates % EVAL_EVERY === 0) { mode = 'eval'; evalAcc = []; evalLeft = EVAL_GAMES; } else if (trainer.updates % 2 === 0) save();
     }
   }
-  trainer.status = mode === 'eval' ? '強さを測っています…' : trainer.phase === 'imitate' ? 'ふつうのCPUのまねで基礎を学習中…' : '自己対戦で学習中…';
+  trainer.status = mode === 'eval' ? '強さを測っています…' : trainer.phase === 'imitate' ? `「${AI_LEVEL_NAMES[oppLevel()]}」のCPUのまねで基礎を学習中…` : trainer.opp.mode === 'cpu' ? `「${AI_LEVEL_NAMES[oppLevel()]}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
   changed();
   later();
 }

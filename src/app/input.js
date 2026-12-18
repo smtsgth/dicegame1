@@ -119,7 +119,7 @@ function zoom(d) {
   cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(5, boardDist()));
 }
 // 盤面全体（四隅）がいまの注視点・向きで画面に入る距離（これより遠くへは引かない）
-export const camPitchAt = (dist) => THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
+const camPitchAt = (dist) => THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
 function boardDist() {
   const h = N / 2 + 0.3, t = settings.camFix ? _fc.set(0, 0, 0) : cam.target;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * camera.aspect;
@@ -297,6 +297,6 @@ function setHelp(on) {
   $('helpbtn').textContent = on ? '⌨ しまう' : '⌨ 操作説明';
   try { localStorage.setItem(HELP_KEY, on ? '1' : '0'); } catch (e) { /* 保存できなくても表示は切り替える */ }
 }
-export function toggleHelp() { setHelp(document.body.classList.contains('nohelp')); }
+function toggleHelp() { setHelp(document.body.classList.contains('nohelp')); }
 $('helpbtn').addEventListener('click', (e) => { toggleHelp(); e.currentTarget.blur(); });
 setHelp((() => { try { return localStorage.getItem(HELP_KEY) !== '0'; } catch (e) { return true; } })());

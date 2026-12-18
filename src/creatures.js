@@ -4,7 +4,7 @@ import { mergeByMaterial } from './merge.js';
 
 // ab: 能力値 [ころがし, あるき, ジャンプ] を 1〜10 の10段階で（10 がいちばん速い）。
 // 速さの倍率（時間の倍率・小さいほど速い）は能力値から決める：10 → ×0.65 … 5 → ×1.025 … 1 → ×1.325
-export const abilityMul = (lv) => 0.65 + (10 - lv) * 0.075;
+const abilityMul = (lv) => 0.65 + (10 - lv) * 0.075;
 export const SPECIES = [
   { id: 'mofu', ab: [5, 5, 5], name: 'モフ', colors: [0xfff4dc, 0xffd3e2, 0xd4f5e4, 0xd6e8ff, 0xe6dcff], colorNames: ['クリーム', 'さくら', 'ミント', 'そら', 'ラベンダー'] },
   { id: 'pyon', ab: [3, 9, 8], name: 'ピョン', colors: [0xffffff, 0xc89a72, 0xa9adb8, 0xffc2d6, 0x55505e], colorNames: ['しろ', 'ちゃいろ', 'はいいろ', 'ピンク', 'くろ'] },

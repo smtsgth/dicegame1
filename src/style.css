@@ -197,8 +197,8 @@ h2 { margin: 0 0 12px; }
 .popup.chain.cpu .nm { color: var(--c); -webkit-text-fill-color: var(--c); }
 
 /* ---- 最初の選ぶ画面（白基調） ---- */
-#title, #aipanel, #pzlist, #setpanel { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
-#title .panel, #aipanel .panel, #pzlist .panel, #setpanel .panel { background: rgba(255,255,255,.97); color: #2c3550;
+#title, #aipanel, #pzlist, #setpanel, #trainpanel { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
+#title .panel, #aipanel .panel, #pzlist .panel, #setpanel .panel, #trainpanel .panel { background: rgba(255,255,255,.97); color: #2c3550;
   box-shadow: 0 12px 40px rgba(60,80,120,.25), 0 0 0 1px rgba(40,60,100,.06); }
 #title h1 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; } #title h1 small { color: #ff6f9a; }
 #title .lead { color: #3a4566; }
@@ -215,8 +215,11 @@ h2 { margin: 0 0 12px; }
 #title .settings label span, #aipanel .settings label span, #setpanel .settings label span { color: #ff8a00; }
 #title .settings select, #aipanel .settings select, #setpanel .settings select { background: #f4f7fc; border: 1px solid #dbe3ef; color: #2c3550; }
 #title input[type=range], #aipanel input[type=range], #setpanel input[type=range] { accent-color: #ff9a1f; }
-#title .mini, #aipanel .big.alt, #pzlist .big.alt, #setpanel .mini { background: #e3eaf5; color: #3a4566; }
-#title .note, #aipanel .note, #aipanel .aichead, #setpanel .note { color: #6a7696; }
+#title .mini, #aipanel .big.alt, #pzlist .big.alt, #setpanel .mini, #trainpanel .big.alt { background: #e3eaf5; color: #3a4566; }
+#trainpanel h2 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; }
+#trainpanel .big:not(.alt) { background: #ffcf4a; color: #3a2a00; }
+#trainpanel .big:disabled { opacity: .45; }
+#title .note, #aipanel .note, #aipanel .aichead, #setpanel .note, #trainpanel .note { color: #6a7696; }
 #aipanel .aichead b { color: #ff8a00; }
 #aipanel .aiwrap { background: #f4f7fc; border: 1px solid #e3e9f3; }
 #aipanel .sw.rnd { background: #e3eaf5; color: #ff8a00; }
@@ -680,9 +683,23 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #ainn { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 8px 0; }
 #ainn .tg { font: inherit; font-weight: bold; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid #dfe6f1; background: #eef2f8; color: #4a5578; cursor: pointer; }
 #ainn .tg.on { background: #ffd04d; border-color: #ffbf20; color: #3a2a00; }
-#trainpanel { z-index: 30; background: rgba(236,242,250,.96); }
+#trainpanel { z-index: 30; }
 #trainpanel .panel { max-width: 560px; }
 #trainstat { text-align: left; font-size: 14px; line-height: 1.7; color: #3a4566; margin: 8px 0; }
-#trainchart { width: 100%; max-width: 520px; height: auto; border-radius: 10px; }
+#trainchart { width: 100%; max-width: 520px; height: auto; border-radius: 10px; border: 1px solid #e3e9f3; }
 .trainbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
 .trainbtns .big { margin: 0; flex: 1 1 40%; }
+
+/* タイトルの題名：左右に生き物、まわりに星とサイコロの飾り */
+.ttlbar { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 8px; }
+.ttlbar h1 { position: relative; margin: 0; text-align: center; line-height: 1.15; }
+#title .ttlbar h1 { background: linear-gradient(90deg, #ff9a1f, #ff6f9a 55%, #7a6cff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 2px 0 #ffe2b0); }
+#title .ttlbar h1 small { -webkit-text-fill-color: transparent; color: transparent; }
+.ttlspark { display: inline-block; margin-right: 6px; font-size: .6em; vertical-align: .35em; -webkit-text-fill-color: #ffc83d; animation: ttlspin 3s ease-in-out infinite; }
+.ttlspark.r { margin: 0 0 0 6px; animation-delay: 1.2s; }
+.ttlside { display: flex; gap: 2px; flex: 0 1 auto; }
+.ttlside img { width: 56px; height: 56px; object-fit: contain; animation: ttlhop 1.6s ease-in-out infinite; filter: drop-shadow(0 3px 2px rgba(60,80,120,.25)); }
+@keyframes ttlhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes ttlspin { 0%, 100% { transform: scale(.8) rotate(0); opacity: .7; } 50% { transform: scale(1.15) rotate(25deg); opacity: 1; } }
+@media (max-width: 640px) { .ttlside img { width: 34px; height: 34px; } .ttlside img:nth-child(n+3) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ttlside img, .ttlspark { animation: none; } }

@@ -40,7 +40,7 @@ export function normalizeSettings(saved) {
   return s;
 }
 
-export const AI_DELAY_MAX = 2; // CPU の「考える時間」の上限（秒）
+const AI_DELAY_MAX = 2; // CPU の「考える時間」の上限（秒）
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('korokoro-settings') || '{}'); } catch (e) { /* なし */ }
