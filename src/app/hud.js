@@ -189,17 +189,8 @@ function updateBoard() {
   // 名前が切れないよう窓の幅は中身に合わせる。上の真ん中の表示がぶつからないよう幅を知らせる
   document.documentElement.style.setProperty('--bw', `${$('board').offsetWidth}px`);
 }
-export function updateHUD() {
-  if (G.state === 'title' || !creatures.length) return;
-  if ((hudTick & 3) === 0) updateBoard();
-  setText('timer', settings.time > 0 ? fmtTime(Math.max(0, settings.time - G.elapsed)) : fmtTime(G.elapsed));
-  const fw = `${Math.min(100, (G.fill / endFill()) * 100).toFixed(1)}%`;
-  if (hudCache.fw !== fw) { hudCache.fw = fw; $('fill').style.width = fw; }
-  // 埋まり具合はサイコロの数で（同じマスに積んだサイコロは1つと数える。沈んでいるものは数えない）
-  setText('fillpct', `${Math.round(G.fill * 100)}%`);
-  setText('endtxt', `${Math.round(endFill() * 100)}%`);
-  setText('lvtag', `LEVEL ${G.level}`);
-
+// 足元のサイコロの目（上と 4 方向）を表示する羅針盤
+function updateCompass() {
   const ids = ['cf-up', 'cf-right', 'cf-down', 'cf-left'];
   const comp = $('compass');
   const fc = G.human || creatures[G.followIdx];
@@ -224,20 +215,10 @@ export function updateHUD() {
     lastCompass = 'off';
     comp.classList.add('off');
   }
+}
 
-  if ((hudTick++ & 3) !== 0) return;
-  const W = mm.width, pad = 6, cs = (W - pad * 2) / N;
-  const boardChanged = drawMapBoard(W, pad, cs);
-  // 盤面の絵・向き・生き物の位置と色が前と同じなら、地図は描き直さない（同じ絵になる）
-  let ck = `${W},${cam.yaw}`;
-  for (const c of creatures) ck += `|${c.x},${c.z},${c.slotColor},${c === G.human ? 1 : 0},${c.species},${c.color}`;
-  if (!boardChanged && ck === mmComposite) return;
-  mmComposite = ck;
-  mmg.clearRect(0, 0, W, W);
-  mmg.save();
-  mmg.translate(W / 2, W / 2); mmg.rotate(cam.yaw); mmg.translate(-W / 2, -W / 2);
-  mmg.drawImage(mmLayer, 0, 0);
-  mmg.restore();
+// 地図に生き物の顔のアイコンを描く
+function drawMapCreatures(W, pad, cs) {
   // 生き物：顔のアイコン（輪は 1P〜 の色、あなたは外に白い輪）。地図が回っても顔はまっすぐ
   const co = Math.cos(cam.yaw), si = Math.sin(cam.yaw), R = Math.min(14, Math.max(7, cs * 0.9));
   for (const c of creatures) {
@@ -257,6 +238,35 @@ export function updateHUD() {
     mmg.beginPath(); mmg.arc(px, py, R, 0, Math.PI * 2); mmg.stroke();
     if (c === G.human) { mmg.lineWidth = 1.5; mmg.strokeStyle = '#fff'; mmg.beginPath(); mmg.arc(px, py, R + 1.75, 0, Math.PI * 2); mmg.stroke(); }
   }
+}
+
+export function updateHUD() {
+  if (G.state === 'title' || !creatures.length) return;
+  if ((hudTick & 3) === 0) updateBoard();
+  setText('timer', settings.time > 0 ? fmtTime(Math.max(0, settings.time - G.elapsed)) : fmtTime(G.elapsed));
+  const fw = `${Math.min(100, (G.fill / endFill()) * 100).toFixed(1)}%`;
+  if (hudCache.fw !== fw) { hudCache.fw = fw; $('fill').style.width = fw; }
+  // 埋まり具合はサイコロの数で（同じマスに積んだサイコロは1つと数える。沈んでいるものは数えない）
+  setText('fillpct', `${Math.round(G.fill * 100)}%`);
+  setText('endtxt', `${Math.round(endFill() * 100)}%`);
+  setText('lvtag', `LEVEL ${G.level}`);
+
+  updateCompass();
+
+  if ((hudTick++ & 3) !== 0) return;
+  const W = mm.width, pad = 6, cs = (W - pad * 2) / N;
+  const boardChanged = drawMapBoard(W, pad, cs);
+  // 盤面の絵・向き・生き物の位置と色が前と同じなら、地図は描き直さない（同じ絵になる）
+  let ck = `${W},${cam.yaw}`;
+  for (const c of creatures) ck += `|${c.x},${c.z},${c.slotColor},${c === G.human ? 1 : 0},${c.species},${c.color}`;
+  if (!boardChanged && ck === mmComposite) return;
+  mmComposite = ck;
+  mmg.clearRect(0, 0, W, W);
+  mmg.save();
+  mmg.translate(W / 2, W / 2); mmg.rotate(cam.yaw); mmg.translate(-W / 2, -W / 2);
+  mmg.drawImage(mmLayer, 0, 0);
+  mmg.restore();
+  drawMapCreatures(W, pad, cs);
 }
 
 const DIE1_SVG = '<svg viewBox="0 0 24 24" aria-label="サイコロの1の目"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#fffaf0" stroke="#c9b9a0" stroke-width="1.5"/><circle cx="12" cy="12" r="4" fill="#e23b3b"/></svg>';

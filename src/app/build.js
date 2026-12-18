@@ -72,11 +72,8 @@ function buildGround() {
   G.boardGroup.add(G.scenery.group);
 }
 
-export function buildBoard(size, density, setups) {
-  resetBoard(size);
-  // 広い盤面でも端まで見えるように霧と描画距離を広げる
-  scene.fog.near = 60 + Math.max(0, N - 30) * 1.2; scene.fog.far = 165 + Math.max(0, N - 30) * 2.5;
-  camera.far = Math.max(400, scene.fog.far + 60); camera.updateProjectionMatrix();
+// 前の盤面・景色のメモリを解放
+function disposeBoard() {
   if (G.boardGroup) {
     scene.remove(G.boardGroup);
     // 前の盤面・景色のメモリを解放
@@ -86,16 +83,10 @@ export function buildBoard(size, density, setups) {
     });
   }
   if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); }
-  G.boardGroup = new THREE.Group();
-  scene.add(G.boardGroup);
+}
 
-  // 学習中（画面に描かない）は床・台・景色を作らない
-  if (!G.training) buildGround(); else G.scenery = null;
-
-  // サイコロの入れ物は小さめに用意し、足りなくなったら大きく作り直す（広い盤面・高く積む設定でも重くならないように）
-  makeDiceMesh(N * N * Math.min(2, Math.max(1, maxStack())));
-
-
+// 生き物を輪の形に並べる（他と重ならない空きマスへ）。足元に何もなければサイコロを 1 つ置く
+function placeCreatures(setups) {
   clearCreatures();
   const n = setups.length;
   const taken = new Set();
@@ -135,10 +126,34 @@ export function buildBoard(size, density, setups) {
     creatures.push(c);
     if (!at(x, z)) createDie(x, z);
   });
+}
+
+// 残りのマスに、密度に応じてサイコロをばらまく
+function scatterDice(density) {
   // 最初から終了ラインに届かないよう、置く数に上限を設ける
   const maxDice = Math.floor(N * N * (endFill() - 0.04));
   let count = dice.size;
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     if (count < maxDice && !at(x, z) && rand() < density) { createDie(x, z); count++; }
   }
+}
+
+export function buildBoard(size, density, setups) {
+  resetBoard(size);
+  // 広い盤面でも端まで見えるように霧と描画距離を広げる
+  scene.fog.near = 60 + Math.max(0, N - 30) * 1.2; scene.fog.far = 165 + Math.max(0, N - 30) * 2.5;
+  camera.far = Math.max(400, scene.fog.far + 60); camera.updateProjectionMatrix();
+  disposeBoard();
+  G.boardGroup = new THREE.Group();
+  scene.add(G.boardGroup);
+
+  // 学習中（画面に描かない）は床・台・景色を作らない
+  if (!G.training) buildGround(); else G.scenery = null;
+
+  // サイコロの入れ物は小さめに用意し、足りなくなったら大きく作り直す（広い盤面・高く積む設定でも重くならないように）
+  makeDiceMesh(N * N * Math.min(2, Math.max(1, maxStack())));
+
+
+  placeCreatures(setups);
+  scatterDice(density);
 }
