@@ -49,10 +49,12 @@ function bind(sel, box) {
   refresh(sel);
 }
 
-for (const sel of document.querySelectorAll('select[data-seg]')) {
+// <select> のすぐ後ろにボタンの並びを作る（option をあとから入れる select は、入れたあとにこれを呼ぶ）
+export function segify(sel) {
   const box = document.createElement('div');
   sel.after(box);
   sel.classList.add('segsrc');
   bind(sel, box);
 }
+for (const sel of document.querySelectorAll('select[data-seg]')) segify(sel);
 for (const box of document.querySelectorAll('div[data-for]')) bind(document.getElementById(box.dataset.for), box);

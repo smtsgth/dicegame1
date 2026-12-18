@@ -88,14 +88,16 @@ export function softmax(z, mask, p = new Float32Array(OUT), temp = 1) {
 // ---- 使う重み（学習が差し替える）----
 export const brain = { net: null, record: null, watch: null, explore: 1 }; // watch：ふつうのCPUの決めた行動を見ている（まねの学習用）
 export const setBrain = (net) => { brain.net = net; };
+export const nets = new Map(); // 名前を付けて保存した重み（id → Net）。CPU ごとに選べる
 let bx = new Float32Array(IN), bm = new Uint8Array(OUT), bp = new Float32Array(OUT);
 
 // c の次の行動 { dir, mode, dist }（動けない・重みがない時は null）。学習中は brain.record があれば（観測・印・選んだ行動）を残す
 export function nnThink(c, rng = Math.random) {
-  if (!brain.net) return null;
+  const net = (c.ai && c.ai.nnw && nets.get(c.ai.nnw)) || brain.net;
+  if (!net) return null;
   const mask = legalMask(c, bm);
   if (!mask.some((v) => v)) return null;
-  const x = observe(c, bx), { z } = brain.net.forward(x);
+  const x = observe(c, bx), { z } = net.forward(x);
   const p = softmax(z, mask, bp, brain.explore);
   let r = rng(), a = OUT - 1;
   for (let k = 0; k < OUT; k++) { if (!mask[k]) continue; a = k; r -= p[k]; if (r <= 0) break; }

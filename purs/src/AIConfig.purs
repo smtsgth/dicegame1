@@ -212,7 +212,7 @@ autoDefault = []
 
 -- 初期値で「無効」にしない割合・頻度の項目
 offKeep :: Array String
-offKeep = [ "setup", "chainLove", "chainLong", "bigLove", "grabRate", "trickRate" ]
+offKeep = [ "setup", "chainLove", "chainLong", "bigLove", "grabRate" ]
 
 -- 初期値で「無効」にする項目
 offDefault :: Array String
@@ -224,7 +224,7 @@ easyLevel =
 
 normalLevel :: Level
 normalLevel =
-  { depth: 2.0, radius: 8.0, delay: 0.3, randomness: 0.08, chainLove: 1.0, setup: 1.0, oneLove: 1.0, chainLong: 0.5, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: false, flip: false, grab: true, grabRate: 0.2, trick: true, trickRate: 0.5, trickLv: 3.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
+  { depth: 2.0, radius: 100.0, delay: 0.3, randomness: 0.08, chainLove: 1.0, setup: 1.0, oneLove: 1.0, chainLong: 0.5, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: false, flip: false, grab: true, grabRate: 0.2, trick: true, trickRate: 0.5, trickLv: 3.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
 
 hardLevel :: Level
 hardLevel =

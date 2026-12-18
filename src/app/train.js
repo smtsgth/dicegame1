@@ -3,7 +3,7 @@
 import { AI_LEVELS, AI_LEVEL_NAMES, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
 import { settings } from '../game/settings.js';
 import { N, creatures, grid } from '../game/board.js';
-import { Net, actionIndex, brain, legalMask, observe, setBrain } from '../game/nn.js';
+import { Net, actionIndex, brain, legalMask, nets, observe, setBrain } from '../game/nn.js';
 import { Learner, returns } from '../game/nn-learn.js';
 import { G } from './state.js';
 import { audio } from './core.js';
@@ -33,7 +33,43 @@ function applySaved(o) {
   return true;
 }
 // 使う重みを用意する：保存したもの → 標準の重み（assets/nn/default.json）→ 乱数（学習前）
+// ---- 名前を付けた重み（16 個まで）。CPU ごとに選べるように nets へも入れておく ----
+export const MAX_SAVES = 16;
+const SAVES_KEY = 'korokoro-nn-saves';
+let saves = null;
+function readSaves() {
+  if (saves) return saves;
+  try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]'); saves = Array.isArray(a) ? a.filter((o) => o && o.id && Net.fromJSON(o.net)).slice(0, MAX_SAVES) : []; } catch (e) { saves = []; }
+  nets.clear(); for (const o of saves) nets.set(o.id, Net.fromJSON(o.net));
+  return saves;
+}
+function writeSaves() {
+  try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); } catch (e) { return false; }
+  nets.clear(); for (const o of saves) nets.set(o.id, Net.fromJSON(o.net));
+  changed(); return true;
+}
+export const listSaves = () => readSaves().map(({ id, name, games, updates }) => ({ id, name, games, updates }));
+// いまの重みを名前を付けて保存（同じ名前があれば上書き）。入りきらないときは 'full'、保存できなければ 'fail'
+export function saveWeights(name) {
+  readSaves(); name = String(name || '').trim().slice(0, 12) || '無題';
+  const o = { id: '', name, games: trainer.games, updates: trainer.updates, phase: trainer.phase, net: brain.net.toJSON() };
+  const i = saves.findIndex((s) => s.name === name);
+  if (i >= 0) o.id = saves[i].id; else { if (saves.length >= MAX_SAVES) return 'full'; o.id = 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e3); }
+  const prev = saves.slice();
+  if (i >= 0) saves[i] = o; else saves.push(o);
+  if (!writeSaves()) { saves = prev; return 'fail'; }
+  return 'ok';
+}
+// 保存した重みを、学習に使う「いまの重み」にする
+export function loadWeights(id) {
+  const o = readSaves().find((s) => s.id === id); if (!o) return false;
+  if (!applySaved({ net: o.net, games: o.games, updates: o.updates, phase: o.phase })) return false;
+  save(); changed(); return true;
+}
+export function deleteWeights(id) { readSaves(); saves = saves.filter((s) => s.id !== id); writeSaves(); }
+
 export async function loadBrain() {
+  readSaves();
   if (brain.net) return;
   try { const s = localStorage.getItem(KEY); if (s && applySaved(JSON.parse(s))) return; } catch (e) { /* なし */ }
   await loadDefault(true);

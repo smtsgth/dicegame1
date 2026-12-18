@@ -18,7 +18,7 @@ import { fmtTime, toast } from './hud.js';
 import { nextSong, prevSong, toggleShuffle } from './music.js';
 import { startGame, syncPauseVol, toTitle, togglePause } from './flow.js';
 import { setCamFix } from './input.js';
-import { initTrainUi } from './train-ui.js';
+import { initTrainUi, nnWeightsHtml } from './train-ui.js';
 
 // ---- タイトル画面の UI ----
 const sizeIn = $('size'), densIn = $('dens'), playersIn = $('players');
@@ -131,18 +131,18 @@ function renderAiPanel() {
   $('aipresets').innerHTML = n === 0 ? '' : Object.keys(AI_LEVELS).map((k) =>
     `<button class="sp${slot.preset === k ? ' on' : ''}" data-p="${k}">${AI_LEVEL_NAMES[k]}</button>`).join('') +
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
-  $('ainn').innerHTML = n === 0 ? '' : `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（強さ・性格の設定は使わない）">ニューラルネットで動く</button><button type="button" class="mini" id="trainopen">学習…</button>`;
+  $('ainn').innerHTML = n === 0 ? '' : `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（強さ・性格の設定は使わない）">ニューラルネットで動く</button>${nnWeightsHtml(slot)}`;
   const auto = Array.isArray(slot.auto) ? slot.auto : [], off = Array.isArray(slot.off) ? slot.off : [];
   const eff = resolveAuto(slot, settings);
   // 各項目の「初期値」釦：初期値は「ふつう」の値（自動・無効の入り方も初期のものに）。いま初期値なら押せない
   const base = AI_LEVELS.normal;
   const isDef = (d) => slot[d.key] === base[d.key] && auto.includes(d.key) === AUTO_DEFAULT.includes(d.key) && off.includes(d.key) === OFF_DEFAULT.includes(d.key);
   const rstBtn = (d) => X1_KEYS.includes(d.key) ? '' : ` <button type="button" class="rst" data-ai0="${d.key}" title="${d.label}を初期値に戻す" ${isDef(d) ? 'disabled' : ''}>初期値</button>`;
-  const offRow = (d) => `<div class="albl"><span class="ttl">${d.label} <button type="button" class="tg offb${off.includes(d.key) ? ' on' : ''}" data-offb="${d.key}" aria-pressed="${off.includes(d.key)}" title="${d.label}を無効にする・戻す">無効</button>${rstBtn(d)} <span class="val" data-v="${d.key}">${off.includes(d.key) ? '無効' : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${slot[d.key]}" ${off.includes(d.key) ? 'disabled' : ''}/></div>`;
+  const offRow = (d) => `<div class="albl"><span class="ttl">${d.label} <span class="val" data-v="${d.key}">${off.includes(d.key) ? '無効' : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${slot[d.key]}" ${off.includes(d.key) ? 'disabled' : ''}/><span class="abtns"><button type="button" class="tg offb${off.includes(d.key) ? ' on' : ''}" data-offb="${d.key}" aria-pressed="${off.includes(d.key)}" title="${d.label}を無効にする・戻す">無効</button>${rstBtn(d)}</span></div>`;
   $('aisliders').innerHTML = n === 0 ? '' : AI_PARAM_DEFS.map((d) => d.type === 'bool'
     ? `<button type="button" class="tg chkb${slot[d.key] ? ' on' : ''}" data-tg="${d.key}" aria-pressed="${!!slot[d.key]}">${d.label}</button>`
     : d.off ? offRow(d)
-    : `<${d.auto ? 'div class="albl"' : 'label'}><span class="ttl">${d.label}${rstBtn(d)}${X1_KEYS.includes(d.key) ? ` <button type="button" class="x1" data-x1="${d.key}" title="${d.label}を ×1.0 に戻す" ${slot[d.key] === 1 ? 'disabled' : ''}>×1.0</button>` : ''}${d.auto ? ` <label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/></${d.auto ? 'div' : 'label'}>`).join('');
+    : `<${d.auto ? 'div class="albl"' : 'label'}><span class="ttl">${d.label} <span class="val" data-v="${d.key}">${auto.includes(d.key) ? `自動・${d.fmt(eff[d.key])}` : d.fmt(slot[d.key])}</span></span><input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${auto.includes(d.key) ? eff[d.key] : slot[d.key]}" ${auto.includes(d.key) ? 'disabled' : ''}/><span class="abtns">${rstBtn(d).trim()}${X1_KEYS.includes(d.key) ? `<button type="button" class="x1" data-x1="${d.key}" title="${d.label}を ×1.0 に戻す" ${slot[d.key] === 1 ? 'disabled' : ''}>×1.0</button>` : ''}${d.auto ? `<label class="auto"><input type="checkbox" data-auto="${d.key}" ${auto.includes(d.key) ? 'checked' : ''}/>自動</label>` : ''}</span></${d.auto ? 'div' : 'label'}>`).join('');
   renderAiSaves(n);
   $('aicopy').hidden = n < 2;
   // キャラクター
