@@ -291,8 +291,8 @@ function poseSoul(c) {
   for (const m of soul.userData.mats) m.opacity = op;
 }
 
-function poseCreature(c, dt) {
-  const a = c.anim, body = c.mesh.userData.body;
+// 動き（歩く・跳ぶ・サイコロに乗る・止まる）と喜びの跳ねから、体の置き場所と跳ねの大きさを求める
+function creatureSpot(c, dt, a, body) {
   let px, py, pz, hop = 0;
   if (a && a.type === 'move') {
     const k = Math.min(a.t, 1), t = ease(k);
@@ -317,6 +317,13 @@ function poseCreature(c, dt) {
   }
   // 得点したときに小さく跳ねて喜ぶ
   if (c.cheer > 0) { c.cheer = Math.max(0, c.cheer - dt); if (!a) { const ph = 1 - c.cheer / 0.7; py += Math.abs(Math.sin(ph * Math.PI * 2)) * 0.35 * (1 - ph * 0.6); } }
+  return { px, py, pz, hop };
+}
+
+function poseCreature(c, dt) {
+  const a = c.anim, body = c.mesh.userData.body;
+  let px, py, pz, hop = 0;
+  ({ px, py, pz, hop } = creatureSpot(c, dt, a, body));
   const [fdx, fdz] = DIRS[c.facing];
   if (c.yawS === undefined) c.yawS = c.mesh.rotation.y;
   let dy = Math.atan2(fdx, fdz) - c.yawS;

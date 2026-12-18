@@ -1,0 +1,167 @@
+/* ---- スマートフォン：名前・得点の窓、上の真ん中の表示、地図、転がした後の上面、終了の窓を画面に収める ---- */
+@media (max-width: 560px), (max-height: 500px) {
+  #minimap { max-width: min(36vw, 36vh) !important; max-height: min(36vw, 36vh) !important; }
+  #board { padding: 5px 7px; min-width: 0; column-gap: 6px; grid-template-columns: 12px auto minmax(0, max-content) auto minmax(3.6em, 1fr); }
+  #board .row { font-size: 13px; line-height: 1.45; padding: 0 3px; }
+  #board .rk { width: 12px; font-size: 11px; }
+  #board .av { width: 18px; height: 18px; box-shadow: 0 0 0 1.5px var(--c); }
+  #board .av img { width: 23px; height: 23px; margin-top: 3px; }
+  #board .av img.low { margin-top: -4px; }
+  #board .ai { font-size: 9px; }
+  #over .panel { padding: 14px 14px; }
+  #over #overtitle { font-size: 22px; margin: 0 0 4px; }
+  #over #ranking { font-size: 13px; margin: 4px auto; }
+  #over #ranking td, #over #ranking th { padding: 3px 5px; }
+  #over #ranking th { font-size: 11px; }
+  #over #ranking td.sc { font-size: 14px; }
+  #over #ranking td.who { gap: 5px; }
+  #over #ranking .av { width: 20px; height: 20px; }
+  #over #ranking .av img { width: 25px; height: 25px; margin-top: 3px; }
+  #over #ranking .av img.low { margin-top: -5px; }
+  #over .big { padding: 8px 18px; font-size: 15px; }
+}
+/* 縦長：上の真ん中（時間・埋まり具合）を一番上の全幅に置き、名前・得点の窓と地図はその下に */
+@media (max-width: 560px) {
+  #topcenter { top: 4px; width: calc(100vw - 16px); }
+  #timer { font-size: 20px; }
+  #filllabel { font-size: 11px; }
+  #board, #minimap, #mapbtn { top: 64px; }
+  #board .ai { display: none; } /* 幅が足りないので CPU の強さは出さない */
+  #board { grid-template-columns: 12px auto minmax(0, max-content) minmax(3.6em, 1fr); }
+  #board { max-width: calc(100vw - min(36vw, 36vh) - 32px); }
+}
+/* 横長（高さが低い）：転がした後の上面を小さく下へ */
+@media (max-height: 500px) {
+  #compass { bottom: 8px; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); gap: 3px; padding: 6px 6px 18px; }
+  #compass .cface { width: 34px; height: 34px; padding: 4px; }
+  #compasslbl { font-size: 9px; bottom: 3px; }
+  #over #ranking td, #over #ranking th { padding: 2px 6px; }
+  #over #fdetail { margin: 4px 0; }
+}
+
+/* スマートフォン・タブレットと Firefox では、動き続ける 3D の上のぼかし（backdrop-filter）が毎コマ全画面で重くなるので、
+   ぼかしを止めて少し濃い地にする */
+@media (pointer: coarse) {
+  .overlay, #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
+  .overlay { background: rgba(12,16,28,.62); }
+  #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
+  #creditpanel { background: rgba(236,242,250,.66); }
+}
+@supports (-moz-appearance: none) {
+  .overlay, #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
+  .overlay { background: rgba(12,16,28,.62); }
+  #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
+  #creditpanel { background: rgba(236,242,250,.66); }
+}
+
+/* ---- 選ぶ項目のボタンの並び（src/app/seg.js。元の select は隠す） ---- */
+select.segsrc { display: none; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin-top: 4px; border-radius: 12px; background: #e9eef6; }
+.seg button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: #4a5578;
+  font: inherit; font-size: 14px; font-weight: bold; cursor: pointer; white-space: nowrap; transition: background .12s, color .12s; }
+.seg button:hover { background: rgba(255,255,255,.7); }
+.seg button.on { background: #ffd04d; color: #3a2a00; box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+/* 一時停止の「サイコロの速さ・画面」窓：見出しの右（入らなければ下）にボタンの並び */
+.subpanel .psegs { display: flex; flex-direction: column; gap: 8px; margin: 0 auto 16px; max-width: 520px; }
+.subpanel .psegrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; color: #3a4566; }
+.subpanel .psegrow > b { width: 6.6em; flex: none; white-space: nowrap; text-align: left; font-weight: normal; }
+.subpanel .psegrow .seg { flex: 1 1 14em; margin-top: 0; }
+.subpanel .psegrow .seg button { font-size: 13px; padding: 6px 8px; }
+.subpanel .psubh { margin: 4px auto 8px; max-width: 520px; text-align: left; font-size: 15px; color: #ff8a00; }
+/* 一時停止の窓の下のボタン：狭い画面でも丸のまま（縮めて楕円にしない）。入らないときは小さく・間を詰める */
+#pause .pausebtns .ibtn { flex: none; }
+@media (max-width: 480px) {
+  #pause .pausebtns { gap: 22px; }
+  #pause .pausebtns .ibtn.alt { width: 54px; height: 54px; }
+  #pause .pausebtns .ibtn.alt svg { width: 26px; height: 26px; }
+  #pause .pausebtns .ibtn.go { width: 72px; height: 72px; }
+  #pause .pausebtns .ibtn.go svg.rollico { width: 48px; height: 48px; }
+  #pause .ibtn .lbl { font-size: 12px; }
+}
+@media (max-width: 380px) {
+  #pause .pausebtns { gap: 14px; }
+  #pause .pausebtns .ibtn.alt { width: 48px; height: 48px; }
+  #pause .pausebtns .ibtn.go { width: 64px; height: 64px; }
+  #pause .ibtn .lbl { font-size: 11px; }
+}
+
+.row2 > .seg { flex: 1; margin-top: 0; }
+.seg button:disabled { cursor: default; opacity: 1; }
+/* CPU設定：する・しないの項目と「無効」を押して切り替える釦に */
+#aisliders .tg { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid #dfe6f1; background: #eef2f8; color: #4a5578; transition: background .12s; }
+#aisliders .tg:hover { background: #e3eaf5; }
+#aisliders .tg.on { background: #ffd04d; border-color: #ffbf20; color: #3a2a00; }
+#aisliders .tg.chkb { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; font-weight: bold; text-align: left; }
+#aisliders .tg.chkb::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #c3cbdb; }
+#aisliders .tg.chkb.on::before { background: #3a2a00; }
+#aisliders .tg.offb { font-size: 11px; font-weight: 700; padding: 0 7px; margin-left: 4px; line-height: 1.6; border-radius: 8px; }
+
+/* 初期値に戻す釦（湧き上がる速さ・消える速さ） */
+button.rst { font: inherit; font-size: 11px; font-weight: 700; padding: 0 8px; margin-left: 4px; line-height: 1.7; border-radius: 8px; border: 1px solid #dfe6f1; background: #eef2f8; color: #3a4566; cursor: pointer; white-space: nowrap; flex: none; }
+button.rst:hover:not(:disabled) { background: #ffcf4a; border-color: #ffbf20; }
+button.rst:disabled { opacity: .4; cursor: default; }
+.subpanel .pvols label > button.rst { margin-left: 0; }
+@media (max-width: 400px) { .subpanel .pvols label > button.rst { padding: 0 5px; font-size: 10px; } }
+
+/* 一時停止の窓：初期値釦がある行とない行で、スライダーの幅をそろえる（値の欄＋釦の欄の幅は全行で同じ） */
+.subpanel .pvols label > span { width: 5.6em; }
+.subpanel .pvols label > button.rst, .subpanel .pvols label > i.rstsp { width: 3.6em; flex: none; padding: 0; text-align: center; margin-left: 0; }
+.subpanel .pvols label > i.rstsp { height: 1px; }
+@media (max-width: 520px) { .subpanel .pvols label > span { width: 5.2em; } }
+@media (max-width: 400px) { .subpanel .pvols label > span { width: 4.6em; } .subpanel .pvols label > button.rst, .subpanel .pvols label > i.rstsp { width: 3.2em; } }
+/* とても狭い画面（〜360px）：初期値釦は次の行の右端に出し、スライダーの幅を確保する */
+@media (max-width: 360px) {
+  .subpanel .pvols label:has(button.rst) { flex-wrap: wrap; row-gap: 2px; }
+  .subpanel .pvols label > i.rstsp { display: none; }
+  .subpanel .pvols label > button.rst { order: 9; margin-left: auto; width: auto; padding: 0 10px; }
+  .subpanel .pvols label:has(button.rst) input[type=range] { flex: 1 1 9em; }
+  .subpanel .pvols label:has(button.rst) > span { order: 8; margin-left: auto; width: auto; }
+  .subpanel .pvols label > button.rst { margin-left: 0; }
+}
+
+#aisliders button.rst { margin-left: 4px; }
+
+/* ニューラルCPU */
+#ainn { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 8px 0; }
+#ainn .tg { font: inherit; font-weight: bold; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid #dfe6f1; background: #eef2f8; color: #4a5578; cursor: pointer; }
+#ainn .tg.on { background: #ffd04d; border-color: #ffbf20; color: #3a2a00; }
+#trainpanel { z-index: 30; }
+#trainpanel .panel { max-width: 560px; }
+#trainstat { text-align: left; font-size: 14px; line-height: 1.7; color: #3a4566; margin: 8px 0; }
+#trainchart { width: 100%; max-width: 520px; height: auto; border-radius: 10px; border: 1px solid #e3e9f3; }
+.trainbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.trainbtns .big { margin: 0; flex: 1 1 40%; }
+
+/* タイトルの題名：左右に生き物、まわりに星とサイコロの飾り */
+.ttlbar { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 8px; }
+.ttlbar h1 { position: relative; margin: 0; text-align: center; line-height: 1.15; }
+#title .ttlbar h1 { background: linear-gradient(90deg, #ff9a1f, #ff6f9a 55%, #7a6cff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 2px 0 #ffe2b0); }
+#title .ttlbar h1 small { -webkit-text-fill-color: transparent; color: transparent; }
+.ttlspark { display: inline-block; margin-right: 6px; font-size: .6em; vertical-align: .35em; -webkit-text-fill-color: #ffc83d; animation: ttlspin 3s ease-in-out infinite; }
+.ttlspark.r { margin: 0 0 0 6px; animation-delay: 1.2s; }
+.ttlside { display: flex; gap: 2px; flex: 0 1 auto; }
+.ttlside img { width: 56px; height: 56px; object-fit: contain; animation: ttlhop 1.6s ease-in-out infinite; filter: drop-shadow(0 3px 2px rgba(60,80,120,.25)); }
+@keyframes ttlhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes ttlspin { 0%, 100% { transform: scale(.8) rotate(0); opacity: .7; } 50% { transform: scale(1.15) rotate(25deg); opacity: 1; } }
+@media (max-width: 640px) { .ttlside img { width: 34px; height: 34px; } .ttlside img:nth-child(n+3) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ttlside img, .ttlspark { animation: none; } }
+
+/* CPU設定：上の段は名前と値とスライダー、下の段にボタン（無効・初期値・×1.0・自動）を分けて並べる */
+#aisliders .abtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 26px; margin-top: 4px; }
+#aisliders .abtns:empty { display: none; }
+.seg.locked { opacity: .5; pointer-events: none; }
+
+/* ニューラル：保存した重みの一覧と、CPUごとの重みの選択 */
+#trainsaves { text-align: left; margin: 8px 0; }
+#trainsaves .pickhead { margin-bottom: 4px; }
+.saverow { display: flex; gap: 6px; }
+.saverow input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; }
+#savelist { max-height: 150px; overflow-y: auto; margin-top: 6px; }
+.saveitem { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid #eef2f8; font-size: 13px; }
+.saveitem .sn { flex: 1 1 auto; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saveitem .si { color: #7a86a6; font-size: 12px; }
+.saveitem .mini:disabled { opacity: .45; }
+.nnw { flex: 1 1 100%; }
+#ainn { flex-wrap: wrap; }
+.nnwlist { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.nnwlist .sp { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 10px; cursor: pointer; }

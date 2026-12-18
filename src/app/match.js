@@ -40,21 +40,23 @@ function startSinking({ dice: list, chain, isOne, owner: ownerId, v, pts }) {
 function cpuTrickLevel(c, chain, count) {
   return (c.ai?.trickLv ?? 3) + Math.min(3, chain - 1) + (count >= 6 ? 1 : 0) + Math.floor(rand() * 3) - 1;
 }
-function celebrate(list, v, chain, pts, isOne, owner) {
+// 消えた組の演出に使う値（中心・色・音量・控えめかどうか・広がり）
+function celebrateContext(list, v, chain, owner) {
   let cx = 0, cz = 0, topY = 0;
   for (const d of list) { cx += d.x; cz += d.z; topY = Math.max(topY, d.lv); }
   cx /= list.length; cz /= list.length;
   const baseY = topY + 1.05;
   const center = new THREE.Vector3(worldX(cx), baseY, worldZ(cz));
-  const col = new THREE.Color(PIP_COLORS[v]);
   const vol = volAt(center, owner);
-  const near = vol > 0.05 || owner === G.human;
   const calm = settings.fxLevel === 'calm'; // 控えめ：光の粒と輪だけ、揺れ・フラッシュ・花火なし
-  const per = calm ? Math.max(2, Math.min(6, Math.floor(80 / list.length))) : Math.max(4, Math.min(16, Math.floor(260 / list.length)));
   let spread = 0;
   for (const d of list) spread = Math.max(spread, Math.hypot(d.x - cx, d.z - cz));
+  return { list, v, chain, owner, topY, baseY, center, col: new THREE.Color(PIP_COLORS[v]), vol, near: vol > 0.05 || owner === G.human, calm, spread };
+}
 
-  // サイコロごとに：光の粒・光の柱・十字のきらめき（少しずつ時間をずらす）
+// サイコロごとに：光の粒・光の柱・十字のきらめき（少しずつ時間をずらす）
+function celebrateDice({ list, chain, col, near, calm }) {
+  const per = calm ? Math.max(2, Math.min(6, Math.floor(80 / list.length))) : Math.max(4, Math.min(16, Math.floor(260 / list.length)));
   list.forEach((d, i) => {
     const p = new THREE.Vector3(worldX(d.x), d.lv + 1.0, worldZ(d.z));
     fx.burst(p, col, per, calm ? 2 : 3 + chain * 0.5, calm ? 0.3 : 0.4);
@@ -64,7 +66,10 @@ function celebrate(list, v, chain, pts, isOne, owner) {
     fx.beam(new THREE.Vector3(p.x, d.lv + 0.02, p.z), col, 2.5 + chain * 0.8, 0.9 + chain * 0.1, 0.62);
     setTimeout(() => { if (G.state === 'play') fx.star(p, i % 2 ? 0xffffff : col, 1.3 + chain * 0.15, 0.45); }, i * 45);
   });
-  // 足元に広がる光と衝撃波（二重）
+}
+
+// 足元に広がる光と衝撃波（二重）、得点の光、消した生き物の喜び、CPU の空中技
+function celebrateGround({ list, chain, owner, topY, center, col, near, calm, spread }) {
   const ground = new THREE.Vector3(center.x, topY + 0.04, center.z);
   if (calm) fx.ring(ground, col, spread * 0.6 + 0.9, 0.35, 0.5); // 控えめ：小さく・短く・薄く
   if (!calm) fx.glow(ground, col, (spread + 1.2) * 1.8, 0.9);
@@ -76,7 +81,10 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   if (owner && !calm) owner.cheer = 0.7;
   // CPU は消したら空中技：強さと連鎖数で難しく（技は動きが止まってから決める）
   if (owner && owner.isAI && !owner.scripted && !calm && !G.pz && !G.tut && owner.ai?.trick !== false && rand() < (owner.ai?.trickRate ?? 0.5)) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length));
+}
 
+// 得点・連鎖の表示と音、紙吹雪・花火
+function celebrateScore({ list, v, chain, owner, baseY, center, col, vol, near, calm, spread }, pts, isOne) {
   const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
   const mul = chainMul(chain);
   if (chain > 1) {
@@ -106,6 +114,13 @@ function celebrate(list, v, chain, pts, isOne, owner) {
     audio.sfx(isOne ? 'one' : 'match', vol, v, 1);
     if (list.length >= 6 && !calm) { fx.confetti(center, 30); G.shake = Math.max(G.shake, 0.1 * vol); }
   }
+}
+
+function celebrate(list, v, chain, pts, isOne, owner) {
+  const ctx = celebrateContext(list, v, chain, owner);
+  celebrateDice(ctx);
+  celebrateGround(ctx);
+  celebrateScore(ctx, pts, isOne);
 }
 
 export function volAt(pos, owner) {
