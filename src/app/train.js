@@ -120,8 +120,28 @@ function playGame(nnFlags, { sink, imitate } = {}) {
 
 // ---- 学習の流れ ----
 let cur = null, batch = [], batchScores = [], mode = 'train', evalAcc = [], evalLeft = 0, gamesInBatch = 0, timer = 0;
-const tick = () => { timer = 0; step(); };
-const later = () => { if (!timer && trainer.running) timer = setTimeout(tick, 0); };
+// 次の一歩を呼ぶ時計。タブが裏に回ると、ページの setTimeout は 1 秒に 1 回（のちに 1 分に 1 回）まで間引かれるので、
+// 間引かれにくい Web Worker に「次を呼んで」と頼む。Worker が使えないときは setTimeout にする。
+let clock = null, wake = null;
+function makeClock() {
+  try {
+    const url = URL.createObjectURL(new Blob(['onmessage=()=>setTimeout(()=>postMessage(0),0)'], { type: 'text/javascript' }));
+    const w = new Worker(url); URL.revokeObjectURL(url);
+    w.onmessage = () => { timer = 0; step(); };
+    return w;
+  } catch (e) { return null; }
+}
+const later = () => {
+  if (timer || !trainer.running) return;
+  timer = 1;
+  if (clock) clock.postMessage(0); else timer = setTimeout(() => { timer = 0; step(); }, 0);
+};
+async function keepAwake(on) {   // 画面が消えて止まらないように（使えない端末では何もしない）
+  try {
+    if (on) wake = await navigator.wakeLock?.request('screen');
+    else if (wake) { await wake.release(); wake = null; }
+  } catch (e) { wake = null; }
+}
 
 function startNext() {
   if (mode === 'eval') cur = playGame([true, false, false, false], {});
@@ -177,12 +197,14 @@ export async function startTraining() {
   await loadBrain();
   G.training = true; audio.muted = true;
   trainer.running = true; mode = 'train'; batch = []; batchScores = []; gamesInBatch = 0; cur = null;
+  clock = makeClock(); keepAwake(true);
   trainer.status = '学習を始めます…'; changed(); later();
   return true;
 }
 export function stopTraining() {
   if (!trainer.running) return;
-  trainer.running = false; if (timer) { clearTimeout(timer); timer = 0; }
+  trainer.running = false; if (timer > 1) clearTimeout(timer); timer = 0;
+  if (clock) { clock.terminate(); clock = null; } keepAwake(false);
   if (cur) { const r = cur.result(); void r; cur = null; } // 途中の試合は捨てる（設定を元に戻す）
   brain.record = null; save();
   G.training = false; audio.muted = false;
