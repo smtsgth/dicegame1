@@ -2,7 +2,8 @@
 import { G } from './state.js';
 import { $, audio } from './core.js';
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
-import { loadBrain, loadDefault, resetBrain, setOpp, startTraining, stopTraining, trainer } from './train.js';
+import { segify } from './seg.js';
+import { MAX_SAVES, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setOpp, startTraining, stopTraining, trainer } from './train.js';
 
 let ui;
 
@@ -22,14 +23,28 @@ function drawChart() {
   line(sm(trainer.hist), '#ff8a00');                       // 自己対戦の平均得点
   line(trainer.evals.map((e) => e.nn), '#2a7de1');         // ふつうのCPUと対戦した時のニューラルCPUの得点
 }
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// CPU設定：ニューラルのCPUが使う重みを選ぶ釦（「学習中の重み」か、保存した重みのどれか）
+export function nnWeightsHtml(slot) {
+  if (!slot.nn) return '';
+  const list = listSaves(), cur = list.some((s) => s.id === slot.nnw) ? slot.nnw : '';
+  const b = (id, label) => `<button type="button" class="sp${id === cur ? ' on' : ''}" data-nnw="${esc(id)}">${esc(label)}</button>`;
+  return `<div class="nnw"><div class="aichead">使う重み</div><div class="nnwlist">${b('', '学習中の重み')}${list.map((s) => b(s.id, s.name)).join('')}</div></div>`;
+}
+function renderSaves() {
+  const list = listSaves();
+  $('savecount').textContent = `${list.length} / ${MAX_SAVES}`;
+  $('savelist').innerHTML = list.length ? list.map((s) => `<div class="saveitem"><span class="sn">${esc(s.name)}</span><span class="si">${s.games.toLocaleString()}試合</span><button type="button" class="mini" data-load="${esc(s.id)}" ${trainer.running ? 'disabled' : ''}>読み込む</button><button type="button" class="mini" data-del="${esc(s.id)}">消す</button></div>`).join('') : '<p class="note">まだありません。</p>';
+}
 function renderTrain() {
+  renderSaves();
   const ev = trainer.evals.slice(-3), last = ev.length ? ev.reduce((a, b) => a + b.nn, 0) / ev.length : null, cpu = ev.length ? ev.reduce((a, b) => a + b.cpu, 0) / ev.length : null;
   $('trainstat').innerHTML = `<div>${trainer.status || (trainer.running ? '' : '待機中')}</div>` +
     `<div>段階：<b>${trainer.phase === 'imitate' ? 'まね（ふつうのCPU）' : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
     (last == null ? '' : `<div>「${AI_LEVEL_NAMES[trainer.opp.level]}」のCPUと対戦した平均得点：ニューラル <b>${fmtN(last)}</b> ／ 相手 <b>${fmtN(cpu)}</b></div>`);
   $('trainlegend').innerHTML = '<span style="color:#ff8a00">━</span> 自己対戦の平均得点　<span style="color:#2a7de1">━</span> 他のCPUと対戦した時のニューラルの得点';
   $('trainmode').value = trainer.opp.mode; $('trainlevel').value = trainer.opp.level;
-  for (const id of ['trainmode', 'trainlevel']) $(id).disabled = trainer.running;
+  for (const id of ['trainmode', 'trainlevel']) { $(id).disabled = trainer.running; $(id).nextElementSibling.classList.toggle('locked', trainer.running); }
   $('trainstart').textContent = trainer.running ? '止める' : '学習を始める';
   for (const id of ['trainreset', 'traindefault', 'trainclose']) $(id).disabled = trainer.running;
   drawChart();
@@ -45,6 +60,23 @@ export function initTrainUi(deps) {
   });
   $('trainbtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden'); loadBrain().then(renderTrain); });
   $('trainlevel').innerHTML = Object.keys(AI_LEVELS).map((k) => `<option value="${k}">${AI_LEVEL_NAMES[k]}</option>`).join('');
+  segify($('trainmode')); segify($('trainlevel'));
+  $('ainn').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-nnw]'); if (!b) return;
+    ui.slot().nnw = b.dataset.nnw; audio.sfx('ui'); ui.render();
+  });
+  $('saveweights').addEventListener('click', () => {
+    const r = saveWeights($('savename').value);
+    if (r === 'full') alert(`保存できるのは ${MAX_SAVES} 個までです。いらないものを消すか、同じ名前で上書きしてください。`);
+    else if (r === 'fail') alert('保存できませんでした（この端末の保存場所がいっぱいです）。');
+    else { $('savename').value = ''; audio.sfx('ui'); }
+    renderTrain();
+  });
+  $('savelist').addEventListener('click', (e) => {
+    const l = e.target.closest('[data-load]'), d = e.target.closest('[data-del]');
+    if (l && !trainer.running) { audio.sfx('ui'); loadWeights(l.dataset.load); renderTrain(); }
+    else if (d && confirm('この重みを消します。よろしいですか？')) { deleteWeights(d.dataset.del); renderTrain(); }
+  });
   $('trainmode').addEventListener('change', (e) => setOpp({ mode: e.target.value }));
   $('trainlevel').addEventListener('change', (e) => setOpp({ level: e.target.value }));
   trainer.onChange = renderTrain;

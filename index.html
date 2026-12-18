@@ -229,6 +229,12 @@
     <label>他のCPUの設定 <select id="trainlevel"></select></label>
     <p class="note">「他のCPUの設定」は、他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</p>
   </div>
+  <div id="trainsaves">
+    <div class="pickhead">名前を付けて保存した重み <span id="savecount"></span></div>
+    <div class="saverow"><input id="savename" type="text" maxlength="12" placeholder="名前（12文字まで）" /><button id="saveweights" type="button" class="mini">いまの重みを保存</button></div>
+    <div id="savelist"></div>
+    <p class="note">保存した重みは、CPU設定の「ニューラルネットで動く」CPUごとに選べます。同じ名前で保存すると上書きします。</p>
+  </div>
   <div id="trainstat"></div>
   <canvas id="trainchart" width="520" height="150"></canvas>
   <p class="note" id="trainlegend"></p>

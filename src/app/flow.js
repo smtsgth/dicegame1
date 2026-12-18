@@ -41,7 +41,7 @@ function makeSetups() {
     }
     used.add(sp * 10 + col);
     list.push({ name: settings.control === 'human' ? CPU_NAMES[k] : `${SPECIES[sp].name}`, isAI: true, species: sp, color: col,
-      ai: { ...resolveAuto(slot, settings), nn: !!slot.nn }, aiName: slot.nn ? 'ニューラル' : AI_LEVEL_NAMES[slot.preset] });
+      ai: { ...resolveAuto(slot, settings), nn: !!slot.nn, nnw: slot.nn ? slot.nnw || '' : '' }, aiName: slot.nn ? 'ニューラル' : AI_LEVEL_NAMES[slot.preset] });
     k++;
   }
   return list;

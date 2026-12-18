@@ -704,3 +704,23 @@ button.rst:disabled { opacity: .4; cursor: default; }
 @keyframes ttlspin { 0%, 100% { transform: scale(.8) rotate(0); opacity: .7; } 50% { transform: scale(1.15) rotate(25deg); opacity: 1; } }
 @media (max-width: 640px) { .ttlside img { width: 34px; height: 34px; } .ttlside img:nth-child(n+3) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ttlside img, .ttlspark { animation: none; } }
+
+/* CPU設定：上の段は名前と値とスライダー、下の段にボタン（無効・初期値・×1.0・自動）を分けて並べる */
+#aisliders .abtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 26px; margin-top: 4px; }
+#aisliders .abtns:empty { display: none; }
+.seg.locked { opacity: .5; pointer-events: none; }
+
+/* ニューラル：保存した重みの一覧と、CPUごとの重みの選択 */
+#trainsaves { text-align: left; margin: 8px 0; }
+#trainsaves .pickhead { margin-bottom: 4px; }
+.saverow { display: flex; gap: 6px; }
+.saverow input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; }
+#savelist { max-height: 150px; overflow-y: auto; margin-top: 6px; }
+.saveitem { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid #eef2f8; font-size: 13px; }
+.saveitem .sn { flex: 1 1 auto; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saveitem .si { color: #7a86a6; font-size: 12px; }
+.saveitem .mini:disabled { opacity: .45; }
+.nnw { flex: 1 1 100%; }
+#ainn { flex-wrap: wrap; }
+.nnwlist { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.nnwlist .sp { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 10px; cursor: pointer; }
