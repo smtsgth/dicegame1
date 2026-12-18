@@ -3,8 +3,7 @@
 import { AI_LEVELS, AI_LEVEL_NAMES, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
 import { settings } from '../game/settings.js';
 import { N, creatures, grid } from '../game/board.js';
-import { Net, actionIndex, brain, legalMask, nets, observe, setBrain } from '../game/nn.js';
-import { Learner, returns } from '../game/nn-learn.js';
+import { Learner, Net, actionIndex, brain, legalMask, nets, observe, returns, setBrain } from '../game/nn.js';
 import { G } from './state.js';
 import { audio } from './core.js';
 import { startGame, toTitle } from './flow.js';
