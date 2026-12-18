@@ -23,26 +23,8 @@ import { diceBusy, pzUpdate, pzVanish } from './puzzle-mode.js';
 
 export const ease = (t) => t * t * (3 - 2 * t);
 
-export function update(dt) {
-  if (G.state === 'ready') {
-    // 3, 2, 1 とカウントダウンしてから GO!
-    const cd = countdown(COUNT_STEP, dt, G.readyT);
-    G.readyT = cd.readyT;
-    if (cd.go) {
-      // GO! と同時に全員動ける（CPU もすぐ考え始める）
-      G.state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = rand() * 0.05;
-      bigText('GO!', 3); audio.sfx('ui', 1); audio.sfx('match', 0.8, 6, 1); }
-    else if (cd.show) { bigText(String(cd.show), 2); audio.sfx('ui', 0.9); }
-    return;
-  }
-  if (G.state !== 'play') return;
-  if (G.tut) tutUpdate(dt);
-  if (G.pz) pzUpdate(dt);
-  // 時計・レベル・湧き上がり（PureScript：src/game/progress.js）
-  const tk = tickClock({ elapsed: G.elapsed, level: G.level, spawnTimer: G.spawnTimer }, dt);
-  ({ elapsed: G.elapsed, level: G.level, spawnTimer: G.spawnTimer } = tk.clock);
-  for (let i = 0; i < tk.spawns; i++) spawnDie();
-
+// サイコロの動き・沈み・湧き上がりを 1 コマ進める
+function updateDice(dt) {
   for (const d of [...dice]) {
     if (d.anim) {
       d.anim.t += dt / d.anim.dur;
@@ -99,7 +81,10 @@ export function update(dt) {
       if (rs.done) { d.state = 'normal'; checkMatch(d); }
     }
   }
+}
 
+// 生き物の動きを進め、手が空いたら CPU は考え、人は操作を受け付ける
+function updateCreatures(dt) {
   for (const c of creatures) {
     const a = c.anim;
     if (a) {
@@ -140,6 +125,30 @@ export function update(dt) {
       humanAct(best);
     }
   }
+}
+
+export function update(dt) {
+  if (G.state === 'ready') {
+    // 3, 2, 1 とカウントダウンしてから GO!
+    const cd = countdown(COUNT_STEP, dt, G.readyT);
+    G.readyT = cd.readyT;
+    if (cd.go) {
+      // GO! と同時に全員動ける（CPU もすぐ考え始める）
+      G.state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = rand() * 0.05;
+      bigText('GO!', 3); audio.sfx('ui', 1); audio.sfx('match', 0.8, 6, 1); }
+    else if (cd.show) { bigText(String(cd.show), 2); audio.sfx('ui', 0.9); }
+    return;
+  }
+  if (G.state !== 'play') return;
+  if (G.tut) tutUpdate(dt);
+  if (G.pz) pzUpdate(dt);
+  // 時計・レベル・湧き上がり（PureScript：src/game/progress.js）
+  const tk = tickClock({ elapsed: G.elapsed, level: G.level, spawnTimer: G.spawnTimer }, dt);
+  ({ elapsed: G.elapsed, level: G.level, spawnTimer: G.spawnTimer } = tk.clock);
+  for (let i = 0; i < tk.spawns; i++) spawnDie();
+
+  updateDice(dt);
+  updateCreatures(dt);
 
   G.fill = boardFill();
   if (G.tut || G.pz) return;
