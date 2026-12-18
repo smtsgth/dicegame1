@@ -42,6 +42,7 @@ export function buildBoard(size, density, setups) {
   G.boardGroup = new THREE.Group();
   scene.add(G.boardGroup);
 
+  if (!G.training) { // 学習中（画面に描かない）は床・台・景色を作らない
   const tc = document.createElement('canvas');
   tc.width = tc.height = 128;
   const tg = tc.getContext('2d');
@@ -85,6 +86,7 @@ export function buildBoard(size, density, setups) {
   // 盤面の外の景色（草・木・花・岩・空）
   G.scenery = buildScenery(renderer, N, qcfg().scenery);
   G.boardGroup.add(G.scenery.group);
+  } else G.scenery = null;
 
   // サイコロの入れ物は小さめに用意し、足りなくなったら大きく作り直す（広い盤面・高く積む設定でも重くならないように）
   makeDiceMesh(N * N * Math.min(2, Math.max(1, maxStack())));

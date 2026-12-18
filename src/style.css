@@ -675,3 +675,14 @@ button.rst:disabled { opacity: .4; cursor: default; }
 }
 
 #aisliders button.rst { margin-left: 4px; }
+
+/* ニューラルCPU */
+#ainn { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 8px 0; }
+#ainn .tg { font: inherit; font-weight: bold; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid #dfe6f1; background: #eef2f8; color: #4a5578; cursor: pointer; }
+#ainn .tg.on { background: #ffd04d; border-color: #ffbf20; color: #3a2a00; }
+#trainpanel { z-index: 30; background: rgba(236,242,250,.96); }
+#trainpanel .panel { max-width: 560px; }
+#trainstat { text-align: left; font-size: 14px; line-height: 1.7; color: #3a4566; margin: 8px 0; }
+#trainchart { width: 100%; max-width: 520px; height: auto; border-radius: 10px; }
+.trainbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.trainbtns .big { margin: 0; flex: 1 1 40%; }

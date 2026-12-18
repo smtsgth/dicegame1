@@ -41,16 +41,14 @@ function makeSetups() {
     }
     used.add(sp * 10 + col);
     list.push({ name: settings.control === 'human' ? CPU_NAMES[k] : `${SPECIES[sp].name}`, isAI: true, species: sp, color: col,
-      ai: resolveAuto(slot, settings), aiName: AI_LEVEL_NAMES[slot.preset] });
+      ai: { ...resolveAuto(slot, settings), nn: !!slot.nn }, aiName: slot.nn ? 'ニューラル' : AI_LEVEL_NAMES[slot.preset] });
     k++;
   }
   return list;
 }
 
 export function startGame() {
-  audio.init();
-  audio.sfx('ui');
-  saveSettings();
+  if (!G.training) { audio.init(); audio.sfx('ui'); saveSettings(); }
   fx.clear();
   buildBoard(settings.size, settings.dens / 100, makeSetups());
   $('endtxt').textContent = `${settings.endFill}%`;
@@ -67,12 +65,13 @@ export function startGame() {
   for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
   $('hud').classList.remove('hidden');
   $('compass').classList.toggle('hidden', !G.human);
-  startGameMusic();
+  if (!G.training) startGameMusic();
 }
 
 export function endGame(reason) {
   G.state = 'over';
   held.clear();
+  if (G.training) return; // 学習中は結果の窓を出さない（train.js が盤面を読む）
   const sorted = [...creatures].sort((a, b) => b.score - a.score);
   const win = G.human && sorted[0] === G.human && creatures.length > 1;
   let title = reason === 'time' ? 'タイムアップ！' : '盤面がいっぱい！';

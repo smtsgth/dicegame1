@@ -1,0 +1,104 @@
+// ニューラルネットワークの CPU：周りの盤面（自分を中心に 7×7 マス）を見て、行動の良さを出す小さな多層パーセプトロン
+//   入力：マスごとに [盤面の中か・高さ・上の目（6つ）・沈む/湧く最中か・ほかの生き物がいるか] ＋ 自分の足元の高さ・盤面の埋まり具合
+//   出力：行動8つ（4方向 × 歩く・転がす／Shift の動き＝2マス跳ぶ・押し飛ばす・飛び降りる）の logit。できない行動は選ばない
+// 学習（方策勾配・REINFORCE＋Adam）は src/app/train.js。ここは画面にも DOM にも触れず、盤面を読むだけ
+import { N, grid, inBounds, creatureAt } from './board.js';
+import { decideAct } from './rules.js';
+
+export const R = 3, W = 2 * R + 1, F = 10, EXTRA = 2;
+export const IN = W * W * F + EXTRA, H = 32, OUT = 8;
+export const ACTIONS = [0, 1, 2, 3].flatMap((dir) => [{ dir, mode: 'normal', dist: 2 }, { dir, mode: 'special', dist: 2 }]);
+
+const sizeOf = () => IN * H + H + H * OUT + OUT;
+// 重み（1本の Float32Array。w1[H][IN], b1[H], w2[OUT][H], b2[OUT] の順）
+export class Net {
+  constructor(p) { this.p = p || new Float32Array(sizeOf()); }
+  static random(rng = Math.random) {
+    const n = new Net(), p = n.p;
+    const g = () => { let s = 0; for (let i = 0; i < 6; i++) s += rng(); return (s - 3) / Math.sqrt(0.5); };
+    for (let i = 0; i < IN * H; i++) p[i] = g() * Math.sqrt(1 / IN);
+    const o2 = IN * H + H;
+    for (let i = 0; i < H * OUT; i++) p[o2 + i] = g() * Math.sqrt(1 / H) * 0.3;
+    return n;
+  }
+  get o1() { return IN * H; }
+  get o2() { return IN * H + H; }
+  get o3() { return IN * H + H + H * OUT; }
+  // 前向き：x（長さ IN）→ 隠れ層 h（長さ H）と logit z（長さ OUT）
+  forward(x, h = new Float32Array(H), z = new Float32Array(OUT)) {
+    const p = this.p, o1 = this.o1, o2 = this.o2, o3 = this.o3;
+    for (let j = 0; j < H; j++) {
+      let s = p[o1 + j]; const b = j * IN;
+      for (let i = 0; i < IN; i++) { const v = x[i]; if (v !== 0) s += p[b + i] * v; }
+      h[j] = s > 0 ? s : 0;
+    }
+    for (let k = 0; k < OUT; k++) {
+      let s = p[o3 + k]; const b = o2 + k * H;
+      for (let j = 0; j < H; j++) s += p[b + j] * h[j];
+      z[k] = s;
+    }
+    return { h, z };
+  }
+  toJSON() { return { v: 1, R, H, IN, OUT, p: Array.from(this.p, (v) => Math.round(v * 1e4) / 1e4) }; }
+  static fromJSON(o) { if (!o || o.v !== 1 || o.IN !== IN || o.H !== H || o.OUT !== OUT || !Array.isArray(o.p) || o.p.length !== sizeOf()) return null; return new Net(Float32Array.from(o.p)); }
+}
+
+// 自分のまわりを数にする
+export function observe(c, x = new Float32Array(IN)) {
+  x.fill(0);
+  let k = 0;
+  for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++, k += F) {
+    const cx = c.x + dx, cz = c.z + dz;
+    if (!inBounds(cx, cz)) continue;
+    const col = grid[cz * N + cx], n = col.length;
+    x[k] = 1;
+    x[k + 1] = Math.min(n, 4) / 3;
+    if (n) {
+      const d = col[n - 1];
+      if (d.top >= 1 && d.top <= 6) x[k + 1 + d.top] = 1;
+      if (d.state === 'sinking' || d.state === 'rising') x[k + 8] = 1;
+    }
+    if ((dx || dz) && creatureAt(cx, cz, c)) x[k + 9] = 1;
+  }
+  const own = grid[c.z * N + c.x];
+  x[W * W * F] = Math.min(own.length, 4) / 3;
+  let filled = 0; for (let i = 0; i < grid.length; i++) if (grid[i].length) filled++;
+  x[W * W * F + 1] = filled / grid.length;
+  return x;
+}
+
+// できる行動（decideAct が none/bump でないもの）の印
+export function legalMask(c, m = new Uint8Array(OUT)) {
+  for (let a = 0; a < OUT; a++) { const A = ACTIONS[a], r = decideAct(c, A.dir, A.mode, A.dist); m[a] = r && r.kind !== 'none' && r.kind !== 'bump' ? 1 : 0; }
+  return m;
+}
+
+// ふつうのCPUの行動 { dir, mode } に近い行動の番号（8つに当てはまらない行動は -1）
+export const actionIndex = (mv) => (mv.mode === 'normal' ? mv.dir * 2 : mv.mode === 'special' ? mv.dir * 2 + 1 : -1);
+
+// 印のついた行動だけで softmax（logit z → 確率 p）
+export function softmax(z, mask, p = new Float32Array(OUT), temp = 1) {
+  let mx = -Infinity; for (let k = 0; k < OUT; k++) if (mask[k] && z[k] > mx) mx = z[k];
+  let s = 0;
+  for (let k = 0; k < OUT; k++) { p[k] = mask[k] ? Math.exp((z[k] - mx) / temp) : 0; s += p[k]; }
+  if (s > 0) for (let k = 0; k < OUT; k++) p[k] /= s;
+  return p;
+}
+
+// ---- 使う重み（学習が差し替える）----
+export const brain = { net: null, record: null, watch: null, explore: 1 }; // watch：ふつうのCPUの決めた行動を見ている（まねの学習用）
+export const setBrain = (net) => { brain.net = net; };
+let bx = new Float32Array(IN), bm = new Uint8Array(OUT), bp = new Float32Array(OUT);
+
+// c の次の行動 { dir, mode, dist }（動けない・重みがない時は null）。学習中は brain.record があれば（観測・印・選んだ行動）を残す
+export function nnThink(c, rng = Math.random) {
+  if (!brain.net) return null;
+  const mask = legalMask(c, bm);
+  if (!mask.some((v) => v)) return null;
+  const x = observe(c, bx), { z } = brain.net.forward(x);
+  const p = softmax(z, mask, bp, brain.explore);
+  let r = rng(), a = OUT - 1;
+  for (let k = 0; k < OUT; k++) { if (!mask[k]) continue; a = k; r -= p[k]; if (r <= 0) break; }
+  if (brain.record) brain.record(c, Float32Array.from(x), Uint8Array.from(mask), a);
+  return ACTIONS[a];
+}

@@ -718,7 +718,7 @@ export class AudioSys {
     return true;
   }
   sfx(name, v = 1, arg1 = 0, arg2 = 0) {
-    if (!this._ok() || v <= 0.02) return;
+    if (this.muted || !this._ok() || v <= 0.02) return;
     if (!this._seGate(name, v)) return;
     const t = this.ctx.currentTime + 0.005, S = this.se;
     if (this._sfxSmp(name, t, v, arg1, arg2)) return;
