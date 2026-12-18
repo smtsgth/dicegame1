@@ -271,6 +271,7 @@ export function updateHUD() {
 
 const DIE1_SVG = '<svg viewBox="0 0 24 24" aria-label="サイコロの1の目"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#fffaf0" stroke="#c9b9a0" stroke-width="1.5"/><circle cx="12" cy="12" r="4" fill="#e23b3b"/></svg>';
 export function popup(pos, text, cls = '', color, name = '') {
+  if (G.training) return;
   const p = pos.clone().project(camera);
   if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return;
   const el = document.createElement('div');
@@ -290,6 +291,7 @@ export function popup(pos, text, cls = '', color, name = '') {
   setTimeout(() => el.remove(), cls.includes('calm') ? 700 : cls.includes('chain') ? 1000 : 1500);
 }
 export function bigText(text, power = 1, sub = '', scale = 1, calm = false) {
+  if (G.training) return;
   const el = $('bigtext');
   el.textContent = text;
   if (sub) { const sm = document.createElement('small'); sm.textContent = sub; el.appendChild(sm); }
@@ -299,6 +301,7 @@ export function bigText(text, power = 1, sub = '', scale = 1, calm = false) {
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 export function flash(color) {
+  if (G.training) return;
   const el = $('flash');
   el.style.background = color;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');

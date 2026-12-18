@@ -5,7 +5,7 @@ import { settings } from '../game/settings.js';
 import { N, creatures, grid } from '../game/board.js';
 import { Learner, Net, actionIndex, brain, legalMask, nets, observe, returns, setBrain } from '../game/nn.js';
 import { G } from './state.js';
-import { audio } from './core.js';
+import { audio, fx } from './core.js';
 import { startGame, toTitle } from './flow.js';
 import { update } from './update.js';
 
@@ -92,6 +92,9 @@ const changed = () => { if (trainer.onChange) trainer.onChange(); };
 // 同じ目が隣どうしでつながった組ごとに min(数, 目)/目 を足した値：目の数だけつながれば 1（そろって消える）
 const SHAPE = 20;
 const seen = new Uint8Array(4096);
+// 同じコマのうちに何度も呼ばれる（CPU が 4 体とも考える）ので、コマごとに 1 回だけ数える
+let tickNo = 0, phiTick = -1, phiVal = 0;
+function phiNow() { if (phiTick !== tickNo) { phiTick = tickNo; phiVal = phi(); } return phiVal; }
 function phi() {
   const n = N * N; if (seen.length < n) return 0;
   seen.fill(0, 0, n);
@@ -138,7 +141,7 @@ function playGame(nnFlags, { sink, imitate } = {}) {
   startGame();
   G.state = 'play';
   const trajs = creatures.map(() => []);
-  brain.record = sink ? (c, x, mask, a) => trajs[c.id].push({ x, mask, a, score: c.score + SHAPE * phi() }) : null;
+  brain.record = sink ? (c, x, mask, a) => trajs[c.id].push({ x, mask, a, score: c.score + SHAPE * phiNow() }) : null;
   const shown = [];
   brain.watch = imitate ? (c, mv) => { const a = actionIndex(mv); if (a >= 0) shown.push({ x: Float32Array.from(observe(c)), mask: Uint8Array.from(legalMask(c)), a }); } : null;
   let steps = 0;
@@ -147,6 +150,7 @@ function playGame(nnFlags, { sink, imitate } = {}) {
     run(ms) {
       const t0 = performance.now();
       while (performance.now() - t0 < ms) {
+        tickNo++;
         update(1 / 30);
         if (G.state === 'over' || ++steps > 30 * 200) return true;
       }
@@ -241,7 +245,7 @@ function step() {
 export async function startTraining() {
   if (trainer.running || G.state !== 'title') return false;
   await loadBrain();
-  G.training = true; audio.muted = true;
+  G.training = true; audio.muted = true; fx.setMuted(true);
   trainer.running = true; mode = 'train'; batch = []; batchScores = []; gamesInBatch = 0; cur = null;
   clock = makeClock(); keepAwake(true);
   trainer.status = '学習を始めます…'; changed(); later();
@@ -253,7 +257,7 @@ export function stopTraining() {
   if (clock) { clock.terminate(); clock = null; } keepAwake(false);
   if (cur) { const r = cur.result(); void r; cur = null; } // 途中の試合は捨てる（設定を元に戻す）
   brain.record = null; save();
-  G.training = false; audio.muted = false;
+  G.training = false; audio.muted = false; fx.setMuted(false);
   trainer.status = '止めました'; changed();
   toTitle();
 }

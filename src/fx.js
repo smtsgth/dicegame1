@@ -270,6 +270,12 @@ export class FX {
     }
   }
 
+  // 画面に描かない学習中は、演出の呼び出しを何もしない関数に差し替える（光の粒などを作らない）
+  setMuted(on) {
+    for (const k of ['spark', 'glow', 'star', 'spread', 'beam', 'firework', 'homing', 'shards', 'burst', 'rise', 'confetti', 'ring', 'dust']) {
+      if (on) this[k] = () => {}; else delete this[k];
+    }
+  }
   clear() {
     this.sparks = []; this.bits = [];
     this.rings = []; this.dusts = []; this.glows = [];

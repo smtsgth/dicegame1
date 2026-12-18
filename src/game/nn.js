@@ -11,6 +11,8 @@ const ACTIONS = [0, 1, 2, 3].flatMap((dir) => [{ dir, mode: 'normal', dist: 2 },
 
 const sizeOf = () => IN * H + H + H * OUT + OUT;
 // 重み（1本の Float32Array。w1[H][IN], b1[H], w2[OUT][H], b2[OUT] の順）
+const nz = new Int16Array(IN); // 入力のうち 0 でない番号（forward が作り、直後の逆伝播も使う）
+let lastNz = 0;
 export class Net {
   constructor(p) { this.p = p || new Float32Array(sizeOf()); }
   static random(rng = Math.random) {
@@ -27,11 +29,15 @@ export class Net {
   // 前向き：x（長さ IN）→ 隠れ層 h（長さ H）と logit z（長さ OUT）
   forward(x, h = new Float32Array(H), z = new Float32Array(OUT)) {
     const p = this.p, o1 = this.o1, o2 = this.o2, o3 = this.o3;
+    // 入力のほとんどは 0 なので、0 でない番号だけを先に集めてから足す（足す順は同じなので答えも同じ）
+    let m = 0;
+    for (let i = 0; i < IN; i++) if (x[i] !== 0) nz[m++] = i;
     for (let j = 0; j < H; j++) {
       let s = p[o1 + j]; const b = j * IN;
-      for (let i = 0; i < IN; i++) { const v = x[i]; if (v !== 0) s += p[b + i] * v; }
+      for (let t = 0; t < m; t++) { const i = nz[t]; s += p[b + i] * x[i]; }
       h[j] = s > 0 ? s : 0;
     }
+    lastNz = m;
     for (let k = 0; k < OUT; k++) {
       let s = p[o3 + k]; const b = o2 + k * H;
       for (let j = 0; j < H; j++) s += p[b + j] * h[j];
@@ -140,7 +146,7 @@ export class Learner {
     let ent = 0;
     for (const s of samples) {
       const adv = raw ? 1 : Math.max(-this.clip, Math.min(this.clip, (s.adv - mean) / sd));
-      net.forward(s.x, h, z); softmax(z, s.mask, pr);
+      net.forward(s.x, h, z); const m = lastNz; softmax(z, s.mask, pr);
       let e = 0; for (let k = 0; k < OUT; k++) if (pr[k] > 1e-9) e -= pr[k] * Math.log(pr[k]);
       ent += e;
       for (let k = 0; k < OUT; k++) {
@@ -159,7 +165,7 @@ export class Learner {
         if (h[j] <= 0 || dh[j] === 0) continue;
         const d = dh[j]; g[o1 + j] += d;
         const b = j * IN, x = s.x;
-        for (let i = 0; i < IN; i++) { const v = x[i]; if (v !== 0) g[b + i] += d * v; }
+        for (let t = 0; t < m; t++) { const i = nz[t]; g[b + i] += d * x[i]; }
       }
     }
     // Adam
