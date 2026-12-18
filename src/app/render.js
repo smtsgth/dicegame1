@@ -106,9 +106,8 @@ function shareShadowDepth() {
 scene.onBeforeRender = (r, sc, camera) => { if (G.scenery && G.scenery.beforeRender) G.scenery.beforeRender(camera); };
 
 let clockT = 0;
-export function render(dt) {
-  clockT += dt;
-  if (G.diceMesh && dice.size > G.diceMesh.userData.cap) makeDiceMesh(Math.max(dice.size + 64, G.diceMesh.userData.cap * 2));
+// サイコロ全部を 1 つの InstancedMesh に書き出す（変わった所だけ GPU へ送る）
+function updateDiceMesh(dt) {
   if (G.diceMesh) {
     let i = 0;
     // 行列と色は配列へ直接書く（Matrix4.compose と同じ式。大きさは3方向とも同じ）
@@ -163,9 +162,10 @@ export function render(dt) {
     mesh.count = i;
     if (runS >= 0) { im.needsUpdate = true; ic.needsUpdate = true; }
   }
+}
 
-  for (const c of creatures) poseCreature(c, dt);
-
+// カメラの向き・距離・揺れを進めて置く。見ている距離を返す
+function updateCamera(dt) {
   // カメラ
   const fc = creatures[G.followIdx];
   const fit = fitMode();
@@ -200,6 +200,17 @@ export function render(dt) {
     cam.target.z + Math.cos(cam.yaw) * cp * camD,
   );
   camera.lookAt(cam.target.x + sx * 0.5, cam.target.y + (fit ? 0 : 0.3) + sy * 0.5, cam.target.z);
+  return camD;
+}
+
+export function render(dt) {
+  clockT += dt;
+  if (G.diceMesh && dice.size > G.diceMesh.userData.cap) makeDiceMesh(Math.max(dice.size + 64, G.diceMesh.userData.cap * 2));
+  updateDiceMesh(dt);
+
+  for (const c of creatures) poseCreature(c, dt);
+
+  const camD = updateCamera(dt);
 
   const shadowR = THREE.MathUtils.clamp(camD * 1.3, 12, 40);
   const sc = sun.shadow.camera;
