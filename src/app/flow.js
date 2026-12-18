@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { AI_LEVEL_NAMES, resolveAuto } from '../ai.js';
 import { PARTS, PART_NAMES } from '../audio.js';
-import { PART_ICONS } from './part-icons.js';
+import { PART_ICONS } from './icons.js';
 import { MAX_PLAYERS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { settings, snap } from '../game/settings.js';
