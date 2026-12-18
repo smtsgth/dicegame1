@@ -131,7 +131,7 @@ function renderAiPanel() {
   $('aipresets').innerHTML = n === 0 ? '' : Object.keys(AI_LEVELS).map((k) =>
     `<button class="sp${slot.preset === k ? ' on' : ''}" data-p="${k}">${AI_LEVEL_NAMES[k]}</button>`).join('') +
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
-  $('ainn').innerHTML = n === 0 ? '' : `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（強さ・性格の設定は使わない）">ニューラルネットで動く</button><button type="button" class="mini" id="trainopen">学習…</button>`;
+  $('ainn').innerHTML = n === 0 ? '' : `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（強さ・性格の設定は使わない）">ニューラルネットで動く</button>`;
   const auto = Array.isArray(slot.auto) ? slot.auto : [], off = Array.isArray(slot.off) ? slot.off : [];
   const eff = resolveAuto(slot, settings);
   // 各項目の「初期値」釦：初期値は「ふつう」の値（自動・無効の入り方も初期のものに）。いま初期値なら押せない

@@ -42,8 +42,8 @@ export function initTrainUi(deps) {
       const slot = ui.slot(); slot.nn = !slot.nn;
       audio.sfx('ui'); loadBrain(); ui.render(); return;
     }
-    if (e.target.closest('#trainopen')) { audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden'); loadBrain().then(renderTrain); }
   });
+  $('trainbtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden'); loadBrain().then(renderTrain); });
   $('trainlevel').innerHTML = Object.keys(AI_LEVELS).map((k) => `<option value="${k}">${AI_LEVEL_NAMES[k]}</option>`).join('');
   $('trainmode').addEventListener('change', (e) => setOpp({ mode: e.target.value }));
   $('trainlevel').addEventListener('change', (e) => setOpp({ level: e.target.value }));
