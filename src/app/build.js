@@ -25,24 +25,8 @@ function clearCreatures() {
   setCreatures([]);
 }
 
-export function buildBoard(size, density, setups) {
-  resetBoard(size);
-  // 広い盤面でも端まで見えるように霧と描画距離を広げる
-  scene.fog.near = 60 + Math.max(0, N - 30) * 1.2; scene.fog.far = 165 + Math.max(0, N - 30) * 2.5;
-  camera.far = Math.max(400, scene.fog.far + 60); camera.updateProjectionMatrix();
-  if (G.boardGroup) {
-    scene.remove(G.boardGroup);
-    // 前の盤面・景色のメモリを解放
-    G.boardGroup.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      for (const mt of [].concat(o.material || [])) { if (mt.map) mt.map.dispose(); mt.dispose(); }
-    });
-  }
-  if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); }
-  G.boardGroup = new THREE.Group();
-  scene.add(G.boardGroup);
-
-  if (!G.training) { // 学習中（画面に描かない）は床・台・景色を作らない
+// 床・台・盤面の外の景色を作って G.boardGroup に載せる
+function buildGround() {
   const tc = document.createElement('canvas');
   tc.width = tc.height = 128;
   const tg = tc.getContext('2d');
@@ -86,7 +70,27 @@ export function buildBoard(size, density, setups) {
   // 盤面の外の景色（草・木・花・岩・空）
   G.scenery = buildScenery(renderer, N, qcfg().scenery);
   G.boardGroup.add(G.scenery.group);
-  } else G.scenery = null;
+}
+
+export function buildBoard(size, density, setups) {
+  resetBoard(size);
+  // 広い盤面でも端まで見えるように霧と描画距離を広げる
+  scene.fog.near = 60 + Math.max(0, N - 30) * 1.2; scene.fog.far = 165 + Math.max(0, N - 30) * 2.5;
+  camera.far = Math.max(400, scene.fog.far + 60); camera.updateProjectionMatrix();
+  if (G.boardGroup) {
+    scene.remove(G.boardGroup);
+    // 前の盤面・景色のメモリを解放
+    G.boardGroup.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      for (const mt of [].concat(o.material || [])) { if (mt.map) mt.map.dispose(); mt.dispose(); }
+    });
+  }
+  if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); }
+  G.boardGroup = new THREE.Group();
+  scene.add(G.boardGroup);
+
+  // 学習中（画面に描かない）は床・台・景色を作らない
+  if (!G.training) buildGround(); else G.scenery = null;
 
   // サイコロの入れ物は小さめに用意し、足りなくなったら大きく作り直す（広い盤面・高く積む設定でも重くならないように）
   makeDiceMesh(N * N * Math.min(2, Math.max(1, maxStack())));
