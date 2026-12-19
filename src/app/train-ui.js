@@ -3,7 +3,7 @@ import { G } from './state.js';
 import { $, audio } from './core.js';
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
 import { segify } from './seg.js';
-import { MAX_SAVES, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setOpp, startTraining, stopTraining, trainer } from './train.js';
+import { MAX_SAVES, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
 
 let ui;
 
@@ -43,6 +43,7 @@ function renderTrain() {
     `<div>段階：<b>${trainer.phase === 'imitate' ? 'まね（ふつうのCPU）' : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
     (last == null ? '' : `<div>「${AI_LEVEL_NAMES[trainer.opp.level]}」のCPUと対戦した平均得点：ニューラル <b>${fmtN(last)}</b> ／ 相手 <b>${fmtN(cpu)}</b></div>`);
   $('trainlegend').innerHTML = '<span style="color:#ff8a00">━</span> 自己対戦の平均得点　<span style="color:#2a7de1">━</span> 他のCPUと対戦した時のニューラルの得点';
+  $('trainpar').value = trainer.par; $('trainpar').disabled = trainer.running;
   $('trainmode').value = trainer.opp.mode; $('trainlevel').value = trainer.opp.level;
   for (const id of ['trainmode', 'trainlevel']) { $(id).disabled = trainer.running; $(id).nextElementSibling.classList.toggle('locked', trainer.running); }
   $('trainstart').textContent = trainer.running ? '止める' : '学習を始める';
@@ -79,6 +80,7 @@ export function initTrainUi(deps) {
   });
   $('trainmode').addEventListener('change', (e) => setOpp({ mode: e.target.value }));
   $('trainlevel').addEventListener('change', (e) => setOpp({ level: e.target.value }));
+  $('trainpar').addEventListener('change', (e) => setPar(+e.target.value));
   trainer.onChange = renderTrain;
   $('trainstart').addEventListener('click', async () => {
     if (trainer.running) { stopTraining(); renderTrain(); return; }
