@@ -40,7 +40,7 @@ let arenaBusy = false;
 function renderArena() {
   const ents = arenaEntries();
   for (const id of [...arenaSel]) if (!ents.some((e) => e.id === id)) arenaSel.delete(id);
-  $('arenapick').innerHTML = ents.map((e) => `<button type="button" class="sp${arenaSel.has(e.id) ? ' on' : ''}" data-arena="${esc(e.id)}">${esc(e.name)}</button>`).join('');
+  $('arenapick').innerHTML = ents.map((e) => `<button type="button" class="${arenaSel.has(e.id) ? 'on' : ''}" data-arena="${esc(e.id)}">${esc(e.name)}</button>`).join('');
   $('arenawatch').disabled = trainer.running || !arenaSel.size;
   $('arenago').disabled = arenaBusy || trainer.running || arenaSel.size < 2 || arenaSel.size > 4;
   $('arenagamesval').textContent = $('arenagames').value;
@@ -71,8 +71,12 @@ async function goArena() {
   $('arenares').innerHTML = `<table class="arenatab"><tr><th>重み</th><th>平均得点</th><th>1位</th></tr>${[...res].sort((a, b) => b.avg - a.avg).map((r) => `<tr><td>${esc(r.name)}</td><td><i style="width:${Math.max(2, r.avg / mx * 100)}%"></i><b>${fmtN(r.avg)}</b></td><td>${r.wins}/${n}</td></tr>`).join('')}</table>`;
   renderArena();
 }
+let saveSel = '';   // 保存先の枠（空なら新しい枠）
 function renderSaves() {
   const list = listSaves();
+  if (saveSel && !list.some((s) => s.id === saveSel)) saveSel = '';
+  $('saveslots').innerHTML = [['', '＋新しい枠'], ...list.map((s) => [s.id, s.name])].map(([id, n]) => `<button type="button" class="${id === saveSel ? 'on' : ''}" data-slot="${esc(id)}">${esc(n)}</button>`).join('');
+  $('saveweights').textContent = saveSel ? 'この枠に上書き保存' : 'いまの重みを保存';
   $('savecount').textContent = `${list.length} / ${MAX_SAVES}`;
   $('savelist').innerHTML = list.length ? list.map((s) => `<div class="saveitem"><button type="button" class="sp${s.id === loaded.id ? ' on' : ''}" data-load="${esc(s.id)}" ${trainer.running ? 'disabled' : ''}>${esc(s.name)}</button><span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span><button type="button" class="mini" data-del="${esc(s.id)}">消す</button></div>`).join('') : '<p class="note">まだありません。</p>';
 }
@@ -109,8 +113,13 @@ export function initTrainUi(deps) {
     const b = e.target.closest('[data-nnw]'); if (!b) return;
     ui.slot().nnw = b.dataset.nnw; audio.sfx('ui'); ui.render();
   });
+  $('saveslots').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-slot]'); if (!b) return;
+    saveSel = b.dataset.slot; const s = listSaves().find((x) => x.id === saveSel);
+    $('savename').value = s ? s.name : ''; audio.sfx('ui'); renderSaves();
+  });
   $('saveweights').addEventListener('click', () => {
-    const r = saveWeights($('savename').value);
+    const r = saveWeights($('savename').value || (saveSel ? listSaves().find((s) => s.id === saveSel).name : ''), saveSel);
     if (r === 'full') alert(`保存できるのは ${MAX_SAVES} 個までです。いらないものを消すか、同じ名前で上書きしてください。`);
     else if (r === 'fail') alert('保存できませんでした（この端末の保存場所がいっぱいです）。');
     else { $('savename').value = ''; audio.sfx('ui'); }

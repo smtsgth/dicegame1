@@ -10,12 +10,15 @@ import { checkMatch, volAt } from './match.js';
 import { ease } from '../game/ease.js';
 import { diePose } from './die-pose.js';
 import { view } from './view.js';
+import { rep, recAct } from './replay.js';
 
 // mode: normal | special(Shift: 飛び降り/押す) | jump(1マス跳ぶ) | flip(サイコロごとジャンプ)
 export function act(c, dir, mode = 'normal', dist = 2) {
   if ((mode === 'grab' || mode === 'place') && (G.pz || G.tut)) return false; // お題・チュートリアルでは持ち上げない
   if (G.pz) return view.pzAct(c, dir, mode, dist);
+  if (rep.play && !rep.driving && c === G.human) return false; // 再生中は自分の操作を受け付けない
   const ok = actRaw(c, dir, mode, dist);
+  if (ok && rep.rec && c === G.human) recAct('a', dir, mode, dist);
   if (ok && G.tut) view.tutRecord(c);
   return ok;
 }

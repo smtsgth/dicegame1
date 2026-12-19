@@ -12,6 +12,7 @@ import { fitMode, fitView, updateMarker } from './input.js';
 import { ease } from '../game/ease.js';
 import { popup, updateHUD } from './hud.js';
 import { ghostY } from './puzzle-mode.js';
+import { rep, recAct } from './replay.js';
 
 const _v = new THREE.Vector3();
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
@@ -182,9 +183,11 @@ export function render(dt) {
 // 自分の生き物が好きな時に出す空中技（J：Lv.2〜4、Shift+J：大技 Lv.7〜9）。動いている間・持っている間・技の最中は出せない
 export function humanTrick(big = false) {
   const c = G.human;
+  if (rep.play && !rep.driving) return false;
   if (!c || G.state !== 'play' || G.tut || c.anim || c.tricks || c.held || c.faint) return false;
   const L = (big ? 8 : 3) + Math.floor(rand() * 3) - 1;
   startTricks(c, L, big ? 2 : 1);
+  recAct('t', big);
   return true;
 }
 const _tq = new THREE.Quaternion(), _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tc = new THREE.Vector3();

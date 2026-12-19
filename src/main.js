@@ -25,6 +25,8 @@ import { setupTitleScene, syncTitleUI } from './app/title.js';
 import { aiPvMesh, aiPvRenderer, aiPvScene, pvCam, pvMesh, pvRenderer, pvScene } from './app/preview.js';
 import './app/wire.js';
 import { loadBrain } from './app/train.js';
+import { rep, quantize, replayAdvance } from './app/replay.js';
+import { ghostTick } from './app/replay-ui.js';
 loadBrain();
 
 // 初回の操作で音を鳴らし始める
@@ -44,7 +46,7 @@ let last = performance.now();
 let testHold = false; // テスト用：true の間は画面の更新ループがゲームを進めない（テストが step で進める）
 function loop(now) {
   const realDt = (now - last) / 1000;
-  const dt = Math.min(0.05, realDt);
+  const dt = quantize(Math.min(0.05, realDt)); // 記録できるよう 1/10000 秒に丸める
   last = now;
   if (G.training) { requestAnimationFrame(loop); return; } // 学習中は描かず、ゲームも進めない（学習が自分で進める）
   autoResolution(realDt);
@@ -67,7 +69,9 @@ function loop(now) {
     }
   }
   else if (!$('aipanel').classList.contains('hidden') && aiPvMesh) { aiPvMesh.rotation.y += dt * 0.9; aiPvRenderer.render(aiPvScene, pvCam); } // 一時停止中のCPU設定
-  if (!testHold) update(dt);
+  if (rep.play) replayAdvance(realDt > 0.1 ? 0.1 : realDt, update);
+  else if (!testHold) { rep.inUpd = true; update(dt); rep.inUpd = false; }
+  ghostTick();
   render(dt);
   requestAnimationFrame(loop);
 }

@@ -100,6 +100,7 @@
     <button id="startbtn" class="big">スタート</button>
     <button id="tutbtn" class="big alt">チュートリアル</button>
     <button id="pzbtn" class="big alt">お題解き</button>
+    <button id="replaybtn" class="big alt">リプレイ</button>
     <button id="trainbtn" class="big alt">自己対戦学習</button>
     <button id="creditbtn" class="ibtn alt small" type="button" title="音源・字体 提供元" aria-label="音源・字体 提供元"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.6v10.2a3.4 3.4 0 1 0 2 3.1V8.4l8-1.8v6.2a3.4 3.4 0 1 0 2 3.1V2.6z"/></svg><svg class="fontico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="12" y="17.4" text-anchor="middle" font-size="14" font-weight="900" font-family="MofuMaru, sans-serif" fill="currentColor" stroke="none">あ</text></svg><span class="lbl">音源・字体 提供元</span></button>
   </div>
@@ -227,23 +228,23 @@
   <h2>ニューラルCPUの学習</h2>
   <p class="note">画面に描かず、ゲームの中身だけを高速で回して学びます。まず選んだ設定のCPUのまねで基礎を作り、そのあと対戦で育てます。学習中はこのタブを開いたままにしてください。重みはこの端末に保存されます。</p>
   <div class="settings trainopp">
-    <label>学習のしかた <select id="trainmode"><option value="self">自分どうしで対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
-    <label>他のCPUの設定 <select id="trainlevel"></select></label>
+    <label>学習のしかた <select id="trainmode"><option value="self">自己対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
+    <label>他のCPUの設定 <select id="trainlevel"></select><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
     <label>並列数（同時に回す試合） <span id="trainparval"></span>
       <input id="trainpar" type="range" min="1" max="8" step="1" value="2" /></label>
     <label>1回の更新に使う試合数 <span id="traingamesval"></span>
       <input id="traingames" type="range" min="4" max="32" step="4" value="4" /></label>
-    <p class="note">「他のCPUの設定」は、他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</p>
   </div>
   <div id="trainsaves">
     <div class="pickhead">名前を付けて保存した重み <span id="savecount"></span></div>
+    <div id="saveslots"></div>
     <div class="saverow"><input id="savename" type="text" maxlength="12" placeholder="名前（12文字まで）" /><button id="saveweights" type="button" class="mini">いまの重みを保存</button></div>
     <div id="savelist"></div>
     <p class="note">保存した重みは、CPU設定の「ニューラルネットで動く」CPUごとに選べます。同じ名前で保存すると上書きします。</p>
   </div>
   <div id="arena">
     <div class="pickhead">重み対抗戦（2〜4つ選ぶ。相手の強さは上の「他のCPUの設定」）</div>
-    <div id="arenapick" class="nnwlist"></div>
+    <div id="arenapick"></div>
     <label class="arenarow">試合数 <span id="arenagamesval">16</span> <input id="arenagames" type="range" min="8" max="64" step="8" value="16" /></label>
     <button id="arenago" type="button" class="mini">対戦する</button> <button id="arenawatch" type="button" class="mini">観戦する</button>
     <div id="arenares"></div>
@@ -297,12 +298,20 @@
   </div>
   <button id="diceclose" class="big">閉じる</button></div></div>
 
+<div id="replaypanel" class="overlay hidden"><div class="panel">
+  <h2>リプレイ</h2>
+  <p class="note">終わった試合は自動で保存されます。「リンク」を送ると、相手の画面でも同じ試合を見られます。</p>
+  <div id="replaylist"></div>
+  <button id="replayclose" class="big alt">閉じる</button>
+</div></div>
 <div id="over" class="overlay hidden">
   <div class="panel">
     <h2 id="overtitle">しゅうりょう！</h2>
     <table id="ranking"></table>
     <p id="fdetail"></p>
     <button id="retrybtn" class="big">もう一度</button>
+    <button id="overrematch" class="big alt" hidden>同じ盤面でもう一度（ゴースト）</button>
+    <button id="overreplay" class="big alt" hidden>この試合をリプレイ</button>
     <button id="titlebtn" class="big alt">タイトルへ</button>
   </div>
 </div>

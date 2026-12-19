@@ -69,10 +69,10 @@ function writeSaves() {
 }
 export const listSaves = () => readSaves().map(({ id, name, games, updates }) => ({ id, name, games, updates }));
 // いまの重みを名前を付けて保存（同じ名前があれば上書き）。入りきらないときは 'full'、保存できなければ 'fail'
-export function saveWeights(name) {
+export function saveWeights(name, slotId = '') {
   readSaves(); name = String(name || '').trim().slice(0, 12) || '無題';
   const o = { id: '', name, games: trainer.games, updates: trainer.updates, phase: trainer.phase, net: brain.net.toJSON() };
-  const i = saves.findIndex((s) => s.name === name);
+  const i = slotId ? saves.findIndex((s) => s.id === slotId) : saves.findIndex((s) => s.name === name); // 枠を選んでいればその枠へ、なければ同じ名前の枠へ
   if (i >= 0) o.id = saves[i].id; else { if (saves.length >= MAX_SAVES) return 'full'; o.id = 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e3); }
   const prev = saves.slice();
   if (i >= 0) saves[i] = o; else saves.push(o);
