@@ -2,7 +2,10 @@
 // 学習の状態 trainer もここ（学習の流れそのものは train.js）
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
 import { Net, brain, nets, setBrain } from '../game/nn.js';
-import { fromSafetensors, toSafetensors } from '../game/weights-io.js';
+import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../game/weights-io.js';
+
+// 保存する記録の重み：st（safetensors の base64）。前の版の net（JSON）も読める
+const netOf = (o) => { try { return o && (o.st ? netFromB64(o.st) : Net.fromJSON(o.net)); } catch (e) { return null; } };
 
 const KEY = 'korokoro-nn';
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
@@ -16,10 +19,10 @@ export const ctl = { learner: null };   // 学んでいる最中の学習器（�
 export const loaded = { id: '' };   // 選んでいる保存済みの重み（空なら、保存していない重み）
 // ---- 重みの保存・読み込み ----
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ net: brain.net.toJSON(), games: trainer.games, updates: trainer.updates, phase: trainer.phase, hist: trainer.hist.slice(-300), evals: trainer.evals.slice(-100) })); } catch (e) { /* 入りきらない */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ st: netToB64(brain.net), games: trainer.games, updates: trainer.updates, phase: trainer.phase, hist: trainer.hist.slice(-300), evals: trainer.evals.slice(-100) })); } catch (e) { /* 入りきらない */ }
 }
 function applySaved(o) {
-  const net = o && Net.fromJSON(o.net); if (!net) return false;
+  const net = netOf(o); if (!net) return false;
   setBrain(net); ctl.learner = null; loaded.id = '';
   trainer.games = o.games | 0; trainer.updates = o.updates | 0; trainer.phase = o.phase === 'self' ? 'self' : 'imitate'; trainer.hist = o.hist || []; trainer.evals = o.evals || [];
   return true;
@@ -27,16 +30,16 @@ function applySaved(o) {
 // 使う重みを用意する：保存したもの → 標準の重み（assets/nn/default.json）→ 乱数（学習前）
 // ---- いちばん強かった重み（強さの測定の、直近 3 回の平均がいちばん高い時の重みを覚えておく）----
 const BEST_KEY = 'korokoro-nn-best';
-export const bestInfo = () => { try { const o = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); return o && o.net ? { score: o.score, updates: o.updates, games: o.games } : null; } catch (e) { return null; } };
+export const bestInfo = () => { try { const o = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); return o && (o.st || o.net) ? { score: o.score, updates: o.updates, games: o.games } : null; } catch (e) { return null; } };
 export function trackBest() {
   const ev = trainer.evals.slice(-3); if (ev.length < 3) return;
   const score = mean(ev.map((e) => e.nn)), old = bestInfo();
   if (old && old.score >= score) return;
-  try { localStorage.setItem(BEST_KEY, JSON.stringify({ score, updates: trainer.updates, games: trainer.games, net: brain.net.toJSON() })); } catch (e) { /* 入りきらない */ }
+  try { localStorage.setItem(BEST_KEY, JSON.stringify({ score, updates: trainer.updates, games: trainer.games, st: netToB64(brain.net) })); } catch (e) { /* 入りきらない */ }
 }
 // ベストの重みを、学習に使う「いまの重み」にする
 export function loadBest() {
-  try { const o = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); if (!o || !applySaved({ net: o.net, games: o.games, updates: o.updates, phase: 'self' })) return false; } catch (e) { return false; }
+  try { const o = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); if (!o || !applySaved({ st: o.st, net: o.net, games: o.games, updates: o.updates, phase: 'self' })) return false; } catch (e) { return false; }
   save(); changed(); return true;
 }
 
@@ -52,20 +55,25 @@ const SAVES_KEY = 'korokoro-nn-saves';
 let saves = null;
 function readSaves() {
   if (saves) return saves;
-  try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]'); saves = Array.isArray(a) ? a.filter((o) => o && o.id && Net.fromJSON(o.net)).slice(0, MAX_SAVES) : []; } catch (e) { saves = []; }
-  nets.clear(); for (const o of saves) nets.set(o.id, Net.fromJSON(o.net));
+  try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]'); saves = Array.isArray(a) ? a.filter((o) => o && o.id && netOf(o)).slice(0, MAX_SAVES) : []; } catch (e) { saves = []; }
+  nets.clear(); for (const o of saves) nets.set(o.id, netOf(o));
+  // 前の版（JSON）で保存した枠は、safetensors に書き換える
+  if (saves.some((o) => !o.st)) {
+    for (const o of saves) if (!o.st) { o.st = netToB64(nets.get(o.id)); delete o.net; }
+    try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); } catch (e) { /* なし */ }
+  }
   return saves;
 }
 function writeSaves() {
   try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); } catch (e) { return false; }
-  nets.clear(); for (const o of saves) nets.set(o.id, Net.fromJSON(o.net));
+  nets.clear(); for (const o of saves) nets.set(o.id, netOf(o));
   changed(); return true;
 }
 export const listSaves = () => readSaves().map(({ id, name, games, updates }) => ({ id, name, games, updates }));
 // いまの重みを名前を付けて保存（同じ名前があれば上書き）。入りきらないときは 'full'、保存できなければ 'fail'
 export function saveWeights(name, slotId = '') {
   name = String(name || '').trim().slice(0, 12) || '無題';
-  return putSave({ name, games: trainer.games, updates: trainer.updates, phase: trainer.phase, net: brain.net.toJSON() }, slotId);
+  return putSave({ name, games: trainer.games, updates: trainer.updates, phase: trainer.phase, st: netToB64(brain.net) }, slotId);
 }
 // 枠（slotId）か、同じ名前の枠か、新しい枠へ入れる。入りきらないときは 'full'、保存できなければ 'fail'
 function putSave(o, slotId = '') {
@@ -82,13 +90,13 @@ const metaOf = (o, name) => ({ name, games: o.games, updates: o.updates, phase: 
 // 枠 id（空ならいまの重み）を書き出す：{ name, bytes }
 export function exportWeights(id = '') {
   if (!id) return brain.net ? { name: 'いまの重み', bytes: toSafetensors(brain.net, metaOf({ games: trainer.games, updates: trainer.updates, phase: trainer.phase }, 'いまの重み')) } : null;
-  const o = readSaves().find((s) => s.id === id), net = o && Net.fromJSON(o.net);
+  const o = readSaves().find((s) => s.id === id), net = netOf(o);
   return net ? { name: o.name, bytes: toSafetensors(net, metaOf(o, o.name)) } : null;
 }
 // ファイルの中身を、target（'cur'：いまの重み／枠の id：その枠に上書き／''：新しい枠）へ読み込む。壊れていれば Error
 export function importWeights(bytes, fileName, target) {
   const { net, meta } = fromSafetensors(bytes);
-  const o = { name: String(meta.name || fileName.replace(/\.[^.]*$/, '') || '無題').slice(0, 12), games: +meta.games || 0, updates: +meta.updates || 0, phase: meta.phase === 'self' ? 'self' : 'imitate', net: net.toJSON() };
+  const o = { name: String(meta.name || fileName.replace(/\.[^.]*$/, '') || '無題').slice(0, 12), games: +meta.games || 0, updates: +meta.updates || 0, phase: meta.phase === 'self' ? 'self' : 'imitate', st: netToB64(net) };
   if (target === 'cur') { applySaved(o); save(); changed(); return 'ok'; }
   if (target) { const s = readSaves().find((x) => x.id === target); if (s) o.name = s.name; }
   return putSave(o, target);
@@ -96,7 +104,7 @@ export function importWeights(bytes, fileName, target) {
 // 保存した重みを、学習に使う「いまの重み」にする
 export function loadWeights(id) {
   const o = readSaves().find((s) => s.id === id); if (!o) return false;
-  if (!applySaved({ net: o.net, games: o.games, updates: o.updates, phase: o.phase })) return false;
+  if (!applySaved({ st: o.st, net: o.net, games: o.games, updates: o.updates, phase: o.phase })) return false;
   loaded.id = id; save(); changed(); return true;
 }
 export function deleteWeights(id) { readSaves(); saves = saves.filter((s) => s.id !== id); writeSaves(); }
@@ -104,7 +112,7 @@ export function deleteWeights(id) { readSaves(); saves = saves.filter((s) => s.i
 export async function loadBrain() {
   readSaves();
   if (brain.net) return;
-  try { const s = localStorage.getItem(KEY); if (s && applySaved(JSON.parse(s))) return; } catch (e) { /* なし */ }
+  try { const s = localStorage.getItem(KEY); if (s) { const o = JSON.parse(s); if (applySaved(o)) { if (!o.st) save(); return; } } } catch (e) { /* なし */ }   // 前の版（JSON）なら書き換える
   await loadDefault(true);
 }
 export async function loadDefault(quiet = false) {

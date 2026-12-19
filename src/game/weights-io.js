@@ -41,3 +41,15 @@ export function fromSafetensors(bytes) {
   for (const v of p) if (!Number.isFinite(v)) throw new Error('数でない値が入っています');
   return { net: new Net(p), meta: header.__metadata__ || {} };
 }
+
+// ブラウザの保存場所（localStorage）に入れる形：safetensors を base64 の文字列にしたもの
+export function netToB64(net) {
+  const u = toSafetensors(net); let s = '';
+  for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+  return btoa(s);
+}
+export function netFromB64(str) {
+  const t = atob(str), u = new Uint8Array(t.length);
+  for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
+  return fromSafetensors(u).net;
+}
