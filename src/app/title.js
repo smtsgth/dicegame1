@@ -1,5 +1,4 @@
 // タイトル画面：設定の UI・CPU の細かい設定・生き物選びとプレビュー
-import * as THREE from '../../vendor/three.module.min.js';
 import { PARTS, PART_NAMES, SONGS } from '../audio.js';
 import { AI_LEVELS, AI_LEVEL_NAMES, AI_PARAM_DEFS, AUTO_DEFAULT, OFF_DEFAULT, aiTipText, resolveAuto } from '../ai.js';
 import { JUMP_TIME, RISE_TIME, ROLL_TIME, SINK_TIME, WALK_TIME } from '../game/constants.js';
@@ -10,6 +9,7 @@ import { makeLabel } from '../gfx/label.js';
 import { SPECIES, buildCreature } from '../creatures.js';
 import { G } from './state.js';
 import { PART_ICONS, speciesIcon } from './icons.js';
+import { aiPreviewSet, pickerPreviewSet, spIcon } from './preview.js';
 import { $, COUNT_STEP, applyQuality, audio, maxPR, cam, camera, dynRes, renderer, saveSettings, scene } from './core.js';
 import { buildBoard } from './build.js';
 import { fmtMul } from './match.js';
@@ -398,50 +398,7 @@ $('pausesong').addEventListener('wheel', (e) => {
   if (e.deltaY > 0) nextSong(); else prevSong();
 }, { passive: false });
 
-// ---- 生き物選び（プレビュー付き） ----
-const pvCanvas = $('preview');
-export const pvRenderer = new THREE.WebGLRenderer({ canvas: pvCanvas, antialias: true, alpha: true });
-pvRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-pvRenderer.setSize(160, 160, false);
-pvRenderer.outputColorSpace = THREE.SRGBColorSpace;
-export const pvScene = new THREE.Scene();
-pvScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.8));
-const pvLight = new THREE.DirectionalLight(0xffffff, 1.6); pvLight.position.set(2, 3, 3); pvScene.add(pvLight);
-export const pvCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
-pvCam.position.set(0, 1.0, 2.6); pvCam.lookAt(0, 0.42, 0);
-export let pvMesh = null;
-const pvPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.08, 40), new THREE.MeshStandardMaterial({ color: 0xffe9a8 }));
-pvPedestal.position.y = -0.04; pvScene.add(pvPedestal);
-
-// 選んでいる生き物は選んだ色で、ほかは1番目の色で
-const spIcon = (i, c = 0) => { const u = speciesIcon(i, Math.max(0, c)); return u ? `<img class="ic" src="${u}" alt=""/>` : ''; };
-
-// CPU 設定画面のプレビュー
-export const aiPvRenderer = new THREE.WebGLRenderer({ canvas: $('aipreview'), antialias: true, alpha: true });
-aiPvRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-aiPvRenderer.setSize(120, 120, false);
-aiPvRenderer.outputColorSpace = THREE.SRGBColorSpace;
-export const aiPvScene = new THREE.Scene();
-aiPvScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.8));
-const aiPvLight = new THREE.DirectionalLight(0xffffff, 1.6); aiPvLight.position.set(2, 3, 3); aiPvScene.add(aiPvLight);
-export let aiPvMesh = null, aiPvQ = null;
-function aiPreviewSet(sp, col) {
-  if (aiPvMesh) aiPvScene.remove(aiPvMesh);
-  if (aiPvQ) aiPvScene.remove(aiPvQ);
-  aiPvMesh = aiPvQ = null;
-  if (sp >= 0) {
-    aiPvMesh = buildCreature(sp, col >= 0 ? col : 0);
-    aiPvMesh.scale.setScalar(1);
-    aiPvScene.add(aiPvMesh);
-  } else {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d'); g.fillStyle = '#ffe27a'; g.font = 'bold 100px "MofuMaru", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    aiPvQ = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); aiPvQ.position.y = 0.45; aiPvQ.scale.setScalar(0.8);
-    aiPvScene.add(aiPvQ);
-  }
-}
-
+// ---- 生き物選び（プレビューは preview.js） ----
 function renderPicker() {
   $('species').innerHTML = SPECIES.map((s, i) => `<button class="sp${i === settings.species ? ' on' : ''}" data-i="${i}">${spIcon(i, i === settings.species ? settings.color : 0)}${s.name}</button>`).join('');
   const sp = SPECIES[settings.species];
@@ -451,10 +408,7 @@ function renderPicker() {
   // 能力値（10段階）：10マスのバーと数字で
   const bar = (n) => `<i class="ab">${'<b></b>'.repeat(n)}${'<u></u>'.repeat(10 - n)}</i><em>${n}</em>`;
   $('pickstats').innerHTML = ['ころがし', 'あるき', 'ジャンプ'].map((t, k) => `<span>${t}</span>${bar(sp.ab[k])}`).join('');
-  if (pvMesh) pvScene.remove(pvMesh);
-  pvMesh = buildCreature(settings.species, settings.color);
-  pvMesh.scale.setScalar(1);
-  pvScene.add(pvMesh);
+  pickerPreviewSet(settings.species, settings.color);
   $('picker').classList.toggle('dim', settings.control !== 'human');
 }
 $('species').addEventListener('click', (e) => {

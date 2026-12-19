@@ -21,7 +21,8 @@ import { humanTrick, render } from './app/render.js';
 import { startGame } from './app/flow.js';
 import { startTutorial } from './app/tutorial-mode.js';
 import { pzUndo, startPuzzle } from './app/puzzle-mode.js';
-import { aiPvMesh, aiPvRenderer, aiPvScene, pvCam, pvMesh, pvRenderer, pvScene, setupTitleScene, syncTitleUI } from './app/title.js';
+import { setupTitleScene, syncTitleUI } from './app/title.js';
+import { aiPvMesh, aiPvRenderer, aiPvScene, pvCam, pvMesh, pvRenderer, pvScene } from './app/preview.js';
 import { loadBrain } from './app/train.js';
 loadBrain();
 
