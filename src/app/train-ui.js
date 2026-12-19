@@ -1,7 +1,9 @@
 // ニューラルCPUの切り替え釦と学習窓の UI
 import { G } from './state.js';
-import { $, audio } from './core.js';
-import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
+import { $, audio, saveSettings } from './core.js';
+import { AI_LEVELS, AI_LEVEL_NAMES, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
+import { settings } from '../game/settings.js';
+import { startGame } from './flow.js';
 import { segify } from './seg.js';
 import { runArena } from './arena.js';
 import { MAX_SAVES, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
@@ -39,8 +41,24 @@ function renderArena() {
   const ents = arenaEntries();
   for (const id of [...arenaSel]) if (!ents.some((e) => e.id === id)) arenaSel.delete(id);
   $('arenapick').innerHTML = ents.map((e) => `<button type="button" class="sp${arenaSel.has(e.id) ? ' on' : ''}" data-arena="${esc(e.id)}">${esc(e.name)}</button>`).join('');
+  $('arenawatch').disabled = trainer.running || !arenaSel.size;
   $('arenago').disabled = arenaBusy || trainer.running || arenaSel.size < 2 || arenaSel.size > 4;
   $('arenagamesval').textContent = $('arenagames').value;
+}
+// 選んだ重みを 4 席に順に座らせて、全員 CPU の試合を画面で観戦する（設定は試合を始めたら元に戻す）
+function watchArena() {
+  if (G.state !== 'title' || trainer.running) return;
+  const ents = arenaEntries().filter((e) => arenaSel.has(e.id)); if (!ents.length) return;
+  const keep = { control: settings.control, players: settings.players, aiSlots: settings.aiSlots };
+  const level = trainer.opp.level;
+  settings.control = 'watch'; settings.players = 4;
+  settings.aiSlots = Array.from({ length: 4 }, (_, i) => {
+    const e = ents[i % ents.length], o = keep.aiSlots[i] || {};
+    return { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: o.species ?? -1, color: o.color ?? -1, nn: e.id !== 'cpu', nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
+  });
+  $('trainpanel').classList.add('hidden');
+  startGame();
+  Object.assign(settings, keep); saveSettings();
 }
 async function goArena() {
   const ents = arenaEntries().filter((e) => arenaSel.has(e.id));
@@ -110,6 +128,7 @@ export function initTrainUi(deps) {
   $('arenapick').addEventListener('click', (e) => { const b = e.target.closest('[data-arena]'); if (!b) return; const id = b.dataset.arena; if (arenaSel.has(id)) arenaSel.delete(id); else if (arenaSel.size < 4) arenaSel.add(id); audio.sfx('ui'); renderArena(); });
   $('arenagames').addEventListener('input', renderArena);
   $('arenago').addEventListener('click', goArena);
+  $('arenawatch').addEventListener('click', watchArena);
   trainer.onChange = renderTrain;
   $('trainstart').addEventListener('click', async () => {
     if (trainer.running) { stopTraining(); renderTrain(); return; }
