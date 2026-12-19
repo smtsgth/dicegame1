@@ -451,6 +451,7 @@ function addTrees(S) {
     const [x, z] = outside(half + 4, R - 2);
     const d = Math.max(Math.abs(x), Math.abs(z)) - half;
     const s = THREE.MathUtils.clamp(0.7 + d / 30, 0.7, 1.4) * rand(0.85, 1.15);
+    if (s < 0.95 && Math.random() < 0.75) continue; // 小さい木（盤面に近いもの）は間引く
     const r = Math.random();
     if (r < 0.45) broadTree(kit, x, z, s); else if (r < 0.75) pineTree(kit, x, z, s); else birchTree(kit, x, z, s);
   }
