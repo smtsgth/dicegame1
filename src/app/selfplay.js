@@ -4,7 +4,8 @@ import { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
 import { settings } from '../game/settings.js';
 import { seedRandom } from '../game/rng.js';
 import * as board from '../game/board.js'; // N・grid・creatures は盤面を作り直すたびに入れ替わるので、名前空間越しに読む
-import { IN, OUT, actionIndex, brain, legalMask, observe } from '../game/nn.js';
+import { actionIndex, brain, legalMask, observe } from '../game/nn.js';
+import { pack } from './packing.js';
 import { G } from './state.js';
 import { update } from './update.js';
 import { setupBoard } from './setup.js';
@@ -74,24 +75,4 @@ export function playGame({ kind, level = 'normal', seed = 0 }) {
   const ph = SHAPE * phi();
   Object.assign(settings, saved); settings.aiSlots = saved.aiSlots;
   return pack({ scores, shaped: scores.map((s) => s + ph), trajs, shown });
-}
-
-// ---- 転送用に平らな配列へ（オブジェクトの山を送るより速く、配列の持ち主を渡せる）----
-function pack({ scores, shaped, trajs, shown }) {
-  const flat = []; trajs.forEach((steps, who) => { for (const s of steps) flat.push([who, s]); });
-  const S = flat.length, X = new Float32Array(S * IN), M = new Uint8Array(S * OUT), A = new Uint8Array(S), SC = new Float32Array(S), WHO = new Uint8Array(S);
-  flat.forEach(([who, s], k) => { X.set(s.x, k * IN); M.set(s.mask, k * OUT); A[k] = s.a; SC[k] = s.score; WHO[k] = who; });
-  const T = shown.length, TX = new Float32Array(T * IN), TM = new Uint8Array(T * OUT), TA = new Uint8Array(T);
-  shown.forEach((s, k) => { TX.set(s.x, k * IN); TM.set(s.mask, k * OUT); TA[k] = s.a; });
-  return { scores, shaped, players: trajs.length, X, M, A, SC, WHO, TX, TM, TA };
-}
-export const transferList = (r) => [r.X.buffer, r.M.buffer, r.A.buffer, r.SC.buffer, r.WHO.buffer, r.TX.buffer, r.TM.buffer, r.TA.buffer];
-
-// 受け取った側で、元の形（生き物ごとの記録・写し取った行動）に戻す。x と mask は元の配列の一部を指すだけでコピーしない
-export function unpack(r) {
-  const trajs = Array.from({ length: r.players }, () => []);
-  for (let k = 0; k < r.A.length; k++) trajs[r.WHO[k]].push({ x: r.X.subarray(k * IN, (k + 1) * IN), mask: r.M.subarray(k * OUT, (k + 1) * OUT), a: r.A[k], score: r.SC[k] });
-  const shown = [];
-  for (let k = 0; k < r.TA.length; k++) shown.push({ x: r.TX.subarray(k * IN, (k + 1) * IN), mask: r.TM.subarray(k * OUT, (k + 1) * OUT), a: r.TA[k] });
-  return { scores: r.scores, shaped: r.shaped, trajs, shown };
 }
