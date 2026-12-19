@@ -44,7 +44,7 @@ export const audio = new AudioSys();
 export const diceGeo = makeDiceGeometry();
 export const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(renderer), roughness: 0.45 });
 
-export const COUNT_STEP = 0.4; // カウントダウン1つの長さ（秒）
+export { COUNT_STEP } from '../game/constants.js';
 
 // ---------------------------------------------------------------------------
 // 画質（自動のときはフレームの重さを見て解像度を上げ下げする）

@@ -1,29 +1,12 @@
-// 盤面を作る：サイコロ・生き物・景色を並べる。サイコロを取り除く
+// 盤面を作る：床・台・景色・サイコロの入れ物（見た目）を用意し、サイコロと生き物を置く（中身は setup.js）
 import * as THREE from '../../vendor/three.module.min.js';
-import { JUMP_TIME, ROLL_TIME, SLOT_COLORS, WALK_TIME } from '../game/constants.js';
-import { rand } from '../game/rng.js';
-import { endFill, maxStack } from '../game/settings.js';
-import { N, at, createDie, creatures, dice, inBounds, isTop, liftDie, resetBoard, setCreatures } from '../game/board.js';
-import { makeLabel } from '../gfx/label.js';
-import { SPECIES, buildCreature } from '../creatures.js';
+import { maxStack } from '../game/settings.js';
+import { N, resetBoard } from '../game/board.js';
 import { buildScenery } from '../scenery.js';
 import { G } from './state.js';
 import { camera, qcfg, renderer, scene } from './core.js';
-import { checkMatch } from './match.js';
+import { placeCreatures, scatterDice } from './setup.js';
 import { makeDiceMesh } from './render.js';
-
-export function removeDie(d) {
-  const wasTop = isTop(d);
-  liftDie(d);
-  dice.delete(d);
-  // 積んであったサイコロが消えたら、下のサイコロが顔を出す
-  if (wasTop && G.state === 'play') { const below = at(d.x, d.z); if (below) checkMatch(below); }
-}
-
-function clearCreatures() {
-  for (const c of creatures) { scene.remove(c.mesh); scene.remove(c.label); }
-  setCreatures([]);
-}
 
 // 床・台・盤面の外の景色を作って G.boardGroup に載せる
 function buildGround() {
@@ -83,59 +66,6 @@ function disposeBoard() {
     });
   }
   if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); }
-}
-
-// 生き物を輪の形に並べる（他と重ならない空きマスへ）。足元に何もなければサイコロを 1 つ置く
-function placeCreatures(setups) {
-  clearCreatures();
-  const n = setups.length;
-  const taken = new Set();
-  // 他の生き物と重ならない近くの空きマス
-  const freeNear = (x0, z0) => {
-    for (let r = 0; r < N; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-      const x = x0 + dx, z = z0 + dz;
-      if (inBounds(x, z) && !taken.has(x + ',' + z)) return [x, z];
-    }
-    return [x0, z0];
-  };
-  setups.forEach((s, i) => {
-    let x, z;
-    if (n === 1) { x = Math.floor(N / 2); z = Math.floor(N / 2); }
-    else {
-      // 人数が多いときは外側と内側の輪（17人以上は3つの輪）に並べる
-      const ring = n > 16 ? [0.34, 0.22, 0.1][i % 3] : n > 8 && i % 2 ? 0.16 : 0.3;
-      const a = (i / n) * Math.PI * 2 + Math.PI / 2, r = N * ring;
-      x = Math.round(N / 2 - 0.5 + Math.cos(a) * r); z = Math.round(N / 2 - 0.5 + Math.sin(a) * r);
-    }
-    [x, z] = freeNear(Math.max(0, Math.min(N - 1, x)), Math.max(0, Math.min(N - 1, z)));
-    taken.add(x + ',' + z);
-    // 学習中（画面に描かない）は、見た目のない空の入れ物にする（生き物のモデルや名札の絵を毎試合作らない）
-    const mesh = G.training ? new THREE.Object3D() : buildCreature(s.species, s.color);
-    const label = G.training ? new THREE.Object3D() : makeLabel(s.name, SLOT_COLORS[i]);
-    label.visible = n > 1 || s.isAI;
-    scene.add(mesh); scene.add(label);
-    const c = {
-      id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
-      x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0, cheer: 0,
-      thinkT: 0.5 + rand() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
-      rollT: ROLL_TIME * SPECIES[s.species].roll / (s.isAI ? (s.ai?.rollSpeed || 1) : 1), walkT: WALK_TIME * SPECIES[s.species].walk / (s.isAI ? (s.ai?.walkSpeed || 1) : 1), jumpT: JUMP_TIME * SPECIES[s.species].jump / (s.isAI ? (s.ai?.jumpSpeed || 1) : 1),
-      jumpSpd: s.isAI ? (s.ai?.jumpSpeed || 1) : 1,
-      jumpArc: s.isAI ? (s.ai?.jumpArc || 1) : 1, flipArc: s.isAI ? (s.ai?.flipArc || 1) : 1,
-    };
-    creatures.push(c);
-    if (!at(x, z)) createDie(x, z);
-  });
-}
-
-// 残りのマスに、密度に応じてサイコロをばらまく
-function scatterDice(density) {
-  // 最初から終了ラインに届かないよう、置く数に上限を設ける
-  const maxDice = Math.floor(N * N * (endFill() - 0.04));
-  let count = dice.size;
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    if (count < maxDice && !at(x, z) && rand() < density) { createDie(x, z); count++; }
-  }
 }
 
 export function buildBoard(size, density, setups) {
