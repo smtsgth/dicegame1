@@ -12,6 +12,7 @@ const RUNS = [
   ['再現（乱数を固定した CPU どうしのゲーム）', 'tests/replay.mjs'],
   ['画面なし再現（Node だけで、ブラウザと同じ盤面になる）', 'tests/headless.mjs'],
   ['お題（答えどおりに解ける）', 'tests/puzzles.mjs'],
+  ['お題の自動作成（Node だけで作れて、同じ種なら同じ問題）', 'tests/puzzlegen.mjs'],
 ];
 const hasPurs = existsSync(join(ROOT, 'purs/output/AI/index.js'));
 if (hasPurs) {

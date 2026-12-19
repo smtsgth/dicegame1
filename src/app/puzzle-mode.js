@@ -25,6 +25,11 @@ import { ALL_QUATS, tutKey } from './tutorial-mode.js';
 // 難易度は10段階。同じ難易度の問題は同じ広さの盤面なので、問題を切り替えても盤面は作り直さない
 let pzDone = {};
 try { pzDone = JSON.parse(localStorage.getItem(PZ_STORE) || '{}'); } catch (e) { pzDone = {}; }
+// 自動で作ったお題（端末に保存）。PUZZLES.cu に入れて、ほかの段階と同じように遊べる
+const CUSTOM_KEY = 'korokoro-pz-custom', MAX_CUSTOM = 100;
+try { const a = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]'); PUZZLES.cu = Array.isArray(a) ? a : []; } catch (e) { PUZZLES.cu = []; }
+PUZZLES.cu = PUZZLES.cu || [];
+const saveCustom = () => { try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(PUZZLES.cu)); } catch (e) { /* なし */ } };
 const pzIsDone = (lv, i) => (pzDone[lv] || []).includes(i);
 function pzGoalMet(P) {
   if (P.g === 'all') { for (const d of dice) if (d.state !== 'sinking') return false; return true; }
@@ -196,7 +201,8 @@ function pzUI() {
 function pzNeighbor(dir) {
   let li = PZ_LEVELS.findIndex((l) => l[0] === G.pz.lv), i = G.pz.i + dir;
   if (i >= 0 && i < PUZZLES[G.pz.lv].length) return [G.pz.lv, i];
-  li += dir; if (li < 0 || li >= PZ_LEVELS.length) return null;
+  do { li += dir; } while (li >= 0 && li < PZ_LEVELS.length && !PUZZLES[PZ_LEVELS[li][0]].length); // 問題のない段階は飛ばす
+  if (li < 0 || li >= PZ_LEVELS.length) return null;
   const k = PZ_LEVELS[li][0]; return [k, dir > 0 ? 0 : PUZZLES[k].length - 1];
 }
 function pzGo(dir) {
@@ -214,6 +220,34 @@ function renderPzList() {
   $('pzgrid').innerHTML = PUZZLES[lv].map((P, i) => `<button class="pzb${pzIsDone(lv, i) ? ' done' : ''}" data-i="${i}" title="${pzGoalText(P)}（${P.m}回）">${i + 1}<small>${P.m}手</small></button>`).join('');
 }
 let pzTab = 'l1';
+// ---- お題の自動作成：Web Worker の専用ソルバーに作らせる ----
+let genW = null;
+function genStatus(t) { $('pzgenst').textContent = t; }
+function stopGen() { if (genW) { genW.terminate(); genW = null; } $('pzgenbtn').disabled = false; }
+function startGen() {
+  if (genW) return;
+  const lv = 'l' + $('pzgenlv').value, count = +$('pzgencnt').value;
+  if (PUZZLES.cu.length >= MAX_CUSTOM) { genStatus(`自作は ${MAX_CUSTOM} 問までです。いらないものを消してください。`); return; }
+  try { genW = new Worker(new URL('./puzzle-gen-worker.js', import.meta.url), { type: 'module' }); } catch (e) { genStatus('この端末では自動作成を使えません。'); return; }
+  $('pzgenbtn').disabled = true; genStatus('作っています…');
+  genW.onmessage = (e) => {
+    const m = e.data;
+    if (m.puzzle) { PUZZLES.cu.push(m.puzzle); saveCustom(); pzTab = 'cu'; renderPzList(); genStatus(`作っています… ${m.made} / ${count}`); }
+    if (m.done) { genStatus(m.made >= count ? `${m.made} 問できました（自作のタブ）` : `${m.made} 問できました（時間内にここまで。もう一度つくると増えます）`); stopGen(); }
+  };
+  genW.onerror = () => { genStatus('作れませんでした。'); stopGen(); };
+  genW.postMessage({ id: 1, level: lv, count, seed: (Date.now() % 2147483646) + 1, all: false });
+}
+const syncGenUI = () => { $('pzgenlvval').textContent = 'Lv.' + $('pzgenlv').value; $('pzgencntval').textContent = $('pzgencnt').value; };
+$('pzgenlv').addEventListener('input', syncGenUI);
+$('pzgencnt').addEventListener('input', syncGenUI);
+$('pzgenbtn').addEventListener('click', () => { audio.sfx('ui'); startGen(); });
+$('pzgenclear').addEventListener('click', () => {
+  if (!PUZZLES.cu.length || !confirm('自動で作ったお題を全部消します。よろしいですか？')) return;
+  stopGen(); PUZZLES.cu = []; pzDone.cu = []; saveCustom();
+  try { localStorage.setItem(PZ_STORE, JSON.stringify(pzDone)); } catch (e) { /* なし */ }
+  genStatus('消しました。'); renderPzList();
+});
 function openPzList() {
   audio.init(); audio.sfx('ui');
   renderPzList();

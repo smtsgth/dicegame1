@@ -3,32 +3,9 @@
 // お題を達成できる所を選ぶ。どこに置いても通らない問題は、予備の問題（同じ難易度・同じく 8×8 で通るもの）と入れ替える。
 import fs from 'fs';
 // ルールシミュレーターは PureScript（purs/src/PuzzleSim.purs。窓口は scripts/puzzle-sim.mjs）。先に cd purs && npm run build でビルドしておく
-import { makeState, act, orientOf } from './puzzle-sim.mjs';
+import { MIN_N, pad } from '../src/game/puzzle-gen.js';
 import { PUZZLES } from '../src/puzzles.js';
 
-const MIN_N = 8;
-const KEY = { '': ['normal', 2], s: ['special', 2], j: ['jump', 2], J: ['jump', 1], x: ['flip', 2], X: ['flip', 1] };
-const met = (S, g) => g === 'all' ? S.s.every((v) => v) : g.startsWith('chain') ? S.maxChain >= +g.slice(5) : S.sunk >= +g.slice(5);
-const shift = (P, NN, ox, oz) => ({ ...P, N: NN, s: [P.s[0] + ox, P.s[1] + oz], d: P.d.split(' ').map((t) => `${+t[0] + ox}${+t[1] + oz}${t[2]}${t[3]}`).join(' ') });
-// 答えの手順を再生して、お題を達成できるか
-function solves(P) {
-  let S = makeState(P.N, P.s, P.d.split(' ').map((t) => [+t[0], +t[1], orientOf(+t[2], +t[3])]));
-  for (const t of P.a.split(' ').filter(Boolean)) {
-    const [mode, dist] = KEY[t.slice(1).replace('*', '')];
-    const T = act(S, 'urdl'.indexOf(t[0]), mode, dist);
-    if (!T || !!T.moved !== t.endsWith('*')) return false;
-    S = T;
-  }
-  return met(S, P.g);
-}
-function pad(P) {
-  if (P.N >= MIN_N) return solves(P) ? P : null;
-  const sp = MIN_N - P.N, c = sp / 2, cands = [];
-  for (let oz = 0; oz <= sp; oz++) for (let ox = 0; ox <= sp; ox++) cands.push([ox, oz]);
-  cands.sort((a, b) => (Math.abs(a[0] - c) + Math.abs(a[1] - c)) - (Math.abs(b[0] - c) + Math.abs(b[1] - c)) || a[1] - b[1] || a[0] - b[0]);
-  for (const [ox, oz] of cands) { const Q = shift(P, MIN_N, ox, oz); if (solves(Q)) return Q; }
-  return null;
-}
 const spare = {};
 for (const f of process.argv.slice(2)) for (const [k, l] of Object.entries(JSON.parse(fs.readFileSync(f, 'utf8')))) (spare[k] ||= []).push(...l);
 const out = {}, report = {};

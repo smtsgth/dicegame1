@@ -75,6 +75,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   | タヌポ | 側方・後方の宙返り、きりもみ |
   | ドラコ | 後方・側方の宙返り、きりもみ（ひねり大好き） |
   | ハリコ | 前方の宙返り、側転 |
+- お題の自動作成：お題解きの画面の「自作」タブで、難しさ（Lv.1〜10）と問題数を決めて「つくる」。専用ソルバー（`src/game/puzzle-gen.js`。幅優先探索で最短手数と答えを求め、8×8 に置いて答えが通ることまで確かめる）を Web Worker（`puzzle-gen-worker.js`）で回し、できた問題は端末に保存して（100 問まで）ほかの段階と同じように遊べる。ルールシミュレーター（`src/game/puzzle-sim.js`）はブラウザと Node で共通で、`scripts/gen-puzzles.mjs`・`scripts/pad-puzzles.mjs` も同じソルバーを使う（`tests/puzzlegen.mjs` が、同じ種なら同じ問題になることなどを確かめる）
 - 問題は `scripts/gen-puzzles.mjs` が作る。ランダムな盤面を PureScript のルールシミュレーター（`purs/src/PuzzleSim.purs`。ゲームと同じルール）で幅優先探索し、最短手数を求めて難易度ごとに振り分けたもの。`scripts/pad-puzzles.mjs` で 8×8 の盤面に広げている（答えの手順がそのまま通る置き場所を選び、どこでも通らない問題は作り直した問題と入れ替え）。全問、ゲーム本体で答えの手順を再生して解けることを確かめている
 
 ## 設定（タイトル画面）
@@ -152,7 +153,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `tutorial-mode.js` チュートリアル
   - `puzzle-mode.js` お題解き
   - `title.js` タイトル画面の設定・CPU の細かい設定・生き物選び
-- `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・設定の窓口（`settings.js`。初期値と保存値の移行は PureScript）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技の窓口（`tricks.js`。技を作るのは PureScript）・お題の決まった値と答えの読み方（`puzzle-data.js`）
+- `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・設定の窓口（`settings.js`。初期値と保存値の移行は PureScript）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技の窓口（`tricks.js`。技を作るのは PureScript）・お題の決まった値と答えの読み方（`puzzle-data.js`）・お題の専用ソルバーと自動作成（`puzzle-gen.js`、ルールシミュレーターの窓口は `puzzle-sim.js`）
 - `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `src/tutorial.js` チュートリアルのレッスン（お手本の動きと課題）

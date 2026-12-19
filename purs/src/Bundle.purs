@@ -7,6 +7,7 @@ module Bundle
   , module Progress
   , module Tricks
   , module Settings
+  , module PuzzleSim
   ) where
 
 import AI (emptyMind, emptyStats, modesJs, thinkJs)
@@ -16,3 +17,4 @@ import Act (decide, grabbable, throwTarget, placeTarget, climbH, jumpH)
 import Progress (tick, spawnSpot, sinkStep, riseStep, boardFill, endReason, countdown, thinkTimer)
 import Tricks (startTricks, trickTick)
 import Settings (defaultSettings, snap, migrate, defaultSlot, slotMissing)
+import PuzzleSim (orient, orientOfJs, makeState, parseMode, actAtModeFnJs, movesets, diceKey, allSunk)
