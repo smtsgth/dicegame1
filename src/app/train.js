@@ -7,6 +7,7 @@ import { audio, fx } from './core.js';
 import { toTitle } from './flow.js';
 import { playGame } from './selfplay.js';
 import { toSamples, transferList } from './packing.js';
+import { fromSafetensors, toSafetensors } from '../game/weights-io.js';
 
 const KEY = 'korokoro-nn';
 const IMITATE_UPDATES = 250, EVAL_EVERY = 5, EVAL_GAMES = 2;
@@ -70,14 +71,34 @@ function writeSaves() {
 export const listSaves = () => readSaves().map(({ id, name, games, updates }) => ({ id, name, games, updates }));
 // いまの重みを名前を付けて保存（同じ名前があれば上書き）。入りきらないときは 'full'、保存できなければ 'fail'
 export function saveWeights(name, slotId = '') {
-  readSaves(); name = String(name || '').trim().slice(0, 12) || '無題';
-  const o = { id: '', name, games: trainer.games, updates: trainer.updates, phase: trainer.phase, net: brain.net.toJSON() };
-  const i = slotId ? saves.findIndex((s) => s.id === slotId) : saves.findIndex((s) => s.name === name); // 枠を選んでいればその枠へ、なければ同じ名前の枠へ
+  name = String(name || '').trim().slice(0, 12) || '無題';
+  return putSave({ name, games: trainer.games, updates: trainer.updates, phase: trainer.phase, net: brain.net.toJSON() }, slotId);
+}
+// 枠（slotId）か、同じ名前の枠か、新しい枠へ入れる。入りきらないときは 'full'、保存できなければ 'fail'
+function putSave(o, slotId = '') {
+  readSaves();
+  const i = slotId ? saves.findIndex((s) => s.id === slotId) : saves.findIndex((s) => s.name === o.name); // 枠を選んでいればその枠へ、なければ同じ名前の枠へ
   if (i >= 0) o.id = saves[i].id; else { if (saves.length >= MAX_SAVES) return 'full'; o.id = 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e3); }
   const prev = saves.slice();
   if (i >= 0) saves[i] = o; else saves.push(o);
   if (!writeSaves()) { saves = prev; return 'fail'; }
   return 'ok';
+}
+// ---- ファイルとの読み書き（safetensors）----
+const metaOf = (o, name) => ({ name, games: o.games, updates: o.updates, phase: o.phase });
+// 枠 id（空ならいまの重み）を書き出す：{ name, bytes }
+export function exportWeights(id = '') {
+  if (!id) return brain.net ? { name: 'いまの重み', bytes: toSafetensors(brain.net, metaOf({ games: trainer.games, updates: trainer.updates, phase: trainer.phase }, 'いまの重み')) } : null;
+  const o = readSaves().find((s) => s.id === id), net = o && Net.fromJSON(o.net);
+  return net ? { name: o.name, bytes: toSafetensors(net, metaOf(o, o.name)) } : null;
+}
+// ファイルの中身を、target（'cur'：いまの重み／枠の id：その枠に上書き／''：新しい枠）へ読み込む。壊れていれば Error
+export function importWeights(bytes, fileName, target) {
+  const { net, meta } = fromSafetensors(bytes);
+  const o = { name: String(meta.name || fileName.replace(/\.[^.]*$/, '') || '無題').slice(0, 12), games: +meta.games || 0, updates: +meta.updates || 0, phase: meta.phase === 'self' ? 'self' : 'imitate', net: net.toJSON() };
+  if (target === 'cur') { applySaved(o); save(); changed(); return 'ok'; }
+  if (target) { const s = readSaves().find((x) => x.id === target); if (s) o.name = s.name; }
+  return putSave(o, target);
 }
 // 保存した重みを、学習に使う「いまの重み」にする
 export function loadWeights(id) {

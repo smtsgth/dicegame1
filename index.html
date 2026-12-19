@@ -248,6 +248,9 @@
     <div class="pickhead">名前を付けて保存した重み <span id="savecount"></span></div>
     <div id="saveslots"></div>
     <div class="saverow"><input id="savename" type="text" maxlength="12" placeholder="名前（12文字まで）" /><button id="saveweights" type="button" class="mini">いまの重みを保存</button></div>
+    <div class="seg" id="wfileseg"><button type="button" id="wexport">いまの重みを書き出す</button><button type="button" id="wimport">ファイルを枠へ読み込む</button><button type="button" id="wimportcur">ファイルをいまの重みに</button></div>
+    <input type="file" id="wfile" accept=".safetensors" hidden />
+    <p class="note">ファイルは safetensors 形式（PyTorch や NumPy でも読めます）。</p>
     <div id="savelist"></div>
     <p class="note">保存した重みは、CPU設定の「ニューラルネットで動く」CPUごとに選べます。同じ名前で保存すると上書きします。</p>
   </div>

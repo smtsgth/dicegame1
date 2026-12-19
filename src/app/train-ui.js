@@ -6,7 +6,7 @@ import { settings } from '../game/settings.js';
 import { startGame } from './flow.js';
 import { segify } from './seg.js';
 import { runArena } from './arena.js';
-import { MAX_SAVES, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
+import { MAX_SAVES, exportWeights, importWeights, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
 
 let ui;
 
@@ -76,9 +76,12 @@ function renderSaves() {
   const list = listSaves();
   if (saveSel && !list.some((s) => s.id === saveSel)) saveSel = '';
   $('saveslots').innerHTML = [['', '＋新しい枠'], ...list.map((s) => [s.id, s.name])].map(([id, n]) => `<button type="button" class="${id === saveSel ? 'on' : ''}" data-slot="${esc(id)}">${esc(n)}</button>`).join('');
+  $('wexport').textContent = saveSel ? '選んだ枠を書き出す' : 'いまの重みを書き出す';
+  $('wimport').textContent = saveSel ? 'ファイルをこの枠へ' : 'ファイルを新しい枠へ';
+  $('wimportcur').disabled = trainer.running;
   $('saveweights').textContent = saveSel ? 'この枠に上書き保存' : 'いまの重みを保存';
   $('savecount').textContent = `${list.length} / ${MAX_SAVES}`;
-  $('savelist').innerHTML = list.length ? list.map((s) => `<div class="saveitem"><button type="button" class="sp${s.id === loaded.id ? ' on' : ''}" data-load="${esc(s.id)}" ${trainer.running ? 'disabled' : ''}>${esc(s.name)}</button><span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span><button type="button" class="mini" data-del="${esc(s.id)}">消す</button></div>`).join('') : '<p class="note">まだありません。</p>';
+  $('savelist').innerHTML = list.length ? list.map((s) => `<div class="saveitem"><button type="button" class="sp${s.id === loaded.id ? ' on' : ''}" data-load="${esc(s.id)}" ${trainer.running ? 'disabled' : ''}>${esc(s.name)}</button><span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span><button type="button" class="mini" data-export="${esc(s.id)}">書出</button><button type="button" class="mini" data-del="${esc(s.id)}">消す</button></div>`).join('') : '<p class="note">まだありません。</p>';
 }
 function renderTrain() {
   renderSaves(); renderArena();
@@ -112,6 +115,26 @@ export function initTrainUi(deps) {
   $('ainn').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nnw]'); if (!b) return;
     ui.slot().nnw = b.dataset.nnw; audio.sfx('ui'); ui.render();
+  });
+  // ---- ファイルの書き出し・読み込み ----
+  const download = ({ name, bytes }) => {
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+    a.href = url; a.download = `${name.replace(/[\\/:*?"<>|]/g, '_')}.safetensors`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  let fileTarget = '';
+  $('wexport').addEventListener('click', () => { const f = exportWeights(saveSel); if (f) { audio.sfx('ui'); download(f); } else alert('書き出す重みがありません。'); });
+  $('savelist').addEventListener('click', (e) => { const x = e.target.closest('[data-export]'); if (x) { const f = exportWeights(x.dataset.export); if (f) { audio.sfx('ui'); download(f); } } });
+  $('wimport').addEventListener('click', () => { fileTarget = saveSel; $('wfile').click(); });
+  $('wimportcur').addEventListener('click', () => { fileTarget = 'cur'; $('wfile').click(); });
+  $('wfile').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    try {
+      const r = importWeights(new Uint8Array(await file.arrayBuffer()), file.name, fileTarget);
+      if (r === 'full') alert(`保存できるのは ${MAX_SAVES} 個までです。いらないものを消すか、枠を選んで上書きしてください。`);
+      else if (r === 'fail') alert('保存できませんでした（この端末の保存場所がいっぱいです）。');
+      else audio.sfx('ui');
+    } catch (err) { alert('読み込めませんでした：' + err.message); }
+    renderTrain();
   });
   $('saveslots').addEventListener('click', (e) => {
     const b = e.target.closest('[data-slot]'); if (!b) return;
