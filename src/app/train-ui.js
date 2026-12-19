@@ -101,22 +101,8 @@ function renderTrain() {
   drawChart();
 }
 
-export function initTrainUi(deps) {
-  ui = deps;
-  $('ainn').addEventListener('click', (e) => {
-    if (e.target.closest('[data-nn]')) {
-      const slot = ui.slot(); slot.nn = !slot.nn;
-      audio.sfx('ui'); loadBrain(); ui.render(); return;
-    }
-  });
-  $('trainbtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden'); loadBrain().then(renderTrain); });
-  $('trainlevel').innerHTML = Object.keys(AI_LEVELS).map((k) => `<option value="${k}">${AI_LEVEL_NAMES[k]}</option>`).join('');
-  segify($('trainmode')); segify($('trainlevel'));
-  $('ainn').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-nnw]'); if (!b) return;
-    ui.slot().nnw = b.dataset.nnw; audio.sfx('ui'); ui.render();
-  });
-  // ---- ファイルの書き出し・読み込み ----
+// 保存枠・ファイルの書き出し/読み込み・対戦相手と並列数・対抗戦・学習の開始/停止、それぞれのボタンをつなぐ
+function bindFiles() {
   const download = ({ name, bytes }) => {
     const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
     a.href = url; a.download = `${name.replace(/[\\/:*?"<>|]/g, '_')}.safetensors`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -136,6 +122,8 @@ export function initTrainUi(deps) {
     } catch (err) { alert('読み込めませんでした：' + err.message); }
     renderTrain();
   });
+}
+function bindSaves() {
   $('saveslots').addEventListener('click', (e) => {
     const b = e.target.closest('[data-slot]'); if (!b) return;
     saveSel = b.dataset.slot; const s = listSaves().find((x) => x.id === saveSel);
@@ -153,15 +141,36 @@ export function initTrainUi(deps) {
     if (l && !trainer.running) { audio.sfx('ui'); loadWeights(l.dataset.load); renderTrain(); }
     else if (d && confirm('この重みを消します。よろしいですか？')) { deleteWeights(d.dataset.del); renderTrain(); }
   });
+}
+function bindOptions() {
   $('trainmode').addEventListener('change', (e) => setOpp({ mode: e.target.value }));
   $('trainlevel').addEventListener('change', (e) => setOpp({ level: e.target.value }));
   $('trainpar').addEventListener('input', (e) => setPar(+e.target.value));
   $('traingames').addEventListener('input', (e) => setGames(+e.target.value));
+}
+function bindArena() {
   $('arenapick').addEventListener('click', (e) => { const b = e.target.closest('[data-arena]'); if (!b) return; const id = b.dataset.arena; if (arenaSel.has(id)) arenaSel.delete(id); else if (arenaSel.size < 4) arenaSel.add(id); audio.sfx('ui'); renderArena(); });
   $('arenagames').addEventListener('input', renderArena);
   $('arenago').addEventListener('click', goArena);
   $('arenawatch').addEventListener('click', watchArena);
+}
+export function initTrainUi(deps) {
+  ui = deps;
+  $('ainn').addEventListener('click', (e) => {
+    if (e.target.closest('[data-nn]')) {
+      const slot = ui.slot(); slot.nn = !slot.nn;
+      audio.sfx('ui'); loadBrain(); ui.render(); return;
+    }
+  });
+  $('trainbtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden'); loadBrain().then(renderTrain); });
+  $('trainlevel').innerHTML = Object.keys(AI_LEVELS).map((k) => `<option value="${k}">${AI_LEVEL_NAMES[k]}</option>`).join('');
+  segify($('trainmode')); segify($('trainlevel'));
+  $('ainn').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-nnw]'); if (!b) return;
+    ui.slot().nnw = b.dataset.nnw; audio.sfx('ui'); ui.render();
+  });
   trainer.onChange = renderTrain;
+  bindFiles(); bindSaves(); bindOptions(); bindArena();
   $('trainstart').addEventListener('click', async () => {
     if (trainer.running) { stopTraining(); renderTrain(); return; }
     if (G.state !== 'title') return;
