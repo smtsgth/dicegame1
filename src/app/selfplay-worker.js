@@ -1,6 +1,7 @@
 // 対戦学習の試合を回す Web Worker：重みと「どんな試合か」を受け取り、1 試合を最後まで回して記録を返す
 import { Net, setBrain } from '../game/nn.js';
-import { playGame, transferList } from './selfplay.js';
+import { playGame } from './selfplay.js';
+import { transferList } from './packing.js';
 
 let ver = -1;
 onmessage = (e) => {

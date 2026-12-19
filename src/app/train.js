@@ -1,14 +1,15 @@
 // ニューラル CPU の対戦学習：画面を描かず、ゲームの中身（update）だけを回して自己対戦し、方策勾配で重みを育てる
 // 4体すべてがニューラル CPU（同じ重みを共有）の自己対戦で学び、ときどき「ふつう」のCPUとも対戦して強さを測る
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
-import { Learner, Net, brain, nets, returns, setBrain } from '../game/nn.js';
+import { Learner, Net, brain, nets, setBrain } from '../game/nn.js';
 import { G } from './state.js';
 import { audio, fx } from './core.js';
 import { toTitle } from './flow.js';
-import { playGame, unpack } from './selfplay.js';
+import { playGame } from './selfplay.js';
+import { toSamples, transferList } from './packing.js';
 
 const KEY = 'korokoro-nn';
-const IMITATE_UPDATES = 250, MIN_GAMES = 4, EVAL_EVERY = 5, EVAL_GAMES = 2, GAMMA = 0.97;
+const IMITATE_UPDATES = 250, MIN_GAMES = 4, EVAL_EVERY = 5, EVAL_GAMES = 2;
 
 export const trainer = {
   running: false, games: 0, updates: 0, phase: 'imitate', // imitate：ふつうのCPUのまね／self：自己対戦
@@ -119,7 +120,7 @@ function makePool(n) {
     for (let i = 0; i < n; i++) {
       const w = new Worker(new URL('./selfplay-worker.js', import.meta.url), { type: 'module' });
       w.sent = -1; w.busy = false;
-      w.onmessage = (e) => { w.busy = false; const f = waiting.get(e.data.id); if (f) { waiting.delete(e.data.id); f(unpack(e.data)); } pump(); };
+      w.onmessage = (e) => { w.busy = false; const f = waiting.get(e.data.id); if (f) { waiting.delete(e.data.id); f(e.data); } pump(); };
       w.onerror = () => { w.failed = true; };
       ws.push(w);
     }
@@ -165,14 +166,11 @@ async function playInline(kind, n, my) {
   for (let i = 0; i < n; i++) {
     if (gen !== my) return out;
     await tick();
-    out.push(unpack(playGame({ kind, level: oppLevel(), seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 })));
+    out.push(playGame({ kind, level: oppLevel(), seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 }));
   }
   return out;
 }
-const games = async (kind, n, my) => {
-  const r = pool.length ? await runGames(kind, n) : await playInline(kind, n, my);
-  return r;
-};
+const games = (kind, n, my) => (pool.length ? runGames(kind, n) : playInline(kind, n, my));
 
 const statusText = (m) => m === 'eval' ? '強さを測っています…' : trainer.phase === 'imitate' ? `「${AI_LEVEL_NAMES[oppLevel()]}」のCPUのまねで基礎を学習中…` : trainer.opp.mode === 'cpu' ? `「${AI_LEVEL_NAMES[oppLevel()]}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
@@ -183,36 +181,49 @@ async function evaluate(my) {
   save();
 }
 
+// 学ぶ：専用の Worker があればそこで（メインスレッドは止まらない）。なければメインスレッドで。新しい重みを入れたら終わり
+let lw = null;
+function learn(rs, kind) {
+  const lr = kind === 'imitate' ? 0.003 : undefined;
+  if (!learner) {
+    learner = lw ? { lr } : new Learner(brain.net, lr ? { lr } : {});
+    if (lw) lw.postMessage({ op: 'init', p: brain.net.p.slice(), lr: lr ?? 0.003 });
+  }
+  if (!lw) { learner.update(toSamples(rs, kind), kind === 'imitate'); return Promise.resolve(); }
+  return new Promise((res) => {
+    lw.onmessage = (e) => { brain.net.p.set(e.data.p); res(); };
+    const bufs = rs.flatMap((r) => transferList(r));
+    lw.postMessage({ op: 'update', kind, raws: rs }, bufs);
+  });
+}
+
+// 1 回の更新ぶんの試合を、いまの重みで回す。学んでいる間に次の試合を回しておく（重みは 1 回ぶん古いまま遊ぶ）。
 async function loop(my) {
-  while (trainer.running && gen === my) {
-    const w = pool.length || 1, n = Math.ceil(MIN_GAMES / w) * w;   // 1 回の更新ぶん（並列数の倍数にして、遊ぶ Worker を作らない）
-    trainer.status = statusText('train'); changed();
-    if (trainer.phase === 'imitate') {
-      const rs = await games('imitate', n, my); if (gen !== my) return;
-      trainer.games += rs.length;
-      const batch = []; for (const r of rs) batch.push(...r.shown);
-      if (!learner) learner = new Learner(brain.net, { lr: 0.003 });
-      learner.update(batch, true); ver++;
-      trainer.updates++; if (trainer.updates % 2 === 0) save();
+  let pend = null; // 学んでいる最中の更新：{ done, kind, scores }
+  const apply = async () => {
+    const { done, kind, scores } = pend; pend = null;
+    await done; if (gen !== my) return false;
+    ver++; trainer.updates++;
+    if (kind === 'imitate') {
+      if (trainer.updates % 2 === 0) save();
       if (trainer.updates >= IMITATE_UPDATES) { trainer.phase = 'self'; learner = null; trainer.status = statusText('eval'); changed(); await evaluate(my); }
     } else {
-      const kind = trainer.opp.mode === 'cpu' ? 'cpu' : 'self';
-      const rs = await games(kind, n, my); if (gen !== my) return;
-      trainer.games += rs.length;
-      const batch = [], sc = [];
-      for (const res of rs) {
-        res.trajs.forEach((steps, i) => {
-          if (!steps.length) return;
-          const G_ = returns(steps, res.shaped[i], GAMMA);
-          steps.forEach((s, k) => batch.push({ x: s.x, mask: s.mask, a: s.a, adv: G_[k] }));
-        });
-        sc.push(kind === 'cpu' ? res.scores[0] : mean(res.scores));
-      }
-      if (!learner) learner = new Learner(brain.net);
-      learner.update(batch); ver++;
-      trainer.updates++; trainer.hist.push(mean(sc));
+      trainer.hist.push(mean(scores));
       if (trainer.updates % EVAL_EVERY === 0) { trainer.status = statusText('eval'); changed(); await evaluate(my); } else if (trainer.updates % 2 === 0) save();
     }
+    return gen === my;
+  };
+  while (trainer.running && gen === my) {
+    const w = pool.length || 1, n = Math.ceil(MIN_GAMES / w) * w;   // 並列数の倍数にして、遊ぶ Worker を作らない
+    const kind = trainer.phase === 'imitate' ? 'imitate' : trainer.opp.mode === 'cpu' ? 'cpu' : 'self';
+    trainer.status = statusText('train'); changed();
+    const gp = games(kind, n, my);
+    if (pend && !(await apply())) return;
+    const rs = await gp; if (gen !== my) return;
+    if (kind === 'imitate' && trainer.phase !== 'imitate') continue; // 学ぶ段階が変わった：古いまねの試合は使わない
+    trainer.games += rs.length;
+    const scores = rs.map((r) => (kind === 'cpu' ? r.scores[0] : mean(r.scores)));
+    pend = { done: learn(rs, kind), kind, scores };
     changed();
     if (!pool.length) await tick();
   }
@@ -224,6 +235,7 @@ export async function startTraining() {
   G.training = true; audio.muted = true; fx.setMuted(true);
   trainer.running = true; learner = null; ver++; queue.length = 0;
   pool = makePool(Math.max(1, trainer.par)); if (pool.length < 1 || trainer.par < 1) pool = [];
+  lw = null; if (pool.length) { try { lw = new Worker(new URL('./learner-worker.js', import.meta.url), { type: 'module' }); } catch (e) { lw = null; } }
   clock = makeClock(); keepAwake(true);
   trainer.status = '学習を始めます…'; changed();
   const my = ++gen; loop(my).catch((e) => { trainer.status = '学習が止まりました：' + e.message; stopTraining(); });
@@ -233,6 +245,7 @@ export function stopTraining() {
   if (!trainer.running) return;
   trainer.running = false; gen++; queue.length = 0; waiting.clear();
   for (const w of pool) w.terminate(); pool = [];
+  if (lw) { lw.terminate(); lw = null; }
   if (timer > 1) clearTimeout(timer); timer = 0;
   if (clock) { clock.terminate(); clock = null; } keepAwake(false);
   brain.record = null; save();
