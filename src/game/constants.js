@@ -17,3 +17,5 @@ export const SLOT_COLORS = ['#ff5e7a', '#4fb3ff', '#5ed67a', '#ffc83d', '#b07cff
   '#a3e048', '#7a8cff', '#e0b070', '#ff4d4d', '#40a0a0', '#c070ff', '#90c0ff', '#f0f070',
   // 17人目からは色相をずらして作る
   ...Array.from({ length: 16 }, (_, k) => `hsl(${Math.round((k * 137.5 + 20) % 360)}, ${k % 2 ? 60 : 80}%, ${k % 3 ? 58 : 68}%)`)];
+export const HOLD_Y = 1.25; // 頭の上に持つ高さ（足元から）
+export const COUNT_STEP = 0.4; // カウントダウン1つの長さ（秒）

@@ -1,24 +1,22 @@
 // 生き物の行動：判定（PureScript）で決まった行動どおりに、生き物とサイコロを動かし、音を出す
 import * as THREE from '../../vendor/three.module.min.js';
-import { ACT_SPEED, DIRS, FLIP_TIME, HOP_TIME, ROLL_TIME, SLIDE_TIME, WALK_TIME } from '../game/constants.js';
+import { ACT_SPEED, DIRS, HOLD_Y, FLIP_TIME, HOP_TIME, ROLL_TIME, SLIDE_TIME, WALK_TIME } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { at, colAt, creatureAt, inBounds, liftDie, placeDie, surfaceY, worldX, worldZ } from '../game/board.js';
 import { decideAct, grabbable, placeTarget, throwTarget } from '../game/rules.js';
 import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
-import { audio, fx } from './core.js';
 import { checkMatch, volAt } from './match.js';
-import { ease } from './update.js';
-import { diePose } from './render.js';
-import { tutRecord } from './tutorial-mode.js';
-import { pzAct } from './puzzle-mode.js';
+import { ease } from '../game/ease.js';
+import { diePose } from './die-pose.js';
+import { view } from './view.js';
 
 // mode: normal | special(Shift: 飛び降り/押す) | jump(1マス跳ぶ) | flip(サイコロごとジャンプ)
 export function act(c, dir, mode = 'normal', dist = 2) {
   if ((mode === 'grab' || mode === 'place') && (G.pz || G.tut)) return false; // お題・チュートリアルでは持ち上げない
-  if (G.pz) return pzAct(c, dir, mode, dist);
+  if (G.pz) return view.pzAct(c, dir, mode, dist);
   const ok = actRaw(c, dir, mode, dist);
-  if (ok && G.tut) tutRecord(c);
+  if (ok && G.tut) view.tutRecord(c);
   return ok;
 }
 export function actRaw(c, dir, mode = 'normal', dist = 2) {
@@ -27,7 +25,7 @@ export function actRaw(c, dir, mode = 'normal', dist = 2) {
   const here = at(c.x, c.z);
   const pos = { x: worldX(c.x), z: worldZ(c.z) };
   const vol = volAt(pos, c);
-  const bump = () => { audio.sfx('bump', vol * 0.6); return false; };
+  const bump = () => { view.audio.sfx('bump', vol * 0.6); return false; };
 
   // できるか・何をするかは PureScript（src/game/rules.js の decideAct）。ここでは決まった行動を動かし、音を鳴らす
   const a = decideAct(c, dir, mode, dist);
@@ -39,43 +37,43 @@ export function actRaw(c, dir, mode = 'normal', dist = 2) {
     case 'place': return placeHeld(c, dir); // Shift+K：持っていればそっと置く
     case 'flip': // サイコロごと跳ぶ。跳び先にサイコロがあればその上に積み、無ければ rolls 回転がって着地
       startFlip(c, here, dir, a.x, a.z, a.rolls);
-      audio.sfx('jump', vol); audio.sfx('roll', vol * 0.7);
+      view.audio.sfx('jump', vol); view.audio.sfx('roll', vol * 0.7);
       return true;
-    case 'jump1': startMove(c, a.x, a.z, 'jump1', c.jumpT * 0.8); audio.sfx('jump', vol); return true;
+    case 'jump1': startMove(c, a.x, a.z, 'jump1', c.jumpT * 0.8); view.audio.sfx('jump', vol); return true;
     case 'jump': {
       const arcMin = jumpArcMin(c, c.x, c.z, a.x, a.z);
       startMove(c, a.x, a.z, 'jump', c.jumpT * (arcMin > 1.1 ? Math.min(1.5, Math.sqrt(arcMin / 1.1)) : 1));
       c.anim.arcMin = arcMin;
-      audio.sfx('jump', vol);
+      view.audio.sfx('jump', vol);
       return true;
     }
-    case 'hop': startMove(c, a.x, a.z, 'hop', HOP_TIME / (c.jumpSpd || 1)); audio.sfx('hop', vol); return true;
+    case 'hop': startMove(c, a.x, a.z, 'hop', HOP_TIME / (c.jumpSpd || 1)); view.audio.sfx('hop', vol); return true;
     case 'walk': startMove(c, a.x, a.z, 'walk'); return true;
-    case 'step': startMove(c, a.x, a.z, 'walk'); audio.sfx('step', vol * 0.7); return true;
-    case 'roll': startRoll(c, here, dir); audio.sfx('roll', vol); return true;
+    case 'step': startMove(c, a.x, a.z, 'walk'); view.audio.sfx('step', vol * 0.7); return true;
+    case 'roll': startRoll(c, here, dir); view.audio.sfx('roll', vol); return true;
     case 'push': // 押し飛ばし：列をまるごと dist マス滑らせる（下から順に動かすと同じ段に積まれる）
       for (const d of [...colAt(a.x, a.z)]) startSlide(c, d, dir, a.dist);
-      startMove(c, a.x, a.z, 'walk', c.walkT); audio.sfx('push', vol);
+      startMove(c, a.x, a.z, 'walk', c.walkT); view.audio.sfx('push', vol);
       return true;
-    case 'climb': startMove(c, a.x, a.z, 'climb', (c.walkT ?? WALK_TIME) * 1.2); audio.sfx('climb', vol); return true;
+    case 'climb': startMove(c, a.x, a.z, 'climb', (c.walkT ?? WALK_TIME) * 1.2); view.audio.sfx('climb', vol); return true;
   }
   return false;
 }
 
 // ---- サイコロを持ち上げる・投げる ----
-export const HOLD_Y = 1.25; // 頭の上に持つ高さ（足元から）
+export { HOLD_Y };
 function grabDie(c, dir) {
   const [dx, dz] = DIRS[dir], nx = c.x + dx, nz = c.z + dz;
   const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
   c.facing = dir;
   const d = grabbable(c, dir);
-  if (!d) { audio.sfx('bump', vol * 0.6); return false; }
+  if (!d) { view.audio.sfx('bump', vol * 0.6); return false; }
   liftDie(d);
   const p0 = new THREE.Vector3(worldX(nx), d.lv + 0.5, worldZ(nz));
   d.anim = { type: 'held', t: 0, dur: 0.22, p0, by: c };
   d.owner = c.id; c.held = d;
   const below = at(nx, nz); if (below && G.state === 'play') checkMatch(below); // 下のサイコロが顔を出す
-  audio.sfx('climb', vol);
+  view.audio.sfx('climb', vol);
   return true;
 }
 // 持っているサイコロを隣のマスへそっと置く（向きはそのまま＝上の目は変わらない）。サイコロがあればその上に積む
@@ -84,7 +82,7 @@ function placeHeld(c, dir) {
   const [dx, dz] = DIRS[dir], tx = c.x + dx, tz = c.z + dz;
   const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
   c.facing = dir;
-  if (!placeTarget(c, dir)) { audio.sfx('bump', vol * 0.6); return false; }
+  if (!placeTarget(c, dir)) { view.audio.sfx('bump', vol * 0.6); return false; }
   const p0 = new THREE.Vector3(), q = new THREE.Quaternion();
   diePose(d, p0, q);
   c.held = null;
@@ -92,7 +90,7 @@ function placeHeld(c, dir) {
   const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
   d.anim = { type: 'flip', t: 0, dur: 0.28, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: 0, arc: 0.25, soft: true };
   d.owner = c.id;
-  audio.sfx('hop', vol);
+  view.audio.sfx('hop', vol);
   return true;
 }
 function throwDie(c, dir) {
@@ -101,7 +99,7 @@ function throwDie(c, dir) {
   const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
   c.facing = dir;
   const T = throwTarget(c, dir);
-  if (!T) { audio.sfx('bump', vol * 0.6); return false; }
+  if (!T) { view.audio.sfx('bump', vol * 0.6); return false; }
   const tx = T.x, tz = T.z, top = T.top;
   const p0 = new THREE.Vector3(), q = new THREE.Quaternion();
   diePose(d, p0, q);
@@ -114,7 +112,7 @@ function throwDie(c, dir) {
   d.anim = { type: 'flip', t: 0, dur: 0.3 + 0.07 * k, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: (2 + Math.floor(rand() * 4)) * Math.PI / 2, arc,
     twAxis: new THREE.Vector3(dx, 0, dz), twist: Math.floor(rand() * 4) * Math.PI / 2 }; // 横向きのひねりも入れて、6つの目のどれも出るように
   d.owner = c.id;
-  audio.sfx('jump', vol);
+  view.audio.sfx('jump', vol);
   return true;
 }
 
@@ -173,7 +171,7 @@ function startFlip(c, d, dir, tx, tz, rolls) {
   d.owner = c.id;
   c.x = tx; c.z = tz;
   c.anim = { type: 'ride', die: d };
-  fx.dust(new THREE.Vector3(p0.x, p0.y - 0.5, p0.z), 6);
+  view.fx.dust(new THREE.Vector3(p0.x, p0.y - 0.5, p0.z), 6);
 }
 
 function startSlide(c, d, dir, dist = 1) {

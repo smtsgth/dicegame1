@@ -13,7 +13,7 @@ import { PUZZLES } from './puzzles.js';
 import { G } from './app/state.js';
 import './app/seg.js';
 import { $, applyQuality, audio, autoResolution, cam, camera, renderer, scene } from './app/core.js';
-import { removeDie } from './app/build.js';
+import { removeDie } from './app/setup.js';
 import { checkMatch } from './app/match.js';
 import { act, startMove } from './app/actions.js';
 import { update } from './app/update.js';
@@ -23,6 +23,7 @@ import { startTutorial } from './app/tutorial-mode.js';
 import { pzUndo, startPuzzle } from './app/puzzle-mode.js';
 import { setupTitleScene, syncTitleUI } from './app/title.js';
 import { aiPvMesh, aiPvRenderer, aiPvScene, pvCam, pvMesh, pvRenderer, pvScene } from './app/preview.js';
+import './app/wire.js';
 import { loadBrain } from './app/train.js';
 loadBrain();
 
