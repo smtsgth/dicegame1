@@ -73,14 +73,8 @@ function drawMapCells(x0, z0, x1, z1, pad, cs) {
   }
   mlg.globalAlpha = 1;
 }
-function drawMapBoard(W, pad, cs) {
-  const size = `${W},${N}`;
-  const nt = Math.ceil(N / MT);
-  let all = size !== mmSize;
-  if (all) {
-    mmSize = size; mmLayer.width = mmLayer.height = W;
-    mmCodes = new Float64Array(N * N).fill(-1); mmTiles = new Uint8Array(nt * nt);
-  }
+// マスの見た目が変わった区画に印を付ける。最も高い段数と、変わった区画の数を返す
+function scanMapCells(nt) {
   let maxL = 1, dirty = 0;
   const codes = mmCodes, tiles = mmTiles;
   for (let z = 0, i = 0; z < N; z++) {
@@ -96,6 +90,17 @@ function drawMapBoard(W, pad, cs) {
       if (c !== codes[i]) { codes[i] = c; const t = trow + ((x / MT) | 0); if (!tiles[t]) { tiles[t] = 1; dirty++; } }
     }
   }
+  return { maxL, dirty };
+}
+function drawMapBoard(W, pad, cs) {
+  const size = `${W},${N}`;
+  const nt = Math.ceil(N / MT);
+  let all = size !== mmSize;
+  if (all) {
+    mmSize = size; mmLayer.width = mmLayer.height = W;
+    mmCodes = new Float64Array(N * N).fill(-1); mmTiles = new Uint8Array(nt * nt);
+  }
+  const { maxL, dirty } = scanMapCells(nt);
   // 白い枠が自分のマスの外へはみ出す幅（前より細くなった分も消すため、前の太さとの大きい方）。
   // 枠は線の太さ (段数 - 0.5) で、マスの端から min(1, cs - 1) 内側の四角をなぞるので、外へは 太さ/2 - min(1, cs - 1) まで。
   // ぼかし（アンチエイリアス）で1画素広がる分を足す
