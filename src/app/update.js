@@ -18,48 +18,50 @@ import { view } from './view.js';
 
 export { ease } from '../game/ease.js';
 
+// 動きが終わったサイコロの後始末（向きを決める・着地の音と土ぼこり・そろい判定）
+function finishAnim(d) {
+  const A = d.anim;
+  if (A.type === 'roll' || A.type === 'flip') {
+    const qr = new THREE.Quaternion().setFromAxisAngle(A.axis, A.type === 'flip' ? A.angle : Math.PI / 2);
+    if (A.twist) qr.multiply(new THREE.Quaternion().setFromAxisAngle(A.twAxis, A.twist));
+    d.q.copy(qr.multiply(A.q0));
+    snapQuat(d.q);
+    d.top = topValue(d.q);
+  }
+  if (A.type === 'roll' && A.fromLv <= d.lv) {
+    // 次の面に倒れた「コトン」
+    const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
+    view.audio.sfx('rollend', volAt(p, creatures[d.owner]) * 0.8);
+  }
+  if (A.type === 'roll' && A.fromLv > d.lv) {
+    // 積んだ上から転がり落ちた：下まで落とす
+    d.anim = { type: 'fall', t: 0, dur: 0.1 + 0.09 * (A.fromLv - d.lv), y0: A.fromLv + 0.5 };
+    return;
+  }
+  if (A.type === 'flip' || A.type === 'fall') {
+    const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
+    view.fx.dust(p, A.soft ? 3 : A.type === 'flip' ? 10 : 6);
+    const v = volAt(p, creatures[d.owner]) * (A.soft ? 0.5 : 1);
+    view.audio.sfx('land', v);
+    if (!A.soft) G.shake = Math.max(G.shake, 0.1 * v);
+  }
+  if (d.anim.type === 'slide' && d.anim.dist > 1 && d.lv === 0) {
+    const p = new THREE.Vector3(worldX(d.x), 0.1, worldZ(d.z));
+    view.fx.dust(p, 8); G.shake = Math.max(G.shake, 0.06 * volAt(p));
+    view.audio.sfx('land', volAt(p));
+  }
+  d.anim = null;
+  checkMatch(d);
+  // お題：サイコロの動きが全部止まったら、その手より前から沈んでいたサイコロはすぐ盤面から外す（見た目は沈みながら消える）
+  if (G.pz && !view.diceBusy()) view.pzVanish(false);
+}
 // サイコロの動き・沈み・湧き上がりを 1 コマ進める
 function updateDice(dt) {
   for (const d of [...dice]) {
     if (d.anim) {
       d.anim.t += dt / d.anim.dur;
       if (d.anim.t >= 1 && d.anim.type === 'held') d.anim.t = 1; // 持っている間はそのまま
-      else if (d.anim.t >= 1) {
-        const A = d.anim;
-        if (A.type === 'roll' || A.type === 'flip') {
-          const qr = new THREE.Quaternion().setFromAxisAngle(A.axis, A.type === 'flip' ? A.angle : Math.PI / 2);
-          if (A.twist) qr.multiply(new THREE.Quaternion().setFromAxisAngle(A.twAxis, A.twist));
-          d.q.copy(qr.multiply(A.q0));
-          snapQuat(d.q);
-          d.top = topValue(d.q);
-        }
-        if (A.type === 'roll' && A.fromLv <= d.lv) {
-          // 次の面に倒れた「コトン」
-          const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
-          view.audio.sfx('rollend', volAt(p, creatures[d.owner]) * 0.8);
-        }
-        if (A.type === 'roll' && A.fromLv > d.lv) {
-          // 積んだ上から転がり落ちた：下まで落とす
-          d.anim = { type: 'fall', t: 0, dur: 0.1 + 0.09 * (A.fromLv - d.lv), y0: A.fromLv + 0.5 };
-          continue;
-        }
-        if (A.type === 'flip' || A.type === 'fall') {
-          const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
-          view.fx.dust(p, A.soft ? 3 : A.type === 'flip' ? 10 : 6);
-          const v = volAt(p, creatures[d.owner]) * (A.soft ? 0.5 : 1);
-          view.audio.sfx('land', v);
-          if (!A.soft) G.shake = Math.max(G.shake, 0.1 * v);
-        }
-        if (d.anim.type === 'slide' && d.anim.dist > 1 && d.lv === 0) {
-          const p = new THREE.Vector3(worldX(d.x), 0.1, worldZ(d.z));
-          view.fx.dust(p, 8); G.shake = Math.max(G.shake, 0.06 * volAt(p));
-          view.audio.sfx('land', volAt(p));
-        }
-        d.anim = null;
-        checkMatch(d);
-        // お題：サイコロの動きが全部止まったら、その手より前から沈んでいたサイコロはすぐ盤面から外す（見た目は沈みながら消える）
-        if (G.pz && !view.diceBusy()) view.pzVanish(false);
-      }
+      else if (d.anim.t >= 1) finishAnim(d);
     } else if (d.state === 'sinking') {
       // お題では、次にサイコロを動かす手が終わるまで沈みかけで残り（チェインを繋げられる）、その後は最後まで沈んで消える
       const sk = sinkStep(d, dt, !!G.pz, PZ_VANISH);
