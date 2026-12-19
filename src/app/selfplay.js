@@ -4,7 +4,7 @@ import { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
 import { settings } from '../game/settings.js';
 import { seedRandom } from '../game/rng.js';
 import * as board from '../game/board.js'; // N・grid・creatures は盤面を作り直すたびに入れ替わるので、名前空間越しに読む
-import { actionIndex, brain, legalMask, observe } from '../game/nn.js';
+import { Net, actionIndex, brain, legalMask, nets, observe } from '../game/nn.js';
 import { pack } from './packing.js';
 import { G } from './state.js';
 import { update } from './update.js';
@@ -48,16 +48,20 @@ function phi() {
 }
 
 
-const slotOf = (nn, level) => ({ preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: -1, color: -1, nn });
+const slotOf = (nn, level, nnw = '') => ({ preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: -1, color: -1, nn, nnw });
 
 // 種類：eval（1 体だけニューラル・残りは CPU）／imitate（全員 CPU・その行動を写し取る）／self（全員ニューラル）／cpu（1 体だけニューラル・学ぶ）
 const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false, false], self: [true, true, true, true], cpu: [true, false, false, false] };
-const SINK = { eval: false, imitate: false, self: true, cpu: true };
+const SINK = { eval: false, imitate: false, self: true, cpu: true, duel: false };
 
-export function playGame({ kind, level = 'normal', seed = 0 }) {
+// duel：席ごとに重み（ws[i]）か、null（ふつうの CPU）を指定する対抗戦
+export function playGame({ kind, level = 'normal', seed = 0, ws = null }) {
   const saved = { ...settings, aiSlots: settings.aiSlots };
   Object.assign(settings, GAME);
-  settings.aiSlots = Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], level));
+  if (kind === 'duel') {
+    ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
+    settings.aiSlots = ws.map((p, i) => slotOf(!!p, level, 'duel' + i));
+  } else settings.aiSlots = Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], level));
   if (seed) seedRandom(seed);
   setupBoard(settings.size, settings.dens / 100, makeSetups());
   initSession(); G.state = 'play';
@@ -71,6 +75,7 @@ export function playGame({ kind, level = 'normal', seed = 0 }) {
     if (G.state === 'over') break;
   }
   brain.record = null; brain.watch = null;
+  if (kind === 'duel') for (let i = 0; i < ws.length; i++) nets.delete('duel' + i);
   const scores = board.creatures.map((c) => c.score);
   const ph = SHAPE * phi();
   Object.assign(settings, saved); settings.aiSlots = saved.aiSlots;

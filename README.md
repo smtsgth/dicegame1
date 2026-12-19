@@ -134,7 +134,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 ## ファイル構成
 
 - `src/main.js` 入口（部品を読み込み、タイトル画面を出して、毎フレーム ゲームを進めて描く。テスト用の `window.__game`）
-- `src/app/` 画面とゲームの流れの部品（もとは `src/main.js`）（`train.js` ニューラルCPUの対戦学習（試合は Web Worker の群れで並列に回し、使えなければメインスレッドで回す）、`selfplay.js` 1 試合を最後まで回して記録を返す部分、`selfplay-worker.js` その Worker、`learner-worker.js` 重みを更新する Worker（学んでいる間に次の試合を回す）、`packing.js` 試合の記録を受け渡し用の配列にする部分、`train-ui.js` その窓の UI、`seg.js` 選ぶ項目のボタン化、`preview.js` 生き物選びと CPU 設定の 3D プレビュー、`ai-panel.js` CPU の細かい設定の窓）
+- `src/app/` 画面とゲームの流れの部品（もとは `src/main.js`）（`train.js` ニューラルCPUの対戦学習（試合は Web Worker の群れで並列に回し、使えなければメインスレッドで回す）、`selfplay.js` 1 試合を最後まで回して記録を返す部分、`selfplay-worker.js` その Worker、`learner-worker.js` 重みを更新する Worker（学んでいる間に次の試合を回す）、`arena.js` 保存した重みどうしの対抗戦、`packing.js` 試合の記録を受け渡し用の配列にする部分、`train-ui.js` その窓の UI、`seg.js` 選ぶ項目のボタン化、`preview.js` 生き物選びと CPU 設定の 3D プレビュー、`ai-panel.js` CPU の細かい設定の窓）
 - 盤面を進める部分は画面から切り離してある：`update.js`・`actions.js`・`match.js`・`setup.js`（盤面の中身）・`session.js`（試合の用意）・`die-pose.js` は DOM を読み込まず、光・音・HUD・入力・チュートリアル・お題は `view.js` の出口越しに呼ぶ（何も差し込まなければ何もしない）。画面のあるアプリでは `wire.js` が本物を差し込む。そのため Node や Web Worker でもそのまま動く（`tests/headless.mjs` が、Node だけでブラウザと同じ盤面になることを確かめる）
 - `src/css/` 見た目：`game.css`（ゲーム中の表示）・`screens.css`（タイトルなどの窓）・`mobile-settings.css`（スマートフォン向けと設定の細かい部分）。この順に読み込む（重なったときは後のものが勝つ）
 - `src/game/nn.js` ニューラルネットワーク（観測 → 行動の選び方）と、その学習（REINFORCE + Adam）。標準の重みは `assets/nn/default.json`

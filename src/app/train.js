@@ -31,6 +31,27 @@ function applySaved(o) {
   return true;
 }
 // 使う重みを用意する：保存したもの → 標準の重み（assets/nn/default.json）→ 乱数（学習前）
+// ---- いちばん強かった重み（強さの測定の、直近 3 回の平均がいちばん高い時の重みを覚えておく）----
+const BEST_KEY = 'korokoro-nn-best';
+export const bestInfo = () => { try { const o = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); return o && o.net ? { score: o.score, updates: o.updates, games: o.games } : null; } catch (e) { return null; } };
+function trackBest() {
+  const ev = trainer.evals.slice(-3); if (ev.length < 3) return;
+  const score = mean(ev.map((e) => e.nn)), old = bestInfo();
+  if (old && old.score >= score) return;
+  try { localStorage.setItem(BEST_KEY, JSON.stringify({ score, updates: trainer.updates, games: trainer.games, net: brain.net.toJSON() })); } catch (e) { /* 入りきらない */ }
+}
+// ベストの重みを、学習に使う「いまの重み」にする
+export function loadBest() {
+  try { const o = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); if (!o || !applySaved({ net: o.net, games: o.games, updates: o.updates, phase: 'self' })) return false; } catch (e) { return false; }
+  save(); changed(); return true;
+}
+
+// 対抗戦に出せる重み：いまの重み・保存した重み・ふつうのCPU（p が null）
+export function arenaEntries() {
+  readSaves();
+  return [{ id: 'cur', name: 'いまの重み', p: brain.net ? brain.net.p.slice() : null }, ...saves.map((o) => ({ id: o.id, name: o.name, p: nets.get(o.id).p.slice() })), { id: 'cpu', name: `${AI_LEVEL_NAMES[oppLevel()]}のCPU`, p: null }];
+}
+
 // ---- 名前を付けた重み（16 個まで）。CPU ごとに選べるように nets へも入れておく ----
 export const MAX_SAVES = 16;
 const SAVES_KEY = 'korokoro-nn-saves';
@@ -185,6 +206,7 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 async function evaluate(my) {
   const rs = await games('eval', EVAL_GAMES, my); if (gen !== my || !rs.length) return;
   trainer.evals.push({ u: trainer.updates, nn: mean(rs.map((r) => r.scores[0])), cpu: mean(rs.map((r) => (r.scores[1] + r.scores[2] + r.scores[3]) / 3)) });
+  trackBest();
   save();
 }
 
