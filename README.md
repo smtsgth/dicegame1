@@ -134,7 +134,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 ## ファイル構成
 
 - `src/main.js` 入口（部品を読み込み、タイトル画面を出して、毎フレーム ゲームを進めて描く。テスト用の `window.__game`）
-- `src/app/` 画面とゲームの流れの部品（もとは `src/main.js`）（`train.js` ニューラルCPUの対戦学習、`train-ui.js` その窓の UI、`seg.js` 選ぶ項目のボタン化）
+- `src/app/` 画面とゲームの流れの部品（もとは `src/main.js`）（`train.js` ニューラルCPUの対戦学習、`train-ui.js` その窓の UI、`seg.js` 選ぶ項目のボタン化、`preview.js` 生き物選びと CPU 設定の 3D プレビュー）
 - `src/css/` 見た目：`game.css`（ゲーム中の表示）・`screens.css`（タイトルなどの窓）・`mobile-settings.css`（スマートフォン向けと設定の細かい部分）。この順に読み込む（重なったときは後のものが勝つ）
 - `src/game/nn.js` ニューラルネットワーク（観測 → 行動の選び方）と、その学習（REINFORCE + Adam）。標準の重みは `assets/nn/default.json`
   - `state.js` 複数の部品が書き換える状態（いまの場面・操作中の生き物・時計・チュートリアル/お題の状態など）をまとめたオブジェクト `G`。ほかの値は持ち主の部品だけが書き換え、ほかは import して読む
