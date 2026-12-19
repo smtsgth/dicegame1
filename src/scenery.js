@@ -204,14 +204,18 @@ function batched(chunks) {
 }
 
 // ---------------------------------------------------------------------------
-export function buildScenery(renderer, N, quality = 'medium') {
-  const Q = SCENERY_LEVELS[quality] || SCENERY_LEVELS.medium;
-  const group = new THREE.Group();
-  const uniforms = { uTime: { value: 0 } };
-  const half = N / 2 + 0.7;       // 盤面の端（台座を含む）
-  const R = half + 34;            // 景色の広さ
-
-  // ---- 空 ----
+// 盤面の外の点を選ぶ（中心から近すぎない）
+function outsidePoint(minD, maxD) {
+  for (let k = 0; k < 50; k++) {
+    const x = rand(-maxD, maxD), z = rand(-maxD, maxD);
+    const d = Math.max(Math.abs(x), Math.abs(z));
+    if (d > minD && Math.hypot(x, z) < maxD) return [x, z];
+  }
+  return [maxD, 0];
+}
+// 空
+function addSky(S) {
+  const { renderer, group, uniforms, half, R, Q, outside } = S;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color(0x4f9be0) }, mid: { value: new THREE.Color(0xa9d6f5) }, bot: { value: new THREE.Color(0xe3f1ea) } },
@@ -224,7 +228,10 @@ export function buildScenery(renderer, N, quality = 'medium') {
   sky.renderOrder = 1;
   group.add(sky);
 
-  // ---- 地面 ----
+}
+// 地面と遠くの丘
+function addGround(S) {
+  const { renderer, group, uniforms, half, R, Q, outside } = S;
   const gtex = groundTexture(renderer);
   gtex.repeat.set(R / 6, R / 6);
   const groundGeo = new THREE.CircleGeometry(170, 64);
@@ -244,17 +251,10 @@ export function buildScenery(renderer, N, quality = 'medium') {
   mergeByMaterial(hills);
   group.add(hills);
 
-  // 盤面の外の点を選ぶ（中心から近すぎない）
-  const outside = (minD, maxD) => {
-    for (let k = 0; k < 50; k++) {
-      const x = rand(-maxD, maxD), z = rand(-maxD, maxD);
-      const d = Math.max(Math.abs(x), Math.abs(z));
-      if (d > minD && Math.hypot(x, z) < maxD) return [x, z];
-    }
-    return [maxD, 0];
-  };
-
-  // ---- 草（1本ずつの葉） ----
+}
+// 草（1本ずつの葉）。映る区画をまとめる関数を返す
+function addGrass(S) {
+  const { renderer, group, uniforms, half, R, Q, outside } = S;
   const bladeGeo = new THREE.PlaneGeometry(0.06, 0.5, 1, 2);
   bladeGeo.translate(0, 0.25, 0);
   {
@@ -293,7 +293,12 @@ export function buildScenery(renderer, N, quality = 'medium') {
   group.add(bladeChunks);
   const updateBlades = batched(bladeChunks);
 
-  // ---- 花 ----
+  return updateBlades;
+}
+// 花
+function addFlowers(S) {
+  const { renderer, group, uniforms, half, R, Q, outside } = S;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), tilt = new THREE.Euler();
   const flowerGeo = new THREE.CircleGeometry(0.07, 6);
   flowerGeo.rotateX(-Math.PI / 2); flowerGeo.translate(0, 0.42, 0);
   const flowerMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
@@ -308,7 +313,10 @@ export function buildScenery(renderer, N, quality = 'medium') {
   }
   group.add(chunked(flowerGeo, flowerMat, flowerItems, R, 1));
 
-  // ---- 岩 ----
+}
+// 岩
+function addRocks(S) {
+  const { renderer, group, uniforms, half, R, Q, outside } = S;
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d8a82, roughness: 0.95, flatShading: true });
   const rocks = new THREE.Group();
   for (let i = 0; i < Q.rocks; i++) {
@@ -331,7 +339,11 @@ export function buildScenery(renderer, N, quality = 'medium') {
   mergeByMaterial(rocks);
   group.add(rocks);
 
-  // ---- 木 ----
+}
+// 木と茂み
+function addTrees(S) {
+  const { renderer, group, uniforms, half, R, Q, outside } = S;
+  const q = new THREE.Quaternion(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const leafKinds = {
     broad: { tex: leafTexture('broad'), cards: [] },
     birch: { tex: leafTexture('birch'), cards: [] },
@@ -435,6 +447,18 @@ export function buildScenery(renderer, N, quality = 'medium') {
     const items = L.cards.map((cd) => ({ m: new THREE.Matrix4().compose(cd.p, q.setFromEuler(cd.r), sc.setScalar(cd.s)), c: new THREE.Color(cd.shade, cd.shade, cd.shade * 0.95) }));
     group.add(chunked(leafGeo, mat, items, R, 1));
   }
+
+}
+export function buildScenery(renderer, N, quality = 'medium') {
+  const Q = SCENERY_LEVELS[quality] || SCENERY_LEVELS.medium;
+  const group = new THREE.Group();
+  const uniforms = { uTime: { value: 0 } };
+  const half = N / 2 + 0.7;       // 盤面の端（台座を含む）
+  const R = half + 34;            // 景色の広さ
+  const S = { renderer, group, uniforms, half, R, Q, outside: outsidePoint };
+  addSky(S); addGround(S);
+  const updateBlades = addGrass(S);
+  addFlowers(S); addRocks(S); addTrees(S);
 
   return {
     group,
