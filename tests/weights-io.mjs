@@ -1,6 +1,6 @@
 // 重みの書き出し・読み込み（safetensors）：往復で値が変わらないこと・壊れたファイルを断ること・ヘッダが仕様どおりであることを確かめる
 import { Net } from '../src/game/nn.js';
-import { fromSafetensors, toSafetensors } from '../src/game/weights-io.js';
+import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../src/game/weights-io.js';
 
 let fails = 0;
 const check = (ok, msg) => { if (!ok) fails++; console.log(`${ok ? 'OK' : 'NG'}  ${msg}`); };
@@ -14,6 +14,8 @@ check(header.__metadata__.name === 'テスト' && header.__metadata__.games === 
 const back = fromSafetensors(bytes);
 check(back.net.p.length === net.p.length && back.net.p.every((v, i) => v === net.p[i]), '往復して全部の重みが同じ');
 check(back.meta.updates === '7' && back.meta.phase === 'self', '付帯情報が戻る');
+const b64 = netFromB64(netToB64(net));
+check(b64.p.every((v, i) => v === net.p[i]), '保存用の文字列（base64）にしても全部の重みが同じ（丸めなし）');
 const bad = (f, msg) => { try { f(); check(false, msg); } catch (e) { check(true, `${msg}（${e.message}）`); } };
 bad(() => fromSafetensors(bytes.subarray(0, 100)), '途中で切れたファイルを断る');
 bad(() => fromSafetensors(new Uint8Array(64)), '別の種類のファイルを断る');
