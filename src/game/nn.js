@@ -1,3 +1,4 @@
+import { rand } from './rng.js';
 // ニューラルネットワークの CPU：周りの盤面（自分を中心に 7×7 マス）を見て、行動の良さを出す小さな多層パーセプトロン
 //   入力：マスごとに [盤面の中か・高さ・上の目（6つ）・沈む/湧く最中か・ほかの生き物がいるか] ＋ 自分の足元の高さ・盤面の埋まり具合
 //   出力：行動8つ（4方向 × 歩く・転がす／Shift の動き＝2マス跳ぶ・押し飛ばす・飛び降りる）の logit。できない行動は選ばない
@@ -98,7 +99,7 @@ export const nets = new Map(); // 名前を付けて保存した重み（id → 
 let bx = new Float32Array(IN), bm = new Uint8Array(OUT), bp = new Float32Array(OUT);
 
 // c の次の行動 { dir, mode, dist }（動けない・重みがない時は null）。学習中は brain.record があれば（観測・印・選んだ行動）を残す
-export function nnThink(c, rng = Math.random) {
+export function nnThink(c, rng = rand) {
   const net = (c.ai && c.ai.nnw && nets.get(c.ai.nnw)) || brain.net;
   if (!net) return null;
   const mask = legalMask(c, bm);

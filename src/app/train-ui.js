@@ -3,7 +3,8 @@ import { G } from './state.js';
 import { $, audio } from './core.js';
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
 import { segify } from './seg.js';
-import { MAX_SAVES, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
+import { runArena } from './arena.js';
+import { MAX_SAVES, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
 
 let ui;
 
@@ -31,13 +32,34 @@ export function nnWeightsHtml(slot) {
   const b = (id, label) => `<button type="button" class="sp${id === cur ? ' on' : ''}" data-nnw="${esc(id)}">${esc(label)}</button>`;
   return `<div class="nnw"><div class="aichead">使う重み</div><div class="nnwlist">${b('', '学習中の重み')}${list.map((s) => b(s.id, s.name)).join('')}</div></div>`;
 }
+// ---- 重み対抗戦 ----
+const arenaSel = new Set(['cur', 'cpu']);
+let arenaBusy = false;
+function renderArena() {
+  const ents = arenaEntries();
+  for (const id of [...arenaSel]) if (!ents.some((e) => e.id === id)) arenaSel.delete(id);
+  $('arenapick').innerHTML = ents.map((e) => `<button type="button" class="sp${arenaSel.has(e.id) ? ' on' : ''}" data-arena="${esc(e.id)}">${esc(e.name)}</button>`).join('');
+  $('arenago').disabled = arenaBusy || trainer.running || arenaSel.size < 2 || arenaSel.size > 4;
+  $('arenagamesval').textContent = $('arenagames').value;
+}
+async function goArena() {
+  const ents = arenaEntries().filter((e) => arenaSel.has(e.id));
+  if (ents.length < 2 || ents.length > 4 || arenaBusy) return;
+  arenaBusy = true; renderArena();
+  const n = +$('arenagames').value;
+  const res = await runArena(ents, n, trainer.opp.level, trainer.par, (d, t) => { $('arenares').textContent = `対戦中… ${d} / ${t}`; });
+  arenaBusy = false;
+  const mx = Math.max(1, ...res.map((r) => r.avg));
+  $('arenares').innerHTML = `<table class="arenatab"><tr><th>重み</th><th>平均得点</th><th>1位</th></tr>${[...res].sort((a, b) => b.avg - a.avg).map((r) => `<tr><td>${esc(r.name)}</td><td><i style="width:${Math.max(2, r.avg / mx * 100)}%"></i><b>${fmtN(r.avg)}</b></td><td>${r.wins}/${n}</td></tr>`).join('')}</table>`;
+  renderArena();
+}
 function renderSaves() {
   const list = listSaves();
   $('savecount').textContent = `${list.length} / ${MAX_SAVES}`;
   $('savelist').innerHTML = list.length ? list.map((s) => `<div class="saveitem"><button type="button" class="sp${s.id === loaded.id ? ' on' : ''}" data-load="${esc(s.id)}" ${trainer.running ? 'disabled' : ''}>${esc(s.name)}</button><span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span><button type="button" class="mini" data-del="${esc(s.id)}">消す</button></div>`).join('') : '<p class="note">まだありません。</p>';
 }
 function renderTrain() {
-  renderSaves();
+  renderSaves(); renderArena();
   const ev = trainer.evals.slice(-3), last = ev.length ? ev.reduce((a, b) => a + b.nn, 0) / ev.length : null, cpu = ev.length ? ev.reduce((a, b) => a + b.cpu, 0) / ev.length : null;
   $('trainstat').innerHTML = `<div>${trainer.status || (trainer.running ? '' : '待機中')}</div>` +
     `<div>段階：<b>${trainer.phase === 'imitate' ? 'まね（ふつうのCPU）' : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
@@ -85,6 +107,9 @@ export function initTrainUi(deps) {
   $('trainlevel').addEventListener('change', (e) => setOpp({ level: e.target.value }));
   $('trainpar').addEventListener('input', (e) => setPar(+e.target.value));
   $('traingames').addEventListener('input', (e) => setGames(+e.target.value));
+  $('arenapick').addEventListener('click', (e) => { const b = e.target.closest('[data-arena]'); if (!b) return; const id = b.dataset.arena; if (arenaSel.has(id)) arenaSel.delete(id); else if (arenaSel.size < 4) arenaSel.add(id); audio.sfx('ui'); renderArena(); });
+  $('arenagames').addEventListener('input', renderArena);
+  $('arenago').addEventListener('click', goArena);
   trainer.onChange = renderTrain;
   $('trainstart').addEventListener('click', async () => {
     if (trainer.running) { stopTraining(); renderTrain(); return; }

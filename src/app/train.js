@@ -46,6 +46,12 @@ export function loadBest() {
   save(); changed(); return true;
 }
 
+// 対抗戦に出せる重み：いまの重み・保存した重み・ふつうのCPU（p が null）
+export function arenaEntries() {
+  readSaves();
+  return [{ id: 'cur', name: 'いまの重み', p: brain.net ? brain.net.p.slice() : null }, ...saves.map((o) => ({ id: o.id, name: o.name, p: nets.get(o.id).p.slice() })), { id: 'cpu', name: `${AI_LEVEL_NAMES[oppLevel()]}のCPU`, p: null }];
+}
+
 // ---- 名前を付けた重み（16 個まで）。CPU ごとに選べるように nets へも入れておく ----
 export const MAX_SAVES = 16;
 const SAVES_KEY = 'korokoro-nn-saves';

@@ -241,6 +241,13 @@
     <div id="savelist"></div>
     <p class="note">保存した重みは、CPU設定の「ニューラルネットで動く」CPUごとに選べます。同じ名前で保存すると上書きします。</p>
   </div>
+  <div id="arena">
+    <div class="pickhead">重み対抗戦（2〜4つ選ぶ。相手の強さは上の「他のCPUの設定」）</div>
+    <div id="arenapick" class="nnwlist"></div>
+    <label class="arenarow">試合数 <span id="arenagamesval">16</span> <input id="arenagames" type="range" min="8" max="64" step="8" value="16" /></label>
+    <button id="arenago" type="button" class="mini">対戦する</button>
+    <div id="arenares"></div>
+  </div>
   <div id="trainstat"></div>
   <canvas id="trainchart" width="520" height="150"></canvas>
   <p class="note" id="trainlegend"></p>

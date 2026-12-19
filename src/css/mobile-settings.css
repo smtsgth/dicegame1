@@ -167,3 +167,10 @@ button.rst:disabled { opacity: .4; cursor: default; }
 .nnwlist .sp { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 10px; cursor: pointer; }
 .saveitem .sp { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #trainparval, #traingamesval { color: #c26a00; font-weight: bold; }
+#arena { margin-top: 10px; padding-top: 8px; border-top: 1px solid #eef2f8; text-align: center; }
+.arenarow { display: block; font-size: 13px; margin: 8px 0; }
+.arenatab { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+.arenatab th { color: #7a86a6; font-weight: normal; text-align: left; padding: 3px 4px; }
+.arenatab td { padding: 3px 4px; position: relative; text-align: left; }
+.arenatab td i { position: absolute; left: 4px; top: 4px; bottom: 4px; background: #ffe2a3; border-radius: 4px; z-index: 0; }
+.arenatab td b { position: relative; z-index: 1; padding-left: 4px; }
