@@ -184,3 +184,6 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #trainlevel + .seg { display: grid; grid-template-columns: 1fr 1fr; }
 .lvnote { display: block; font-size: 12px; color: #7a86a6 !important; font-weight: normal !important; margin-top: 6px; line-height: 1.5; text-align: center; }
 #pzgenlvval, #pzgencntval { color: #c26a00; font-weight: bold; }
+#trainslotrow { display: block; margin-top: 6px; }
+#trainslotrow[hidden] { display: none; }
+#trainlevel + .seg button:last-child:nth-child(odd) { grid-column: 1 / -1; }

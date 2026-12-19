@@ -1,14 +1,13 @@
 // ニューラル CPU の対戦学習：画面を描かず、ゲームの中身（update）だけを回して自己対戦し、方策勾配で重みを育てる
 // 4体すべてがニューラル CPU（同じ重みを共有）の自己対戦で学び、ときどき「ふつう」のCPUとも対戦して強さを測る
 // 試合は Web Worker の群れで並列に回し、重みの更新も専用の Worker で行う。重みの置き場・保存枠・ファイルは weights.js
-import { AI_LEVEL_NAMES } from '../ai.js';
 import { Learner, brain } from '../game/nn.js';
 import { G } from './state.js';
 import { audio, fx } from './core.js';
 import { toTitle } from './flow.js';
 import { playGame } from './selfplay.js';
 import { toSamples, transferList } from './packing.js';
-import { changed, ctl, loadBrain, oppLevel, save, trackBest, trainer } from './weights.js';
+import { changed, ctl, levelName, loadBrain, oppSpec, save, trackBest, trainer } from './weights.js';
 
 export * from './weights.js';
 const IMITATE_UPDATES = 250, EVAL_EVERY = 5, EVAL_GAMES = 2;
@@ -60,11 +59,11 @@ function pump() {
 }
 // 試合を n 個回して、結果の配列を返す
 function runGames(kind, n) {
-  const level = oppLevel();
+  const spec = oppSpec();
   if (!pool.length) return Promise.resolve([]);
   const ps = Array.from({ length: n }, () => new Promise((res) => {
     const id = ++jobNo; waiting.set(id, res);
-    queue.push({ id, kind, level, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 });
+    queue.push({ id, kind, ...spec, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 });
   }));
   pump();
   return Promise.all(ps);
@@ -88,13 +87,13 @@ async function playInline(kind, n, my) {
   for (let i = 0; i < n; i++) {
     if (gen !== my) return out;
     await tick();
-    out.push(playGame({ kind, level: oppLevel(), seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 }));
+    out.push(playGame({ kind, ...oppSpec(), seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 }));
   }
   return out;
 }
 const games = (kind, n, my) => (pool.length ? runGames(kind, n) : playInline(kind, n, my));
 
-const statusText = (m) => m === 'eval' ? '強さを測っています…' : trainer.phase === 'imitate' ? `「${AI_LEVEL_NAMES[oppLevel()]}」のCPUのまねで基礎を学習中…` : trainer.opp.mode === 'cpu' ? `「${AI_LEVEL_NAMES[oppLevel()]}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
+const statusText = (m) => m === 'eval' ? '強さを測っています…' : trainer.phase === 'imitate' ? `「${levelName()}」のCPUのまねで基礎を学習中…` : trainer.opp.mode === 'cpu' ? `「${levelName()}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 async function evaluate(my) {

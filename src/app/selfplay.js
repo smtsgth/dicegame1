@@ -48,20 +48,21 @@ function phi() {
 }
 
 
-const slotOf = (nn, level, nnw = '') => ({ preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: -1, color: -1, nn, nnw });
+// cfg：カスタム（CPU設定の細かい設定）のとき、その設定そのもの
+const slotOf = (nn, level, nnw = '', cfg = null) => (cfg ? { ...cfg, preset: 'custom', species: -1, color: -1, nn, nnw } : { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: -1, color: -1, nn, nnw });
 
 // 種類：eval（1 体だけニューラル・残りは CPU）／imitate（全員 CPU・その行動を写し取る）／self（全員ニューラル）／cpu（1 体だけニューラル・学ぶ）
 const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false, false], self: [true, true, true, true], cpu: [true, false, false, false] };
 const SINK = { eval: false, imitate: false, self: true, cpu: true, duel: false };
 
 // duel：席ごとに重み（ws[i]）か、null（ふつうの CPU）を指定する対抗戦
-export function playGame({ kind, level = 'normal', seed = 0, ws = null }) {
+export function playGame({ kind, level = 'normal', cfg = null, seed = 0, ws = null }) {
   const saved = { ...settings, aiSlots: settings.aiSlots };
   Object.assign(settings, GAME);
   if (kind === 'duel') {
     ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
-    settings.aiSlots = ws.map((p, i) => slotOf(!!p, level, 'duel' + i));
-  } else settings.aiSlots = Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], level));
+    settings.aiSlots = ws.map((p, i) => slotOf(!!p, level, 'duel' + i, cfg));
+  } else settings.aiSlots = Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], level, '', cfg));
   if (seed) seedRandom(seed);
   setupBoard(settings.size, settings.dens / 100, makeSetups());
   initSession(); G.state = 'play';
