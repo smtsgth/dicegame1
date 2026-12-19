@@ -229,7 +229,10 @@
   <div class="settings trainopp">
     <label>学習のしかた <select id="trainmode"><option value="self">自分どうしで対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
     <label>他のCPUの設定 <select id="trainlevel"></select></label>
-    <label>並列数（同時に回す試合） <input type="number" id="trainpar" min="1" max="8" step="1" style="width:3.5em"></label>
+    <label>並列数（同時に回す試合） <span id="trainparval"></span>
+      <input id="trainpar" type="range" min="1" max="8" step="1" value="2" /></label>
+    <label>1回の更新に使う試合数 <span id="traingamesval"></span>
+      <input id="traingames" type="range" min="4" max="32" step="4" value="4" /></label>
     <p class="note">「他のCPUの設定」は、他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</p>
   </div>
   <div id="trainsaves">

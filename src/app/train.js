@@ -9,7 +9,7 @@ import { playGame } from './selfplay.js';
 import { toSamples, transferList } from './packing.js';
 
 const KEY = 'korokoro-nn';
-const IMITATE_UPDATES = 250, MIN_GAMES = 4, EVAL_EVERY = 5, EVAL_GAMES = 2;
+const IMITATE_UPDATES = 250, EVAL_EVERY = 5, EVAL_GAMES = 2;
 
 export const trainer = {
   running: false, games: 0, updates: 0, phase: 'imitate', // imitate：ふつうのCPUのまね／self：自己対戦
@@ -18,6 +18,7 @@ export const trainer = {
   status: '', onChange: null,
 };
 let learner = null;
+export const loaded = { id: '' };   // 選んでいる保存済みの重み（空なら、保存していない重み）
 
 // ---- 重みの保存・読み込み ----
 function save() {
@@ -25,7 +26,7 @@ function save() {
 }
 function applySaved(o) {
   const net = o && Net.fromJSON(o.net); if (!net) return false;
-  setBrain(net); learner = null;
+  setBrain(net); learner = null; loaded.id = '';
   trainer.games = o.games | 0; trainer.updates = o.updates | 0; trainer.phase = o.phase === 'self' ? 'self' : 'imitate'; trainer.hist = o.hist || []; trainer.evals = o.evals || [];
   return true;
 }
@@ -61,7 +62,7 @@ export function saveWeights(name) {
 export function loadWeights(id) {
   const o = readSaves().find((s) => s.id === id); if (!o) return false;
   if (!applySaved({ net: o.net, games: o.games, updates: o.updates, phase: o.phase })) return false;
-  save(); changed(); return true;
+  loaded.id = id; save(); changed(); return true;
 }
 export function deleteWeights(id) { readSaves(); saves = saves.filter((s) => s.id !== id); writeSaves(); }
 
@@ -82,7 +83,7 @@ export async function loadDefault(quiet = false) {
 export function resetBrain() {
   setBrain(Net.random()); learner = null;
   trainer.games = 0; trainer.updates = 0; trainer.phase = 'imitate'; trainer.hist = []; trainer.evals = [];
-  save(); changed();
+  loaded.id = ''; save(); changed();
 }
 const changed = () => { if (trainer.onChange) trainer.onChange(); };
 
@@ -104,7 +105,13 @@ const PAR_KEY = 'korokoro-nn-par';
 const maxPar = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
 trainer.par = Math.min(maxPar(), /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 2 : maxPar());
 try { const n = +localStorage.getItem(PAR_KEY); if (n >= 1) trainer.par = Math.min(n, 8); } catch (e) { /* なし */ }
-trainer.parMax = 8;
+trainer.gpu = 4;   // 1 回の更新に使う試合数（多いほど安定、少ないほど更新が速い）
+try { const n = +localStorage.getItem(PAR_KEY + '-games'); if (n >= 4) trainer.gpu = Math.min(n, 32); } catch (e) { /* なし */ }
+export function setGames(n) {
+  trainer.gpu = Math.max(4, Math.min(32, Math.round(n / 4) * 4 || 4));
+  try { localStorage.setItem(PAR_KEY + '-games', String(trainer.gpu)); } catch (e) { /* なし */ }
+  changed();
+}
 export function setPar(n) {
   trainer.par = Math.max(1, Math.min(8, n | 0 || 1));
   try { localStorage.setItem(PAR_KEY, String(trainer.par)); } catch (e) { /* なし */ }
@@ -214,7 +221,7 @@ async function loop(my) {
     return gen === my;
   };
   while (trainer.running && gen === my) {
-    const w = pool.length || 1, n = Math.ceil(MIN_GAMES / w) * w;   // 並列数の倍数にして、遊ぶ Worker を作らない
+    const w = pool.length || 1, n = Math.ceil(trainer.gpu / w) * w;   // 並列数の倍数にして、遊ぶ Worker を作らない
     const kind = trainer.phase === 'imitate' ? 'imitate' : trainer.opp.mode === 'cpu' ? 'cpu' : 'self';
     trainer.status = statusText('train'); changed();
     const gp = games(kind, n, my);

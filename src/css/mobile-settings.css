@@ -158,10 +158,12 @@ button.rst:disabled { opacity: .4; cursor: default; }
 .saverow input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; }
 #savelist { max-height: 150px; overflow-y: auto; margin-top: 6px; }
 .saveitem { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid #eef2f8; font-size: 13px; }
-.saveitem .sn { flex: 1 1 auto; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saveitem .sn { min-width:0; flex: 1 1 auto; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saveitem .si { color: #7a86a6; font-size: 12px; }
 .saveitem .mini:disabled { opacity: .45; }
 .nnw { flex: 1 1 100%; }
 #ainn { flex-wrap: wrap; }
 .nnwlist { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .nnwlist .sp { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 10px; cursor: pointer; }
+.saveitem .sp { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#trainparval, #traingamesval { color: #c26a00; font-weight: bold; }
