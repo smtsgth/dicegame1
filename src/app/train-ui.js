@@ -6,7 +6,7 @@ import { settings } from '../game/settings.js';
 import { startGame } from './flow.js';
 import { segify } from './seg.js';
 import { runArena } from './arena.js';
-import { MAX_SAVES, exportWeights, importWeights, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
+import { MAX_SAVES, levelName, oppSpec, exportWeights, importWeights, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
 
 let ui;
 
@@ -50,11 +50,11 @@ function watchArena() {
   if (G.state !== 'title' || trainer.running) return;
   const ents = arenaEntries().filter((e) => arenaSel.has(e.id)); if (!ents.length) return;
   const keep = { control: settings.control, players: settings.players, aiSlots: settings.aiSlots };
-  const level = trainer.opp.level;
+  const { level, cfg } = oppSpec();
   settings.control = 'watch'; settings.players = 4;
   settings.aiSlots = Array.from({ length: 4 }, (_, i) => {
     const e = ents[i % ents.length], o = keep.aiSlots[i] || {};
-    return { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: o.species ?? -1, color: o.color ?? -1, nn: e.id !== 'cpu', nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
+    return { ...(cfg ? { ...cfg, preset: 'custom' } : { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] }), species: o.species ?? -1, color: o.color ?? -1, nn: e.id !== 'cpu', nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
   });
   $('trainpanel').classList.add('hidden');
   startGame();
@@ -65,7 +65,7 @@ async function goArena() {
   if (ents.length < 2 || ents.length > 4 || arenaBusy) return;
   arenaBusy = true; renderArena();
   const n = +$('arenagames').value;
-  const res = await runArena(ents, n, trainer.opp.level, trainer.par, (d, t) => { $('arenares').textContent = `対戦中… ${d} / ${t}`; });
+  const res = await runArena(ents, n, oppSpec(), trainer.par, (d, t) => { $('arenares').textContent = `対戦中… ${d} / ${t}`; });
   arenaBusy = false;
   const mx = Math.max(1, ...res.map((r) => r.avg));
   $('arenares').innerHTML = `<table class="arenatab"><tr><th>重み</th><th>平均得点</th><th>1位</th></tr>${[...res].sort((a, b) => b.avg - a.avg).map((r) => `<tr><td>${esc(r.name)}</td><td><i style="width:${Math.max(2, r.avg / mx * 100)}%"></i><b>${fmtN(r.avg)}</b></td><td>${r.wins}/${n}</td></tr>`).join('')}</table>`;
@@ -89,12 +89,12 @@ function renderTrain() {
   $('trainstat').innerHTML = `<div>${trainer.status || (trainer.running ? '' : '待機中')}</div>` +
     `<div>段階：<b>${trainer.phase === 'imitate' ? 'まね（ふつうのCPU）' : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
     (bestInfo() ? `<div>ベスト：<b>${fmtN(bestInfo().score)}</b>点（更新 ${fmtN(bestInfo().updates)} 回目）</div>` : '') +
-    (last == null ? '' : `<div>「${AI_LEVEL_NAMES[trainer.opp.level]}」のCPUと対戦した平均得点：ニューラル <b>${fmtN(last)}</b> ／ 相手 <b>${fmtN(cpu)}</b></div>`);
+    (last == null ? '' : `<div>「${levelName()}」のCPUと対戦した平均得点：ニューラル <b>${fmtN(last)}</b> ／ 相手 <b>${fmtN(cpu)}</b></div>`);
   $('trainlegend').innerHTML = '<span style="color:#ff8a00">━</span> 自己対戦の平均得点　<span style="color:#2a7de1">━</span> 他のCPUと対戦した時のニューラルの得点';
   $('trainpar').value = trainer.par; $('trainparval').textContent = trainer.par; $('traingames').value = trainer.gpu; $('traingamesval').textContent = trainer.gpu;
   $('trainpar').disabled = $('traingames').disabled = trainer.running;
-  $('trainmode').value = trainer.opp.mode; $('trainlevel').value = trainer.opp.level;
-  for (const id of ['trainmode', 'trainlevel']) { $(id).disabled = trainer.running; $(id).nextElementSibling.classList.toggle('locked', trainer.running); }
+  $('trainmode').value = trainer.opp.mode; $('trainlevel').value = trainer.opp.level; $('trainslot').value = String(trainer.opp.slot); $('trainslotrow').hidden = trainer.opp.level !== 'custom';
+  for (const id of ['trainmode', 'trainlevel', 'trainslot']) { $(id).disabled = trainer.running; $(id).nextElementSibling.classList.toggle('locked', trainer.running); }
   const bi = bestInfo(); $('trainbest').disabled = trainer.running || !bi; $('trainbest').title = bi ? `直近3回の平均 ${fmtN(bi.score)}点（更新 ${fmtN(bi.updates)} 回目）` : '強さを 3 回測ると記録されます';
   $('trainstart').textContent = trainer.running ? '止める' : '学習を始める';
   for (const id of ['trainreset', 'traindefault', 'trainclose']) $(id).disabled = trainer.running;
@@ -145,6 +145,7 @@ function bindSaves() {
 function bindOptions() {
   $('trainmode').addEventListener('change', (e) => setOpp({ mode: e.target.value }));
   $('trainlevel').addEventListener('change', (e) => setOpp({ level: e.target.value }));
+  $('trainslot').addEventListener('change', (e) => setOpp({ slot: +e.target.value }));
   $('trainpar').addEventListener('input', (e) => setPar(+e.target.value));
   $('traingames').addEventListener('input', (e) => setGames(+e.target.value));
 }
@@ -163,7 +164,9 @@ export function initTrainUi(deps) {
     }
   });
   $('trainbtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden'); loadBrain().then(renderTrain); });
-  $('trainlevel').innerHTML = Object.keys(AI_LEVELS).map((k) => `<option value="${k}">${AI_LEVEL_NAMES[k]}</option>`).join('');
+  $('trainlevel').innerHTML = Object.keys(AI_LEVELS).map((k) => `<option value="${k}">${AI_LEVEL_NAMES[k]}</option>`).join('') + '<option value="custom">カスタム</option>';
+  $('trainslot').innerHTML = [0, 1, 2, 3].map((i) => `<option value="${i}">CPU${i + 1}</option>`).join('');
+  segify($('trainslot'));
   segify($('trainmode')); segify($('trainlevel'));
   $('ainn').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nnw]'); if (!b) return;

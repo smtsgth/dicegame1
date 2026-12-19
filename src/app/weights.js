@@ -1,6 +1,7 @@
 // ニューラル CPU の重みの置き場：いまの重み・名前を付けた保存枠（16 個）・ベスト・ファイルとの読み書き・対戦相手の選び方。
 // 学習の状態 trainer もここ（学習の流れそのものは train.js）
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
+import { settings } from '../game/settings.js';
 import { Net, brain, nets, setBrain } from '../game/nn.js';
 import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../game/weights-io.js';
 
@@ -46,7 +47,7 @@ export function loadBest() {
 // 対抗戦に出せる重み：いまの重み・保存した重み・ふつうのCPU（p が null）
 export function arenaEntries() {
   readSaves();
-  return [{ id: 'cur', name: 'いまの重み', p: brain.net ? brain.net.p.slice() : null }, ...saves.map((o) => ({ id: o.id, name: o.name, p: nets.get(o.id).p.slice() })), { id: 'cpu', name: `${AI_LEVEL_NAMES[oppLevel()]}のCPU`, p: null }];
+  return [{ id: 'cur', name: 'いまの重み', p: brain.net ? brain.net.p.slice() : null }, ...saves.map((o) => ({ id: o.id, name: o.name, p: nets.get(o.id).p.slice() })), { id: 'cpu', name: `${levelName()}のCPU`, p: null }];
 }
 
 // ---- 名前を付けた重み（16 個まで）。CPU ごとに選べるように nets へも入れておく ----
@@ -132,9 +133,19 @@ export const changed = () => { if (trainer.onChange) trainer.onChange(); };
 
 // ---- 対戦相手（他の CPU）の選び方：強さの段階と、自己対戦か他の CPU との対戦か。端末に覚えておく ----
 const OPP_KEY = 'korokoro-nn-opp';
-trainer.opp = { mode: 'self', level: 'normal' };
-try { const o = JSON.parse(localStorage.getItem(OPP_KEY) || 'null'); if (o) trainer.opp = { mode: o.mode === 'cpu' ? 'cpu' : 'self', level: AI_LEVELS[o.level] ? o.level : 'normal' }; } catch (e) { /* なし */ }
-export const oppLevel = () => (AI_LEVELS[trainer.opp.level] ? trainer.opp.level : 'normal');
+trainer.opp = { mode: 'self', level: 'normal', slot: 0 };   // level：強さの段階か 'custom'（CPU設定の細かい設定で作った slot 番目のCPU）
+try { const o = JSON.parse(localStorage.getItem(OPP_KEY) || 'null'); if (o) trainer.opp = { mode: o.mode === 'cpu' ? 'cpu' : 'self', level: AI_LEVELS[o.level] || o.level === 'custom' ? o.level : 'normal', slot: Math.max(0, Math.min(7, o.slot | 0)) }; } catch (e) { /* なし */ }
+export const oppLevel = () => (AI_LEVELS[trainer.opp.level] || trainer.opp.level === 'custom' ? trainer.opp.level : 'normal');
+export const levelName = (l = oppLevel()) => (l === 'custom' ? `カスタム（CPU${trainer.opp.slot + 1}）` : AI_LEVEL_NAMES[l]);
+// 試合の Worker へ渡す相手の指定：{ level, cfg }。カスタムのときは、CPU設定の細かい設定（slot 番目）をそのまま写して渡す
+export function oppSpec() {
+  const level = oppLevel();
+  if (level !== 'custom') return { level, cfg: null };
+  const s = settings.aiSlots[trainer.opp.slot] || settings.aiSlots[0];
+  const { nn, nnw, species, color, ...cfg } = JSON.parse(JSON.stringify(s));
+  void nn; void nnw; void species; void color;
+  return { level, cfg };
+}
 export function setOpp(o) {
   trainer.opp = { ...trainer.opp, ...o };
   try { localStorage.setItem(OPP_KEY, JSON.stringify(trainer.opp)); } catch (e) { /* なし */ }
