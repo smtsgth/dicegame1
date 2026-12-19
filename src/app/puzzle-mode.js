@@ -123,6 +123,33 @@ export function pzAct(c, dir, mode, dist) {
 }
 const PZ_AUTO_NEXT = 3.2;
 const PZ_RETRY = 3.0; // 解けなかったとき、倒れてからやり直すまでの秒数 // クリアしてから次の問題へ進むまでの秒数
+// お手本：一手ずつ動かして見せる
+function pzDemoStep(c, dt, still) {
+  if (still) pzVanish(G.pz.demoDone);
+  if (G.pz.demoDone) return;
+  if (c.anim || diceBusy()) return;
+  G.pz.wait -= dt;
+  if (G.pz.wait > 0) return;
+  const steps = pzSteps(G.pz.P.a);
+  if (G.pz.step >= steps.length) { G.pz.demoDone = true; tutKey(''); pzUI(); return; }
+  const st = steps[G.pz.step++];
+  tutKey(st.key);
+  act(c, st.dir, st.mode, st.dist);
+  G.pz.wait = st.dice ? 0.9 : 0.12;
+}
+// 解けた：記録して祝い、空中技を決めて、次の問題へ進む用意をする
+function pzSolved() {
+  G.pz.solved = true;
+  const L = pzDone[G.pz.lv] || (pzDone[G.pz.lv] = []);
+  if (!L.includes(G.pz.i)) { L.push(G.pz.i); try { localStorage.setItem(PZ_STORE, JSON.stringify(pzDone)); } catch (e) { /* なし */ } }
+  bigText('クリア！', 2.5, `${G.pz.moves}手`); audio.sfx('win', 0.8);
+  fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
+  // 解けたら空中技：お題の難易度が上がるほど複雑に（同じ難易度でも ±1 の幅で毎回変わる）
+  const lvN = PZ_LEVELS.findIndex((l) => l[0] === G.pz.lv) + 1;
+  const tt = startTricks(creatures[0], lvN + Math.floor(rand() * 3) - 1);
+  G.pz.autoNext = pzNeighbor(1) ? Math.max(PZ_AUTO_NEXT, tt + 0.6) : 0; // 技を決め終えてから次へ // 少し喜んでから、次の問題へ自動で進む（最後の問題では進まない）
+  pzUI();
+}
 export function pzUpdate(dt) {
   const c = creatures[0];
   const still = !diceBusy() && !c.anim;
@@ -130,34 +157,10 @@ export function pzUpdate(dt) {
     G.pz.autoNext -= dt;
     if (G.pz.autoNext <= 0) { G.pz.autoNext = 0; pzGo(1); return; }
   }
-  if (G.pz.phase === 'demo') {
-    if (still) pzVanish(G.pz.demoDone);
-    if (G.pz.demoDone) return;
-    if (c.anim || diceBusy()) return;
-    G.pz.wait -= dt;
-    if (G.pz.wait > 0) return;
-    const steps = pzSteps(G.pz.P.a);
-    if (G.pz.step >= steps.length) { G.pz.demoDone = true; tutKey(''); pzUI(); return; }
-    const st = steps[G.pz.step++];
-    tutKey(st.key);
-    act(c, st.dir, st.mode, st.dist);
-    G.pz.wait = st.dice ? 0.9 : 0.12;
-    return;
-  }
+  if (G.pz.phase === 'demo') { pzDemoStep(c, dt, still); return; }
   if (G.pz.check && still) {
     G.pz.check = false;
-    if (!G.pz.solved && pzGoalMet(G.pz.P)) {
-      G.pz.solved = true;
-      const L = pzDone[G.pz.lv] || (pzDone[G.pz.lv] = []);
-      if (!L.includes(G.pz.i)) { L.push(G.pz.i); try { localStorage.setItem(PZ_STORE, JSON.stringify(pzDone)); } catch (e) { /* なし */ } }
-      bigText('クリア！', 2.5, `${G.pz.moves}手`); audio.sfx('win', 0.8);
-      fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
-      // 解けたら空中技：お題の難易度が上がるほど複雑に（同じ難易度でも ±1 の幅で毎回変わる）
-      const lvN = PZ_LEVELS.findIndex((l) => l[0] === G.pz.lv) + 1;
-      const tt = startTricks(creatures[0], lvN + Math.floor(rand() * 3) - 1);
-      G.pz.autoNext = pzNeighbor(1) ? Math.max(PZ_AUTO_NEXT, tt + 0.6) : 0; // 技を決め終えてから次へ // 少し喜んでから、次の問題へ自動で進む（最後の問題では進まない）
-      pzUI();
-    }
+    if (!G.pz.solved && pzGoalMet(G.pz.P)) pzSolved();
   }
   if (still) pzVanish(G.pz.solved);
   if (!G.pz.solved && !G.pz.failed && G.pz.moves >= G.pz.P.m && !diceBusy() && !c.anim && !G.pz.check) {
