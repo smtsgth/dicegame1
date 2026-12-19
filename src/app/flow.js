@@ -18,13 +18,19 @@ import { startGameMusic, syncShuffleBtn } from './music.js';
 import { endTutorial } from './tutorial-mode.js';
 import { endPuzzle } from './puzzle-mode.js';
 import { setupTitleScene, syncTitleUI } from './title.js';
+import { randomState, setRandomState } from '../game/rng.js';
+import { rep, recAbort, recBegin, recFinish } from './replay.js';
 
 export function startGame() {
-  if (!G.training) { audio.init(); audio.sfx('ui'); saveSettings(); }
+  if (!G.training) { audio.init(); audio.sfx('ui'); if (!rep.play) saveSettings(); }
+  // 始めの乱数の状態：再生なら記録どおり、同じ盤面でもう一度なら前回どおり。それ以外は今の状態（記録しておく）
+  if (rep.play) setRandomState(rep.play.p.seed); else if (rep.rematch) setRandomState(rep.rematch);
+  const seed = randomState(); rep.rematch = 0;
   fx.clear();
   buildBoard(settings.size, settings.dens / 100, makeSetups());
   $('endtxt').textContent = `${settings.endFill}%`;
   initSession();
+  recAbort(); if (!rep.play && !G.training) { recBegin(seed); if (rep.onStart) rep.onStart(seed); }
   cam.yaw = cam.yawTarget = 0; cam.dist = settings.camFix ? fixDist() : 13; cam.pitchAdj = 0;
   if (settings.camFix) cam.target.set(0, 0, 0); else cam.target.copy(creatures[0].mesh.position);
   $('camfixbtn').classList.toggle('on', settings.camFix);
@@ -40,7 +46,9 @@ export function startGame() {
 export function endGame(reason) {
   G.state = 'over';
   held.clear();
-  if (G.training) return; // 学習中は結果の窓を出さない（train.js が盤面を読む）
+  if (G.training) return;
+  if (rep.play && rep.onEnd) rep.onEnd(); // 再生が終わったら、設定を元に戻す
+  const rec = recFinish(); if (rec && rep.onFinish) rep.onFinish(rec); // 学習中は結果の窓を出さない（train.js が盤面を読む）
   const sorted = [...creatures].sort((a, b) => b.score - a.score);
   const win = G.human && sorted[0] === G.human && creatures.length > 1;
   let title = reason === 'time' ? 'タイムアップ！' : '盤面がいっぱい！';
@@ -162,6 +170,7 @@ export function togglePause() {
   else if (G.state === 'pause') { closeSub(); G.state = 'play'; $('pause').classList.add('hidden'); }
 }
 export function toTitle() {
+  recAbort(); if (rep.play && rep.onEnd) rep.onEnd(); if (rep.onStart) rep.onStart(0);
   if (G.tut) endTutorial();
   if (G.pz) endPuzzle();
   G.state = 'title';

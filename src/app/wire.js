@@ -10,6 +10,7 @@ import { endGame } from './flow.js';
 import { tutEvent, tutRecord, tutUpdate } from './tutorial-mode.js';
 import { diceBusy, pzAct, pzUpdate, pzVanish } from './puzzle-mode.js';
 import { view } from './view.js';
+import { rep, replayInject } from './replay.js';
 
 const stubMake = view.makeCreature; // 空の入れ物を作る標準のもの（学習中に使う）
 
@@ -19,6 +20,7 @@ Object.assign(view, {
   endGame,
   // 操作中の生き物への入力：マウス（ドラッグでない間）か、押しているキー
   humanControl() {
+    if (rep.play) { replayInject(); return; }
     if (ptr.id !== null && !ptr.dragging && (ptr.moving || performance.now() - ptr.t0 > 260)) {
       ptr.moving = true;
       mouseAct();

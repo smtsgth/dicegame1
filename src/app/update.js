@@ -15,6 +15,7 @@ import { removeDie } from './setup.js';
 import { checkMatch, volAt } from './match.js';
 import { act } from './actions.js';
 import { view } from './view.js';
+import { recTick } from './replay.js';
 
 export { ease } from '../game/ease.js';
 
@@ -118,6 +119,7 @@ function updateCreatures(dt) {
 }
 
 export function update(dt) {
+  if (G.state === 'ready' || G.state === 'play') recTick(dt);
   if (G.state === 'ready') {
     // 3, 2, 1 とカウントダウンしてから GO!
     const cd = countdown(COUNT_STEP, dt, G.readyT);
