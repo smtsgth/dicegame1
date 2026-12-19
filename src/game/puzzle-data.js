@@ -3,6 +3,7 @@ export const PZ_LEVELS = [
   ['l1', 'はじめて'], ['l2', 'かんたん'], ['l3', 'かんたん＋'], ['l4', 'ふつう'], ['l5', 'ふつう＋'],
   ['l6', 'ややむず'], ['l7', 'むずかしい'], ['l8', 'むずかしい＋'], ['l9', 'おに'], ['l10', '超おに'],
 ].map(([k, sub], i) => [k, `Lv.${i + 1}`, sub]);
+PZ_LEVELS.push(['cu', '自作', '自動作成']); // 自動で作ったお題（端末に保存。専用ソルバーで答えを確かめてある）
 export const PZ_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, oneRange: 'link', countdown: 0, camFix: true };
 export const PZ_VANISH = 0.7; // 最後まで沈んで消えるまでの秒数
 export const PZ_STORE = 'korokoro-puzzles11'; // 問題を作り直したら番号を上げる（前の問題の「解いた」印を引き継がない）

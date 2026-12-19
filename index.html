@@ -203,6 +203,15 @@
   <h2>お題解き</h2>
   <p class="note">決められた回数だけサイコロを動かして、盤面のサイコロを全部消そう。歩く・跳ぶ・飛び降りるは回数に入らない。沈み始めたサイコロは、次にサイコロを動かすまで残っている（そのあいだにチェインを繋げられる）。その手が終わると最後まで沈んで消える。</p>
   <div id="pztabs"></div>
+  <div id="pzgen">
+    <div class="pickhead">お題の自動作成（専用ソルバーで、答えがあることを確かめた問題を作ります）</div>
+    <div class="settings">
+      <label>難しさ <span id="pzgenlvval">Lv.3</span><input id="pzgenlv" type="range" min="1" max="10" step="1" value="3" /></label>
+      <label>問題数 <span id="pzgencntval">3</span><input id="pzgencnt" type="range" min="1" max="10" step="1" value="3" /></label>
+    </div>
+    <div class="seg"><button type="button" id="pzgenbtn" class="on">つくる</button><button type="button" id="pzgenclear">自作を全部消す</button></div>
+    <p class="note" id="pzgenst"></p>
+  </div>
   <div id="pzgrid"></div>
   <button id="pzlistclose" class="big alt">閉じる</button>
 </div></div>
