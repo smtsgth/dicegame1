@@ -48,7 +48,7 @@ function loop(now) {
   const realDt = (now - last) / 1000;
   const dt = quantize(Math.min(0.05, realDt)); // 記録できるよう 1/10000 秒に丸める
   last = now;
-  if (G.training) { requestAnimationFrame(loop); return; } // 学習中は描かず、ゲームも進めない（学習が自分で進める）
+  if (G.training || G.panelOpen) { requestAnimationFrame(loop); return; } // 学習中は描かず、ゲームも進めない（学習が自分で進める）
   autoResolution(realDt);
   if (G.state === 'title') {
     cam.yawTarget += dt * 0.15;
