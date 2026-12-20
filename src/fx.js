@@ -283,7 +283,13 @@ export class FX {
   }
 
   update(dt) {
-    // 光の粒
+    this._updateSparks(dt);
+    this._updateBits(dt);
+    this._updatePools(dt);
+  }
+
+  // 光の粒
+  _updateSparks(dt) {
     let n = 0;
     // 残る粒は同じ配列の前へ詰め直す（毎回新しい配列を作らない）。途中で増えた粒（花火の破裂）もこの回で動かす
     const sparks = this.sparks, born = this._born;
@@ -338,8 +344,10 @@ export class FX {
       sendRange(g.attributes.position, n * 3); sendRange(g.attributes.pcolor, n * 3);
       sendRange(g.attributes.psize, n); sendRange(g.attributes.palpha, n);
     }
+  }
 
-    // 紙吹雪
+  // 紙吹雪
+  _updateBits(dt) {
     let bi = 0;
     const bits = this.bits, eBit = Math.exp(-1.8 * dt);
     let wb = 0;
@@ -370,8 +378,10 @@ export class FX {
       sendRange(this.bitMesh.instanceMatrix, bi * 16);
       if (this.bitMesh.instanceColor) sendRange(this.bitMesh.instanceColor, bi * 3);
     }
+  }
 
-    // リング・地面の光・光の柱・十字光・土ぼこり：まとめて描く入れ物へ
+  // リング・地面の光・光の柱・十字光・土ぼこり：まとめて描く入れ物へ
+  _updatePools(dt) {
     const P = this.pools, m = this._m, q = this._q, sc = this._s;
     for (const pl of this.poolList) pl.begin();
     this.rings = this.rings.filter((r) => {
