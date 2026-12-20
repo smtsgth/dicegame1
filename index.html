@@ -238,7 +238,7 @@
   <p class="note">画面に描かず、ゲームの中身だけを高速で回して学びます。まず選んだ設定のCPUのまねで基礎を作り、そのあと対戦で育てます。学習中はこのタブを開いたままにしてください。重みはこの端末に保存されます。</p>
   <div class="settings trainopp">
     <label>学習のしかた <select id="trainmode"><option value="self">自己対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
-    <label>他のCPUの設定 <select id="trainlevel"></select><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
+    <label>他のCPUの設定 <select id="trainlevel"></select><button id="trainaibtn" type="button" class="mini">細かく設定…</button><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
     <label>並列数（同時に回す試合） <span id="trainparval"></span>
       <input id="trainpar" type="range" min="1" max="8" step="1" value="2" /></label>
     <label>1回の更新に使う試合数 <span id="traingamesval"></span>

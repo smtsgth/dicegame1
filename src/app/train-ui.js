@@ -97,6 +97,7 @@ function renderTrain() {
   $('trainpar').value = trainer.par; $('trainparval').textContent = trainer.par; $('traingames').value = trainer.gpu; $('traingamesval').textContent = trainer.gpu;
   $('trainpar').disabled = $('traingames').disabled = trainer.running;
   $('trainmode').value = trainer.opp.mode; $('trainlevel').value = trainer.opp.level; $('trainslot').value = String(trainer.opp.slot); $('trainslotrow').hidden = trainer.opp.level !== 'custom';
+  $('trainaibtn').disabled = trainer.running;
   for (const id of ['trainmode', 'trainlevel', 'trainslot']) { $(id).disabled = trainer.running; $(id).nextElementSibling.classList.toggle('locked', trainer.running); }
   const bi = bestInfo(); $('trainbest').disabled = trainer.running || !bi; $('trainbest').title = bi ? `直近3回の平均 ${fmtN(bi.score)}点（更新 ${fmtN(bi.updates)} 回目）` : '強さを 3 回測ると記録されます';
   $('trainstart').textContent = trainer.running ? '止める' : '学習を始める';
