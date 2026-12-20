@@ -63,7 +63,7 @@ function runGames(kind, n) {
   if (!pool.length) return Promise.resolve([]);
   const ps = Array.from({ length: n }, () => new Promise((res) => {
     const id = ++jobNo; waiting.set(id, res);
-    queue.push({ id, kind, ...spec, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 });
+    queue.push({ id, kind, ...spec, depth: trainer.depth, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 });
   }));
   pump();
   return Promise.all(ps);
@@ -87,7 +87,7 @@ async function playInline(kind, n, my) {
   for (let i = 0; i < n; i++) {
     if (gen !== my) return out;
     await tick();
-    out.push(playGame({ kind, ...oppSpec(), seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 }));
+    out.push(playGame({ kind, ...oppSpec(), depth: trainer.depth, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 }));
   }
   return out;
 }
