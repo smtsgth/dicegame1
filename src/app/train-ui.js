@@ -24,7 +24,7 @@ function drawChart() {
   };
   const sm = (a, k = 8) => a.map((_, i) => { const s = a.slice(Math.max(0, i - k + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
   line(sm(trainer.hist), '#ff8a00');                       // 自己対戦の平均得点
-  line(trainer.evals.map((e) => e.nn), '#2a7de1');         // ふつうのCPUと対戦した時のニューラルCPUの得点
+  line(trainer.opp.mode === 'cpu' && trainer.live.length > 1 ? sm(trainer.live, 4) : trainer.evals.map((e) => e.nn), '#2a7de1');         // ふつうのCPUと対戦した時のニューラルCPUの得点
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // CPU設定：ニューラルのCPUが使う重みを選ぶ釦（「学習中の重み」か、保存した重みのどれか）
@@ -84,15 +84,16 @@ function renderSaves() {
   $('savelist').innerHTML = list.length ? list.map((s) => `<div class="saveitem"><button type="button" class="sp${s.id === loaded.id ? ' on' : ''}" data-load="${esc(s.id)}" ${trainer.running ? 'disabled' : ''}>${esc(s.name)}</button><span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span><button type="button" class="mini" data-export="${esc(s.id)}">書出</button><button type="button" class="mini" data-del="${esc(s.id)}">消す</button></div>`).join('') : '<p class="note">まだありません。</p>';
 }
 function renderTrain() {
+  const live = trainer.phase !== 'imitate' && trainer.opp.mode === 'cpu' && trainer.recent.length > 0; // 対戦学習中は、毎回の更新で表示を新しくする
   renderSaves(); renderArena();
   const ev = trainer.evals.slice(-3), last = ev.length ? ev.reduce((a, b) => a + b.nn, 0) / ev.length : null, cpu = ev.length ? ev.reduce((a, b) => a + b.cpu, 0) / ev.length : null;
   $('trainstat').innerHTML = `<div>${trainer.status || (trainer.running ? '' : '待機中')}</div>` +
     `<div>段階：<b>${trainer.phase === 'imitate' ? 'まね（ふつうのCPU）' : trainer.opp.mode === 'cpu' ? `他のCPU「${levelName()}」と対戦` : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
     (bestInfo() ? `<div>ベスト：<b>${fmtN(bestInfo().score)}</b>点（更新 ${fmtN(bestInfo().updates)} 回目）</div>` : '') +
-    (last == null ? '' : `<div>「${levelName()}」のCPUと対戦した平均得点：ニューラル <b>${fmtN(last)}</b> ／ 相手 <b>${fmtN(cpu)}</b></div>`);
+    (last == null || live ? '' : `<div>「${levelName()}」のCPUと対戦した平均得点：ニューラル <b>${fmtN(last)}</b> ／ 相手 <b>${fmtN(cpu)}</b></div>`);
   const rc = trainer.recent, rn = rc.length, avg = (k) => rc.reduce((a, b) => a + b[k], 0) / rn;
-  if (trainer.phase !== 'imitate' && trainer.opp.mode === 'cpu' && rn) $('trainstat').innerHTML += `<div>学習中の対戦（直近${rn}試合）：ニューラル <b>${fmtN(avg('nn'))}</b> ／ 相手 <b>${fmtN(avg('opp'))}</b>　勝率 <b>${Math.round(100 * rc.filter((x) => x.win).length / rn)}%</b></div>`;
-  $('trainlegend').innerHTML = `<span style="color:#ff8a00">━</span> ${trainer.opp.mode === 'cpu' && trainer.phase !== 'imitate' ? '学習中の対戦の得点' : '自己対戦の平均得点'}　<span style="color:#2a7de1">━</span> 他のCPUと対戦した時のニューラルの得点`;
+  if (live) $('trainstat').innerHTML += `<div>学習中の対戦（直近${rn}試合）：ニューラル <b>${fmtN(avg('nn'))}</b> ／ 相手 <b>${fmtN(avg('opp'))}</b>　勝率 <b>${Math.round(100 * rc.filter((x) => x.win).length / rn)}%</b></div>`;
+  $('trainlegend').innerHTML = `<span style="color:#ff8a00">━</span> ${trainer.opp.mode === 'cpu' && trainer.phase !== 'imitate' ? '学習中の対戦の得点' : '自己対戦の平均得点'}　<span style="color:#2a7de1">━</span> ${live ? '直近60試合のニューラルの平均得点' : '他のCPUと対戦した時のニューラルの得点'}`;
   $('trainpar').value = trainer.par; $('trainparval').textContent = trainer.par; $('traingames').value = trainer.gpu; $('traingamesval').textContent = trainer.gpu;
   $('trainpar').disabled = $('traingames').disabled = trainer.running;
   $('trainmode').value = trainer.opp.mode; $('trainlevel').value = trainer.opp.level; $('trainslot').value = String(trainer.opp.slot); $('trainslotrow').hidden = trainer.opp.level !== 'custom';
