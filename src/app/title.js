@@ -42,6 +42,13 @@ export function syncTitleUI() {
   $('climb').value = settings.climb; $('climbval').textContent = `${settings.climb}段`;
   $('jump1h').value = settings.jump1H; $('jump1hval').textContent = `${settings.jump1H}段`;
   $('throwmax').value = settings.throwMax; $('throwmaxval').textContent = `${settings.throwMax}マス`;
+  syncTempoUI();
+  syncSoundUI();
+  renderPicker();
+  if ($('setsumlist')) syncSetSummary();
+}
+// 連鎖・湧き・湧き上がる/消える速さの表示
+function syncTempoUI() {
   $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
   $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
@@ -53,11 +60,12 @@ export function syncTitleUI() {
   for (const b of document.querySelectorAll('[data-rst]')) b.disabled = settings[b.dataset.rst] === RST_DEFAULT[b.dataset.rst];
   $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期1秒）`;
   $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
+}
+// 音量を音の部品へ反映
+function syncSoundUI() {
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100;
   for (const k of PARTS) { audio.partVol[k] = (settings.partVol[k] ?? 100) / 100; const el = $('pv_' + k); if (el) { el.value = settings.partVol[k] ?? 100; $('pvv_' + k).textContent = `${settings.partVol[k] ?? 100}%`; const b = el.parentElement.querySelector('.pv1'); if (b) b.disabled = (settings.partVol[k] ?? 100) === 100; } }
   audio.applyVolume();
-  renderPicker();
-  if ($('setsumlist')) syncSetSummary();
 }
 sizeIn.addEventListener('input', () => { settings.size = Number(sizeIn.value); syncTitleUI(); });
 densIn.addEventListener('input', () => {
