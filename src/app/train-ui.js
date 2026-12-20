@@ -87,10 +87,12 @@ function renderTrain() {
   renderSaves(); renderArena();
   const ev = trainer.evals.slice(-3), last = ev.length ? ev.reduce((a, b) => a + b.nn, 0) / ev.length : null, cpu = ev.length ? ev.reduce((a, b) => a + b.cpu, 0) / ev.length : null;
   $('trainstat').innerHTML = `<div>${trainer.status || (trainer.running ? '' : '待機中')}</div>` +
-    `<div>段階：<b>${trainer.phase === 'imitate' ? 'まね（ふつうのCPU）' : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
+    `<div>段階：<b>${trainer.phase === 'imitate' ? 'まね（ふつうのCPU）' : trainer.opp.mode === 'cpu' ? `他のCPU「${levelName()}」と対戦` : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
     (bestInfo() ? `<div>ベスト：<b>${fmtN(bestInfo().score)}</b>点（更新 ${fmtN(bestInfo().updates)} 回目）</div>` : '') +
     (last == null ? '' : `<div>「${levelName()}」のCPUと対戦した平均得点：ニューラル <b>${fmtN(last)}</b> ／ 相手 <b>${fmtN(cpu)}</b></div>`);
-  $('trainlegend').innerHTML = '<span style="color:#ff8a00">━</span> 自己対戦の平均得点　<span style="color:#2a7de1">━</span> 他のCPUと対戦した時のニューラルの得点';
+  const rc = trainer.recent, rn = rc.length, avg = (k) => rc.reduce((a, b) => a + b[k], 0) / rn;
+  if (trainer.phase !== 'imitate' && trainer.opp.mode === 'cpu' && rn) $('trainstat').innerHTML += `<div>学習中の対戦（直近${rn}試合）：ニューラル <b>${fmtN(avg('nn'))}</b> ／ 相手 <b>${fmtN(avg('opp'))}</b>　勝率 <b>${Math.round(100 * rc.filter((x) => x.win).length / rn)}%</b></div>`;
+  $('trainlegend').innerHTML = `<span style="color:#ff8a00">━</span> ${trainer.opp.mode === 'cpu' && trainer.phase !== 'imitate' ? '学習中の対戦の得点' : '自己対戦の平均得点'}　<span style="color:#2a7de1">━</span> 他のCPUと対戦した時のニューラルの得点`;
   $('trainpar').value = trainer.par; $('trainparval').textContent = trainer.par; $('traingames').value = trainer.gpu; $('traingamesval').textContent = trainer.gpu;
   $('trainpar').disabled = $('traingames').disabled = trainer.running;
   $('trainmode').value = trainer.opp.mode; $('trainlevel').value = trainer.opp.level; $('trainslot').value = String(trainer.opp.slot); $('trainslotrow').hidden = trainer.opp.level !== 'custom';

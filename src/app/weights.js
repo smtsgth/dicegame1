@@ -12,6 +12,7 @@ const KEY = 'korokoro-nn';
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 export const trainer = {
   running: false, games: 0, updates: 0, phase: 'imitate', // imitate：ふつうのCPUのまね／self：自己対戦
+  recent: [], // 他のCPUと対戦した直近の試合：{nn, opp, win}（保存しない）
   hist: [],   // 更新ごとの自己対戦の平均得点
   evals: [],  // { u, nn, cpu }：ふつうのCPUと対戦した時の、ニューラル CPU とCPUの平均得点
   status: '', onChange: null,
@@ -126,7 +127,7 @@ export async function loadDefault(quiet = false) {
 }
 export function resetBrain() {
   setBrain(Net.random()); ctl.learner = null;
-  trainer.games = 0; trainer.updates = 0; trainer.phase = 'imitate'; trainer.hist = []; trainer.evals = [];
+  trainer.games = 0; trainer.updates = 0; trainer.phase = 'imitate'; trainer.hist = []; trainer.recent = []; trainer.evals = [];
   loaded.id = ''; save(); changed();
 }
 export const changed = () => { if (trainer.onChange) trainer.onChange(); };

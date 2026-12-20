@@ -145,6 +145,10 @@ async function loop(my) {
     if (kind === 'imitate' && trainer.phase !== 'imitate') continue; // 学ぶ段階が変わった：古いまねの試合は使わない
     trainer.games += rs.length;
     const scores = rs.map((r) => (kind === 'cpu' ? r.scores[0] : mean(r.scores)));
+    if (kind === 'cpu') {
+      for (const r of rs) { const o = (r.scores[1] + r.scores[2] + r.scores[3]) / 3; trainer.recent.push({ nn: r.scores[0], opp: o, win: r.scores[0] > Math.max(r.scores[1], r.scores[2], r.scores[3]) }); }
+      if (trainer.recent.length > 60) trainer.recent.splice(0, trainer.recent.length - 60);
+    }
     pend = { done: learn(rs, kind), kind, scores };
     changed();
     if (!pool.length) await tick();
