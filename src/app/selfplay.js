@@ -4,7 +4,7 @@ import { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
 import { settings } from '../game/settings.js';
 import { seedRandom } from '../game/rng.js';
 import * as board from '../game/board.js'; // N・grid・creatures は盤面を作り直すたびに入れ替わるので、名前空間越しに読む
-import { Net, actionIndex, brain, legalMask, nets, observe } from '../game/nn.js';
+import { Net, OUT, actionIndex, brain, nets, observe } from '../game/nn.js';
 import { pack } from './packing.js';
 import { G } from './state.js';
 import { update } from './update.js';
@@ -68,14 +68,15 @@ export function playGame({ kind, level = 'normal', cfg = null, seed = 0, ws = nu
   initSession(); G.state = 'play';
   const trajs = board.creatures.map(() => []);
   const shown = [];
+  const explore0 = brain.explore; brain.explore = SINK[kind] ? 1 : 0.4; // 学ぶ試合はばらつきを残し、測る・遊ぶ時は一番よい行動に寄せる
   brain.record = SINK[kind] ? (c, x, mask, a) => trajs[c.id].push({ x, mask, a, score: c.score + SHAPE * phiNow() }) : null;
-  brain.watch = kind === 'imitate' ? (c, mv) => { const a = actionIndex(mv); if (a >= 0) shown.push({ x: Float32Array.from(observe(c)), mask: Uint8Array.from(legalMask(c)), a }); } : null;
+  brain.watch = kind === 'imitate' ? (c, mv) => { const a = actionIndex(mv); if (a < 0) return; const m = new Uint8Array(OUT), x = observe(c, undefined, m); if (m[a]) shown.push({ x, mask: m, a }); } : null;
   for (let steps = 0; steps < MAX_STEPS; steps++) {
     tickNo++;
     update(1 / 30);
     if (G.state === 'over') break;
   }
-  brain.record = null; brain.watch = null;
+  brain.record = null; brain.watch = null; brain.explore = explore0;
   if (kind === 'duel') for (let i = 0; i < ws.length; i++) nets.delete('duel' + i);
   const scores = board.creatures.map((c) => c.score);
   const ph = SHAPE * phi();

@@ -1,5 +1,5 @@
 // 試合の記録を、Worker の間で受け渡す平らな配列にする／元に戻す／学習用の標本にする（ゲームの部品は読み込まない）
-import { IN, OUT, returns } from '../game/nn.js';
+import { XN as IN, OUT, returns } from '../game/nn.js';
 export const GAMMA = 0.97;
 
 // ---- 転送用に平らな配列へ（オブジェクトの山を送るより速く、配列の持ち主を渡せる）----

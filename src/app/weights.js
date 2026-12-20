@@ -9,6 +9,7 @@ import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../game/we
 const netOf = (o) => { try { return o && (o.st ? netFromB64(o.st) : Net.fromJSON(o.net)); } catch (e) { return null; } };
 
 const KEY = 'korokoro-nn';
+const OLD_KEY = 'korokoro-nn-old'; // 古い形の重みの保存枠（今の CPU では使えないので取っておくだけ）
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 export const trainer = {
   running: false, games: 0, updates: 0, phase: 'imitate', // imitate：ふつうのCPUのまね／self：自己対戦
@@ -58,7 +59,13 @@ const SAVES_KEY = 'korokoro-nn-saves';
 let saves = null;
 function readSaves() {
   if (saves) return saves;
-  try { const a = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]'); saves = Array.isArray(a) ? a.filter((o) => o && o.id && netOf(o)).slice(0, MAX_SAVES) : []; } catch (e) { saves = []; }
+  try {
+    const a = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]');
+    saves = Array.isArray(a) ? a.filter((o) => o && o.id && netOf(o)).slice(0, MAX_SAVES) : [];
+    // 今の形と違う（古い版の）重みは使えないが、消さずに別の場所へ取っておく
+    const old = Array.isArray(a) ? a.filter((o) => o && o.id && !netOf(o)) : [];
+    if (old.length) { const prev = JSON.parse(localStorage.getItem(OLD_KEY) || '[]'); localStorage.setItem(OLD_KEY, JSON.stringify([...prev, ...old].slice(-20))); localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); }
+  } catch (e) { saves = []; }
   nets.clear(); for (const o of saves) nets.set(o.id, netOf(o));
   // 前の版（JSON）で保存した枠は、safetensors に書き換える
   if (saves.some((o) => !o.st)) {
