@@ -134,22 +134,27 @@ $('aisaves').addEventListener('input', (e) => {
   const nm = $('aisaves').querySelector(`[data-sel="${aiSaveSel}"] .nm`); if (nm) nm.textContent = saveName(v, aiSaveSel);
 });
 $('aisaves').addEventListener('keydown', (e) => { if (e.target.id === 'aisavename') e.stopPropagation(); }); // 名前の入力中はゲームのキー操作にしない
+// いまの CPU の設定を保存枠 i に保存
+function saveAiSlot(slot, i) {
+  const { species, color, ...rest } = slot; // キャラクター以外（強さ・性格）を保存
+  aiSaves[i] = { t: Date.now(), name: aiSaves[i]?.name || '', slot: JSON.parse(JSON.stringify(rest)) }; // 名前は上書きしても残す
+  storeAiSaves();
+  aiSaveFlash = i; audio.sfx('ui'); renderAiPanel(); toast(`CPU${aiTab + 1} の設定を「${saveName(aiSaves[i], i)}」に保存しました`);
+}
+// 保存枠 i の設定を、いまの CPU に呼び出す
+function loadAiSlot(slot, i) {
+  const v = aiSaves[i]; if (!v) return;
+  // 今の版の項目をもとに、保存した値で上書き（あとから増えた項目は今の値のまま）
+  settings.aiSlots[aiTab] = { ...slot, ...JSON.parse(JSON.stringify(v.slot)), species: slot.species ?? -1, color: slot.color ?? -1 };
+  { const ns = settings.aiSlots[aiTab], dd = AI_PARAM_DEFS.find((d) => d.key === 'delay'); if (dd && ns.delay > dd.max) ns.delay = dd.max; } // 上限を超えた古い保存値
+  aiSaveFlash = i; audio.sfx('ui'); renderAiPanel(); toast(`「${saveName(v, i)}」を CPU${aiTab + 1} に呼び出しました`);
+}
 $('aisaves').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const slot = settings.aiSlots[aiTab], i = aiSaveSel;
   if (b.dataset.sel !== undefined) { aiSaveSel = Number(b.dataset.sel); audio.sfx('ui'); renderAiSaves(cpuCount()); return; }
-  if (b.dataset.act === 'save') {
-    const { species, color, ...rest } = slot; // キャラクター以外（強さ・性格）を保存
-    aiSaves[i] = { t: Date.now(), name: aiSaves[i]?.name || '', slot: JSON.parse(JSON.stringify(rest)) }; // 名前は上書きしても残す
-    storeAiSaves();
-    aiSaveFlash = i; audio.sfx('ui'); renderAiPanel(); toast(`CPU${aiTab + 1} の設定を「${saveName(aiSaves[i], i)}」に保存しました`);
-  } else if (b.dataset.act === 'load') {
-    const v = aiSaves[i]; if (!v) return;
-    // 今の版の項目をもとに、保存した値で上書き（あとから増えた項目は今の値のまま）
-    settings.aiSlots[aiTab] = { ...slot, ...JSON.parse(JSON.stringify(v.slot)), species: slot.species ?? -1, color: slot.color ?? -1 };
-    { const ns = settings.aiSlots[aiTab], dd = AI_PARAM_DEFS.find((d) => d.key === 'delay'); if (dd && ns.delay > dd.max) ns.delay = dd.max; } // 上限を超えた古い保存値
-    aiSaveFlash = i; audio.sfx('ui'); renderAiPanel(); toast(`「${saveName(v, i)}」を CPU${aiTab + 1} に呼び出しました`);
-  }
+  if (b.dataset.act === 'save') saveAiSlot(slot, i);
+  else if (b.dataset.act === 'load') loadAiSlot(slot, i);
 });
 // 釦：×1.0 に戻す（速さ・跳ぶ高さの見た目）、する・しないの項目の切り替え、「無効」の切り替え
 $('aisliders').addEventListener('click', (e) => {
