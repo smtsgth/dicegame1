@@ -8,7 +8,7 @@ import { rand } from './rng.js';
 import { N, grid, dice, inBounds, creatureAt } from './board.js';
 import { decideAct, grabbable, throwTarget, placeTarget } from './rules.js';
 import { faces } from './orient.js';
-import { MOVES, plan } from './nn-search.js';
+import { plan } from './nn-search.js';
 
 export const R = 3, W = 2 * R + 1, F = 10, EXTRA = 9;
 export const IN = W * W * F + EXTRA, H = 32, OUT = 32, NF = 5;
@@ -206,15 +206,15 @@ export function nnThink(c, rng = rand) {
   const { z } = net.forward(x);
   const p = softmax(z, mask, bp, brain.explore);
   // 先読み：数手先までで消える・つながる動きが見つかったら、そのうちで重みがいちばん好む行動にする
-  const depth = c.ai && c.ai.nnDepth !== undefined ? c.ai.nnDepth | 0 : 3; // 決めていなければ 3 手先まで
+  const depth = c.ai && c.ai.nnDepth !== undefined ? c.ai.nnDepth | 0 : 4; // 決めていなければ 4 手先まで
   if (depth > 0) {
     const pl = plan(c, depth);
     if (pl) {
       let pick = -1;
       for (const [first, v] of pl.best) {
         if (v < pl.vmax - 0.25) continue;
-        const a = actionIndex({ dir: (first / MOVES.length) | 0, mode: MOVES[first % MOVES.length][0], dist: MOVES[first % MOVES.length][1] });
-        if (a >= 0 && mask[a] && (pick < 0 || p[a] > p[pick])) pick = a;
+        const a = first;
+        if (mask[a] && (pick < 0 || p[a] > p[pick])) pick = a;
       }
       if (pick >= 0) { if (brain.pick) brain.pick(c, x, mask, pick); if (brain.record) brain.record(c, Float32Array.from(x), Uint8Array.from(mask), pick); return ACTIONS[pick]; }
     }

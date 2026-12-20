@@ -2,7 +2,8 @@
 // サイコロが消える・つながる動きを探す。見つからなければ null（そのときは重みの方策どおりに動く）
 import * as board from './board.js';
 import { faces } from './orient.js';
-import { ORIENT, act, makeState, orientOf } from './puzzle-sim.js';
+import { ORIENT, act as simAct, makeState, orientOf } from './puzzle-sim.js';
+import { DEFAULT_W, act, makeSim, orientId, value } from './nn-sim.js';
 
 const MOVES = [['normal', 2], ['special', 2], ['jump', 2], ['jump', 1], ['flip', 2], ['flip', 1]];
 const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
@@ -21,7 +22,7 @@ function stateOf(c) {
 
 const seen = new Uint8Array(4096), stk = new Int16Array(4096);
 // 盤面の良さ：消えた数・連鎖・つながりかけの進み具合・サイコロへの近さ
-function value(S) {
+function valueOld(S) {
   const N = S.size, n = N * N; if (seen.length < n) return 10 * S.sunk;
   seen.fill(0, 0, n);
   let phi = 0, near = 99;
@@ -46,14 +47,14 @@ function value(S) {
 }
 
 // 先読みの結果：{ best: Map（最初の一手の番号 dir*6+j → その先で一番よかった盤面の良さ）, v0 }。開始より良くなる手が無ければ null
-export function plan(c, depth, width = 8) {
-  const S0 = stateOf(c), v0 = value(S0), best = new Map();
+function planOld(c, depth, width = 8) {
+  const S0 = stateOf(c), v0 = valueOld(S0), best = new Map();
   let beam = [{ S: S0, first: -1, v: v0 }];
   for (let d = 1; d <= depth; d++) {
     const next = [];
     for (const nd of beam) for (let dir = 0; dir < 4; dir++) for (let m = 0; m < MOVES.length; m++) {
-      const S = act(nd.S, dir, MOVES[m][0], MOVES[m][1]); if (!S) continue;
-      const first = nd.first < 0 ? dir * MOVES.length + m : nd.first, v = value(S);
+      const S = simAct(nd.S, dir, MOVES[m][0], MOVES[m][1]); if (!S) continue;
+      const first = nd.first < 0 ? dir * MOVES.length + m : nd.first, v = valueOld(S);
       if (!(best.get(first) >= v)) best.set(first, v);
       next.push({ S, first, v });
     }
@@ -63,6 +64,39 @@ export function plan(c, depth, width = 8) {
   }
   let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v;
   if (!(vmax - v0 >= 0.3)) return null;
-  return { best, vmax, MOVES };
+  // 最初の一手の番号を、行動の番号（方向×8＋やり方）にそろえる
+  const out = new Map(); for (const [first, v] of best) { const dir = (first / MOVES.length) | 0, m = MOVES[first % MOVES.length]; out.set(dir * 8 + (m[0] === 'normal' ? 0 : m[0] === 'special' ? 1 : m[0] === 'jump' ? (m[1] === 1 ? 3 : 2) : m[1] === 1 ? 5 : 4), v); }
+  return { best: out, vmax };
 }
+
+// ---- 新しい先読み：積んだ列・持つ・投げる・置くまで読む（nn-sim.js）----
+export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 8 };
+function simOf(c) {
+  const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [];
+  const add = (d) => { const f = faces(d); o.push(orientId(f.t, f.n)); s.push(d.state === 'sinking' ? 1 : 0); ch.push(d.chain || 0); return o.length - 1; };
+  for (let i = 0; i < N * N; i++) cols[i] = grid[i].map(add);
+  const occ = new Uint8Array(N * N); for (const k of creatures) if (k !== c && k.x >= 0) occ[k.z * N + k.x] = 1;
+  const held = c.held ? add(c.held) : -1;
+  return makeSim(N, c.x, c.z, cols, Int8Array.from(o), Int8Array.from(s), Int8Array.from(ch), occ, held);
+}
+function planNew(c, depth, width) {
+  const S0 = simOf(c), w = searchCfg.w, v0 = value(S0, w), best = new Map();
+  let beam = [{ S: S0, first: -1 }];
+  for (let d = 1; d <= depth; d++) {
+    const next = [];
+    for (const nd of beam) for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
+      const S = act(nd.S, dir, j); if (!S) continue;
+      const first = nd.first < 0 ? dir * 8 + j : nd.first, v = value(S, w);
+      if (!(best.get(first) >= v)) best.set(first, v);
+      next.push({ S, first, v });
+    }
+    next.sort((a, b) => b.v - a.v);
+    beam = next.slice(0, width);
+    if (!beam.length) break;
+  }
+  let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v;
+  if (!(vmax - v0 >= 0.3)) return null;
+  return { best, vmax };
+}
+export function plan(c, depth, width = searchCfg.width) { return searchCfg.engine === 'old' ? planOld(c, depth, width) : planNew(c, depth, width); }
 export { MOVES };
