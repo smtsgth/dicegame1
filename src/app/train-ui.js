@@ -56,7 +56,7 @@ function watchArena() {
     const e = ents[i % ents.length], o = keep.aiSlots[i] || {};
     return { ...(cfg ? { ...cfg, preset: 'custom' } : { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] }), species: o.species ?? -1, color: o.color ?? -1, nn: e.id !== 'cpu', nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
   });
-  $('trainpanel').classList.add('hidden');
+  $('trainpanel').classList.add('hidden'); G.panelOpen = false;
   startGame();
   Object.assign(settings, keep); saveSettings();
 }
@@ -165,7 +165,8 @@ export function initTrainUi(deps) {
       audio.sfx('ui'); loadBrain(); ui.render(); return;
     }
   });
-  $('trainbtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden'); loadBrain().then(renderTrain); });
+  $('trainbtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden'); G.panelOpen = true; // 窓が開いている間は後ろの描画を止める
+    loadBrain().then(renderTrain); });
   $('trainlevel').innerHTML = Object.keys(AI_LEVELS).map((k) => `<option value="${k}">${AI_LEVEL_NAMES[k]}</option>`).join('') + '<option value="custom">カスタム</option>';
   $('trainslot').innerHTML = [0, 1, 2, 3].map((i) => `<option value="${i}">CPU${i + 1}</option>`).join('');
   segify($('trainslot'));
@@ -184,5 +185,5 @@ export function initTrainUi(deps) {
   $('trainreset').addEventListener('click', () => { if (confirm('学習した内容を消して、最初からやり直します。よろしいですか？')) { resetBrain(); renderTrain(); } });
   $('trainbest').addEventListener('click', () => { if (loadBest()) renderTrain(); });
   $('traindefault').addEventListener('click', async () => { await loadDefault(); renderTrain(); });
-  $('trainclose').addEventListener('click', () => { $('trainpanel').classList.add('hidden'); });
+  $('trainclose').addEventListener('click', () => { $('trainpanel').classList.add('hidden'); G.panelOpen = false; });
 }
