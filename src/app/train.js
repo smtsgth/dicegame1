@@ -10,7 +10,7 @@ import { toSamples, transferList } from './packing.js';
 import { changed, ctl, levelName, loadBrain, oppSpec, save, trackBest, trainer } from './weights.js';
 
 export * from './weights.js';
-const IMITATE_UPDATES = 250, EVAL_EVERY = 5, EVAL_GAMES = 2;
+const IMITATE_UPDATES = 500, EVAL_EVERY = 5, EVAL_GAMES = 2;
 
 // ---- 学習の流れ ----
 // 試合は Web Worker の群れ（並列数ぶん）で同時に回す。1 回の更新ぶん（並列数と 4 の大きい方）の試合を同じ重みで回し終えてから学ぶ。

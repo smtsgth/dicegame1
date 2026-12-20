@@ -1,13 +1,13 @@
 // 重みを一般的な形式（safetensors）で書き出す・読み込む。PyTorch・NumPy などでもそのまま読める
 //   形式：8 バイトのヘッダ長（little endian）＋ JSON のヘッダ ＋ 生の float32。テンソルは w1[H,IN]・b1[H]・w2[OUT,H]・b2[OUT]
-import { H, IN, Net, OUT } from './nn.js';
+import { H, IN, NF, Net, OUT } from './nn.js';
 
-const TENSORS = [['w1', [H, IN]], ['b1', [H]], ['w2', [OUT, H]], ['b2', [OUT]]];
+const TENSORS = [['w1', [H, IN]], ['b1', [H]], ['w2', [OUT, H]], ['b2', [OUT]], ['wf', [OUT, NF]]];
 const count = (shape) => shape.reduce((a, b) => a * b, 1);
 
 // net：Net。meta：文字列の組（名前・試合数など）。戻り値：Uint8Array
 export function toSafetensors(net, meta = {}) {
-  const header = { __metadata__: { app: 'korokoro-nn', version: '1', ...Object.fromEntries(Object.entries(meta).map(([k, v]) => [k, String(v)])) } };
+  const header = { __metadata__: { app: 'korokoro-nn', version: '2', ...Object.fromEntries(Object.entries(meta).map(([k, v]) => [k, String(v)])) } };
   let off = 0;
   for (const [name, shape] of TENSORS) { const n = count(shape) * 4; header[name] = { dtype: 'F32', shape, data_offsets: [off, off + n] }; off += n; }
   const raw = new TextEncoder().encode(JSON.stringify(header)), hb = new Uint8Array(raw.length + ((8 - (raw.length % 8)) % 8)).fill(0x20);   // 空白で埋めて、データの始まりを 8 バイトに揃える
