@@ -1,6 +1,7 @@
 // 描画の土台：レンダラー・シーン・カメラ・光・演出・音・サイコロの形と材質・視点・画質・DOM の取り出し
 import * as THREE from '../../vendor/three.module.min.js';
 import { AudioSys } from '../audio.js';
+import '../audio-synth.js'; // 楽器の合成を AudioSys に差し込む
 import { FX } from '../fx.js';
 import { saveSettingsWith } from '../game/settings.js';
 import { createQuality } from '../gfx/quality.js';
