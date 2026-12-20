@@ -187,3 +187,7 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #trainslotrow { display: block; margin-top: 6px; }
 #trainslotrow[hidden] { display: none; }
 #trainlevel + .seg button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* 学習窓：左に「学習のしかた」と先読み・並列数・更新試合数、右に「他のCPUの設定」 */
+#trainpanel .trainopp > label:nth-child(n+3) { grid-column: 1; }
+#trainpanel .trainopp > label:nth-child(2) { grid-column: 2; grid-row: 1 / span 4; }
+@media (max-width: 480px) { #trainpanel .trainopp > label:nth-child(n+1) { grid-column: 1; grid-row: auto; } }

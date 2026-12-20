@@ -238,12 +238,12 @@
   <p class="note">画面に描かず、ゲームの中身だけを高速で回して学びます。まず選んだ設定のCPUのまねで基礎を作り、そのあと対戦で育てます。学習中はこのタブを開いたままにしてください。重みはこの端末に保存されます。</p>
   <div class="settings trainopp">
     <label>学習のしかた <select id="trainmode"><option value="self">自己対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
+    <label>他のCPUの設定 <select id="trainlevel"></select><button id="trainaibtn" type="button" class="mini">細かく設定…</button><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
     <label>強さを測る・重み対抗戦の先読み <select id="traindepth"><option value="0">なし</option><option value="1">1手</option><option value="2">2手</option><option value="3">3手</option><option value="4">4手</option><option value="5">5手</option><option value="6">6手</option></select><span class="note lvnote">ニューラルが数手先まで動かして、サイコロが消える動きを探します。学ぶ試合には使いません。</span></label>
     <label>並列数（同時に回す試合） <span id="trainparval"></span>
       <input id="trainpar" type="range" min="1" max="8" step="1" value="2" /></label>
     <label>1回の更新に使う試合数 <span id="traingamesval"></span>
       <input id="traingames" type="range" min="4" max="32" step="4" value="4" /></label>
-    <label>他のCPUの設定 <select id="trainlevel"></select><button id="trainaibtn" type="button" class="mini">細かく設定…</button><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
   </div>
   <div id="trainsaves">
     <div class="pickhead">名前を付けて保存した重み <span id="savecount"></span></div>
