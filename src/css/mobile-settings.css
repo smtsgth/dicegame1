@@ -121,7 +121,7 @@ button.rst:disabled { opacity: .4; cursor: default; }
 
 #aisliders button.rst { margin-left: 4px; }
 
-/* ニューラルCPU */
+/* ニューラルネットCPU */
 #ainn { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 8px 0; }
 #ainn .tg { font: inherit; font-weight: bold; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid #dfe6f1; background: #eef2f8; color: #4a5578; cursor: pointer; }
 #ainn .tg.on { background: #ffd04d; border-color: #ffbf20; color: #3a2a00; }

@@ -1,4 +1,4 @@
-// ニューラルCPUの先読み：いまの盤面をお題のシミュレーター（puzzle-sim.js）に写し、数手先まで動かして、
+// ニューラルネットCPUの先読み：いまの盤面をお題のシミュレーター（puzzle-sim.js）に写し、数手先まで動かして、
 // サイコロが消える・つながる動きを探す。見つからなければ null（そのときは重みの方策どおりに動く）
 import * as board from './board.js';
 import { faces } from './orient.js';

@@ -250,5 +250,5 @@ $('aicopy').addEventListener('click', () => {
   audio.sfx('ui'); renderAiPanel();
 });
 
-// ニューラルCPUの切り替えと学習窓（train-ui.js）
+// ニューラルネットCPUの切り替えと学習窓（train-ui.js）
 initTrainUi({ slot: () => settings.aiSlots[aiTab], render: renderAiPanel });
