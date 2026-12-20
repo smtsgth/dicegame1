@@ -6,7 +6,7 @@ import { settings } from '../game/settings.js';
 import { startGame } from './flow.js';
 import { segify } from './seg.js';
 import { runArena } from './arena.js';
-import { MAX_SAVES, levelName, oppSpec, exportWeights, importWeights, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
+import { MAX_SAVES, levelName, oppSpec, exportWeights, importWeights, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, mimicKind, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
 
 let ui;
 
@@ -90,7 +90,7 @@ function renderTrain() {
   renderSaves(); renderArena();
   const ev = trainer.evals.slice(-3), last = ev.length ? ev.reduce((a, b) => a + b.nn, 0) / ev.length : null, cpu = ev.length ? ev.reduce((a, b) => a + b.cpu, 0) / ev.length : null;
   $('trainstat').innerHTML = `<div>${trainer.status || (trainer.running ? '' : '待機中')}</div>` +
-    `<div>段階：<b>${trainer.phase === 'imitate' ? 'まね（ふつうのCPU）' : trainer.opp.mode === 'cpu' ? `他のCPU「${levelName()}」と対戦` : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
+    `<div>段階：<b>${trainer.phase === 'imitate' ? ({ imitate: 'まね（ふつうのCPU）', dagger: 'まね（自分の局面を直してもらう）', distill: 'まね（先読みの動き）' })[mimicKind()] : trainer.opp.mode === 'cpu' ? `他のCPU「${levelName()}」と対戦` : '自己対戦'}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b></div>` +
     (bestInfo() ? `<div>ベスト：<b>${fmtN(bestInfo().score)}</b>点（更新 ${fmtN(bestInfo().updates)} 回目）</div>` : '') +
     (last == null || live ? '' : `<div>「${levelName()}」のCPUと対戦した平均得点：ニューラル <b>${fmtN(last)}</b> ／ 相手 <b>${fmtN(cpu)}</b></div>`);
   const rc = trainer.recent, rn = rc.length, avg = (k) => rc.reduce((a, b) => a + b[k], 0) / rn;

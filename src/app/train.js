@@ -6,11 +6,11 @@ import { G } from './state.js';
 import { audio, fx } from './core.js';
 import { toTitle } from './flow.js';
 import { playGame } from './selfplay.js';
-import { toSamples, transferList } from './packing.js';
+import { isMimic, toSamples, transferList } from './packing.js';
 import { changed, ctl, levelName, loadBrain, oppSpec, save, trackBest, trainer } from './weights.js';
 
 export * from './weights.js';
-const IMITATE_UPDATES = 500, EVAL_EVERY = 5, EVAL_GAMES = 2;
+const IMITATE_UPDATES = 900, EVAL_EVERY = 5, EVAL_GAMES = 2;
 
 // ---- 学習の流れ ----
 // 試合は Web Worker の群れ（並列数ぶん）で同時に回す。1 回の更新ぶん（並列数と 4 の大きい方）の試合を同じ重みで回し終えてから学ぶ。
@@ -93,7 +93,9 @@ async function playInline(kind, n, my) {
 }
 const games = (kind, n, my) => (pool.length ? runGames(kind, n) : playInline(kind, n, my));
 
-const statusText = (m) => m === 'eval' ? '強さを測っています…' : trainer.phase === 'imitate' ? `「${levelName()}」のCPUのまねで基礎を学習中…` : trainer.opp.mode === 'cpu' ? `「${levelName()}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
+// 基礎の学習は 3 段：ふつうのCPUの動きを見る → 自分で動いた局面をふつうのCPUに直してもらう → 先読みが選んだ動きを写す
+export const mimicKind = () => (trainer.updates < IMITATE_UPDATES / 3 ? 'imitate' : trainer.updates < IMITATE_UPDATES * 2 / 3 ? 'dagger' : 'distill');
+const statusText = (m) => m === 'eval' ? '強さを測っています…' : trainer.phase === 'imitate' ? (mimicKind() === 'imitate' ? `「${levelName()}」のCPUのまねで基礎を学習中…` : mimicKind() === 'dagger' ? `自分で動いた局面を「${levelName()}」のCPUに直してもらいながら学習中…` : '先読みで選んだ動きを写して学習中…') : trainer.opp.mode === 'cpu' ? `「${levelName()}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 async function evaluate(my) {
@@ -106,12 +108,12 @@ async function evaluate(my) {
 // 学ぶ：専用の Worker があればそこで（メインスレッドは止まらない）。なければメインスレッドで。新しい重みを入れたら終わり
 let lw = null;
 function learn(rs, kind) {
-  const lr = kind === 'imitate' ? 0.003 : undefined;
+  const lr = isMimic(kind) ? 0.003 : undefined;
   if (!ctl.learner) {
     ctl.learner = lw ? { lr } : new Learner(brain.net, lr ? { lr } : {});
     if (lw) lw.postMessage({ op: 'init', p: brain.net.p.slice(), lr: lr ?? 0.003 });
   }
-  if (!lw) { ctl.learner.update(toSamples(rs, kind), kind === 'imitate'); return Promise.resolve(); }
+  if (!lw) { ctl.learner.update(toSamples(rs, kind), isMimic(kind)); return Promise.resolve(); }
   return new Promise((res) => {
     lw.onmessage = (e) => { brain.net.p.set(e.data.p); res(); };
     const bufs = rs.flatMap((r) => transferList(r));
@@ -126,7 +128,7 @@ async function loop(my) {
     const { done, kind, scores } = pend; pend = null;
     await done; if (gen !== my) return false;
     ver++; trainer.updates++;
-    if (kind === 'imitate') {
+    if (isMimic(kind)) {
       if (trainer.updates % 2 === 0) save();
       if (trainer.updates >= IMITATE_UPDATES) { trainer.phase = 'self'; ctl.learner = null; trainer.status = statusText('eval'); changed(); await evaluate(my); }
     } else {
@@ -137,12 +139,12 @@ async function loop(my) {
   };
   while (trainer.running && gen === my) {
     const w = pool.length || 1, n = Math.ceil(trainer.gpu / w) * w;   // 並列数の倍数にして、遊ぶ Worker を作らない
-    const kind = trainer.phase === 'imitate' ? 'imitate' : trainer.opp.mode === 'cpu' ? 'cpu' : 'self';
+    const kind = trainer.phase === 'imitate' ? mimicKind() : trainer.opp.mode === 'cpu' ? 'cpu' : 'self';
     trainer.status = statusText('train'); changed();
     const gp = games(kind, n, my);
     if (pend && !(await apply())) return;
     const rs = await gp; if (gen !== my) return;
-    if (kind === 'imitate' && trainer.phase !== 'imitate') continue; // 学ぶ段階が変わった：古いまねの試合は使わない
+    if (isMimic(kind) && trainer.phase !== 'imitate') continue; // 学ぶ段階が変わった：古いまねの試合は使わない
     trainer.games += rs.length;
     const scores = rs.map((r) => (kind === 'cpu' ? r.scores[0] : mean(r.scores)));
     if (kind === 'cpu') {

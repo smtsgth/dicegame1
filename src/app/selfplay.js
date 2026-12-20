@@ -6,6 +6,7 @@ import { seedRandom } from '../game/rng.js';
 import * as board from '../game/board.js'; // N・grid・creatures は盤面を作り直すたびに入れ替わるので、名前空間越しに読む
 import { Net, OUT, actionIndex, brain, nets, observe } from '../game/nn.js';
 import { pack } from './packing.js';
+import { cpuThink } from '../game/cpu.js';
 import { G } from './state.js';
 import { update } from './update.js';
 import { setupBoard } from './setup.js';
@@ -52,12 +53,12 @@ function phi() {
 const slotOf = (nn, level, nnw = '', cfg = null, nnDepth = 0) => (cfg ? { ...cfg, preset: 'custom', species: -1, color: -1, nn, nnw, nnDepth } : { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: -1, color: -1, nn, nnw, nnDepth });
 
 // 種類：eval（1 体だけニューラル・残りは CPU）／imitate（全員 CPU・その行動を写し取る）／self（全員ニューラル）／cpu（1 体だけニューラル・学ぶ）
-const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false, false], self: [true, true, true, true], cpu: [true, false, false, false] };
-const SINK = { eval: false, imitate: false, self: true, cpu: true, duel: false };
+const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false, false], dagger: [true, true, true, true], distill: [true, true, true, true], self: [true, true, true, true], cpu: [true, false, false, false] };
+const SINK = { eval: false, imitate: false, dagger: false, distill: false, self: true, cpu: true, duel: false };
 
 // duel：席ごとに重み（ws[i]）か、null（ふつうの CPU）を指定する対抗戦
 export function playGame({ kind, level = 'normal', cfg = null, seed = 0, ws = null, depth = 0 }) {
-  const dp = kind === 'eval' || kind === 'duel' ? depth : 0; // 先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）
+  const dp = kind === 'eval' || kind === 'duel' ? depth : kind === 'distill' ? 3 : 0; // distill：先読み3手で選んだ動きを写し取る // 先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）
   const saved = { ...settings, aiSlots: settings.aiSlots };
   Object.assign(settings, GAME);
   if (kind === 'duel') {
@@ -69,15 +70,21 @@ export function playGame({ kind, level = 'normal', cfg = null, seed = 0, ws = nu
   initSession(); G.state = 'play';
   const trajs = board.creatures.map(() => []);
   const shown = [];
-  const explore0 = brain.explore; brain.explore = SINK[kind] ? 1 : 0.4; // 学ぶ試合はばらつきを残し、測る・遊ぶ時は一番よい行動に寄せる
+  const explore0 = brain.explore; brain.explore = SINK[kind] ? 1 : kind === 'dagger' ? 0.8 : 0.4; // 学ぶ試合はばらつきを残し、測る・遊ぶ時は一番よい行動に寄せる
   brain.record = SINK[kind] ? (c, x, mask, a) => trajs[c.id].push({ x, mask, a, score: c.score + SHAPE * phiNow() }) : null;
   brain.watch = kind === 'imitate' ? (c, mv) => { const a = actionIndex(mv); if (a < 0) return; const m = new Uint8Array(OUT), x = observe(c, undefined, m); if (m[a]) shown.push({ x, mask: m, a }); } : null;
+  // dagger：ニューラルが動いた局面で、ふつうのCPUならどうするかを正解にする。distill：先読みが選んだ動きを正解にする
+  brain.teach = kind === 'dagger' ? (c, x, m) => {
+    const mv = cpuThink(c); if (!mv) return;
+    const a = actionIndex(mv); if (a >= 0 && m[a]) shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a });
+  } : null;
+  brain.pick = kind === 'distill' ? (c, x, m, a) => { shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a }); } : null;
   for (let steps = 0; steps < MAX_STEPS; steps++) {
     tickNo++;
     update(1 / 30);
     if (G.state === 'over') break;
   }
-  brain.record = null; brain.watch = null; brain.explore = explore0;
+  brain.record = null; brain.watch = null; brain.teach = null; brain.pick = null; brain.explore = explore0;
   if (kind === 'duel') for (let i = 0; i < ws.length; i++) nets.delete('duel' + i);
   const scores = board.creatures.map((c) => c.score);
   const ph = SHAPE * phi();

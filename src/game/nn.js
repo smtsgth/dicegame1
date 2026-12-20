@@ -191,7 +191,7 @@ export function softmax(z, mask, p = new Float32Array(OUT), temp = 1) {
 }
 
 // ---- 使う重み（学習が差し替える）----
-export const brain = { net: null, record: null, watch: null, explore: 0.4 }; // watch：ふつうのCPUの決めた行動を見ている（まねの学習用）
+export const brain = { net: null, record: null, watch: null, teach: null, pick: null, explore: 0.4 }; // watch：ふつうのCPUの決めた行動を見ている（まねの学習用）
 export const setBrain = (net) => { brain.net = net; };
 export const nets = new Map(); // 名前を付けて保存した重み（id → Net）。CPU ごとに選べる
 let bx = new Float32Array(XN), bm = new Uint8Array(OUT), bp = new Float32Array(OUT);
@@ -202,6 +202,7 @@ export function nnThink(c, rng = rand) {
   if (!net) return null;
   const x = observe(c, bx, bm), mask = bm;
   if (!mask.some((v) => v)) return null;
+  if (brain.teach) brain.teach(c, x, mask); // 学習用：この局面でふつうのCPUならどうするかを聞く
   const { z } = net.forward(x);
   const p = softmax(z, mask, bp, brain.explore);
   // 先読み：数手先までで消える・つながる動きが見つかったら、そのうちで重みがいちばん好む行動にする
@@ -215,7 +216,7 @@ export function nnThink(c, rng = rand) {
         const a = actionIndex({ dir: (first / MOVES.length) | 0, mode: MOVES[first % MOVES.length][0], dist: MOVES[first % MOVES.length][1] });
         if (a >= 0 && mask[a] && (pick < 0 || p[a] > p[pick])) pick = a;
       }
-      if (pick >= 0) { if (brain.record) brain.record(c, Float32Array.from(x), Uint8Array.from(mask), pick); return ACTIONS[pick]; }
+      if (pick >= 0) { if (brain.pick) brain.pick(c, x, mask, pick); if (brain.record) brain.record(c, Float32Array.from(x), Uint8Array.from(mask), pick); return ACTIONS[pick]; }
     }
   }
   let r = rng(), a = OUT - 1;
