@@ -1,6 +1,8 @@
 // 試合の記録を、Worker の間で受け渡す平らな配列にする／元に戻す／学習用の標本にする（ゲームの部品は読み込まない）
 import { XN as IN, OUT, returns } from '../game/nn.js';
 export const GAMMA = 0.97;
+// 正解の行動を写し取って学ぶ試合の種類：imitate（ふつうのCPUの動きを見る）／dagger（ニューラルが動いた局面を、ふつうのCPUが直す）／distill（先読みが選んだ動きを写す）
+export const isMimic = (kind) => kind === 'imitate' || kind === 'dagger' || kind === 'distill';
 
 // ---- 転送用に平らな配列へ（オブジェクトの山を送るより速く、配列の持ち主を渡せる）----
 export function pack({ scores, shaped, trajs, shown }) {
@@ -27,7 +29,7 @@ export function toSamples(raws, kind) {
   const out = [];
   for (const raw of raws) {
     const r = unpack(raw);
-    if (kind === 'imitate') { out.push(...r.shown); continue; }
+    if (isMimic(kind)) { out.push(...r.shown); continue; }
     r.trajs.forEach((steps, i) => {
       if (!steps.length) return;
       const G_ = returns(steps, r.shaped[i], GAMMA);
