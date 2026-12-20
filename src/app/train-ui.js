@@ -1,4 +1,4 @@
-// ニューラルCPUの切り替え釦と学習窓の UI
+// ニューラルネットCPUの切り替え釦と学習窓の UI
 import { G } from './state.js';
 import { $, audio, saveSettings } from './core.js';
 import { AI_LEVELS, AI_LEVEL_NAMES, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
@@ -24,7 +24,7 @@ function drawChart() {
   };
   const sm = (a, k = 8) => a.map((_, i) => { const s = a.slice(Math.max(0, i - k + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
   line(sm(trainer.hist), '#ff8a00');                       // 自己対戦の平均得点
-  line(trainer.opp.mode === 'cpu' && trainer.live.length > 1 ? sm(trainer.live, 4) : trainer.evals.map((e) => e.nn), '#2a7de1');         // ふつうのCPUと対戦した時のニューラルCPUの得点
+  line(trainer.opp.mode === 'cpu' && trainer.live.length > 1 ? sm(trainer.live, 4) : trainer.evals.map((e) => e.nn), '#2a7de1');         // ふつうのCPUと対戦した時のニューラルネットCPUの得点
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // CPU設定：ニューラルのCPUが使う重みを選ぶ釦（「学習中の重み」か、保存した重みのどれか）
