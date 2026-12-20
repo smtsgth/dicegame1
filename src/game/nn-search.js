@@ -1,0 +1,68 @@
+// ニューラルCPUの先読み：いまの盤面をお題のシミュレーター（puzzle-sim.js）に写し、数手先まで動かして、
+// サイコロが消える・つながる動きを探す。見つからなければ null（そのときは重みの方策どおりに動く）
+import * as board from './board.js';
+import { faces } from './orient.js';
+import { ORIENT, act, makeState, orientOf } from './puzzle-sim.js';
+
+const MOVES = [['normal', 2], ['special', 2], ['jump', 2], ['jump', 1], ['flip', 2], ['flip', 1]];
+const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
+
+// 盤面をシミュレーターの形に：1段だけのマスのサイコロだけ写す（積んだ列・沈んでいる最中のものは無いものとして扱う）
+function stateOf(c) {
+  const { N, grid } = board, dice = [];
+  for (let i = 0; i < N * N; i++) {
+    const col = grid[i]; if (col.length !== 1) continue;
+    const d = col[0]; if (d.state !== 'normal' || d.anim) continue;
+    const f = faces(d), o = orientOf(f.t, f.n); if (o === undefined) continue;
+    dice.push([i % N, (i / N) | 0, o]);
+  }
+  return makeState(N, [c.x, c.z], dice);
+}
+
+const seen = new Uint8Array(4096), stk = new Int16Array(4096);
+// 盤面の良さ：消えた数・連鎖・つながりかけの進み具合・サイコロへの近さ
+function value(S) {
+  const N = S.size, n = N * N; if (seen.length < n) return 10 * S.sunk;
+  seen.fill(0, 0, n);
+  let phi = 0, near = 99;
+  const top = (i) => { const k = S.cell[i] - 1; return k >= 0 && S.s[k] === 0 ? ORIENT[S.o[k]].t : 0; };
+  for (let i = 0; i < n; i++) {
+    const t = top(i); if (!t) continue;
+    const dd = Math.abs(i % N - S.cx) + Math.abs(((i / N) | 0) - S.cz); if (dd && dd < near) near = dd;
+    if (seen[i]) continue;
+    let sp = 0, size = 0; seen[i] = 1; stk[sp++] = i;
+    while (sp) {
+      const j = stk[--sp]; size++;
+      const jx = j % N, jz = (j - jx) / N;
+      for (let d = 0; d < 4; d++) {
+        const nx = jx + DX[d], nz = jz + DZ[d]; if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        const q = nz * N + nx; if (seen[q] || top(q) !== t) continue;
+        seen[q] = 1; stk[sp++] = q;
+      }
+    }
+    phi += Math.min(size, t) / t;
+  }
+  return 10 * S.sunk + 3 * S.maxChain + phi - (near === 99 ? 0 : 0.05 * near);
+}
+
+// 先読みの結果：{ best: Map（最初の一手の番号 dir*6+j → その先で一番よかった盤面の良さ）, v0 }。開始より良くなる手が無ければ null
+export function plan(c, depth, width = 8) {
+  const S0 = stateOf(c), v0 = value(S0), best = new Map();
+  let beam = [{ S: S0, first: -1, v: v0 }];
+  for (let d = 1; d <= depth; d++) {
+    const next = [];
+    for (const nd of beam) for (let dir = 0; dir < 4; dir++) for (let m = 0; m < MOVES.length; m++) {
+      const S = act(nd.S, dir, MOVES[m][0], MOVES[m][1]); if (!S) continue;
+      const first = nd.first < 0 ? dir * MOVES.length + m : nd.first, v = value(S);
+      if (!(best.get(first) >= v)) best.set(first, v);
+      next.push({ S, first, v });
+    }
+    next.sort((a, b) => b.v - a.v);
+    beam = next.slice(0, width);
+    if (!beam.length) break;
+  }
+  let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v;
+  if (!(vmax - v0 >= 0.3)) return null;
+  return { best, vmax, MOVES };
+}
+export { MOVES };

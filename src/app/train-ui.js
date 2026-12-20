@@ -32,7 +32,9 @@ export function nnWeightsHtml(slot) {
   if (!slot.nn) return '';
   const list = listSaves(), cur = list.some((s) => s.id === slot.nnw) ? slot.nnw : '';
   const b = (id, label) => `<button type="button" class="sp${id === cur ? ' on' : ''}" data-nnw="${esc(id)}">${esc(label)}</button>`;
-  return `<div class="nnw"><div class="aichead">使う重み</div><div class="nnwlist">${b('', '学習中の重み')}${list.map((s) => b(s.id, s.name)).join('')}</div></div>`;
+  return `<div class="nnw"><div class="aichead">使う重み</div><div class="nnwlist">${b('', '学習中の重み')}${list.map((s) => b(s.id, s.name)).join('')}</div>
+    <div class="aichead">先読み（数手先まで動かして、サイコロが消える動きを探す。多いほど強いが、考えるのに時間がかかる）</div>
+    <div class="nnwlist">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<button type="button" class="sp${d === (slot.nnDepth ?? 3) ? ' on' : ''}" data-nnd="${d}">${d ? d + '手' : 'なし'}</button>`).join('')}</div></div>`;
 }
 // ---- 重み対抗戦 ----
 const arenaSel = new Set(['cur', 'cpu']);
@@ -54,7 +56,7 @@ function watchArena() {
   settings.control = 'watch'; settings.players = 4;
   settings.aiSlots = Array.from({ length: 4 }, (_, i) => {
     const e = ents[i % ents.length], o = keep.aiSlots[i] || {};
-    return { ...(cfg ? { ...cfg, preset: 'custom' } : { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] }), species: o.species ?? -1, color: o.color ?? -1, nn: e.id !== 'cpu', nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
+    return { ...(cfg ? { ...cfg, preset: 'custom' } : { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] }), species: o.species ?? -1, color: o.color ?? -1, nn: e.id !== 'cpu', nnDepth: trainer.depth, nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
   });
   $('trainpanel').classList.add('hidden'); G.panelOpen = false;
   startGame();
@@ -173,9 +175,12 @@ export function initTrainUi(deps) {
   $('trainslot').innerHTML = [0, 1, 2, 3].map((i) => `<option value="${i}">CPU${i + 1}</option>`).join('');
   segify($('trainslot'));
   segify($('trainmode')); segify($('trainlevel'));
+  $('traindepth').value = trainer.depth; segify($('traindepth'));
+  $('traindepth').addEventListener('change', (e) => { trainer.depth = Number(e.target.value); try { localStorage.setItem('korokoro-nn-depth', trainer.depth); } catch (er) { /* なし */ } });
   $('ainn').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-nnw]'); if (!b) return;
-    ui.slot().nnw = b.dataset.nnw; audio.sfx('ui'); ui.render();
+    const b = e.target.closest('[data-nnw], [data-nnd]'); if (!b) return;
+    if (b.dataset.nnd !== undefined) ui.slot().nnDepth = Number(b.dataset.nnd); else ui.slot().nnw = b.dataset.nnw;
+    audio.sfx('ui'); ui.render();
   });
   trainer.onChange = renderTrain;
   bindFiles(); bindSaves(); bindOptions(); bindArena();

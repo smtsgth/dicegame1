@@ -1,10 +1,11 @@
 // 重み対抗戦：選んだ重み（と、ふつうのCPU）を同じ盤面で戦わせて、平均得点と 1 位の回数を出す。席は試合ごとにずらして有利不利をならす。
 import { playGame } from './selfplay.js';
+import { trainer } from './weights.js';
 
 // entries：[{ name, p }]（p が null なら、level の CPU）。games 試合。戻り値：[{ name, avg, wins, n }]
 export async function runArena(entries, games, spec, par, onProgress) {
   const k = entries.length, seats = (g) => Array.from({ length: 4 }, (_, i) => (i < k ? (i + g) % k : -1));
-  const jobs = Array.from({ length: games }, (_, g) => { const seat = seats(g); return { id: g, kind: 'duel', level: spec.level, cfg: spec.cfg, seed: 1000 + g * 7919, seat, ws: seat.map((e) => (e >= 0 ? entries[e].p : null)) }; });
+  const jobs = Array.from({ length: games }, (_, g) => { const seat = seats(g); return { id: g, kind: 'duel', depth: trainer.depth, level: spec.level, cfg: spec.cfg, seed: 1000 + g * 7919, seat, ws: seat.map((e) => (e >= 0 ? entries[e].p : null)) }; });
   const sum = new Array(k).fill(0), cnt = new Array(k).fill(0), wins = new Array(k).fill(0);
   let done = 0;
   const add = (job, scores) => {
