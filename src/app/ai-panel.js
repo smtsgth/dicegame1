@@ -11,11 +11,13 @@ import { $, audio, saveSettings, scene } from './core.js';
 import { toast } from './hud.js';
 import { syncPauseVol } from './flow.js';
 import { initTrainUi, nnWeightsHtml } from './train-ui.js';
+import { trainer, setOpp } from './weights.js';
 import { syncTitleUI, syncSetSummary } from './title.js';
 
 // ---- CPU の細かい設定 ----
 let aiTab = 0;
-const cpuCount = () => (settings.control === 'human' ? settings.players - 1 : settings.players);
+let aiMin = 0; // 学習の窓から開いたとき、選んだ CPU の番号までは必ず出す
+const cpuCount = () => Math.max(aiMin, settings.control === 'human' ? settings.players - 1 : settings.players);
 export function syncAiSummary() {
   const n = cpuCount();
   const used = settings.aiSlots.slice(0, Math.max(1, n)).map((s) => s.preset);
@@ -76,10 +78,16 @@ $('aichar').addEventListener('click', (e) => {
   if (b.dataset.c !== undefined) slot.color = Number(b.dataset.c);
   audio.sfx('ui'); renderAiPanel();
 });
-$('aibtn').addEventListener('click', () => { audio.init(); audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
-$('aiclose').addEventListener('click', () => { $('aipanel').classList.add('hidden'); saveSettings(); syncAiSummary(); syncSetSummary(); if (G.state === 'pause') applyAiToGame(); });
+$('aibtn').addEventListener('click', () => { aiMin = 0; audio.init(); audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
+// 学習の窓の「細かく設定」：相手を「カスタム」にして、そのCPUの設定を開く（まだ「カスタム」でなければ CPU1）（閉じたら学習の窓の表示も新しくする）
+$('trainaibtn').addEventListener('click', () => {
+  if (trainer.opp.level !== 'custom') setOpp({ level: 'custom', slot: 0 }); // 細かく設定したCPUを相手にする
+  const t = trainer.opp.slot;
+  aiMin = t + 1; aiTab = t; audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden');
+});
+$('aiclose').addEventListener('click', () => { if (trainer.onChange) trainer.onChange(); $('aipanel').classList.add('hidden'); saveSettings(); syncAiSummary(); syncSetSummary(); if (G.state === 'pause') applyAiToGame(); });
 // 一時停止中に CPU設定 を開く。閉じたら、いま遊んでいる CPU にすぐ反映する
-$('pauseaibtn').addEventListener('click', () => { audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
+$('pauseaibtn').addEventListener('click', () => { aiMin = 0; audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
 function applyAiToGame() {
   if (G.tut || G.pz) return;
   creatures.filter((c) => c.isAI).forEach((c, k) => {
