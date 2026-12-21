@@ -61,7 +61,7 @@ function planOld(c, depth, width = 8) {
     }
     next.sort((a, b) => b.v - a.v);
     beam = next.slice(0, width);
-    if (!beam.length) break;
+    if (!beam.length || (lim && performance.now() - t0 >= lim)) break;
   }
   let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v;
   if (!(vmax - v0 >= 0.3)) return null;
@@ -71,7 +71,7 @@ function planOld(c, depth, width = 8) {
 }
 
 // ---- 新しい先読み：積んだ列・持つ・投げる・置くまで読む（nn-sim.js）----
-export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 8, beta: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
+export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 8, beta: 0, budget: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
 const vbuf = new Float32Array(34);
 const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
 export function simOf(c) {
@@ -85,9 +85,10 @@ export function simOf(c) {
 function planNew(c, depth, width) {
   const S0 = simOf(c), w = searchCfg.w, v0 = value(S0, w), best = new Map();
   let beam = [{ S: S0, first: -1 }];
+  const t0 = performance.now(), lim = searchCfg.budget; // 思考ごとの時間上限（ミリ秒、0＝なし）。超えたらそこまでの読みで決める
   for (let d = 1; d <= depth; d++) {
     const next = [];
-    for (const nd of beam) for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
+    for (const nd of beam) if (!lim || performance.now() - t0 < lim) for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
       let S, v;
       if (j === 6 && nd.S.held >= 0) { // 投げる：出た目（1〜6）ごとの平均を価値にして、平均に近い目の盤面で先を読む
         const r = []; let sum = 0;
@@ -101,7 +102,7 @@ function planNew(c, depth, width) {
     }
     next.sort((a, b) => b.v - a.v);
     beam = next.slice(0, width);
-    if (!beam.length) break;
+    if (!beam.length || (lim && performance.now() - t0 >= lim)) break;
   }
   let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v;
   if (!(vmax - v0 >= 0.3)) return null;
