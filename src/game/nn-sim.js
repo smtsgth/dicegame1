@@ -179,4 +179,4 @@ export function value(S, w) {
   return w.sunk * S.sunk + w.chain * S.maxChain + w.phi * phi + w.pairs * pairs - w.near * (near === 99 ? 0 : near) + (S.held >= 0 ? w.held : 0);
 }
 // 盤面の良さの重み（実際に遊ばせて、ふつうのCPUとの対戦の得点が高くなるように調整したもの）
-export const DEFAULT_W = { sunk: 5, chain: 6, phi: 0.5, pairs: 2.05, near: 0.05, held: 0 };
+export const DEFAULT_W = { sunk: 10, chain: 6, phi: 0.25, pairs: 1.84, near: 0.025, held: 0.25 };
