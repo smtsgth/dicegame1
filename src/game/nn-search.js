@@ -88,8 +88,14 @@ function planNew(c, depth, width) {
   for (let d = 1; d <= depth; d++) {
     const next = [];
     for (const nd of beam) for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
-      const S = act(nd.S, dir, j); if (!S) continue;
-      const first = nd.first < 0 ? dir * 8 + j : nd.first, v = value(S, w);
+      let S, v;
+      if (j === 6 && nd.S.held >= 0) { // 投げる：出た目（1〜6）ごとの平均を価値にして、平均に近い目の盤面で先を読む
+        const r = []; let sum = 0;
+        for (let t = 1; t <= 6; t++) { const X = act(nd.S, dir, j, t); if (!X) break; const xv = value(X, w); r.push([X, xv]); sum += xv; }
+        if (!r.length) continue;
+        v = sum / r.length; S = r.reduce((a, b) => (Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a))[0];
+      } else { S = act(nd.S, dir, j); if (!S) continue; v = value(S, w); }
+      const first = nd.first < 0 ? dir * 8 + j : nd.first;
       if (!(best.get(first) >= v)) best.set(first, v);
       next.push({ S, first, v });
     }
