@@ -17,6 +17,7 @@ const IDX = new Map([[keyOf(ORIENT[0]), 0]]);
 for (let i = 0; i < ORIENT.length; i++) for (let d = 0; d < 4; d++) { const g = rollFaces(ORIENT[i], d); if (!IDX.has(keyOf(g))) { IDX.set(keyOf(g), ORIENT.length); ORIENT.push(g); } }
 const ROLL = new Int8Array(ORIENT.length * 4);
 ORIENT.forEach((f, i) => { for (let d = 0; d < 4; d++) ROLL[i * 4 + d] = IDX.get(keyOf(rollFaces(f, d))); });
+export const TOPO = []; ORIENT.forEach((f, i) => { if (!TOPO[f.t]) TOPO[f.t] = i; });
 export const orientId = (t, n) => IDX.get(t * 10 + n);
 const rollN = (o, d, k) => { for (let i = 0; i < k; i++) o = ROLL[o * 4 + d]; return o; };
 
@@ -85,7 +86,7 @@ function finish(S, s0) {
 
 // 手を打つ：dir 0〜3、j 0〜7（歩く/転がす・降りる/押す・1マス跳ぶ・2マス跳ぶ・サイコロごと1マス・2マス・持つ・置く）。できなければ null
 export const MV = [['normal', 2], ['special', 2], ['jump', 1], ['jump', 2], ['flip', 1], ['flip', 2], ['grab', 1], ['place', 1]]; // nn.js の行動の並びと同じ
-export function act(S0, dir, j) {
+export function act(S0, dir, j, top = 0) {
   const [mode, dist] = MV[j], S = copy(S0), { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir];
   const nx = cx + dx, nz = cz + dz, held = S0.held >= 0;
   if (held && mode === 'special' && topId(S0, cx, cz) < 0) return null; // 持っている間は、床の上で押し飛ばせない
@@ -97,11 +98,10 @@ export function act(S0, dir, j) {
   const lift = (x, z) => { const c = S.cols[z * S.N + x], id = c[c.length - 1]; S.cols[z * S.N + x] = c.slice(0, -1); return id; };
   let ok = false;
   if (mode === 'grab') {
-    if (held) { // 投げる：着いたサイコロの向きはランダムで読めないので、先読みでは投げない
-      return null;
+    if (held) { // 投げる：着いたサイコロの上の面はランダム。top（1〜6）で出た目を指定する（0なら向きそのまま）
       let best = null;
       for (let k = 1; k <= cfg.throwMax; k++) { const x = cx + dx * k, z = cz + dz * k; if (!inB(S, x, z)) break; const t = topId(S, x, z); if (free(S, x, z) && h(S, x, z) < cfg.maxStack && (t < 0 || still(S, t))) best = [x, z]; }
-      if (!best) return null; put(S.held, best[0], best[1], S.o[S.held]); S.held = -1; ok = true;
+      if (!best) return null; put(S.held, best[0], best[1], top ? TOPO[top] : S.o[S.held]); S.held = -1; ok = true;
     } else {
       if (!inB(S, nx, nz) || !free(S, nx, nz)) return null; const t = topId(S, nx, nz);
       if (t < 0 || !still(S, t) || Math.abs(h(S, nx, nz) - sc) > 1.01) return null;
