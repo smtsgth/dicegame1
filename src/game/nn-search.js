@@ -66,7 +66,7 @@ function planOld(c, depth, width = 8) {
   let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v;
   if (!(vmax - v0 >= 0.3)) return null;
   // 最初の一手の番号を、行動の番号（方向×8＋やり方）にそろえる
-  const out = new Map(); for (const [first, v] of best) { const dir = (first / MOVES.length) | 0, m = MOVES[first % MOVES.length]; out.set(dir * 8 + (m[0] === 'normal' ? 0 : m[0] === 'special' ? 1 : m[0] === 'jump' ? (m[1] === 1 ? 3 : 2) : m[1] === 1 ? 5 : 4), v); }
+  const out = new Map(); for (const [first, v] of best) { const dir = (first / MOVES.length) | 0, m = MOVES[first % MOVES.length]; out.set(dir * 8 + (m[0] === 'normal' ? 0 : m[0] === 'special' ? 1 : m[0] === 'jump' ? (m[1] === 1 ? 2 : 3) : m[1] === 1 ? 4 : 5), v); }
   return { best: out, vmax };
 }
 
