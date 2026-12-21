@@ -83,11 +83,12 @@ function finish(S, s0) {
   return S;
 }
 
-// 手を打つ：dir 0〜3、j 0〜7（歩く/転がす・降りる/押す・2マス跳ぶ・1マス跳ぶ・サイコロごと2マス・1マス・持つ/投げる・置く）。できなければ null
-export const MV = [['normal', 2], ['special', 2], ['jump', 2], ['jump', 1], ['flip', 2], ['flip', 1], ['grab', 1], ['place', 1]];
+// 手を打つ：dir 0〜3、j 0〜7（歩く/転がす・降りる/押す・1マス跳ぶ・2マス跳ぶ・サイコロごと1マス・2マス・持つ・置く）。できなければ null
+export const MV = [['normal', 2], ['special', 2], ['jump', 1], ['jump', 2], ['flip', 1], ['flip', 2], ['grab', 1], ['place', 1]]; // nn.js の行動の並びと同じ
 export function act(S0, dir, j) {
   const [mode, dist] = MV[j], S = copy(S0), { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir];
   const nx = cx + dx, nz = cz + dz, held = S0.held >= 0;
+  if (held && mode === 'special' && topId(S0, cx, cz) < 0) return null; // 持っている間は、床の上で押し飛ばせない
   const own = topId(S0, cx, cz), sc = h(S0, cx, cz);
   const move = (x, z) => { S.cx = x; S.cz = z; S.moved = false; return true; };
   const put = (id, x, z, o) => { // サイコロ id を (x,z) の列の上に置いて、そろったか確かめる
@@ -96,7 +97,8 @@ export function act(S0, dir, j) {
   const lift = (x, z) => { const c = S.cols[z * S.N + x], id = c[c.length - 1]; S.cols[z * S.N + x] = c.slice(0, -1); return id; };
   let ok = false;
   if (mode === 'grab') {
-    if (held) { // 投げる：いちばん遠くの置ける所へ
+    if (held) { // 投げる：着いたサイコロの向きはランダムで読めないので、先読みでは投げない
+      return null;
       let best = null;
       for (let k = 1; k <= cfg.throwMax; k++) { const x = cx + dx * k, z = cz + dz * k; if (!inB(S, x, z)) break; const t = topId(S, x, z); if (free(S, x, z) && h(S, x, z) < cfg.maxStack && (t < 0 || still(S, t))) best = [x, z]; }
       if (!best) return null; put(S.held, best[0], best[1], S.o[S.held]); S.held = -1; ok = true;
@@ -112,7 +114,8 @@ export function act(S0, dir, j) {
   } else if (mode === 'flip') {
     if (held || own < 0) {
       if (held) return null;
-      return push(S, S0, dir, true); // 床の上では1マスだけ押す
+      if (!free(S, nx, nz)) return null;
+      return topId(S0, nx, nz) < 0 ? step(S, S0, dir, 'normal') : push(S, S0, dir, true); // 床の上：隣が空なら歩くだけ、サイコロがあれば1マスだけ押す
     }
     if (!still(S, own)) return null;
     const tx = cx + dx * dist, tz = cz + dz * dist; if (!free(S, tx, tz)) return null;
@@ -135,7 +138,7 @@ function step(S, S0, dir, mode) {
   if (own >= 0) {
     if (mode === 'special') return there >= 0 && hn - sc > cfg.climbH ? null : walk();
     if (hn >= sc) return hn - sc > cfg.climbH ? null : walk(); // 隣が同じ高さ以上：乗り移る
-    if (S0.held >= 0 || !still(S, own) || (there >= 0 && !still(S, there)) || hn >= cfg.maxStack) return there >= 0 ? walk() : null;
+    if (!still(S, own) || (there >= 0 && !still(S, there)) || hn >= cfg.maxStack) return there >= 0 ? walk() : null;
     // 転がす
     const id = own; S.cols[cz * S.N + cx] = S.cols[cz * S.N + cx].slice(0, -1);
     S.o[id] = ROLL[S.o[id] * 4 + dir]; S.cols[nz * S.N + nx] = [...S.cols[nz * S.N + nx], id]; S.cx = nx; S.cz = nz; S.moved = true; checkMatch(S, id, nx, nz);
