@@ -4,9 +4,11 @@ import { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
 import { settings } from '../game/settings.js';
 import { seedRandom } from '../game/rng.js';
 import * as board from '../game/board.js'; // N・grid・creatures は盤面を作り直すたびに入れ替わるので、名前空間越しに読む
-import { Net, OUT, actionIndex, brain, nets, observe } from '../game/nn.js';
-import { pack } from './packing.js';
+import { Net, OUT, actionIndex, brain, nets, observe, returns } from '../game/nn.js';
+import { GAMMA, pack } from './packing.js';
 import { cpuThink } from '../game/cpu.js';
+import { features } from '../game/nn-value.js';
+import { simOf } from '../game/nn-search.js';
 import { G } from './state.js';
 import { update } from './update.js';
 import { setupBoard } from './setup.js';
@@ -53,12 +55,12 @@ function phi() {
 const slotOf = (nn, level, nnw = '', cfg = null, nnDepth = 0) => (cfg ? { ...cfg, preset: 'custom', species: -1, color: -1, nn, nnw, nnDepth } : { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: -1, color: -1, nn, nnw, nnDepth });
 
 // 種類：eval（1 体だけニューラル・残りは CPU）／imitate（全員 CPU・その行動を写し取る）／self（全員ニューラル）／cpu（1 体だけニューラル・学ぶ）
-const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false, false], dagger: [true, true, true, true], distill: [true, true, true, true], self: [true, true, true, true], cpu: [true, false, false, false] };
-const SINK = { eval: false, imitate: false, dagger: false, distill: false, self: true, cpu: true, duel: false };
+const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false, false], dagger: [true, true, true, true], distill: [true, true, true, true], value: [true, true, true, true], self: [true, true, true, true], cpu: [true, false, false, false] };
+const SINK = { value: false, eval: false, imitate: false, dagger: false, distill: false, self: true, cpu: true, duel: false };
 
 // duel：席ごとに重み（ws[i]）か、null（ふつうの CPU）を指定する対抗戦
 export function playGame({ kind, level = 'normal', cfg = null, seed = 0, ws = null, depth = 0 }) {
-  const dp = kind === 'eval' || kind === 'duel' ? depth : kind === 'distill' ? 3 : 0; // distill：先読み3手で選んだ動きを写し取る // 先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）
+  const dp = kind === 'eval' || kind === 'duel' ? depth : kind === 'distill' ? 3 : kind === 'value' ? depth : 0; // distill：先読み3手で選んだ動きを写し取る // 先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）
   const saved = { ...settings, aiSlots: settings.aiSlots };
   Object.assign(settings, GAME);
   if (kind === 'duel') {
@@ -79,15 +81,24 @@ export function playGame({ kind, level = 'normal', cfg = null, seed = 0, ws = nu
     const a = actionIndex(mv); if (a >= 0 && m[a]) shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a });
   } : null;
   brain.pick = kind === 'distill' ? (c, x, m, a) => { shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a }); } : null;
+  // value：価値関数の学習用。局面ごとの特徴と、そのあとの得点の増え方（割引合計）を集める（画面の中だけで使う）
+  const vtraj = board.creatures.map(() => []);
+  brain.vrec = kind === 'value' ? (c) => { vtraj[c.id].push({ f: Float32Array.from(features(simOf(c))), score: c.score + SHAPE * phiNow() }); } : null;
   for (let steps = 0; steps < MAX_STEPS; steps++) {
     tickNo++;
     update(1 / 30);
     if (G.state === 'over') break;
   }
-  brain.record = null; brain.watch = null; brain.teach = null; brain.pick = null; brain.explore = explore0;
+  brain.record = null; brain.watch = null; brain.vrec = null; brain.teach = null; brain.pick = null; brain.explore = explore0;
   if (kind === 'duel') for (let i = 0; i < ws.length; i++) nets.delete('duel' + i);
   const scores = board.creatures.map((c) => c.score);
   const ph = SHAPE * phi();
+  if (kind === 'value') {
+    const vx = [], vy = [];
+    vtraj.forEach((steps, i) => { if (!steps.length) return; const G = returns(steps, scores[i] + ph, GAMMA); steps.forEach((s, k) => { vx.push(s.f); vy.push(G[k]); }); });
+    Object.assign(settings, saved); settings.aiSlots = saved.aiSlots;
+    return { scores, vx, vy };
+  }
   Object.assign(settings, saved); settings.aiSlots = saved.aiSlots;
   return pack({ scores, shaped: scores.map((s) => s + ph), trajs, shown });
 }

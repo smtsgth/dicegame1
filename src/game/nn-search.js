@@ -3,7 +3,8 @@
 import * as board from './board.js';
 import { faces } from './orient.js';
 import { ORIENT, act as simAct, makeState, orientOf } from './puzzle-sim.js';
-import { DEFAULT_W, act, makeSim, orientId, value } from './nn-sim.js';
+import { DEFAULT_W, act, makeSim, orientId, value as simValue } from './nn-sim.js';
+import { features, valueState } from './nn-value.js';
 
 const MOVES = [['normal', 2], ['special', 2], ['jump', 2], ['jump', 1], ['flip', 2], ['flip', 1]];
 const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
@@ -70,8 +71,10 @@ function planOld(c, depth, width = 8) {
 }
 
 // ---- 新しい先読み：積んだ列・持つ・投げる・置くまで読む（nn-sim.js）----
-export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 8 };
-function simOf(c) {
+export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 8, beta: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
+const vbuf = new Float32Array(34);
+const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
+export function simOf(c) {
   const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [];
   const add = (d) => { const f = faces(d); o.push(orientId(f.t, f.n)); s.push(d.state === 'sinking' ? 1 : 0); ch.push(d.chain || 0); return o.length - 1; };
   for (let i = 0; i < N * N; i++) cols[i] = grid[i].map(add);

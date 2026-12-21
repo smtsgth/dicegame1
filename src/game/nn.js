@@ -191,7 +191,7 @@ export function softmax(z, mask, p = new Float32Array(OUT), temp = 1) {
 }
 
 // ---- 使う重み（学習が差し替える）----
-export const brain = { net: null, record: null, watch: null, teach: null, pick: null, explore: 0.4 }; // watch：ふつうのCPUの決めた行動を見ている（まねの学習用）
+export const brain = { net: null, record: null, watch: null, teach: null, pick: null, vrec: null, explore: 0.4 }; // watch：ふつうのCPUの決めた行動を見ている（まねの学習用）
 export const setBrain = (net) => { brain.net = net; };
 export const nets = new Map(); // 名前を付けて保存した重み（id → Net）。CPU ごとに選べる
 let bx = new Float32Array(XN), bm = new Uint8Array(OUT), bp = new Float32Array(OUT);
@@ -206,6 +206,7 @@ export function nnThink(c, rng = rand) {
   const { z } = net.forward(x);
   const p = softmax(z, mask, bp, brain.explore);
   // 先読み：数手先までで消える・つながる動きが見つかったら、そのうちで重みがいちばん好む行動にする
+  if (brain.vrec) brain.vrec(c); // 価値関数の学習用：この局面の特徴を記録する
   const depth = c.ai && c.ai.nnDepth !== undefined ? c.ai.nnDepth | 0 : 4; // 決めていなければ 4 手先まで
   if (depth > 0) {
     const pl = plan(c, depth);
