@@ -11,6 +11,8 @@ const netOf = (o) => { try { return o && (o.st ? netFromB64(o.st) : Net.fromJSON
 const KEY = 'korokoro-nn';
 const OLD_KEY = 'korokoro-nn-old'; // 古い形の重みの保存枠（今の CPU では使えないので取っておくだけ）
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+// trainer：学習の状態と設定（画面もここを読む）。running 動作中か／games・updates 試合数・更新回数／phase 学ぶ段階／
+// hist・evals・live・recent グラフ用の記録／depth 測る時の先読み／budget 先読みの時間上限／distillDepth 蒸留の先読み
 export const trainer = {
   distillDepth: 2, // 蒸留で先読みする手数
   budget: Math.max(0, Number(localStorage.getItem('korokoro-nn-budget') ?? 0) | 0), // 先読みの時間上限（ミリ秒、0＝なし）
@@ -25,9 +27,11 @@ export const trainer = {
 export const ctl = { learner: null };   // 学んでいる最中の学習器（重みを入れ替えたら作り直す）
 export const loaded = { id: '' };   // 選んでいる保存済みの重み（空なら、保存していない重み）
 // ---- 重みの保存・読み込み ----
+// いまの重みと学習の記録を、端末（localStorage）に保存する
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ st: netToB64(brain.net), games: trainer.games, updates: trainer.updates, phase: trainer.phase, hist: trainer.hist.slice(-300), evals: trainer.evals.slice(-100) })); } catch (e) { /* 入りきらない */ }
 }
+// 保存した記録 o を「いまの重み」にして、学習の状態も復元する（読めない形なら false）
 function applySaved(o) {
   const net = netOf(o); if (!net) return false;
   setBrain(net); ctl.learner = null; loaded.id = '';
@@ -38,6 +42,7 @@ function applySaved(o) {
 // ---- いちばん強かった重み（強さの測定の、直近 3 回の平均がいちばん高い時の重みを覚えておく）----
 const BEST_KEY = 'korokoro-nn-best';
 export const bestInfo = () => { try { const o = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); return o && (o.st || o.net) ? { score: o.score, updates: o.updates, games: o.games } : null; } catch (e) { return null; } };
+// 強さの測定が 3 回たまったら、その平均が過去最高ならこの重みをベストとして保存する（学習が悪い方へ行った時に戻れる）
 export function trackBest() {
   const ev = trainer.evals.slice(-3); if (ev.length < 3) return;
   const score = mean(ev.map((e) => e.nn)), old = bestInfo();
@@ -60,6 +65,7 @@ export function arenaEntries() {
 export const MAX_SAVES = 16;
 const SAVES_KEY = 'korokoro-nn-saves';
 let saves = null;
+// 保存枠を localStorage から読む（最初の1回だけ）。古い形の枠は取っておき、JSON の枠は safetensors に直す。nets にも登録
 function readSaves() {
   if (saves) return saves;
   try {
@@ -122,6 +128,7 @@ export function loadWeights(id) {
 }
 export function deleteWeights(id) { readSaves(); saves = saves.filter((s) => s.id !== id); writeSaves(); }
 
+// 起動時などに使う重みを用意する：すでにあればそのまま／保存したもの／標準の重み／乱数 の順
 export async function loadBrain() {
   readSaves();
   if (brain.net) return;
@@ -136,11 +143,13 @@ export async function loadDefault(quiet = false) {
   if (!brain.net) setBrain(Net.random());
   return false;
 }
+// 重みを乱数に戻し、学習の記録も消す（最初から学び直す）
 export function resetBrain() {
   setBrain(Net.random()); ctl.learner = null;
   trainer.games = 0; trainer.updates = 0; trainer.phase = 'imitate'; trainer.hist = []; trainer.recent = []; trainer.live = []; trainer.evals = [];
   loaded.id = ''; save(); changed();
 }
+// 画面に「状態が変わった」と知らせる
 export const changed = () => { if (trainer.onChange) trainer.onChange(); };
 
 // ---- 対戦相手（他の CPU）の選び方：強さの段階と、自己対戦か他の CPU との対戦か。端末に覚えておく ----
