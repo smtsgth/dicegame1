@@ -20,6 +20,7 @@ import { recTick } from './replay.js';
 export { ease } from '../game/ease.js';
 
 // 動きが終わったサイコロの後始末（向きを決める・着地の音と土ぼこり・そろい判定）
+// A.type：roll 転がし／flip サイコロごとジャンプ／fall 落下／slide 滑り／held 持たれている。着いたらそろい判定（checkMatch）へ
 function finishAnim(d) {
   const A = d.anim;
   if (A.type === 'roll' || A.type === 'flip') {
@@ -57,6 +58,7 @@ function finishAnim(d) {
   if (G.pz && !view.diceBusy()) view.pzVanish(false);
 }
 // サイコロの動き・沈み・湧き上がりを 1 コマ進める
+// 状態：anim 動いている最中／sinking 沈み中（h が 0 になったら消す）／rising 湧き上がり中（h が 1 になったら普通になる）
 function updateDice(dt) {
   for (const d of [...dice]) {
     if (d.anim) {
@@ -82,6 +84,8 @@ function updateDice(dt) {
 }
 
 // 生き物の動きを進め、手が空いたら CPU は考え、人は操作を受け付ける
+// 動きが終わった生き物は、CPU なら考えて動く（nn なら nnThink、そうでなければ cpuThink）、人なら入力を受け付ける。
+// 空中技の最中は考えない
 function updateCreatures(dt) {
   for (const c of creatures) {
     const a = c.anim;
@@ -118,6 +122,8 @@ function updateCreatures(dt) {
   }
 }
 
+// 1コマ（dt 秒）進める。ready ならカウントダウン、play なら 時計 → サイコロ → 生き物 → 終了判定 の順。
+// 画面の部品に触る所はすべて view 経由（学習・Node では何もしない）
 export function update(dt) {
   if (G.state === 'ready' || G.state === 'play') recTick(dt);
   if (G.state === 'ready') {
@@ -148,6 +154,7 @@ export function update(dt) {
   if (end) view.endGame(end);
 }
 
+// 湧き上がりを1つ起こす（小さい状態の rising で作り、大きくなったら普通のサイコロになる）
 function spawnDie() {
   // 場所は PureScript が決める（空いたマス。生き物がいるマスと移動中に離れたばかりのマスは避ける）
   const spot = spawnSpot();

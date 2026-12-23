@@ -21,6 +21,7 @@ import { setupTitleScene, syncTitleUI } from './title.js';
 import { randomState, setRandomState } from '../game/rng.js';
 import { rep, recAbort, recBegin, recFinish } from './replay.js';
 
+// 試合を始める：乱数の種を決め（再現用に記録）、盤を作り、カウントダウンへ。画面は タイトル → HUD に切り替える
 export function startGame() {
   if (!G.training) { audio.init(); audio.sfx('ui'); if (!rep.play) saveSettings(); }
   // 始めの乱数の状態：再生なら記録どおり、同じ盤面でもう一度なら前回どおり。それ以外は今の状態（記録しておく）
@@ -43,6 +44,7 @@ export function startGame() {
   if (!G.training) startGameMusic();
 }
 
+// 試合を終える：結果の窓（順位・成績）を作って出す。reason は 'time'（時間切れ）か 'fill'（盤面が埋まった）。学習中は何も出さない
 export function endGame(reason) {
   G.state = 'over';
   held.clear();
@@ -143,6 +145,7 @@ $('ppartvols').addEventListener('change', (e) => { saveSettings(); e.target.blur
 // 再開ボタンの絵：止めた瞬間のゲームの1場面（自分の生き物のまわり）を小さく切り取る
 const shotCam = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
 let shotCv = null;
+// 再開ボタンの絵：止めた瞬間のゲームの1場面を小さく切り取る（名札は写さない。失敗したら絵なし）
 function pauseShot() {
   const img = $('resumeshot');
   try {
@@ -165,10 +168,12 @@ function pauseShot() {
     $('resumebtn').classList.add('shot');
   } catch (e) { $('resumebtn').classList.remove('shot'); }
 }
+// 一時停止の切り替え（止める時は、その場面を再開ボタンの絵にする）
 export function togglePause() {
   if (G.state === 'play') { pauseShot(); syncPauseVol(); syncShuffleBtn(); G.state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); $('pauseaibtn').classList.toggle('hidden', !!(G.tut || G.pz || !creatures.some((c) => c.isAI))); $('pdicesec').classList.toggle('hidden', !!(G.tut || G.pz)); }
   else if (G.state === 'pause') { closeSub(); G.state = 'play'; $('pause').classList.add('hidden'); }
 }
+// タイトルへ戻る：チュートリアル・お題・記録を終わらせて、画面を切り替える
 export function toTitle() {
   recAbort(); if (rep.play && rep.onEnd) rep.onEnd(); if (rep.onStart) rep.onStart(0);
   if (G.tut) endTutorial();

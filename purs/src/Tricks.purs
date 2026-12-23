@@ -27,6 +27,7 @@ type Trick = { name :: String, rx :: Number, ry :: Number, rz :: Number, dur :: 
 -- 得意な回り方（axes：前方 front／後方 back／側方 side／その場で回る spin／きりもみ barrel／側転 cart）と、ひねりの好き具合 tw（0〜1）
 type Style = { axes :: Array String, tw :: Number }
 
+-- 一周（2π）
 tau :: Number
 tau = Number.pi * 2.0
 
@@ -52,9 +53,11 @@ pick a s0 =
   let Tuple r s1 = nextRandom s0
   in Tuple (A.index a (floor (r * toNumber (A.length a)))) s1
 
+-- 回数の文字（2回・3回…。1回は付けない）
 times :: Int -> String
 times n = if n > 1 then show n <> "回" else ""
 
+-- v を lo〜hi に収める
 clampI :: Int -> Int -> Int -> Int
 clampI lo hi v = max lo (min hi v)
 
