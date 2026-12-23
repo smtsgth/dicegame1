@@ -14,7 +14,7 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 // trainer：学習の状態と設定（画面もここを読む）。running 動作中か／games・updates 試合数・更新回数／phase 学ぶ段階／
 // hist・evals・live・recent グラフ用の記録／depth 測る時の先読み／budget 先読みの時間上限／distillDepth 蒸留の先読み
 export const trainer = {
-  distillDepth: 2, // 蒸留で先読みする手数
+  distillDepth: 4, // 蒸留で先読みする手数（2・4 手を比べて強さは同程度。教えるのが正確な 4 手にした）
   budget: Math.max(0, Number(localStorage.getItem('korokoro-nn-budget') ?? 0) | 0), // 先読みの時間上限（ミリ秒、0＝なし）
   depth: Math.max(0, Math.min(6, Number(localStorage.getItem('korokoro-nn-depth') ?? 4) | 0)), // 強さを測る・対抗戦での先読みの手数
   running: false, games: 0, updates: 0, phase: 'imitate', // imitate：ふつうのCPUのまね／self：自己対戦
