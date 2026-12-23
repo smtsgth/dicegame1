@@ -9,16 +9,19 @@ import { ri, resetTestRandom } from './world.mjs';
 let checks = 0, fails = 0;
 // キーの並びによらず比べる
 const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+// 見本と PureScript の結果が同じか確かめる
 const same = (name, want, got) => {
   checks++;
   const a = JSON.stringify(canon(want)), b = JSON.stringify(canon(got));
   if (a !== b && fails++ < 8) console.log('NG', name, '\n  もと', a, '\n  今  ', b);
 };
 resetTestRandom();
+// 0〜1 の乱数
 const rnd = () => ri(1 << 30) / (1 << 30);
 
 // ---- 空中技：もとの JavaScript ----
 let rs = 1;
+// 見本と同じ xorshift32 の乱数
 const rand = () => { let s = rs; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rs = s; return (s >>> 0) / 4294967296; };
 const TAU = Math.PI * 2;
 const TRICK_STYLE = {
@@ -27,8 +30,11 @@ const TRICK_STYLE = {
   kuma: { axes: ['back', 'spin', 'cart'], tw: 0.2 }, mochi: { axes: ['spin', 'front', 'barrel'], tw: 0.5 }, tanu: { axes: ['side', 'back', 'barrel'], tw: 0.6 },
   dora: { axes: ['back', 'barrel', 'side'], tw: 1.0 }, hari: { axes: ['front', 'cart'], tw: 0.2 },
 };
+// 配列から1つ選ぶ
 const pick = (a) => a[Math.floor(rand() * a.length)];
+// 回数の文字（2回…）
 const times = (n) => (n > 1 ? `${n}回` : '');
+// 見本：技を1つ作る（もとの JavaScript）
 function makeTrick(style, L) {
   let axis = pick(style.axes);
   if (axis === 'cart' && L > 3) axis = pick(style.axes.filter((x) => x !== 'cart')) || 'front';
@@ -56,6 +62,7 @@ function makeTrick(style, L) {
   tr.h = low ? 0.6 : Math.min(3.2, 0.9 + 0.42 * flips + 0.12 * tw);
   return tr;
 }
+// 見本：技を続けて決める（もとの JavaScript）
 function oldStart(id, L, n) {
   const style = TRICK_STYLE[id] || { axes: ['front', 'back', 'side'], tw: 0.5 };
   L = Math.max(1, Math.min(10, L));
@@ -97,6 +104,7 @@ const DEF = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
   bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', shadows: 'on', fxLevel: 'full', jump1H: 3, throwMax: 3, maxStack: 3, climb: 3, pushMax: 3, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
 };
+// 見本：保存した設定を新しい形にそろえる（もとの JavaScript）
 function oldNormalize(saved) {
   const settings = JSON.parse(JSON.stringify(DEF));
   Object.assign(settings, JSON.parse(JSON.stringify(saved)));
@@ -128,9 +136,12 @@ function oldNormalize(saved) {
   }
   return settings;
 }
+// 配列から1つ選ぶ
 const oneOf = (a) => a[ri(a.length)];
+// 確率 p で f の結果、そうでなければ未定義
 const maybe = (p, f) => (rnd() < p ? f() : undefined);
 const PRESETS = ['easy', 'normal', 'hard', 'oni', 'zzz', 7, null];
+// 乱数で CPU の枠を1つ作る
 const randSlot = () => {
   const sl = {};
   if (rnd() < 0.9) sl.preset = oneOf(PRESETS);
@@ -140,6 +151,7 @@ const randSlot = () => {
   if (rnd() < 0.1) sl.oldKey = 1;
   return sl;
 };
+// 範囲内の数。ときどき、わざと変な値（null・極端な値）を返して、移行処理を試す
 const num = (lo, hi) => (rnd() < 0.1 ? oneOf([null, 0, -3, 1e9, 2.5, 0.0625, 7.3]) : lo + rnd() * (hi - lo));
 for (let g = 0; g < 30000; g++) {
   const saved = {};

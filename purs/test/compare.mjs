@@ -5,10 +5,13 @@ import * as P from '../output/PuzzleSim/index.js';
 import { PUZZLES } from '../../src/puzzles.js';
 
 let fails = 0;
+// 失敗を数えて、最初の10個だけ表示する
 const fail = (msg) => { if (fails++ < 10) console.log('NG', msg); };
 // 盤面を比べやすい形に
 const normJ = (S) => S && { cx: S.cx, cz: S.cz, cell: [...S.cell], x: [...S.x], z: [...S.z], o: [...S.o], s: [...S.s], ch: [...S.ch], sunk: S.sunk, maxChain: S.maxChain, ones: S.ones, moved: !!S.moved };
+// 比べやすいように盤面を同じ形にする
 const normP = (S) => S && { cx: S.cx, cz: S.cz, cell: S.cell, x: S.x, z: S.z, o: S.o, s: S.s, ch: S.ch, sunk: S.sunk, maxChain: S.maxChain, ones: S.ones, moved: S.moved };
+// JSON で同じか比べる
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // 1. 24通りの向き

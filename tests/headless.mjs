@@ -19,7 +19,9 @@ const { initSession, makeSetups } = await import('../src/app/session.js');
 const { SCENARIOS } = await import('./scenarios.mjs');
 
 const golden = JSON.parse(readFileSync(join(ROOT, 'tests/golden/replay.json'), 'utf8'));
+// 盤面の状態を短い指紋（ハッシュ）にして、記録と比べる
 const hash = (t) => createHash('sha1').update(t).digest('hex').slice(0, 16);
+// 各シナリオの前に設定を初期値へ戻すための控え
 const DEFAULTS = JSON.parse(JSON.stringify(settings));
 
 let fails = 0;

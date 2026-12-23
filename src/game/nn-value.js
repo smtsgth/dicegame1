@@ -2,9 +2,14 @@
 // 遊ばせて集めた（盤面の特徴, そのあとの得点の増え方）で学習する（scripts/train-value.mjs）。重みは assets/nn/value.json
 import { ORIENT } from './nn-sim.js';
 
+// VF：特徴の数／VH：隠れ層の数
 export const VF = 34, VH = 24;
 const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
 
+// 特徴の並び（盤の大きさによらないよう、割合や距離を 0〜1 付近にそろえてある）：
+//   [0..5] 目ごとの止まっているサイコロの数（×0.1）  [6..11] 目ごとの「塊の大きさ÷目」の合計  [12..17] あと1つでそろう塊（目ごと）
+//   [18] サイコロの数  [19] 積んだ列の数  [20] 最大の高さ  [21] 足元の高さ  [22..28] 持っているか・持っている目
+//   [29..31] 一番近い／あと1つでそろう塊／持っている目と同じ目のサイコロ、までの近さ  [32] 隣り合う同じ目の組の数  [33] 沈み中の数
 // 盤面（nn-sim の状態）の特徴
 export function features(S, f = new Float32Array(VF)) {
   f.fill(0);
@@ -49,6 +54,7 @@ export function features(S, f = new Float32Array(VF)) {
 export class ValueNet {
   constructor(p, fmu, fsd, ymu, ysd) { this.p = p; this.fmu = fmu; this.fsd = fsd; this.ymu = ymu; this.ysd = ysd; this.h = new Float32Array(VH); this.z = new Float32Array(VF); }
   static size() { return VH * VF + VH + VH + 1; }
+  // 特徴 f から価値を出す。入力は平均 fmu・ばらつき fsd でそろえ、出力は ysd・ymu で得点の単位に戻す
   predict(f) {
     const { p, h, z, fmu, fsd } = this;
     for (let i = 0; i < VF; i++) z[i] = (f[i] - fmu[i]) / fsd[i];
@@ -63,7 +69,9 @@ export class ValueNet {
   toJSON() { return { VF, VH, p: Array.from(this.p, (v) => +v.toFixed(5)), fmu: Array.from(this.fmu, (v) => +v.toFixed(5)), fsd: Array.from(this.fsd, (v) => +v.toFixed(5)), ymu: this.ymu, ysd: this.ysd }; }
   static fromJSON(o) { return o && o.VF === VF && o.VH === VH && o.p.length === ValueNet.size() ? new ValueNet(Float32Array.from(o.p), Float32Array.from(o.fmu), Float32Array.from(o.fsd), o.ymu, o.ysd) : null; }
 }
+// 使っている価値関数（無ければ null。nn-search.js が beta > 0 の時だけ使う）
 export const valueState = { net: null };
+// 学習済みの価値関数（assets/nn/value.json）を読む。無ければ何もしない（標準では無く、beta=0 で使わない）
 export async function loadValueNet(url = new URL('../../assets/nn/value.json', import.meta.url)) {
   try { const r = await fetch(url); if (r.ok) valueState.net = ValueNet.fromJSON(await r.json()); } catch (e) { /* なし */ }
   return !!valueState.net;

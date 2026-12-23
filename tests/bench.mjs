@@ -48,6 +48,7 @@ for (const c of CASES) {
 await close();
 
 const base = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')).results : null;
+// 計測値 v を、前の記録 b との割合つきで表示する
 const fmt = (v, b) => (b ? `${v.toFixed(2)}（${b.toFixed(2)} の ${Math.round((v / b) * 100)}%）` : v.toFixed(2));
 console.log('| 場面 | ゲームを進める ms/フレーム | CPU 1回の思考 ms | 描く ms/フレーム | サイコロの数 |');
 console.log('|---|---|---|---|---|');

@@ -1,3 +1,4 @@
+/* ゲーム画面の見た目：字体・HUD（時計・得点・地図・コンパス）・操作ボタン・ポップアップ・大きな文字・チュートリアル/お題の表示。選ぶ画面は screens.css、スマホ向けの調整は mobile-settings.css */
 /* 字体：丸文字（M PLUS Rounded 1c。ゲームで使う文字だけに絞ったもの。scripts/build-font.py・assets/font/OFL.txt） */
 @font-face { font-family: "MofuMaru"; src: url("../../assets/font/MPLUSRounded1c-Regular.subset.woff2") format("woff2"); font-weight: 100 500; font-display: swap; }
 @font-face { font-family: "MofuMaru"; src: url("../../assets/font/MPLUSRounded1c-Bold.subset.woff2") format("woff2"); font-weight: 600 750; font-display: swap; }

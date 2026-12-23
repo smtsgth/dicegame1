@@ -1,3 +1,4 @@
+/* 選ぶ画面の見た目：タイトル・設定・CPU設定・学習・お題一覧・一時停止・リプレイ・終了の各窓（白基調の半透明の窓）。ゲーム中の表示は game.css */
 /* ---- 最初の選ぶ画面（白基調） ---- */
 #title, #aipanel, #pzlist, #setpanel, #trainpanel { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
 #title .panel, #aipanel .panel, #pzlist .panel, #setpanel .panel, #trainpanel .panel { background: rgba(255,255,255,.97); color: #2c3550;

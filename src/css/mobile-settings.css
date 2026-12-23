@@ -1,3 +1,4 @@
+/* スマートフォン・小さい画面向けの調整（game.css と screens.css のあとに読み込んで、上書きする）。学習の窓の左右の並べ方もここ */
 /* ---- スマートフォン：名前・得点の窓、上の真ん中の表示、地図、転がした後の上面、終了の窓を画面に収める ---- */
 @media (max-width: 560px), (max-height: 500px) {
   #minimap { max-width: min(36vw, 36vh) !important; max-height: min(36vw, 36vh) !important; }

@@ -3,6 +3,7 @@ import { Net } from '../src/game/nn.js';
 import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../src/game/weights-io.js';
 
 let fails = 0;
+// 1項目の合否を表示して、失敗を数える
 const check = (ok, msg) => { if (!ok) fails++; console.log(`${ok ? 'OK' : 'NG'}  ${msg}`); };
 const net = Net.random();
 const bytes = toSafetensors(net, { name: 'テスト', games: 123, updates: 7, phase: 'self' });
@@ -16,6 +17,7 @@ check(back.net.p.length === net.p.length && back.net.p.every((v, i) => v === net
 check(back.meta.updates === '7' && back.meta.phase === 'self', '付帯情報が戻る');
 const b64 = netFromB64(netToB64(net));
 check(b64.p.every((v, i) => v === net.p[i]), '保存用の文字列（base64）にしても全部の重みが同じ（丸めなし）');
+// 壊れた入力 f を読ませて、エラーになれば成功とする
 const bad = (f, msg) => { try { f(); check(false, msg); } catch (e) { check(true, `${msg}（${e.message}）`); } };
 bad(() => fromSafetensors(bytes.subarray(0, 100)), '途中で切れたファイルを断る');
 bad(() => fromSafetensors(new Uint8Array(64)), '別の種類のファイルを断る');

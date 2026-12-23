@@ -5,6 +5,7 @@ import { LEVELS, generateOne, pad, setAll, setSeed } from '../src/game/puzzle-ge
 const PER = 4, KEYS = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7'];   // 深い段階は時間がかかるので、速い段階だけ
 setAll(false);
 let made = 0, fails = 0;
+// 難易度 L の問題を、乱数の種 seed で作る
 const run = (seed, L) => {
   setSeed(seed); const out = [];
   for (let tries = 0; out.length < PER && tries < 4000; tries++) { const P = generateOne(L); const Q = P && pad(P); if (Q) out.push(Q); }
