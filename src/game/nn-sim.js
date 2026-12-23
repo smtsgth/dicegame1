@@ -7,7 +7,7 @@
 //   cols        マスごとの「下から順のサイコロ番号の並び」。長さ N×N、番号 = z*N + x
 //   o / s / ch  サイコロ番号ごとの向き（ORIENT の番号）／沈み（0 普通・1 沈み中・2 消えた）／連鎖の数
 //   occ         ほかの生き物がいるマス（通れない）／held 持っているサイコロの番号（無ければ -1）
-//   sunk・maxChain  この先読みの中で沈めた数・最大の連鎖（盤面の良さに使う）
+//   sunk・pts・maxChain  この先読みの中で沈めた数・得点（目×個数×連鎖倍率÷10）・最大の連鎖（盤面の良さに使う）
 //   moved       直前の手でサイコロが動いたか（動いたら、前から沈んでいたものが消える）
 //   live        サイコロが乗ったことのある列の番号（盤面の評価で全マスを見ずに済ませる）
 //   cfg         設定から写した数値（登れる高さ・積める段数・押せる数・投げられる距離）
@@ -42,9 +42,9 @@ const rollN = (o, d, k) => { for (let i = 0; i < k; i++) o = ROLL[o * 4 + d]; re
 
 // 盤面を作る：N・生き物の位置・列（[[サイコロ番号…] …] マスごと）・サイコロごとの向き・沈み・連鎖・ほかの生き物のいるマス・持っているサイコロの番号（無ければ -1）
 export function makeSim(N, cx, cz, cols, o, s, ch, occ, held) {
-  const cfg = { climbH: settings.climb * UNIT, jump1H: Math.max(settings.jump1H * UNIT, settings.climb * UNIT), pushMax: settings.pushMax, maxStack: settings.maxStack, throwMax: settings.throwMax };
+  const cfg = { climbH: settings.climb * UNIT, jump1H: Math.max(settings.jump1H * UNIT, settings.climb * UNIT), pushMax: settings.pushMax, maxStack: settings.maxStack, throwMax: settings.throwMax, chainRate: settings.chainRate };
   const live = []; for (let k = 0; k < cols.length; k++) if (cols[k].length) live.push(k); // 空でなくなったことのある列（盤面の評価で、全マスを見ずに済ませる）
-  return { N, cx, cz, cols, live, o, s, ch, occ, held, sunk: 0, maxChain: 0, moved: false, cfg };
+  return { N, cx, cz, cols, live, o, s, ch, occ, held, sunk: 0, pts: 0, maxChain: 0, moved: false, cfg };
 }
 
 // ---- 盤面を読む小さな関数 ----
@@ -80,6 +80,7 @@ function sink(S, list, chain, isOne, area) {
   if (!list.length) return;
   for (const i of list) { S.s[i] = 1; S.ch[i] = chain; }
   S.sunk += list.length; if (chain > S.maxChain) S.maxChain = chain;
+  S.pts += topV(S, list[0]) * list.length * (1 + (chain - 1) * S.cfg.chainRate) * (isOne ? 2 : 1); // 本当の得点（÷10）。目×個数×連鎖倍率
   if (isOne) return;
   // 隣の1の目（とそれに繋がる1の目）も一緒に沈む
   S.pos = new Map(); for (let k = 0; k < S.cols.length; k++) { const c = S.cols[k]; for (const id of c) S.pos.set(id, [k % S.N, (k / S.N) | 0]); } // 位置の表は、1の目を探す時だけ作る
@@ -202,6 +203,12 @@ function push(S, S0, dir, one) {
 //   sunk  この先読みで沈めた数        chain  最大の連鎖
 //   phi   同じ目の塊ごとの「塊の大きさ÷目の数」の合計（そろいかけの進み具合。上限 1）
 //   pairs 同じ目で隣り合っている組の数（塊の大きさの代わりになる細かい手がかり）
+//   pts   この先読みで沈めた本当の得点（目×個数×連鎖倍率。÷10。1 の目のおまけは 2 倍）
+//   phi2  塊の進み具合の2乗の合計（そろいかけの塊を強く評価）   stack  積んだ列の数（多いと損）
+//   d1    あと1つでそろう塊（目が2以上で、大きさが目−1）の数   nd1  そのうち一番近い塊までの距離（近いほど得）
+//   heldfit  持っているサイコロを足すとそろう塊があるとき、その進み具合
+//   link  沈み中のサイコロの隣にある同じ目の普通のサイコロの数（置くと連鎖がつながる）
+//   （新しい項目は 0 なら使わない。係数は、先読み4手の NN 席の得点が高くなるよう、160試合ずつの山登りで調整した）
 //   near  自分から一番近いサイコロまでの距離（近いほど少し得）      held  サイコロを持っていると少し得
 // 係数は w（DEFAULT_W）。沈んでいるサイコロは、塊にも距離にも数えない。
 // 作業用の置き場は使い回す（呼ぶ回数が多いので、毎回作ると遅い）：SEEN は調べ済みの印（STAMP と同じ値なら調べ済み。毎回配列を埋め直さずに済む）、QUE は塊をたどる時の積み木
@@ -209,19 +216,32 @@ let SEEN = new Int32Array(1024), QUE = new Int32Array(1024), STAMP = 0; // 盤�
 export function value(S, w) {
   const N = S.N; if (N * N > SEEN.length) { SEEN = new Int32Array(N * N); QUE = new Int32Array(N * N); STAMP = 0; }
   const seen = SEEN; STAMP++;
-  let phi = 0, near = 99, pairs = 0;
+  const heldV = S.held >= 0 ? topV(S, S.held) : 0;
+  let phi = 0, phi2 = 0, near = 99, pairs = 0, d1 = 0, nd1 = 99, heldfit = 0, stack = 0;
   for (let li = 0; li < S.live.length; li++) {
-    const i = S.live[li]; const t = S.cols[i].length ? S.cols[i][S.cols[i].length - 1] : -1; if (t < 0 || S.s[t] !== 0) continue;
+    const i = S.live[li], col = S.cols[i]; if (col.length > 1) stack++;
+    const t = col.length ? col[col.length - 1] : -1; if (t < 0 || S.s[t] !== 0) continue;
     const dd = Math.abs(i % N - S.cx) + Math.abs(((i / N) | 0) - S.cz); if (dd && dd < near) near = dd;
     if (seen[i] === STAMP) continue;
-    const v = topV(S, t); let size = 0, qn = 0; const q = QUE; q[qn++] = i; seen[i] = STAMP;
+    const v = topV(S, t); let size = 0, qn = 0, ng = 99; const q = QUE; q[qn++] = i; seen[i] = STAMP;
     while (qn) {
       const j = q[--qn]; size++; const jx = j % N, jz = (j - jx) / N;
+      const dj = Math.abs(jx - S.cx) + Math.abs(jz - S.cz); if (dj && dj < ng) ng = dj;
       for (let d = 0; d < 4; d++) { const nx = jx + DX[d], nz = jz + DZ[d]; if (!inB(S, nx, nz)) continue; const k = nz * N + nx; if (seen[k] === STAMP) continue; const u = topId(S, nx, nz); if (u < 0 || S.s[u] !== 0 || topV(S, u) !== v) continue; seen[k] = STAMP; q[qn++] = k; pairs++; }
     }
-    phi += Math.min(size, v) / v;
+    const fr = Math.min(size, v) / v; phi += fr; phi2 += fr * fr;
+    if (v >= 2 && size === v - 1) { d1++; if (ng < nd1) nd1 = ng; } // あと1つでそろう塊
+    if (v === heldV) { const f = size + 1 >= v ? 1 : (size + 1) / v; if (f > heldfit) heldfit = f; } // 持っているサイコロを足すとそろう塊
   }
-  return w.sunk * S.sunk + w.chain * S.maxChain + w.phi * phi + w.pairs * pairs - w.near * (near === 99 ? 0 : near) + (S.held >= 0 ? w.held : 0);
+  let link = 0; // 沈み中のサイコロの隣にある、同じ目の普通のサイコロ（置くだけで連鎖がつながる）
+  if (w.link) for (let li = 0; li < S.live.length; li++) {
+    const i = S.live[li], c = S.cols[i], t = c.length ? c[c.length - 1] : -1; if (t < 0 || S.s[t] !== 1) continue;
+    const x = i % N, z = (i / N) | 0, v = topV(S, t);
+    for (let d = 0; d < 4; d++) { const nx = x + DX[d], nz = z + DZ[d]; if (!inB(S, nx, nz)) continue; const u = topId(S, nx, nz); if (u >= 0 && S.s[u] === 0 && topV(S, u) === v) link++; }
+  }
+  return w.sunk * S.sunk + w.chain * S.maxChain + w.phi * phi + w.pairs * pairs - w.near * (near === 99 ? 0 : near) + (S.held >= 0 ? w.held : 0)
+    + (w.pts ? w.pts * S.pts : 0) + (w.phi2 ? w.phi2 * phi2 : 0) + (w.d1 ? w.d1 * d1 : 0) - (w.nd1 && nd1 < 99 ? w.nd1 * nd1 : 0)
+    + (w.heldfit ? w.heldfit * heldfit : 0) + (w.link ? w.link * link : 0) - (w.stack ? w.stack * stack : 0);
 }
 // 盤面の良さの重み（scripts や val2/tune で、実際に遊ばせて、ふつうのCPUとの対戦の得点が高くなるように調整したもの）
-export const DEFAULT_W = { sunk: 10, chain: 6, phi: 0.25, pairs: 1.84, near: 0.025, held: 0.25 };
+export const DEFAULT_W = { sunk: 2.354, chain: 6, phi: 0.25, pairs: 4.563, near: 0.025, held: 0.25, pts: 0.4365, phi2: 0, d1: 0.5951, nd1: 0.05619, heldfit: 0, link: 0, stack: 0 };
