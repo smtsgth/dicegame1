@@ -7,9 +7,11 @@ import { N, grid, at, creatures } from './board.js';
 import { SINK_TIME, RISE_TIME } from './constants.js';
 
 // 時計を dt 秒進める：{ clock: { elapsed, level, spawnTimer }, spawns }
+// 時計の窓口
 export const tickClock = (clock, dt) => PS.tick({ size: N, players: creatures.length, spawn: settings.spawn })(dt)(clock);
 
 // 湧き上がる場所 { x, z }（見つからなければ null）
+// マスが埋まっているか（湧き上がる場所を探す時の条件）
 const occupied = (x) => (z) => !!at(x, z);
 export function spawnSpot() {
   const walkers = creatures.map((c) => {
@@ -34,6 +36,7 @@ export const endReason = (fill, elapsed) => PS.endReason({ fill, endFill: endFil
 export const countdown = (step, dt, readyT) => PS.countdown(step)(dt)(readyT);
 
 // CPU の考える間隔を進める。今考えるなら true
+// 戻り値が true の時だけ、その CPU が今回考える。間隔は c.ai.delay を基準にばらつかせる（乱数は rng.js）
 export function thinkTick(c, dt) {
   const r = PS.thinkTimer(c.ai.delay)(dt)(c.thinkT)(randomState());
   c.thinkT = r.t;

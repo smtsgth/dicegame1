@@ -1,8 +1,10 @@
 // 重みを一般的な形式（safetensors）で書き出す・読み込む。PyTorch・NumPy などでもそのまま読める
-//   形式：8 バイトのヘッダ長（little endian）＋ JSON のヘッダ ＋ 生の float32。テンソルは w1[H,IN]・b1[H]・w2[OUT,H]・b2[OUT]
+//   形式：8 バイトのヘッダ長（little endian）＋ JSON のヘッダ ＋ 生の float32。テンソルは w1[H,IN]・b1[H]・w2[OUT,H]・b2[OUT]・wf[OUT,NF]
 import { H, IN, NF, Net, OUT } from './nn.js';
 
+// 保存するテンソルの名前と形。この順に、重み Net.p の並びがそのまま入る
 const TENSORS = [['w1', [H, IN]], ['b1', [H]], ['w2', [OUT, H]], ['b2', [OUT]], ['wf', [OUT, NF]]];
+// 形の要素数
 const count = (shape) => shape.reduce((a, b) => a * b, 1);
 
 // net：Net。meta：文字列の組（名前・試合数など）。戻り値：Uint8Array

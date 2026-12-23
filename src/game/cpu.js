@@ -16,6 +16,7 @@ class PsDie {
 }
 let buf = { n: -1, cells: null, heights: null, occupied: null }; // psWorld が渡すマスごとの配列（使い回す）
 let psGen = 0; // 考えるたびに1つ増やす。サイコロごとの写し（d._ps）がこの思考で写し直したものか見分ける
+// 思考ルーチンに渡す盤面の写し。マスごとの一番上のサイコロ・段数・ほかの生き物がいるか、と、行動の判定の窓口を持つ
 function psWorld(c) {
   const gen = ++psGen;
   const cv = (d) => {
@@ -42,7 +43,10 @@ function psWorld(c) {
     sinkPerMove: ((c.ai?.delay ?? 0.3) + (c.rollT ?? ROLL_TIME)) / Math.max(0.01, settings.sinkTime),
   };
 }
+// psStats：CPU が考えた回数・かかった時間（ミリ秒）・エラーの数。テストと速さの計測が読む
 export const psStats = { think: 0, ms: 0, errors: 0 }; // CPU が考えた回数と時間・エラーの数（テスト用）
+// CPU c の次の手 { dir, mode, dist }（動かない時は null）を返す。
+// 盤面を psWorld で写して PureScript の思考（thinkJs）に渡す。c.psCtx に、その CPU の覚えていること・乱数の種・計測を持たせる
 export function cpuThink(c) {
   try {
     const t0 = performance.now();
