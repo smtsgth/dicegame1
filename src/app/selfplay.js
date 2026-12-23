@@ -59,8 +59,8 @@ const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false
 const SINK = { value: false, eval: false, imitate: false, dagger: false, distill: false, self: true, cpu: true, duel: false };
 
 // duel：席ごとに重み（ws[i]）か、null（ふつうの CPU）を指定する対抗戦
-export function playGame({ kind, level = 'normal', cfg = null, seed = 0, ws = null, depth = 0 }) {
-  const dp = kind === 'eval' || kind === 'duel' ? depth : kind === 'distill' ? 2 : kind === 'value' ? depth : 0; // distill：先読み2手で選んだ（3手と強さがほぼ同じで4割速い）動きを写し取る // 先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）
+export function playGame({ kind, level = 'normal', cfg = null, seed = 0, ws = null, depth = 0, ddepth = 2 }) {
+  const dp = kind === 'eval' || kind === 'duel' ? depth : kind === 'distill' ? ddepth : kind === 'value' ? depth : 0; // distill：先読み2手で選んだ（3手と強さがほぼ同じで4割速い）動きを写し取る // 先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）
   const saved = { ...settings, aiSlots: settings.aiSlots };
   Object.assign(settings, GAME);
   if (kind === 'duel') {
