@@ -10,11 +10,20 @@ import { isMimic, toSamples, transferList } from './packing.js';
 import { changed, ctl, levelName, loadBrain, oppSpec, save, trackBest, trainer } from './weights.js';
 
 export * from './weights.js';
+// IMITATE_UPDATES：基礎の学習（まね・dagger・distill の 3 段）の更新回数。これを超えたら自己対戦／他CPU対戦へ進む
+// EVAL_EVERY：何回の更新ごとに強さを測るか／EVAL_GAMES：測る試合数
+//
+// ■ 学習の全体像（loop）
+//   1. 重みを Worker の群れに配り、試合を並列に回す（いまの重みで gpu 試合）
+//   2. その間に、前の更新の学習（learn）を終わらせて新しい重みにする（重みは 1 回ぶん古いまま遊ぶので、待ち時間が出ない）
+//   3. 回し終えた試合を learn に渡す。まね系は正解を当てる学習、ほかは方策勾配
+//   4. 一定回数ごとに強さを測って（evaluate）、ベストを覚える
 const IMITATE_UPDATES = 900, EVAL_EVERY = 5, EVAL_GAMES = 2;
 
 // ---- 学習の流れ ----
 // 試合は Web Worker の群れ（並列数ぶん）で同時に回す。1 回の更新ぶん（並列数と 4 の大きい方）の試合を同じ重みで回し終えてから学ぶ。
 // Worker が作れない端末では、メインスレッドで 1 試合ずつ回す。
+// 並列数（同時に回す試合の数）の初期値：コア数 −1（スマホは 2）まで。端末に覚えた値があればそれ
 const PAR_KEY = 'korokoro-nn-par';
 const maxPar = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
 trainer.par = Math.min(maxPar(), /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 2 : maxPar());
@@ -32,9 +41,12 @@ export function setPar(n) {
   changed();
 }
 
+// pool：試合の Worker 群／ver：重みの世代（更新のたびに増える。Worker が古い重みなら新しいのを送る）／seedNo・jobNo：乱数の種・仕事番号の連番／
+// timer・clock：メインスレッドで回す時の合間の時計／wake：画面が消えないための権利／gen：学習の世代（止めたら増えて、古いループを終わらせる）
 let pool = [], ver = 0, seedNo = 0, jobNo = 0, timer = 0, clock = null, wake = null, gen = 0;
 const waiting = new Map();   // 試合の番号 → 結果を待つ約束
 
+// 試合の Worker を n 個作る。1つも作れない端末では空を返す（メインスレッドで1試合ずつ回す）
 function makePool(n) {
   const ws = [];
   try {
@@ -48,6 +60,7 @@ function makePool(n) {
   } catch (e) { for (const w of ws) w.terminate(); return []; }
   return ws;
 }
+// 仕事の待ち行列と、空いている Worker への割り当て。Worker の重みが古ければ（w.sent !== ver）、仕事に新しい重みを付けて送る
 const queue = [];
 function pump() {
   for (const w of pool) {
@@ -68,6 +81,7 @@ function runGames(kind, n) {
   pump();
   return Promise.all(ps);
 }
+// 1回待つ（画面を固めないため）。タブが裏にあっても止まりにくい Worker の時計を使い、無ければ setTimeout
 const tick = () => new Promise((res) => { timer = 1; if (clock) { clock.onmessage = () => { timer = 0; res(); }; clock.postMessage(0); } else timer = setTimeout(() => { timer = 0; res(); }, 0); });
 function makeClock() {
   try {
@@ -98,6 +112,7 @@ export const mimicKind = () => (trainer.updates < IMITATE_UPDATES / 3 ? 'imitate
 const statusText = (m) => m === 'eval' ? '強さを測っています…' : trainer.phase === 'imitate' ? (mimicKind() === 'imitate' ? `「${levelName()}」のCPUのまねで基礎を学習中…` : mimicKind() === 'dagger' ? `自分で動いた局面を「${levelName()}」のCPUに直してもらいながら学習中…` : '先読みで選んだ動きを写して学習中…') : trainer.opp.mode === 'cpu' ? `「${levelName()}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
+// 強さを測る：先読みありで通常CPUと EVAL_GAMES 試合して、ニューラルとCPUの平均得点を記録する。ベストの重みも更新
 async function evaluate(my) {
   const rs = await games('eval', EVAL_GAMES, my); if (gen !== my || !rs.length) return;
   trainer.evals.push({ u: trainer.updates, nn: mean(rs.map((r) => r.scores[0])), cpu: mean(rs.map((r) => (r.scores[1] + r.scores[2] + r.scores[3]) / 3)) });
@@ -107,6 +122,7 @@ async function evaluate(my) {
 
 // 学ぶ：専用の Worker があればそこで（メインスレッドは止まらない）。なければメインスレッドで。新しい重みを入れたら終わり
 let lw = null;
+// rs：試合の記録の束。まね系は学習率 0.003 で、正解を当てる更新。戻り値は「更新が終わった」時に解ける約束
 function learn(rs, kind) {
   const lr = isMimic(kind) ? 0.003 : undefined;
   if (!ctl.learner) {
@@ -124,6 +140,7 @@ function learn(rs, kind) {
 // 1 回の更新ぶんの試合を、いまの重みで回す。学んでいる間に次の試合を回しておく（重みは 1 回ぶん古いまま遊ぶ）。
 async function loop(my) {
   let pend = null; // 学んでいる最中の更新：{ done, kind, scores }
+  // 学んでいる更新の終わりを待って、重みの世代を進め、結果を記録する。まねの段が終わったら自己対戦へ進めて、最初の強さ測定をする
   const apply = async () => {
     const { done, kind, scores } = pend; pend = null;
     await done; if (gen !== my) return false;
@@ -158,6 +175,7 @@ async function loop(my) {
   }
 }
 
+// 学習を始める：重みを用意 → 音を消す → Worker を作る → loop を動かす。タイトル画面からだけ始められる
 export async function startTraining() {
   if (trainer.running || G.state !== 'title') return false;
   await loadBrain();
@@ -170,6 +188,7 @@ export async function startTraining() {
   const my = ++gen; loop(my).catch((e) => { trainer.status = '学習が止まりました：' + e.message; stopTraining(); });
   return true;
 }
+// 学習を止める：Worker を全部止めて、重みを保存し、音と画面を元に戻す
 export function stopTraining() {
   if (!trainer.running) return;
   trainer.running = false; gen++; queue.length = 0; waiting.clear();
