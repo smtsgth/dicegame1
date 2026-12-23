@@ -81,6 +81,7 @@ function reference(W, c, dir, mode, dist) {
   if (Sn > walkClimb()) return bump();
   return A('climb', nx, nz);
 }
+// 見本（もとの JavaScript）：持てるサイコロの判定
 function refGrab(W, c, dir) {
   const { at, surface: surfaceY } = W.G;
   const nx = c.x + DIRS[dir][0], nz = c.z + DIRS[dir][1];
@@ -89,6 +90,7 @@ function refGrab(W, c, dir) {
   if (Math.abs(d.lv + 1 - surfaceY(c.x, c.z)) > 1.01) return null;
   return d.id;
 }
+// 見本：投げた先の判定
 function refThrow(W, c, dir) {
   const { at, height: heightAt, surface: surfaceY, inBounds } = W.G;
   const creatureAt = (x, z) => W.G.creatureAt(x, z, c);
@@ -107,6 +109,7 @@ function refThrow(W, c, dir) {
   if (res) res.top = top;
   return res;
 }
+// 見本：置ける所の判定
 function refPlace(W, c, dir) {
   const { at, height: heightAt, surface: surfaceY, inBounds } = W.G;
   const tx = c.x + DIRS[dir][0], tz = c.z + DIRS[dir][1];
@@ -119,6 +122,7 @@ function refPlace(W, c, dir) {
 // キーの順をそろえて文字にする
 const key = (o) => JSON.stringify(o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).sort()) : o);
 
+// PureScript に渡す盤面の窓を作る
 const view = (W, c) => ({
   at: (x) => (z) => W.G.at(x, z), colAt: (x) => (z) => W.G.colAt(x, z), height: (x) => (z) => W.G.height(x, z),
   surface: (x) => (z) => W.G.surface(x, z), inBounds: (x) => (z) => W.G.inBounds(x, z),

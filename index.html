@@ -60,6 +60,7 @@
     <button id="pausebtn" class="pbtn">Ⅱ</button>
   </div>
 </div>
+<!-- チュートリアルの説明の窓（レッスンの選択・お手本の説明・できたかの表示） -->
 <div id="tutpanel" class="hidden">
   <div class="tuthead"><span id="tutphase">チュートリアル</span><select id="tutlesson"></select><button id="tutquit" class="mini">やめる</button></div>
   <p id="tutcap"></p>
@@ -199,6 +200,7 @@
   </dl>
 </div></div>
 
+<!-- お題の一覧の窓（難易度のタブ・問題のボタン・自作のお題を自動で作る欄） -->
 <div id="pzlist" class="overlay hidden"><div class="panel">
   <h2>お題解き</h2>
   <p class="note">決められた回数だけサイコロを動かして、盤面のサイコロを全部消そう。歩く・跳ぶ・飛び降りるは回数に入らない。沈み始めたサイコロは、次にサイコロを動かすまで残っている（そのあいだにチェインを繋げられる）。その手が終わると最後まで沈んで消える。</p>
@@ -216,6 +218,7 @@
   <button id="pzlistclose" class="big alt">閉じる</button>
 </div></div>
 
+<!-- CPU設定の窓（CPU ごとのタブ・強さと性格のつまみ・ニューラルの重み・保存した設定） -->
 <div id="aipanel" class="overlay hidden"><div class="panel">
   <h2>CPUの設定</h2>
   <p class="note">CPUごとにキャラクターと、強さ・性格を細かく決められます。強さはプリセットを選んでからスライダーで調整してください。</p>
@@ -233,6 +236,7 @@
   <button id="aiclose" class="big">決定</button>
 </div></div>
 
+<!-- ニューラルネットCPUの学習の窓（学習のしかた・先読み・並列数・保存した重み・重み対抗戦・成績のグラフ） -->
 <div id="trainpanel" class="overlay hidden"><div class="panel">
   <h2>ニューラルネットCPUの学習</h2>
   <p class="note">画面に描かず、ゲームの中身だけを高速で回して学びます。まず選んだ設定のCPUのまねで基礎を作り、そのあと対戦で育てます。学習中はこのタブを開いたままにしてください。重みはこの端末に保存されます。</p>
@@ -275,6 +279,7 @@
   </div>
 </div></div>
 
+<!-- 一時停止の窓（再開・設定・CPU設定・サイコロの速さ・声部ごとの音量） -->
 <div id="pause" class="overlay hidden"><div class="panel"><h2 class="ptitle" aria-label="ポーズ"><span>P</span><span>A</span><span>U</span><span>S</span><span>E</span></h2>
   <p id="pausesong" title="ここでホイールを回すと曲を切り替えられる"></p>
   <div class="songbtns"><button id="prevsongbtn" class="ibtn alt" title="前の曲（B）" aria-label="前の曲"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="3" height="14" rx="1"/><path d="M20 5.5v13a1 1 0 0 1-1.5.86L8.5 13.2a1.4 1.4 0 0 1 0-2.4l10-6.16A1 1 0 0 1 20 5.5z"/></svg><kbd>B</kbd></button><button id="nextsongbtn" class="ibtn alt" title="次の曲（N）" aria-label="次の曲"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="17" y="5" width="3" height="14" rx="1"/><path d="M4 5.5v13a1 1 0 0 0 1.5.86l10-6.16a1.4 1.4 0 0 0 0-2.4l-10-6.16A1 1 0 0 0 4 5.5z"/></svg><kbd>N</kbd></button><button id="shufflebtn" class="ibtn alt" title="シャッフル（S）" aria-label="シャッフル" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6c1.1 1.7 2.3 2.7 4.3 2.7H20M3 17h3.5c1.4 0 2.4-.5 3.3-1.4M14.2 8.4c.9-.9 1.9-1.4 3.3-1.4H20"/><path d="M18.5 3.6 22 7l-3.5 3.4zM18.5 13.6 22 17l-3.5 3.4z"/></svg><kbd>S</kbd></button></div>
@@ -312,12 +317,14 @@
   </div>
   <button id="diceclose" class="big">閉じる</button></div></div>
 
+<!-- 保存した試合（リプレイ）の窓 -->
 <div id="replaypanel" class="overlay hidden"><div class="panel">
   <h2>リプレイ</h2>
   <p class="note">終わった試合は自動で保存されます。「リンク」を送ると、相手の画面でも同じ試合を見られます。</p>
   <div id="replaylist"></div>
   <button id="replayclose" class="big alt">閉じる</button>
 </div></div>
+<!-- ゲーム終了の窓（順位表と成績・もう一度・タイトルへ） -->
 <div id="over" class="overlay hidden">
   <div class="panel">
     <h2 id="overtitle">しゅうりょう！</h2>

@@ -6,8 +6,11 @@ const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 // テストの盤面づくり用の乱数（考える方の乱数とは別）
 let ts = 987654321;
+// テスト用の乱数を最初の状態に戻す
 export const resetTestRandom = () => { ts = 987654321; };
+// テスト用の乱数（mulberry32）
 const trnd = () => { ts = (ts + 0x6d2b79f5) | 0; let t = Math.imul(ts ^ (ts >>> 15), 1 | ts); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// 0 以上 n 未満の整数の乱数
 export const ri = (n) => Math.floor(trnd() * n);
 
 // ゲーム本体の G と同じ形の盤面
@@ -89,7 +92,9 @@ function cellArrays(G, me) {
   for (let z = 0; z < G.N; z++) for (let x = 0; x < G.N; x++) { cells.push(conv(G.at(x, z))); heights.push(G.height(x, z)); occupied.push(!!G.creatureAt(x, z, me)); }
   return { cells, heights, occupied };
 }
+// 盤面のサイコロを、PureScript に渡す形に写す
 export const conv = (d) => d && { id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, faces: d.f };
+// 見本（JavaScript 版の思考）に渡す盤面の窓
 export const jsWorld = (G, me) => ({
   size: G.N, ...cellArrays(G, me), colAt: (x, z) => G.colAt(x, z).map(conv),
   grabbable: (d) => conv(G.grabbable(me, d)), throwTarget: (d) => G.throwTarget(me, d), placeTarget: (d) => G.placeTarget(me, d),
@@ -98,6 +103,7 @@ export const jsWorld = (G, me) => ({
 
 // 性格：プリセットから始めて、各項目を範囲の中でばらつかせる
 const LEVELS = Object.values(AI_LEVELS);
+// 乱数で性格の項目（AI_PARAM_DEFS）の値を作る
 export function makeParams() {
   if (process.env.AI_LEVEL) return { ...AI_LEVELS[process.env.AI_LEVEL] }; // AI_LEVEL=oni など：プリセットそのまま（速さを測るとき）
   const p = { ...LEVELS[ri(LEVELS.length)] };

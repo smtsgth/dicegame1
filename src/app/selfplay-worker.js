@@ -3,6 +3,7 @@ import { Net, setBrain } from '../game/nn.js';
 import { playGame } from './selfplay.js';
 import { transferList } from './packing.js';
 
+// この Worker が持っている重みの世代（新しくなった時だけ、重みが送られてくる）
 let ver = -1;
 onmessage = (e) => {
   const j = e.data;

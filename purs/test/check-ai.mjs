@@ -14,6 +14,7 @@ const golden = JSON.parse(readFileSync(new URL('./ai-golden.json', import.meta.u
 const bench = !!(process.env.AI_BIG || process.env.AI_LEVEL);
 const RECORD = process.argv.includes('--record');
 const RUNS = RECORD ? golden.boards : Math.min(+(process.argv[2] || golden.boards), bench ? Infinity : golden.boards);
+// 結果を短い指紋にして、記録した答え（ai-golden.json）と比べる
 const hash = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
 
 // 1回の思考の結果を1行に（記録した時と同じ形）

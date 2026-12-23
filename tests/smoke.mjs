@@ -3,10 +3,13 @@
 import { openGame } from './lib.mjs';
 
 const results = [];
+// 1項目の合否を記録して表示する
 const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info }); console.log(`${ok ? 'OK' : 'NG'}  ${name}${info ? `  (${info})` : ''}`); };
 
 const { page, errors, close } = await openGame();
+// ページの中で関数を実行する
 const ev = (fn, arg) => page.evaluate(fn, arg);
+// ゲームを sec 秒ぶん進める（画面の更新ではなく、直接 1/30 秒ずつ）
 const steps = (sec) => ev((n) => { for (let i = 0; i < n; i++) window.__game.step(1 / 30); }, Math.round(sec * 30));
 // 見えているか：自分と親のどれも display:none / hidden でない
 const visible = (id) => ev((id) => {
@@ -16,6 +19,7 @@ const visible = (id) => ev((id) => {
   }
   return !!document.getElementById(id);
 }, id);
+// 画面の状態（title・play・pause など）
 const state = () => ev(() => window.__game.state);
 
 try {

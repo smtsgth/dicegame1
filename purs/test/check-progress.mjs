@@ -5,10 +5,13 @@ import { ri, resetTestRandom } from './world.mjs';
 
 // ゲームと同じ xorshift32
 let rs = 1;
+// 見本と同じ xorshift32 の乱数
 const rand = () => { let s = rs; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rs = s; return (s >>> 0) / 4294967296; };
+// 0〜1 の乱数
 const rnd = () => ri(1 << 30) / (1 << 30);
 
 let checks = 0, fails = 0;
+// 見本の値 want と PureScript の値 got が同じか確かめる
 const same = (name, want, got) => {
   checks++;
   const a = JSON.stringify(want), b = JSON.stringify(got);

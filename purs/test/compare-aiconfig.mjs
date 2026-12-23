@@ -12,12 +12,15 @@ let fails = 0, checks = 0;
 const canon = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : Array.isArray(v) ? v.map(canon) : v);
 // ゲームが使う形の値（記録・比べる）。記録は比べた物の種類ごと（表示・吹き出しは項目ごと）に、値をつないだハッシュ
 const groups = new Map();
+// 結果を記録（golden）として残す・比べる
 const snap = (a, msg) => {
   const g = /^(表示|吹き出し) /.test(msg) ? msg.split(' ').slice(0, 2).join(' ') : /^resolveAuto /.test(msg) ? 'resolveAuto' : msg;
   if (!groups.has(g)) groups.set(g, createHash('sha1'));
   groups.get(g).update((JSON.stringify(canon(a)) ?? 'undefined') + '\n');
 };
+// 2つの値が同じ（並びを正規化して）か確かめる
 const eq = (a, b, msg) => { snap(a, msg); checks++; if (JSON.stringify(canon(a)) !== JSON.stringify(canon(b))) { if (fails++ < 10) console.log('NG', msg, 'JS=', JSON.stringify(a), 'PS=', JSON.stringify(b)); } };
+// PureScript の Maybe（Just）の中身を取り出す
 const just = (m) => (m && 'value0' in m ? m.value0 : null);
 
 // 項目の定義と表示の書式
@@ -42,6 +45,7 @@ eq(J.AUTO_DEFAULT, C.autoDefault, '自動の初期値');
 eq(J.AUTO_ENABLED, C.autoEnabled, '自動を使うか');
 // resolveAuto：プリセットに「無効」の項目を付けて
 let s = 42;
+// 種つきの乱数
 const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 const offable = J.AI_PARAM_DEFS.filter((d) => d.off).map((d) => d.key);
 for (let r = 0; r < 500; r++) {
