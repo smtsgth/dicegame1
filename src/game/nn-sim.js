@@ -24,7 +24,8 @@ const rollN = (o, d, k) => { for (let i = 0; i < k; i++) o = ROLL[o * 4 + d]; re
 // 盤面を作る：N・生き物の位置・列（[[サイコロ番号…] …] マスごと）・サイコロごとの向き・沈み・連鎖・ほかの生き物のいるマス・持っているサイコロの番号（無ければ -1）
 export function makeSim(N, cx, cz, cols, o, s, ch, occ, held) {
   const cfg = { climbH: settings.climb * UNIT, jump1H: Math.max(settings.jump1H * UNIT, settings.climb * UNIT), pushMax: settings.pushMax, maxStack: settings.maxStack, throwMax: settings.throwMax };
-  return { N, cx, cz, cols, o, s, ch, occ, held, sunk: 0, maxChain: 0, moved: false, cfg };
+  const live = []; for (let k = 0; k < cols.length; k++) if (cols[k].length) live.push(k); // 空でなくなったことのある列（盤面の評価で、全マスを見ずに済ませる）
+  return { N, cx, cz, cols, live, o, s, ch, occ, held, sunk: 0, maxChain: 0, moved: false, cfg };
 }
 
 const h = (S, x, z) => S.cols[z * S.N + x].length;
@@ -34,6 +35,7 @@ const topId = (S, x, z) => { const c = S.cols[z * S.N + x]; return c.length ? c[
 const topV = (S, i) => ORIENT[S.o[i]].t;
 const still = (S, i) => S.s[i] === 0;
 const copy = (S) => ({ ...S, cols: S.cols.slice(), o: S.o.slice(), s: S.s.slice(), ch: S.ch.slice() });
+const mark = (S, k) => { if (!S.live.includes(k)) S.live = [...S.live, k]; };
 const setCol = (S, x, z, arr) => { S.cols[z * S.N + x] = arr; };
 
 // 同じ目でつながった塊（それぞれの列のいちばん上。沈んでいるものも含む）
@@ -55,6 +57,7 @@ function sink(S, list, chain, isOne, area) {
   S.sunk += list.length; if (chain > S.maxChain) S.maxChain = chain;
   if (isOne) return;
   // 隣の1の目（とそれに繋がる1の目）も一緒に沈む
+  S.pos = new Map(); for (let k = 0; k < S.cols.length; k++) { const c = S.cols[k]; for (const id of c) S.pos.set(id, [k % S.N, (k / S.N) | 0]); } // 位置の表は、1の目を探す時だけ作る
   const found = [], seen = new Set(), q = [];
   const add = (x, z) => { const t = inB(S, x, z) ? topId(S, x, z) : -1; if (t >= 0 && S.s[t] === 0 && topV(S, t) === 1 && !seen.has(t)) { seen.add(t); found.push(t); q.push(t); } };
   const posOf = (i) => { const c = S.pos.get(i); return c; };
@@ -66,7 +69,6 @@ function sink(S, list, chain, isOne, area) {
 function checkMatch(S, i, x, z) {
   if (S.s[i] !== 0) return;
   const v = topV(S, i);
-  S.pos = new Map(); for (let k = 0; k < S.cols.length; k++) { const c = S.cols[k]; for (const id of c) S.pos.set(id, [k % S.N, (k / S.N) | 0]); }
   const nbs = []; for (let d = 0; d < 4; d++) { const nx = x + DX[d], nz = z + DZ[d]; if (inB(S, nx, nz)) { const t = topId(S, nx, nz); if (t >= 0) nbs.push(t); } }
   if (v === 1) { const sk = nbs.find((k) => S.s[k] === 1); if (sk !== undefined) sink(S, [i], Math.max(1, S.ch[sk]), true, [i]); return; }
   if (!nbs.some((k) => topV(S, k) === v)) return;
@@ -93,7 +95,7 @@ export function act(S0, dir, j, top = 0) {
   const own = topId(S0, cx, cz), sc = h(S0, cx, cz);
   const move = (x, z) => { S.cx = x; S.cz = z; S.moved = false; return true; };
   const put = (id, x, z, o) => { // サイコロ id を (x,z) の列の上に置いて、そろったか確かめる
-    S.o[id] = o; const c = S.cols[z * S.N + x]; S.cols[z * S.N + x] = [...c, id]; S.moved = true; checkMatch(S, id, x, z);
+    S.o[id] = o; const c = S.cols[z * S.N + x]; S.cols[z * S.N + x] = [...c, id]; mark(S, z * S.N + x); S.moved = true; checkMatch(S, id, x, z);
   };
   const lift = (x, z) => { const c = S.cols[z * S.N + x], id = c[c.length - 1]; S.cols[z * S.N + x] = c.slice(0, -1); return id; };
   let ok = false;
@@ -141,7 +143,7 @@ function step(S, S0, dir, mode) {
     if (!still(S, own) || (there >= 0 && !still(S, there)) || hn >= cfg.maxStack) return there >= 0 ? walk() : null;
     // 転がす
     const id = own; S.cols[cz * S.N + cx] = S.cols[cz * S.N + cx].slice(0, -1);
-    S.o[id] = ROLL[S.o[id] * 4 + dir]; S.cols[nz * S.N + nx] = [...S.cols[nz * S.N + nx], id]; S.cx = nx; S.cz = nz; S.moved = true; checkMatch(S, id, nx, nz);
+    S.o[id] = ROLL[S.o[id] * 4 + dir]; S.cols[nz * S.N + nx] = [...S.cols[nz * S.N + nx], id]; mark(S, nz * S.N + nx); S.cx = nx; S.cz = nz; S.moved = true; checkMatch(S, id, nx, nz);
     return finish(S, S0.s);
   }
   if (there < 0) return walk();
@@ -156,23 +158,25 @@ function push(S, S0, dir, one) {
   let far = 0; while (inB(S, nx + dx * (far + 1), nz + dz * (far + 1)) && free(S, nx + dx * (far + 1), nz + dz * (far + 1)) && !S.cols[(nz + dz * (far + 1)) * S.N + nx + dx * (far + 1)].length) far++;
   if (!far) return null;
   const k = one ? 1 : far, tx = nx + dx * k, tz = nz + dz * k;
-  S.cols[nz * S.N + nx] = []; S.cols[tz * S.N + tx] = col; S.cx = nx; S.cz = nz; S.moved = true;
+  S.cols[nz * S.N + nx] = []; S.cols[tz * S.N + tx] = col; mark(S, tz * S.N + tx); S.cx = nx; S.cz = nz; S.moved = true;
   checkMatch(S, col[col.length - 1], tx, tz);
   return finish(S, S0.s);
 }
 
 // 盤面の良さ：消えた数・連鎖・つながりかけの進み具合・サイコロへの近さ
+let SEEN = new Int32Array(1024), QUE = new Int32Array(1024), STAMP = 0; // 盤が大きければ作り直す
 export function value(S, w) {
-  const N = S.N, seen = new Uint8Array(N * N);
+  const N = S.N; if (N * N > SEEN.length) { SEEN = new Int32Array(N * N); QUE = new Int32Array(N * N); STAMP = 0; }
+  const seen = SEEN; STAMP++;
   let phi = 0, near = 99, pairs = 0;
-  for (let i = 0; i < N * N; i++) {
-    const t = S.cols[i].length ? S.cols[i][S.cols[i].length - 1] : -1; if (t < 0 || S.s[t] !== 0) continue;
+  for (let li = 0; li < S.live.length; li++) {
+    const i = S.live[li]; const t = S.cols[i].length ? S.cols[i][S.cols[i].length - 1] : -1; if (t < 0 || S.s[t] !== 0) continue;
     const dd = Math.abs(i % N - S.cx) + Math.abs(((i / N) | 0) - S.cz); if (dd && dd < near) near = dd;
-    if (seen[i]) continue;
-    const v = topV(S, t); let size = 0; const q = [i]; seen[i] = 1;
-    while (q.length) {
-      const j = q.pop(); size++; const jx = j % N, jz = (j - jx) / N;
-      for (let d = 0; d < 4; d++) { const nx = jx + DX[d], nz = jz + DZ[d]; if (!inB(S, nx, nz)) continue; const k = nz * N + nx; if (seen[k]) continue; const u = topId(S, nx, nz); if (u < 0 || S.s[u] !== 0 || topV(S, u) !== v) continue; seen[k] = 1; q.push(k); pairs++; }
+    if (seen[i] === STAMP) continue;
+    const v = topV(S, t); let size = 0, qn = 0; const q = QUE; q[qn++] = i; seen[i] = STAMP;
+    while (qn) {
+      const j = q[--qn]; size++; const jx = j % N, jz = (j - jx) / N;
+      for (let d = 0; d < 4; d++) { const nx = jx + DX[d], nz = jz + DZ[d]; if (!inB(S, nx, nz)) continue; const k = nz * N + nx; if (seen[k] === STAMP) continue; const u = topId(S, nx, nz); if (u < 0 || S.s[u] !== 0 || topV(S, u) !== v) continue; seen[k] = STAMP; q[qn++] = k; pairs++; }
     }
     phi += Math.min(size, v) / v;
   }
