@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { rand } from './rng.js';
 
+// サイコロの面：n は「サイコロ自身の座標での、その面の外向きの向き」、v はその面の目。向い合う面の目の和は 7
 export const FACES = [
   { n: new THREE.Vector3(1, 0, 0), v: 3 },
   { n: new THREE.Vector3(-1, 0, 0), v: 4 },
@@ -11,18 +12,22 @@ export const FACES = [
   { n: new THREE.Vector3(0, 0, -1), v: 5 },
 ];
 const _v = new THREE.Vector3();
+// 向き q のサイコロの、上（+y）を向いている面の目
 export function topValue(q) {
   for (const f of FACES) { _v.copy(f.n).applyQuaternion(q); if (_v.y > 0.5) return f.v; }
   return 1;
 }
+// 向き q のサイコロの、水平の向き (dx,dz) を向いている面の目（どの面も向いていなければ 0）
 export function faceToward(q, dx, dz) {
   for (const f of FACES) { _v.copy(f.n).applyQuaternion(q); if (_v.x * dx + _v.z * dz > 0.5) return f.v; }
   return 0;
 }
+// サイコロ d の6面の目：t 上・b 下・n 奥・s 手前・e 右・w 左（CPU の思考とニューラルの観測で使う）
 export function faces(d) {
   return { t: d.top, b: 7 - d.top, n: faceToward(d.q, 0, -1), s: faceToward(d.q, 0, 1), e: faceToward(d.q, 1, 0), w: faceToward(d.q, -1, 0) };
 }
 const _m = new THREE.Matrix4();
+// 向きを 90 度刻みにそろえる（回転行列の各成分を 0/±1 に丸める。転がしたあとの誤差をためないため）
 export function snapQuat(q) {
   _m.makeRotationFromQuaternion(q);
   const e = _m.elements;
@@ -30,6 +35,7 @@ export function snapQuat(q) {
   return q.setFromRotationMatrix(_m).normalize();
 }
 const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+// ランダムな向き：90 度の回転を 8 回重ねる。乱数は rng.js（種を決めれば同じ向きになる）
 export function randomQuat() {
   const q = new THREE.Quaternion(), r = new THREE.Quaternion();
   for (let i = 0; i < 8; i++) {

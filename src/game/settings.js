@@ -3,6 +3,7 @@
 import * as PS from '../ps.js';
 import { MAX_PLAYERS, RISE_TIME, SINK_TIME } from './constants.js';
 
+// PureScript の Maybe に渡すため、undefined も null にそろえる
 const num = (v) => (v == null ? null : v); // undefined も null として渡す
 // 保存値（saved）を初期値に重ね、移行して、ゲームが使う設定のオブジェクトを返す（saved は書き換えない）
 export function normalizeSettings(saved) {
@@ -42,6 +43,7 @@ export function normalizeSettings(saved) {
 
 const AI_DELAY_MAX = 2; // CPU の「考える時間」の上限（秒）
 
+// 起動時に端末の保存値を読み、初期値に重ねて settings を作る（壊れていれば初期値）
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('korokoro-settings') || '{}'); } catch (e) { /* なし */ }
 export const settings = normalizeSettings(saved);
@@ -53,5 +55,6 @@ export const snap = (v, unit, lo, hi) => PS.snap(Number(v))(unit)(lo)(hi);
 export function saveSettingsWith(saved) {
   try { localStorage.setItem('korokoro-settings', JSON.stringify(saved ? { ...settings, ...saved } : settings)); } catch (e) { /* なし */ }
 }
+// 終わる条件の埋まり具合（0〜1）。設定は % で持つ
 export const endFill = () => settings.endFill / 100; // 盤面がこれだけ埋まると終了
 export const maxStack = () => settings.maxStack; // サイコロを積める段数（設定）

@@ -3,6 +3,7 @@
 import * as P from '../ps.js';
 
 // 24通りの向き { t: 上, n: 奥, … }
+// （nn-sim.js は、これと別にバニラ JS で書いた模擬。積む・持つ・投げるまで読める）
 export const ORIENT = P.orient;
 // 上の目と奥の目から向きの番号（無ければ undefined）
 export const orientOf = (t, n) => P.orientOfJs(t)(n) ?? undefined;

@@ -3,6 +3,13 @@
 // ブラウザ（Web Worker）でも Node（scripts/gen-puzzles.mjs）でも同じものが動く。
 import { makeState, act, actAt, MOVESETS, diceKey, allSunk, ORIENT, orientOf } from './puzzle-sim.js';
 
+// ■ 作り方の流れ（generateOne）
+//   1. randomBoard：難易度 L の範囲でサイコロの数・位置・向きを乱数で決める（最初からそろっている形は捨てる）
+//   2. solve／solveFree／walkGen：幅優先で、各お題（全部消す／Nチェイン／M個消す）の最短手数と答えを求める
+//   3. pickGoal：その難易度に合うお題を、重み付きで1つ選ぶ（手数が長いお題・上位のお題を出しやすくする）
+//   4. pad：小さい盤面を 8×8 の中に置き直し、答えが同じ手順で通ることを確かめる
+// 答えの手順の書き方：u↑ r→ d↓ l←、続く文字でやり方（s 押す・j 2マス跳ぶ・J 1マス跳ぶ・x/X サイコロごと）、* は最後にサイコロが動いた手
+// 乱数は自前の線形合同法（種を固定すれば、いつ作っても同じ問題になる）
 let seed = 20261209;
 export const setSeed = (n) => { seed = (n >>> 0) || 1; };
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -12,6 +19,8 @@ let ALL = false;
 export const setAll = (v) => { ALL = !!v; for (const L of LEVELS) L.ok = ALL ? (g) => g === 'all' : L.ok0; };
 
 // 難易度は10段階。同じ難易度の問題はみな同じ広さの盤面（N）にする（問題を切り替えても盤面を作り直さない）
+// 難易度の定義。N 盤の広さ／dice サイコロの数の範囲／moves 使える手（basic・hop・jump・all）／depth 答えの手数の範囲／
+// slack 手数に足す余裕／goals お題の種類ごとの出やすさ／maxNodes 探索の上限／ok この難易度に出してよいお題／walk true なら探索でなく乱数の道で作る
 export const LEVELS = [
   { key: 'l1', N: 4, dice: [3, 4], moves: 'basic', depth: [1, 1], slack: 1, goals: { clear: 3, all: 2, chain: 1 }, maxNodes: 20000, ok: (g) => g === 'all' || /^clear([2-9])/.test(g) },
   { key: 'l2', N: 4, dice: [4, 5], moves: 'basic', depth: [2, 2], slack: 1, goals: { clear: 3, all: 2, chain: 2 }, maxNodes: 20000, ok: (g) => g === 'all' || /^clear([2-9])/.test(g) || g === 'chain2' },
@@ -26,9 +35,11 @@ export const LEVELS = [
 ];
 for (const L of LEVELS) L.ok0 = L.ok;
 // GOAL=all：お題を「盤面のサイコロを全部消す」だけにする（サイコロの目は、全部消せる組み合わせになりやすいように選ぶ）
+// 手の文字：方向（DIRCH）とやり方（MODECH）
 const DIRCH = 'urdl'; // ↑→↓←
 const MODECH = { 'normal,2': '', 'special,2': 's', 'jump,2': 'j', 'jump,1': 'J', 'flip,2': 'x', 'flip,1': 'X' };
 
+// 難易度 L のランダムな盤面 { N, start, dice:[[x,z,向き番号]…] }。最初からそろってしまう形などは捨てて null
 function randomBoard(L) {
   const N = L.N;
   const n = ri(L.dice[0], L.dice[1]);
@@ -106,6 +117,7 @@ function diceActs(S, L) {
   }
   return out;
 }
+// 探索：歩き回れる難易度（hop 以上）用。局面＝サイコロの並びだけなので、動かせるサイコロ（diceActs）を1つずつ幅優先で試す
 function solveFree(B, L) {
   const S0 = makeState(B.N, B.start, B.dice);
   const seen = new Set([diceKey(S0)]);
@@ -158,6 +170,7 @@ function solveFree(B, L) {
 }
 const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
+// 探索：basic 用。歩く道（walkable）と、そこからサイコロを動かす手の組み合わせを幅優先で試す。重なる局面は expanded/seen で省く
 function solve(B, L) {
   if (L.moves !== 'basic') return solveFree(B, L);
   const S0 = makeState(B.N, B.start, B.dice);
@@ -239,6 +252,7 @@ function walkGen(B, L) {
   return found;
 }
 
+// 解けたお題の中から、出すものを1つ選ぶ（同じ手数でもっと上のお題が取れるなら上を優先）
 function pickGoal(found, L, B) {
   const cand = [];
   for (const [g, f] of Object.entries(found)) {
@@ -271,11 +285,13 @@ export function generateOne(L) {
   return { N: B.N, s: B.start, d: B.dice.map(([x, z, o]) => `${x}${z}${ORIENT[o].t}${ORIENT[o].n}`).join(' '), g: goal, m: f.depth + L.slack, a: f.path.trim() };
 }
 // 盤面を最低 8×8 に広げる：元の問題（4×4〜6×6）を 8×8 の中に置く。置く位置は真ん中を優先し、答えの手順がそのまま通る所を選ぶ。置けなければ null
-export const MIN_N = 8;
+export const MIN_N = 8; // お題の盤面の最低の広さ
+// KEY：答えの文字 → [やり方, 距離]／met：お題を達成したか／shift：問題の位置を (ox,oz) ずらす
 const KEY = { '': ['normal', 2], s: ['special', 2], j: ['jump', 2], J: ['jump', 1], x: ['flip', 2], X: ['flip', 1] };
 const met = (S, g) => g === 'all' ? S.s.every((v) => v) : g.startsWith('chain') ? S.maxChain >= +g.slice(5) : S.sunk >= +g.slice(5);
 const shift = (P, NN, ox, oz) => ({ ...P, N: NN, s: [P.s[0] + ox, P.s[1] + oz], d: P.d.split(' ').map((t) => `${+t[0] + ox}${+t[1] + oz}${t[2]}${t[3]}`).join(' ') });
 // 答えの手順を再生して、お題を達成できるか
+// 答えの手順どおりに動かして、お題を達成できるか確かめる
 function solves(P) {
   let S = makeState(P.N, P.s, P.d.split(' ').map((t) => [+t[0], +t[1], orientOf(+t[2], +t[3])]));
   for (const t of P.a.split(' ').filter(Boolean)) {
@@ -286,6 +302,7 @@ function solves(P) {
   }
   return met(S, P.g);
 }
+// 小さい盤面を 8×8 の中に置く。置く位置は真ん中に近い順に試し、答えがそのまま通る最初の位置に決める。置けなければ null
 export function pad(P) {
   if (P.N >= MIN_N) return solves(P) ? P : null;
   const sp = MIN_N - P.N, c = sp / 2, cands = [];
