@@ -44,6 +44,7 @@ setupTitleScene();
 
 let last = performance.now();
 let testHold = false; // テスト用：true の間は画面の更新ループがゲームを進めない（テストが step で進める）
+// 毎フレームの本体：学習中・設定窓が開いている間は何もせず、そうでなければ ゲームを進める → 描く → HUD を更新、の順に動かす。タイトルでは、デモの生き物をのんびり歩かせる
 function loop(now) {
   const realDt = (now - last) / 1000;
   const dt = quantize(Math.min(0.05, realDt)); // 記録できるよう 1/10000 秒に丸める

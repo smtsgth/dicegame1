@@ -20,6 +20,7 @@ audio.onSongEnd = () => {
   if (settings.bgm === 'auto' || settings.bgm === 'shuffle') nextSong();
   else audio.play(audio.song);
 };
+// 次の曲へ（シャッフルなら同じ曲が続かないようにランダム）
 export function nextSong() {
   if (!audio.ctx) return;
   if (settings.bgm === 'shuffle') {
@@ -27,6 +28,7 @@ export function nextSong() {
     audio.play(n);
   } else audio.play(audio.song + 1);
 }
+// 前の曲へ
 export function prevSong() {
   if (!audio.ctx) return;
   if (settings.bgm === 'shuffle' && songHist.length > 1) { songHist.pop(); songBack = true; audio.play(songHist[songHist.length - 1]); }
@@ -37,12 +39,14 @@ export function syncShuffleBtn() {
   const on = settings.bgm === 'shuffle', b = $('shufflebtn');
   b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = `シャッフル：${on ? 'オン' : 'オフ'}（S）`;
 }
+// シャッフルの切り替え
 export function toggleShuffle() {
   settings.bgm = settings.bgm === 'shuffle' ? 'auto' : 'shuffle';
   bgmSel.value = settings.bgm;
   saveSettings(); syncShuffleBtn(); audio.sfx('ui');
   toast(settings.bgm === 'shuffle' ? '🔀 シャッフル：オン' : '🔁 シャッフル：オフ（曲順どおり）');
 }
+// ゲーム開始時の曲選び（設定が自動・シャッフルなら曲を選び、番号指定ならその曲）
 export function startGameMusic() {
   if (!audio.ctx) return;
   if (settings.bgm === 'auto') audio.play(songQueuePos++);

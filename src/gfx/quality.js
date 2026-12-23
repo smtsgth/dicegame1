@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { settings } from '../game/settings.js';
 
+// 画質の設定（high・medium・low・自動）と、描画解像度・影・景色の細かさを切り替える関数を作る。自動はフレームの重さを見て解像度を上げ下げする
 export function createQuality(renderer, scene, sun) {
   const QUALITY = {
     high: { pr: 2, shadow: 2048, soft: true, scenery: 'high' },

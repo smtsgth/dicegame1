@@ -2,7 +2,9 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { PIP_COLORS } from '../game/constants.js';
 
+// 立方体の面（+x −x +y −y +z −z）に貼る目の順（3・4・1・6・2・5。向い合う面の和が7）
 const FACE_ORDER = [3, 4, 1, 6, 2, 5];
+// 6つの目を並べた1枚のテクスチャ（アトラス）を、キャンバスに描いて作る
 export function makeDiceAtlas(renderer) {
   const S = 256;
   const c = document.createElement('canvas');
@@ -35,6 +37,7 @@ export function makeDiceAtlas(renderer) {
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return tex;
 }
+// 立方体の形（少し小さめ）を作り、面ごとに、アトラスの該当する目の UV を割り当てる
 export function makeDiceGeometry() {
   const geo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
   const uv = geo.attributes.uv;

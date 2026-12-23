@@ -30,6 +30,7 @@ export const aiPvScene = new THREE.Scene();
 aiPvScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.8));
 const aiPvLight = new THREE.DirectionalLight(0xffffff, 1.6); aiPvLight.position.set(2, 3, 3); aiPvScene.add(aiPvLight);
 export let aiPvMesh = null, aiPvQ = null;
+// CPU 設定のプレビューに、種族 sp・色 col の生き物を出す（前のものは外す）
 export function aiPreviewSet(sp, col) {
   if (aiPvMesh) aiPvScene.remove(aiPvMesh);
   if (aiPvQ) aiPvScene.remove(aiPvQ);

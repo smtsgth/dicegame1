@@ -47,6 +47,7 @@ export const SONGS = [
   { title: 'フィナーレ・ファンファーレ', bpm: 138, key: 60, mode: 'major', A: [0, 3, 4, 0], B: [3, 4, 5, 4], lead: 'sawtooth', bass: 'march', drums: 'march', arp: true, pad: true, seed: 199, density: 0.8 },
 ];
 
+// 種つきの乱数（mulberry32）。曲の自動作成が、同じ曲定義から毎回同じ曲になるようにする
 function mulberry32(a) {
   return function () {
     a |= 0; a = (a + 0x6d2b79f5) | 0;
@@ -55,6 +56,7 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// MIDI 音番号 → 周波数（A4 = 69 = 440Hz）
 export const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 // ---------------------------------------------------------------------------
@@ -76,6 +78,7 @@ function genRhythm(rng, spb, density, cadence) {
   });
 }
 
+// 旋律を作る：コード進行に合わせて、density の濃さで音を並べる（penta が true なら五音音階で、外れにくくする）
 function genMelody(rng, chords, spb, density, penta) {
   const notes = [];
   let cur = 7 + chords[0];
@@ -112,6 +115,7 @@ function genMelody(rng, chords, spb, density, penta) {
   return notes;
 }
 
+// 曲の定義（調・テンポ・コード進行・音色）から、メロディ・ピアノ・コード・ベース・ドラムの各声部の音の並びを作る
 export function genSong(def) {
   const rng = mulberry32(def.seed * 7919);
   const spb = (def.beats || 4) * 4;

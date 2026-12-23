@@ -24,6 +24,7 @@ bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><optio
   SONGS.map((s, i) => `<option value="${i}">${i + 1}. ${s.title}</option>`).join('');
 
 const fmtSec = (t) => `${+t.toFixed(3)}秒`; // 1/8 秒きざみ（例 2.125秒）
+// 設定（settings）の値を、タイトル画面の部品（スライダー・選択・表示）に反映する。設定を変えた後はいつもこれを呼ぶ
 export function syncTitleUI() {
   $('camfix').value = settings.camFix ? 'fix' : 'follow';
   sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
@@ -133,6 +134,7 @@ export function syncSetSong() {
   } else { const i = Number(b); $('setsong').innerHTML = `<small>♪ ${i + 1} / ${SONGS.length}</small>${esc(SONGS[i].title)}`; }
   sb.classList.toggle('on', on); sb.setAttribute('aria-pressed', String(on)); sb.title = `シャッフル：${on ? 'オン' : 'オフ'}`;
 }
+// 曲選びの前後の釦：いまの曲から d 曲ずらして選ぶ（おまかせ・シャッフルの時は、鳴っている曲から）
 function stepSetSong(d) {
   audio.init();
   const cur = settings.bgm === 'auto' || settings.bgm === 'shuffle' ? (audio.song >= 0 ? audio.song : (d > 0 ? -1 : 0)) : Number(settings.bgm);
@@ -226,7 +228,9 @@ export function syncSetSummary() {
   const txt = (el) => (el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].textContent : '') : el.textContent);
   $('setsumlist').innerHTML = SUM_ROWS.map(([k, id]) => `<dt>${k}</dt><dd>${txt($(id)).replace(/[<>&]/g, '')}</dd>`).join('');
 }
+// 設定の窓が開いているか
 const setOpen = () => !$('setpanel').classList.contains('hidden');
+// 設定の窓を閉じて保存し、要約の表示を更新する
 function closeSettings() { $('setpanel').classList.add('hidden'); saveSettings(); syncSetSummary(); }
 $('setbtn').addEventListener('click', () => { audio.sfx('ui'); syncTitleUI(); $('setpanel').classList.remove('hidden'); $('setpanel').scrollTop = 0; });
 $('setclose').addEventListener('click', () => { audio.sfx('ui'); closeSettings(); });

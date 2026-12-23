@@ -1,6 +1,7 @@
 // 名札（生き物の頭の上の名前）
 import * as THREE from '../../vendor/three.module.min.js';
 
+// 名札の絵（文字）を描いたキャンバスを、常にカメラを向く板にして返す。フォントが読み込まれたら描き直す
 export function makeLabel(text, color) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 72;

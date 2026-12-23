@@ -10,21 +10,28 @@ import { humanTrick } from './render.js';
 import { startGame } from './flow.js';
 import { fromB64, rep, replayPrepare } from './replay.js';
 
+// 保存先と上限：KEY 試合の記録／GKEY ゴースト（自己ベストの動き）
 const KEY = 'korokoro-replays', GKEY = 'korokoro-ghosts', MAX_REPLAYS = 8, MAX_GHOSTS = 12;
+// HTML に入れる文字を無害にする
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// 端末の保存場所（localStorage）から JSON を読む。無い・壊れていれば null
 const read = (k) => { try { const a = JSON.parse(localStorage.getItem(k) || 'null'); return a || null; } catch (e) { return null; } };
+// JSON を保存する。入りきらなければ false
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 
 // ---- 圧縮（gzip）と、URL に載せられる文字列（base64url）----
+// gzip の圧縮・展開の共通部分（バイト列 → バイト列）
 async function pipe(bytes, S) {
   const r = new Response(new Blob([bytes]).stream().pipeThrough(new S('gzip')));
   return new Uint8Array(await r.arrayBuffer());
 }
+// 記録を JSON → gzip → URL に載せられる base64url の文字列にする（共有リンク用）
 async function pack(obj) {
   const u = await pipe(new TextEncoder().encode(JSON.stringify(obj)), CompressionStream);
   let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+// 共有リンクの文字列を記録に戻す
 async function unpack(str) {
   const t = atob(str.replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(t.length);
   for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
@@ -56,6 +63,7 @@ rep.onFinish = async (rec) => {
 
 // ---- 再生 ----
 let keep = null;
+// 再生を終える：再生用に差し替えた設定と重みを元に戻す
 function endReplay() {
   if (!rep.play) return;
   rep.play = null; $('overreplay').hidden = $('overrematch').hidden = true;
@@ -64,6 +72,7 @@ function endReplay() {
   saveSettings();
 }
 rep.onEnd = endReplay;
+// 記録 p を再生する：設定と重みを記録のものに差し替えて、同じ乱数の種で試合を始める（タイトルから、再生中でない時だけ）
 export async function playReplay(p) {
   if (G.state !== 'title' || rep.play) return false;
   if (!p || p.v !== 1 || !p.dts) return false;
@@ -79,6 +88,7 @@ export async function playReplay(p) {
 
 // ---- ゴースト ----
 let gmesh = null, gtrack = null, gscore = null;
+// ゴースト（自分の過去の動きを半透明で見せる）を消す
 function ghostClear() { if (gmesh) { scene.remove(gmesh); gmesh = null; } gtrack = null; if (gscore) gscore.hidden = true; }
 rep.onStart = (seed) => {
   ghostClear();
@@ -90,6 +100,7 @@ rep.onStart = (seed) => {
   if (!gscore) { gscore = document.createElement('div'); gscore.id = 'ghostscore'; document.body.appendChild(gscore); }
   gscore.hidden = false;
 };
+// 毎フレーム：ゴーストを、記録した動き（時刻ごとの位置・向き・得点）を補間して動かす
 export function ghostTick() {
   if (!gmesh || (G.state !== 'play' && G.state !== 'over')) return;
   const t = G.elapsed, a = gtrack; let i = 0;
@@ -101,11 +112,14 @@ export function ghostTick() {
 }
 
 // ---- 画面 ----
+// 保存した試合の一覧を画面に作る
 function renderList() {
   const list = read(KEY) || [];
   $('replaylist').innerHTML = list.length ? list.map((r) => `<div class="saveitem"><span class="sn">${esc(r.title)}</span><button type="button" class="sp" data-play="${r.id}">見る</button><button type="button" class="mini" data-link="${r.id}">リンク</button><button type="button" class="mini" data-del="${r.id}">消す</button></div>`).join('') : '<p class="note">まだありません。試合が終わると自動で保存されます（新しい順に 8 つまで）。</p>';
 }
+// id の記録を取り出す
 const getEntry = (id) => (read(KEY) || []).find((r) => r.id === id);
+// 共有リンクを作ってクリップボードに入れる（長すぎる記録・ニューラルが出る試合は断る）
 async function copyLink(data) {
   const url = location.origin + location.pathname + '#r=' + data;
   if (url.length > 12000) { alert('この試合は記録が長いので、リンクにできません（ニューラルのCPUが出る試合など）。'); return; }

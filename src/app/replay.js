@@ -6,14 +6,20 @@ import { settings } from '../game/settings.js';
 import { brain, nets } from '../game/nn.js';
 import * as board from '../game/board.js';
 
+// 試合の記録・再生の状態。rec 記録中／play 再生中／driving 再生が操作を入れている最中／rematch 同じ盤面でもう一度の種／ghost 比べる相手の動き／onStart・onFinish・onEnd 画面側が付ける呼び出し
 export const rep = { rec: null, play: null, inUpd: false, driving: false, rematch: 0, ghost: null, onStart: null, onFinish: null, onEnd: null };
+// （時間の丸め：記録した時間と再生で進める時間を完全に同じにするため）
 const Q = 1e4;   // 経過時間は 1/10000 秒の整数で覚える（ゲームを進める側も同じ値に丸めてから進める）
+// 経過時間を Q 分の1秒の整数に丸める（ゲームを進める側も、この値で進める）
 export const quantize = (dt) => Math.max(1, Math.round(dt * Q)) / Q;
 
+// Float32Array を base64 の文字列にする（ニューラルの重みを記録に入れる時に使う）
 const b64 = (f32) => { let s = ''; const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+// base64 の文字列を Float32Array に戻す
 export const fromB64 = (s) => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return new Float32Array(u.buffer); };
 
 // 試合の始まりに呼ぶ。seed：その時の乱数の状態
+// 試合の始まりに呼ぶ：設定・CPU の重みを写し、記録を始める（seed ＝ その時の乱数の状態）
 export function recBegin(seed) {
   const snap = JSON.parse(JSON.stringify(settings)), w = {};
   snap.aiSlots = snap.aiSlots.map((s, i) => {
@@ -23,6 +29,7 @@ export function recBegin(seed) {
   });
   rep.rec = { seed, snap, w, dts: [], acts: [], track: [], tNext: 0 };
 }
+// 記録をやめる
 export function recAbort() { rep.rec = null; }
 
 // ゲームを 1 コマ進める前に呼ぶ（記録していなければ何もしない）
@@ -53,7 +60,9 @@ export function replayPrepare(p) {
   rep.play = { p, i: 0, ai: 0, acc: 0, speed: 1, act: null, trick: null };
   return rep.play;
 }
+// 次に入れる操作 a が、フレーム f の「途中（inside）か合間か」に合うなら返す
 const pending = (pl, f, inside) => { const a = pl.p.acts[pl.ai]; return a && a[0] === f && !!a[1] === inside ? a : null; };
+// 記録された操作を1つ実行する（t ＝ 空中技、それ以外 ＝ 動き）。driving を立てて、人の操作と区別する
 function apply(pl, a) {
   pl.ai++; rep.driving = true;
   try { if (a[2] === 't') pl.trick(a[3]); else pl.act(G.human, a[3], a[4], a[5]); } finally { rep.driving = false; }

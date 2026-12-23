@@ -62,6 +62,10 @@ function sendRange(attr, len) {
 }
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); // 地面に寝かせる
 
+// 演出の本体。種類ごとの呼び出し：
+//   spark／burst 光の粒（加算合成）  firework・_boom 花火  homing 得点の光が生き物へ飛ぶ  shards 消える時のかけら
+//   confetti 紙吹雪  ring 衝撃波の輪  glow・star・spread・beam 光の円・十字のきらめき・広がる光・光の柱  dust 土ぼこり  rise 上へ昇る粒
+//  毎フレーム update(dt) で全部を進めて、インスタンス描画（Pool）にまとめて書き込む
 export class FX {
   constructor(scene, pixelRatio) {
     this.scene = scene;
@@ -169,6 +173,7 @@ export class FX {
     this._qz = new THREE.Quaternion(); this._z = new THREE.Vector3(0, 0, 1);
   }
 
+  // 光の粒を1つ足す（位置・速度・色・大きさ・寿命・重力）。上限を超えた分は次の update で古い方から捨てる
   spark(x, y, z, vx, vy, vz, color, size = 0.35, life = 1, grav = -1.5, extra = null) {
     // 上限を超えた分（古い粒）は次の update の始めにまとめて捨てる（1つずつ前へ詰めると、上限近くで重くなる）
     // 描かずに進めるとき（テストなど）も増えすぎないよう、上限の2倍になったら古い方を半分まとめて捨てる
@@ -181,6 +186,7 @@ export class FX {
   }
 
   // 平たい加算合成の板（地面の光・十字のきらめき）
+  // 地面に寝かせた光の板（glow・star・spread の共通部分）を足す
   _quad(pos, color, size, life, kind) {
     this.glows.push({ p: pos.clone(), c: new THREE.Color(color), life, max: life, size, kind, spin: (Math.random() - 0.5) * 3 });
   }
@@ -190,16 +196,19 @@ export class FX {
   spread(pos, color, size = 1.3, life = 0.3) { this._quad(pos, color, size, life, 'spread'); }
 
   // 足元から立ちのぼる光の柱
+  // 光の柱（下から上へ伸びて消える）
   beam(pos, color, height = 4, life = 1, radius = 0.55) {
     this.glows.push({ p: pos.clone(), c: new THREE.Color(color), life, max: life, kind: 'beam', height, radius });
   }
 
   // 打ち上げ花火：尾を引いて上がり、頂点ではじける
+  // 花火を打ち上げる：上がって、頂点で _boom（広がる粒）
   firework(pos, color, height = 5) {
     const c = new THREE.Color(color);
     this.spark(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 1.2, height * 1.5, (Math.random() - 0.5) * 1.2, 0xfff2c0, 0.4,
       0.55 + Math.random() * 0.15, -height * 1.2, { trail: c, boom: c });
   }
+  // 花火の爆発：球状に広がる粒と、あとから降る光
   _boom(s) {
     const c = s.boom, n = 70, p = new THREE.Vector3(s.x, s.y, s.z);
     for (let i = 0; i < n; i++) {
@@ -213,6 +222,7 @@ export class FX {
   }
 
   // スコアの光が持ち主へ飛んでいく
+  // 光の粒が、動く target（生き物）へ向かって飛ぶ（得点の光が消した生き物へ入る）
   homing(pos, color, target, n = 8) {
     for (let i = 0; i < n; i++) {
       const th = Math.random() * Math.PI * 2;
@@ -222,11 +232,13 @@ export class FX {
   }
 
   // サイコロのかけら（目の色と白）
+  // サイコロが消える時のかけら（色つき）
   shards(pos, color, n = 10) {
     const hex = new THREE.Color(color).getHex();
     this.confetti(pos, n, 0.7, [0xffffff, 0xfff6e0, hex]);
   }
 
+  // 四方へ飛び散る光の粒
   burst(pos, color, n = 20, speed = 3, size = 0.35) {
     for (let i = 0; i < n; i++) {
       const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.5;
@@ -237,11 +249,13 @@ export class FX {
   }
 
   // 沈むサイコロから立ちのぼる光
+  // ゆっくり昇る光の粒
   rise(pos, color) {
     this.spark(pos.x + (Math.random() - 0.5) * 0.9, pos.y, pos.z + (Math.random() - 0.5) * 0.9,
       (Math.random() - 0.5) * 0.2, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 0.2, color, 0.22 + Math.random() * 0.2, 1.0, 0.5);
   }
 
+  // 紙吹雪（ひらひら落ちる色つきの小片）
   confetti(pos, n = 60, spread = 1, colors = [0xff5e7a, 0xffd34d, 0x5ed67a, 0x4fb3ff, 0xb07cff, 0xff9a3d]) {
     for (let i = 0; i < n; i++) {
       if (this.bits.length >= MAX_BITS) this.bits.shift();
@@ -258,10 +272,12 @@ export class FX {
     }
   }
 
+  // 地面に広がる衝撃波の輪
   ring(pos, color, maxR = 3, life = 0.7, alpha = 0.9) {
     this.rings.push({ p: new THREE.Vector3(pos.x, pos.y, pos.z), c: new THREE.Color(color), life, max: life, maxR, a: alpha });
   }
 
+  // 土ぼこり（着地・滑りの時）
   dust(pos, n = 6) {
     for (let i = 0; i < n; i++) {
       const th = (i / n) * Math.PI * 2 + Math.random() * 0.5;
@@ -276,12 +292,14 @@ export class FX {
       if (on) this[k] = () => {}; else delete this[k];
     }
   }
+  // 演出を全部消す（試合の始まりなど）
   clear() {
     this.sparks = []; this.bits = [];
     this.rings = []; this.dusts = []; this.glows = [];
     for (const pl of Object.values(this.pools)) { pl.begin(); pl.end(); }
   }
 
+  // 全部の演出を dt 秒進める：光の粒 → 紙吹雪・かけら → 輪・光の板・土ぼこり
   update(dt) {
     this._updateSparks(dt);
     this._updateBits(dt);

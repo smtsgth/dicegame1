@@ -11,7 +11,9 @@ import { MAX_SAVES, levelName, oppSpec, exportWeights, importWeights, arenaEntri
 
 let ui;
 
+// 数を桁区切りの文字に
 const fmtN = (v) => Math.round(v).toLocaleString();
+// 学習の成績のグラフ：自己対戦の平均得点（橙）と、通常CPUとの対戦の得点（他CPU対戦中は直近60試合の移動平均）を描く
 function drawChart() {
   const cv = $('trainchart'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
   g.clearRect(0, 0, W, H);
@@ -27,6 +29,7 @@ function drawChart() {
   line(sm(trainer.hist), '#ff8a00');                       // 自己対戦の平均得点
   line(trainer.opp.mode === 'cpu' && trainer.live.length > 1 ? sm(trainer.live, 4) : trainer.evals.map((e) => e.nn), '#2a7de1');         // ふつうのCPUと対戦した時のニューラルネットCPUの得点
 }
+// HTML に入れる文字を無害にする
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // CPU設定：ニューラルのCPUが使う重みを選ぶ釦（「学習中の重み」か、保存した重みのどれか）
 export function nnWeightsHtml(slot) {
@@ -40,6 +43,7 @@ export function nnWeightsHtml(slot) {
 // ---- 重み対抗戦 ----
 const arenaSel = new Set(['cur', 'cpu']);
 let arenaBusy = false;
+// 重み対抗戦の窓：出る重み（2〜4つ）の選択ボタンを作る
 function renderArena() {
   const ents = arenaEntries();
   for (const id of [...arenaSel]) if (!ents.some((e) => e.id === id)) arenaSel.delete(id);
@@ -63,6 +67,7 @@ function watchArena() {
   startGame();
   Object.assign(settings, keep); saveSettings();
 }
+// 対抗戦を始める：選んだ重みを同じ盤面で戦わせ、平均得点の表を出す（arena.js）
 async function goArena() {
   const ents = arenaEntries().filter((e) => arenaSel.has(e.id));
   if (ents.length < 2 || ents.length > 4 || arenaBusy) return;
@@ -75,6 +80,7 @@ async function goArena() {
   renderArena();
 }
 let saveSel = '';   // 保存先の枠（空なら新しい枠）
+// 保存した重みの一覧と、保存枠の数の表示を作る
 function renderSaves() {
   const list = listSaves();
   if (saveSel && !list.some((s) => s.id === saveSel)) saveSel = '';
@@ -86,6 +92,7 @@ function renderSaves() {
   $('savecount').textContent = `${list.length} / ${MAX_SAVES}`;
   $('savelist').innerHTML = list.length ? list.map((s) => `<div class="saveitem"><button type="button" class="sp${s.id === loaded.id ? ' on' : ''}" data-load="${esc(s.id)}" ${trainer.running ? 'disabled' : ''}>${esc(s.name)}</button><span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span><button type="button" class="mini" data-export="${esc(s.id)}">書出</button><button type="button" class="mini" data-del="${esc(s.id)}">消す</button></div>`).join('') : '<p class="note">まだありません。</p>';
 }
+// 学習の窓の表示を全部更新する：段階・試合数・更新数・強さの測定・グラフ・他CPUとの対戦状況
 function renderTrain() {
   const live = trainer.phase !== 'imitate' && trainer.opp.mode === 'cpu' && trainer.recent.length > 0; // 対戦学習中は、毎回の更新で表示を新しくする
   renderSaves(); renderArena();
@@ -130,6 +137,7 @@ function bindFiles() {
     renderTrain();
   });
 }
+// 保存・呼び出し・削除・書き出し・読み込みの釦の動きをつなぐ
 function bindSaves() {
   $('saveslots').addEventListener('click', (e) => {
     const b = e.target.closest('[data-slot]'); if (!b) return;
@@ -149,6 +157,7 @@ function bindSaves() {
     else if (d && confirm('この重みを消します。よろしいですか？')) { deleteWeights(d.dataset.del); renderTrain(); }
   });
 }
+// 学習のしかた・対戦相手・並列数・1回の更新の試合数・先読みの設定の動きをつなぐ
 function bindOptions() {
   $('trainmode').addEventListener('change', (e) => setOpp({ mode: e.target.value }));
   $('trainlevel').addEventListener('change', (e) => setOpp({ level: e.target.value }));
@@ -156,12 +165,14 @@ function bindOptions() {
   $('trainpar').addEventListener('input', (e) => setPar(+e.target.value));
   $('traingames').addEventListener('input', (e) => setGames(+e.target.value));
 }
+// 対抗戦の釦（選ぶ・試合数・始める・観戦）の動きをつなぐ
 function bindArena() {
   $('arenapick').addEventListener('click', (e) => { const b = e.target.closest('[data-arena]'); if (!b) return; const id = b.dataset.arena; if (arenaSel.has(id)) arenaSel.delete(id); else if (arenaSel.size < 4) arenaSel.add(id); audio.sfx('ui'); renderArena(); });
   $('arenagames').addEventListener('input', renderArena);
   $('arenago').addEventListener('click', goArena);
   $('arenawatch').addEventListener('click', watchArena);
 }
+// 学習の窓を初期化する。deps で、AI 設定を開く・タイトルへ戻るなど、ほかの画面とのつなぎを受け取る
 export function initTrainUi(deps) {
   ui = deps;
   $('ainn').addEventListener('click', (e) => {

@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 
 const ATTRS = ['position', 'normal', 'uv'];
 
+// 同じ材質の形（ジオメトリ）をひとつにまとめる。位置・法線・UV（あれば色）を連結する
 function mergeGeometries(geos) {
   let total = 0;
   for (const g of geos) total += g.attributes.position.count;

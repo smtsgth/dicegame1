@@ -26,6 +26,7 @@ const SONG_MIX = [
   {melody: 2.82, piano: 1, chords: 1.23, bass: 0.69, drums: 0.65}, // 19 フィナーレ・ファンファーレ
 ];
 
+// リバーブ用のインパルス応答（指数で減衰するノイズ）を作る。ctx：音の文脈、secs：長さ、decay：減衰の強さ
 function impulse(ctx, secs, decay) {
   const len = Math.floor(ctx.sampleRate * secs);
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -47,6 +48,7 @@ const SE_PRIO = { over: 1, win: 1, ui: 1, chain: 1, one: 1 };
 const SE_LV = { step: 0.064, roll: 0.185, rollend: 0.114, climb: 0.079, jump: 0.086, hop: 0.103, land: 0.240, push: 0.041, spawn: 0.281, bump: 0.040, match: 0.106, one: 0.093, chain: 0.17, over: 0.209, win: 0.095, ui: 0.074 };
 
 export class AudioSys {
+  // 音の仕組み（AudioSys）の状態：音量・ミュート・曲・楽器の音色サンプル。音は init で初めて作る
   constructor() {
     this.ctx = null;
     this.bgmVol = 0.5; this.seVol = 0.8; this.muted = false;
@@ -57,6 +59,7 @@ export class AudioSys {
     this.partVol = { melody: 1, piano: 1, chords: 1, bass: 1, drums: 1 };
   }
 
+  // 初めて呼ぶ時に AudioContext を作る（ブラウザは利用者の操作の後でないと音を出せない）。止まっていれば再開する
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext;
@@ -67,6 +70,7 @@ export class AudioSys {
   }
 
   // 音の通り道を作る（テストではオフラインの ctx にも作って、曲を書き出して音量を測る）
+  // 音の通り道を組む：効果音とBGMのバス、リバーブ、圧縮器、マスター音量。楽器の音色サンプルの読み込みも始める
   _build(ctx) {
     this.ctx = ctx;
     // フィルタの設定値を動かすとき、1サンプルごとではなく128サンプルごとに計算する（音は変わらず、処理がとても軽くなる）
@@ -140,6 +144,7 @@ export class AudioSys {
     this.applyVolume();
   }
 
+  // 設定の音量（BGM・効果音）とミュートを、音の通り道に反映する
   applyVolume() {
     if (!this.ctx) return;
     this.master.gain.value = this.muted ? 0 : 1;
@@ -152,6 +157,7 @@ export class AudioSys {
   setMuted(m) { this.muted = m; this.applyVolume(); }
 
   // ---- 合成の部品 ----
+  // 1つの音を鳴らす（発振器）。f 周波数・t 開始時刻・dur 長さ。o：波形・音量・立ち上がり・余韻・スライド・フィルタ・ビブラートなど
   tone(dest, f, t, dur, o = {}) {
     const ctx = this.ctx;
     const { type = 'sine', vol = 0.2, a = 0.005, r = 0.06, slide = 0, filt = 0, q = 1, detune = 0, hold = false, vib = 0, fenv = 0, fa = 0.08 } = o;
@@ -187,6 +193,7 @@ export class AudioSys {
     node.connect(g).connect(dest);
     osc.start(t); osc.stop(t + dur + 0.05);
   }
+  // ノイズ（シャーッ・ザッ）を鳴らす。フィルタの種類・周波数・掃引を o で指定
   noise(dest, t, dur, o = {}) {
     const ctx = this.ctx;
     const { vol = 0.2, type = 'highpass', f = 5000, q = 1, sweep = 0 } = o;
@@ -202,6 +209,7 @@ export class AudioSys {
   _ok() { return this.ctx && !this.muted; }
   // 効果音の間引き：同じ音が短い間に何度も鳴る時はまとめて1回にし、同時に鳴る数にも上限をつける
   // （音の部品を作りすぎると音の処理が追いつかず、BGM が途切れるため）
+  // 同じ効果音が短い間に何度も鳴って濁らないよう、間隔を空ける（名前ごとの最小の間隔）
   _seGate(name, v) {
     const now = performance.now() / 1000;
     const gap = SE_GAP[name] ?? 0.03;
@@ -217,6 +225,7 @@ export class AudioSys {
     g[name] = { t: now, v };
     return true;
   }
+  // 効果音を鳴らす入口。name で種類（match・chain・jump など）、v 音量（距離で小さくなる）。録音の音色が読めていればそれを、無ければ合成音を使う
   sfx(name, v = 1, arg1 = 0, arg2 = 0) {
     if (this.muted || !this._ok() || v <= 0.02) return;
     if (!this._seGate(name, v)) return;
@@ -272,6 +281,7 @@ export class AudioSys {
   // ---- 録音の効果音 ----
   // 録音は assets/se/（手で叩くフレームドラム・スリットドラム・ボンゴ・シェイカー・ベルツリー・ウィンドチャイム、
   // 旋律はそっと叩いたグロッケン・やわらかいマレットのビブラフォン、BGM のマリンバ・ホルン。出どころは assets/se/README.md）。読み込み前は合成の音で鳴らす
+  // 録音した効果音（打楽器など）を1回鳴らす。rate で高さを変える
   _hit(id, t, vol, rate = 1) {
     const x = this.instSmp.se[id];
     if (!x) return;
@@ -280,6 +290,7 @@ export class AudioSys {
     const g = this.ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(x.gain * vol, t + 0.006);
     src.connect(g).connect(this.se); src.start(t);
   }
+  // 録音した楽器の音を、MIDI 音番号 m の高さで鳴らす
   _note(inst, m, t, vol, dur = 0) {
     const S = this.instSmp.inst[inst];
     if (!S) return;
@@ -294,6 +305,7 @@ export class AudioSys {
     src.connect(g).connect(this.se); src.start(t);
     src.stop(t + (dur > 0 ? dur + 0.4 : best.buf.duration / src.playbackRate.value) + 0.02);
   }
+  // 効果音を、録音の音色で鳴らす（毎回ほんの少し高さを変えて、繰り返しが機械的に聞こえないようにする）。使えなければ false
   _sfxSmp(name, t, v, a1, a2) {
     if (!this.instSmp || !this.instSmp.ready || !this.instSmp.se.handhi) return false;
     const L = v * SE_LV[name], r = () => 1 + (Math.random() - 0.5) * 0.08; // 毎回少しだけ高さを変えて、同じ音の繰り返しに聞こえないように
@@ -353,6 +365,7 @@ export class AudioSys {
     }
     return true;
   }
+  // そろった時の音（合成）。目と連鎖で音の高さが上がる
   _match(t, v, face, chain) {
     const S = this.se;
     const base = 60 + [0, 0, 2, 4, 5, 7, 9][face] + Math.min(chain - 1, 8) * 2;
@@ -368,9 +381,11 @@ export class AudioSys {
     }
     this.noise(S, t, 0.5, { vol: 0.05 * v, type: 'highpass', f: 6000, sweep: 12000 });
   }
+  // 1の目のおまけの音（高い音のきらめき）
   _one(t, v) {
     for (let i = 0; i < 6; i++) this.tone(this.se, mtof(84 + i * 3), t + i * 0.035, 0.2, { type: 'sine', vol: 0.06 * v });
   }
+  // 連鎖の音（合成）。連鎖が増えるほど高く
   _chain(t, v, chain) {
     // 録音が読めていないときの連鎖：木琴らしい、すぐ減る丸い音で短く
     const root = 60 + Math.min(chain, 10);
@@ -380,9 +395,11 @@ export class AudioSys {
       this.tone(this.se, f * 4, tt, 0.05, { type: 'sine', vol: 0.03 * v });
     });
   }
+  // ゲームオーバーの音（下がる音）
   _over(t) {
     [67, 63, 60, 55, 48].forEach((m, i) => this.tone(this.se, mtof(m), t + i * 0.16, 0.5, { type: 'triangle', vol: 0.12 }));
   }
+  // 勝った時の音（上がるファンファーレ）
   _win(t) {
     [[0, 60], [0.12, 64], [0.24, 67], [0.36, 72], [0.6, 72], [0.72, 76], [0.84, 79], [0.96, 84]].forEach(([dt, m]) => {
       this.tone(this.se, mtof(m), t + dt, 0.4, { type: 'square', vol: 0.06, filt: 3000 });
@@ -392,6 +409,7 @@ export class AudioSys {
   }
 
   // ---- BGM ----
+  // 曲 i を鳴らし始める（前の曲は止める）
   play(i) {
     if (!this.ctx) return;
     this.stop();
@@ -406,12 +424,14 @@ export class AudioSys {
     this.timer = setInterval(() => this._tick(), 25);
     if (this.onSongChange) this.onSongChange(this.song, this.def.title);
   }
+  // 曲を止める（予約済みの音は素早く絞って、切り替えがすぐ聞こえるように）
   stop() {
     if (this.timer) clearInterval(this.timer); this.timer = null;
     // 先まで予約してある音は、曲ごとの音量を素早く絞って消す（曲の切り替えがすぐ聞こえるように）
     if (this.ctx && this.songGain) { const t = this.ctx.currentTime; this.songGain.gain.setValueAtTime(this.songGain.gain.value, t); this.songGain.gain.linearRampToValueAtTime(0, t + 0.05); this._routeSong(); }
   }
   // 曲ごとの音量のつまみを新しく作り、各声部をつなぎ直す（古いつまみは絞ったまま捨てる）
+  // 曲ごとの音の通り道（音量）を新しく作り、前の曲のものと入れ替える
   _routeSong() {
     const ctx = this.ctx, old = this.songGain;
     const g = (this.songGain = ctx.createGain()); g.connect(this.bgm);
@@ -432,6 +452,7 @@ export class AudioSys {
     if (old) setTimeout(() => { try { old.disconnect(); } catch (e) { /* なし */ } }, 1500);
   }
 
+  // 曲の先読みの予約：少し先の拍まで、小節ごとに音を予約していく（一定間隔のタイマーで呼ばれる）
   _tick() {
     const ctx = this.ctx;
     const stepDur = 60 / this.def.bpm / 4;
@@ -457,11 +478,13 @@ export class AudioSys {
     }
   }
 
+  // 音階の度数 d を、曲の調（key・mode・移調）に合わせた MIDI 音番号にする
   _deg(d) {
     const m = MODES[this.def.mode];
     return this.def.key + this.trans + 12 * Math.floor(d / 7) + m[((d % 7) + 7) % 7];
   }
 
+  // 曲の1ステップ（16分音符）ぶんの音を予約する：メロディ・ピアノ・コード・ベース・ドラムの各声部
   _playStep(g, t0, sd) {
     const def = this.def, gen = this.gen, spb = gen.spb, P = this.parts;
     const secLen = spb * 4;
