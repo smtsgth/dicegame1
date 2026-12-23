@@ -1,24 +1,43 @@
 // ニューラルネットCPUの先読み用シミュレーター。ゲームのルール（Act.purs の decide）を、積んだ列・持つ・投げる・置くまで含めて写したもの。
 // 盤面は「列（サイコロの番号の配列）」のマス目。手を打つたびに新しい盤面を返し、元は書き換えない。
 // 沈む動きは puzzle-sim と同じ決まり：そろって沈んだサイコロは、次にサイコロを動かす手のあいだだけ残り、その手が終わると消える
+//
+// ■ 盤面（状態 S）の中身
+//   N・cx・cz   盤の一辺／自分（動く生き物）の位置
+//   cols        マスごとの「下から順のサイコロ番号の並び」。長さ N×N、番号 = z*N + x
+//   o / s / ch  サイコロ番号ごとの向き（ORIENT の番号）／沈み（0 普通・1 沈み中・2 消えた）／連鎖の数
+//   occ         ほかの生き物がいるマス（通れない）／held 持っているサイコロの番号（無ければ -1）
+//   sunk・maxChain  この先読みの中で沈めた数・最大の連鎖（盤面の良さに使う）
+//   moved       直前の手でサイコロが動いたか（動いたら、前から沈んでいたものが消える）
+//   live        サイコロが乗ったことのある列の番号（盤面の評価で全マスを見ずに済ませる）
+//   cfg         設定から写した数値（登れる高さ・積める段数・押せる数・投げられる距離）
+// ■ 使い方：act(S, 方向, やり方) が新しい盤面を返す（S は書き換えない）。value(S, w) で良さを数にする。
+// ■ ゲーム本体との一致は scripts/sim-diff.mjs で確かめられる（実際のゲームと同じ手を打って、位置・サイコロ・沈みを比べる）。
+//   投げた後の上の面だけはゲームでもランダムなので、act の引数 top で出た目を指定する。
 import { settings } from './settings.js';
 
 const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
 const UNIT = 1.05; // 一度に登れる高さの単位（Act.purs の climbUnit）
 
-// 24通りの向き（上の目 t・奥の目 n のほか b・s・e・w）。転がした後の向きの表
+// サイコロの向きは 24 通り。上の目 t・奥の目 n（ほかに下 b・手前 s・右 e・左 w）の組で決まる。
+// rollFaces(f, d)：向き f のサイコロを方向 d（0 奥・1 右・2 手前・3 左）へ1回転がした後の向き
 function rollFaces(f, d) {
   return d === 0 ? { t: f.s, n: f.t, b: f.n, s: f.b, e: f.e, w: f.w } : d === 2 ? { t: f.n, s: f.t, b: f.s, n: f.b, e: f.e, w: f.w }
     : d === 1 ? { t: f.w, e: f.t, b: f.e, w: f.b, n: f.n, s: f.s } : { t: f.e, w: f.t, b: f.w, e: f.b, n: f.n, s: f.s };
 }
-const keyOf = (f) => f.t * 10 + f.n;
+const keyOf = (f) => f.t * 10 + f.n; // 上の目と奥の目から、向きを一意に表す数
+// ORIENT：向きの一覧。最初の向き（上1・奥5）から転がしていって、24通りを幅優先で集める。向きは、ここの番号（0〜23）で持ち回る
 export const ORIENT = [{ t: 1, b: 6, s: 2, n: 5, e: 3, w: 4 }];
 const IDX = new Map([[keyOf(ORIENT[0]), 0]]);
 for (let i = 0; i < ORIENT.length; i++) for (let d = 0; d < 4; d++) { const g = rollFaces(ORIENT[i], d); if (!IDX.has(keyOf(g))) { IDX.set(keyOf(g), ORIENT.length); ORIENT.push(g); } }
+// ROLL[向き*4 + 方向]：転がした後の向き番号（毎回計算しなくて済むように表にしておく）
 const ROLL = new Int8Array(ORIENT.length * 4);
 ORIENT.forEach((f, i) => { for (let d = 0; d < 4; d++) ROLL[i * 4 + d] = IDX.get(keyOf(rollFaces(f, d))); });
+// TOPO[上の目]：その目が上になる向きを1つ（投げた時に出た目を指定するのに使う。向きの残りは先では効かない）
 export const TOPO = []; ORIENT.forEach((f, i) => { if (!TOPO[f.t]) TOPO[f.t] = i; });
+// 上の目 t・奥の目 n から向き番号を引く（実際のサイコロから模擬の向きを作る時に使う）
 export const orientId = (t, n) => IDX.get(t * 10 + n);
+// 向き o を方向 d へ k 回転がした後の向き
 const rollN = (o, d, k) => { for (let i = 0; i < k; i++) o = ROLL[o * 4 + d]; return o; };
 
 // 盤面を作る：N・生き物の位置・列（[[サイコロ番号…] …] マスごと）・サイコロごとの向き・沈み・連鎖・ほかの生き物のいるマス・持っているサイコロの番号（無ければ -1）
@@ -28,6 +47,10 @@ export function makeSim(N, cx, cz, cols, o, s, ch, occ, held) {
   return { N, cx, cz, cols, live, o, s, ch, occ, held, sunk: 0, maxChain: 0, moved: false, cfg };
 }
 
+// ---- 盤面を読む小さな関数 ----
+// h 高さ（積んだ数）／inB 盤の中か／free 盤の中で、ほかの生き物がいないか／topId いちばん上のサイコロ番号（無ければ -1）
+// topV いちばん上の目／still 沈んでいない（動かせる）か／copy 手を打つ前の盤面の複製（列は差し替えで書き換えるので浅いコピーでよい）
+// mark サイコロが乗った列を live に足す（live を共有している元の盤面を壊さないよう、足す時だけ新しい配列にする）
 const h = (S, x, z) => S.cols[z * S.N + x].length;
 const inB = (S, x, z) => x >= 0 && z >= 0 && x < S.N && z < S.N;
 const free = (S, x, z) => inB(S, x, z) && !S.occ[z * S.N + x];
@@ -38,7 +61,7 @@ const copy = (S) => ({ ...S, cols: S.cols.slice(), o: S.o.slice(), s: S.s.slice(
 const mark = (S, k) => { if (!S.live.includes(k)) S.live = [...S.live, k]; };
 const setCol = (S, x, z, arr) => { S.cols[z * S.N + x] = arr; };
 
-// 同じ目でつながった塊（それぞれの列のいちばん上。沈んでいるものも含む）
+// group：座標 (x0,z0) から、同じ目 v で上下左右につながった塊（それぞれの列のいちばん上。沈んでいるものも含む）
 function group(S, v, x0, z0) {
   const N = S.N, seen = new Set([z0 * N + x0]), q = [[x0, z0]], out = [];
   while (q.length) {
@@ -51,6 +74,8 @@ function group(S, v, x0, z0) {
   }
   return out;
 }
+// 沈める：list のサイコロを沈み中（s=1）にして、連鎖の数 chain を付ける。沈めた数と最大の連鎖を数える。
+// isOne ＝ 1の目を沈める場合（周りの1の目はさらに巻き込まない）。area は沈んだ塊（その隣の1の目も一緒に沈めるため）
 function sink(S, list, chain, isOne, area) {
   if (!list.length) return;
   for (const i of list) { S.s[i] = 1; S.ch[i] = chain; }
@@ -65,7 +90,9 @@ function sink(S, list, chain, isOne, area) {
   while (q.length) { const [x, z] = posOf(q.pop()); for (let d = 0; d < 4; d++) add(x + DX[d], z + DZ[d]); }
   if (found.length) sink(S, found, chain, true, found);
 }
-// サイコロ i（列のいちばん上）が x,z に来た：そろったか確かめる
+// サイコロ i（列のいちばん上）が x,z に来た：そろったか確かめる。決まりは本体の判定と同じ：
+//   ・1の目：沈み中のサイコロの隣に来たら、それといっしょに沈む（連鎖を引き継ぐ）
+//   ・それ以外：同じ目の隣があって、つながった塊が「目の数」以上になれば沈む（塊に沈み中のものがあれば、連鎖が1つ増える）
 function checkMatch(S, i, x, z) {
   if (S.s[i] !== 0) return;
   const v = topV(S, i);
@@ -76,7 +103,7 @@ function checkMatch(S, i, x, z) {
   if (sinking.length) { const chain = Math.max(...sinking.map((k) => S.ch[k])) + 1; for (const k of sinking) S.ch[k] = chain; sink(S, normals, chain, false, g); }
   else if (normals.length >= v) sink(S, normals, 1, false, g);
 }
-// 前から沈んでいたサイコロ（s0 で 1）は、サイコロが動いた手が終わると消える（列から抜く）
+// 手の最後の仕上げ：前から沈んでいたサイコロ（s0 で 1）は、サイコロが動いた手（moved）が終わると消える（列から抜いて s=2）
 function finish(S, s0) {
   if (!S.moved) return S;
   for (let i = 0; i < s0.length; i++) if (s0[i] === 1) {
@@ -88,18 +115,22 @@ function finish(S, s0) {
 
 // 手を打つ：dir 0〜3、j 0〜7（歩く/転がす・降りる/押す・1マス跳ぶ・2マス跳ぶ・サイコロごと1マス・2マス・持つ・置く）。できなければ null
 export const MV = [['normal', 2], ['special', 2], ['jump', 1], ['jump', 2], ['flip', 1], ['flip', 2], ['grab', 1], ['place', 1]]; // nn.js の行動の並びと同じ
+// 戻り値は新しい盤面。top は投げる時だけ使う（1〜6 ＝ 着いたサイコロの上の目。0 なら向きはそのまま）
 export function act(S0, dir, j, top = 0) {
   const [mode, dist] = MV[j], S = copy(S0), { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir];
   const nx = cx + dx, nz = cz + dz, held = S0.held >= 0;
   if (held && mode === 'special' && topId(S0, cx, cz) < 0) return null; // 持っている間は、床の上で押し飛ばせない
   const own = topId(S0, cx, cz), sc = h(S0, cx, cz);
-  const move = (x, z) => { S.cx = x; S.cz = z; S.moved = false; return true; };
+  const move = (x, z) => // 自分だけが動く（サイコロは動かない）
+    { S.cx = x; S.cz = z; S.moved = false; return true; };
   const put = (id, x, z, o) => { // サイコロ id を (x,z) の列の上に置いて、そろったか確かめる
     S.o[id] = o; const c = S.cols[z * S.N + x]; S.cols[z * S.N + x] = [...c, id]; mark(S, z * S.N + x); S.moved = true; checkMatch(S, id, x, z);
   };
-  const lift = (x, z) => { const c = S.cols[z * S.N + x], id = c[c.length - 1]; S.cols[z * S.N + x] = c.slice(0, -1); return id; };
-  let ok = false;
-  if (mode === 'grab') {
+  const lift = (x, z) => // (x,z) の列のいちばん上を取り上げて、その番号を返す
+    { const c = S.cols[z * S.N + x], id = c[c.length - 1]; S.cols[z * S.N + x] = c.slice(0, -1); return id; };
+  let ok = false; // この手が打てたか
+  // ここから、やり方ごとの処理。それぞれ、ゲーム本体（Act.purs）と同じ条件で打てない時は null を返す
+  if (mode === 'grab') { // 持つ（持っていれば投げる）
     if (held) { // 投げる：着いたサイコロの上の面はランダム。top（1〜6）で出た目を指定する（0なら向きそのまま）
       let best = null;
       for (let k = 1; k <= cfg.throwMax; k++) { const x = cx + dx * k, z = cz + dz * k; if (!inB(S, x, z)) break; const t = topId(S, x, z); if (free(S, x, z) && h(S, x, z) < cfg.maxStack && (t < 0 || still(S, t))) best = [x, z]; }
@@ -109,11 +140,11 @@ export function act(S0, dir, j, top = 0) {
       if (t < 0 || !still(S, t) || Math.abs(h(S, nx, nz) - sc) > 1.01) return null;
       S.held = lift(nx, nz); S.moved = true; ok = true;
     }
-  } else if (mode === 'place') {
+  } else if (mode === 'place') { // 置く：持っているサイコロを隣に置く（高さの差は1段まで）
     if (!held || !free(S, nx, nz)) return null; const t = topId(S, nx, nz);
     if (h(S, nx, nz) >= cfg.maxStack || (t >= 0 && !still(S, t)) || Math.abs(h(S, nx, nz) - sc) > 1.01) return null;
     put(S.held, nx, nz, S.o[S.held]); S.held = -1; ok = true;
-  } else if (mode === 'flip') {
+  } else if (mode === 'flip') { // 乗っているサイコロごと動く：自分の足元のサイコロを転がしながら、1マス（または2マス）先へ
     if (held || own < 0) {
       if (held) return null;
       if (!free(S, nx, nz)) return null;
@@ -125,13 +156,16 @@ export function act(S0, dir, j, top = 0) {
     if (th > 0) { const t = topId(S, tx, tz); if (!(th < cfg.maxStack && th <= sc && still(S, t))) return null; lift(cx, cz); put(own, tx, tz, rollN(S.o[own], dir, 1)); }
     else { lift(cx, cz); put(own, tx, tz, rollN(S.o[own], dir, dist)); }
     S.cx = tx; S.cz = tz; ok = true;
-  } else if (mode === 'jump') {
+  } else if (mode === 'jump') { // 跳ぶ：サイコロは動かさず、1マス（高さ制限がゆるい）または2マス先へ
     if (dist === 1) { if (!free(S, nx, nz) || h(S, nx, nz) - sc > cfg.jump1H) return null; ok = move(nx, nz); }
     else if (own < 0) return step(S, S0, dir, 'normal');
     else { const jx = cx + dx * 2, jz = cz + dz * 2; if (!free(S, jx, jz) || h(S, jx, jz) - sc > cfg.climbH) return null; ok = move(jx, jz); }
   } else return step(S, S0, dir, mode);
   return ok ? finish(S, S0.s) : null;
 }
+// 歩く（mode='normal'）・降りる/押す（'special'）：隣へ1マス進む。
+//   自分がサイコロに乗っている時：隣が同じ高さ以上なら乗り移る／低ければ足元のサイコロを転がして落とす。
+//   床にいる時：隣が空なら歩く／サイコロがあれば（special なら）押す、（normal なら）登る
 function step(S, S0, dir, mode) {
   const { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir], nx = cx + dx, nz = cz + dz;
   if (!inB(S, nx, nz) || !free(S, nx, nz)) return null;
@@ -151,6 +185,7 @@ function step(S, S0, dir, mode) {
   return hn > cfg.climbH ? null : walk();
 }
 // 床の上から隣の列を押す：列をまるごと、何かに当たるまで（one なら1マス）滑らせる
+// （one ＝ 1マスだけ滑らせる。flip を床の上で使った時）
 function push(S, S0, dir, one) {
   const { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir], nx = cx + dx, nz = cz + dz;
   if (S0.held >= 0 || !inB(S, nx, nz) || !free(S, nx, nz)) return null;
@@ -163,7 +198,13 @@ function push(S, S0, dir, one) {
   return finish(S, S0.s);
 }
 
-// 盤面の良さ：消えた数・連鎖・つながりかけの進み具合・サイコロへの近さ
+// 盤面の良さ（数が大きいほどよい）。先読みで、どの盤面を残すかを決める物差し：
+//   sunk  この先読みで沈めた数        chain  最大の連鎖
+//   phi   同じ目の塊ごとの「塊の大きさ÷目の数」の合計（そろいかけの進み具合。上限 1）
+//   pairs 同じ目で隣り合っている組の数（塊の大きさの代わりになる細かい手がかり）
+//   near  自分から一番近いサイコロまでの距離（近いほど少し得）      held  サイコロを持っていると少し得
+// 係数は w（DEFAULT_W）。沈んでいるサイコロは、塊にも距離にも数えない。
+// 作業用の置き場は使い回す（呼ぶ回数が多いので、毎回作ると遅い）：SEEN は調べ済みの印（STAMP と同じ値なら調べ済み。毎回配列を埋め直さずに済む）、QUE は塊をたどる時の積み木
 let SEEN = new Int32Array(1024), QUE = new Int32Array(1024), STAMP = 0; // 盤が大きければ作り直す
 export function value(S, w) {
   const N = S.N; if (N * N > SEEN.length) { SEEN = new Int32Array(N * N); QUE = new Int32Array(N * N); STAMP = 0; }
@@ -182,5 +223,5 @@ export function value(S, w) {
   }
   return w.sunk * S.sunk + w.chain * S.maxChain + w.phi * phi + w.pairs * pairs - w.near * (near === 99 ? 0 : near) + (S.held >= 0 ? w.held : 0);
 }
-// 盤面の良さの重み（実際に遊ばせて、ふつうのCPUとの対戦の得点が高くなるように調整したもの）
+// 盤面の良さの重み（scripts や val2/tune で、実際に遊ばせて、ふつうのCPUとの対戦の得点が高くなるように調整したもの）
 export const DEFAULT_W = { sunk: 10, chain: 6, phi: 0.25, pairs: 1.84, near: 0.025, held: 0.25 };

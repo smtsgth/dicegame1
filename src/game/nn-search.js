@@ -1,12 +1,23 @@
-// ニューラルネットCPUの先読み：いまの盤面をお題のシミュレーター（puzzle-sim.js）に写し、数手先まで動かして、
-// サイコロが消える・つながる動きを探す。見つからなければ null（そのときは重みの方策どおりに動く）
+// ニューラルネットCPUの先読み（ビームサーチ）。
+//
+// 何をするか：いまの盤面を模擬（シミュレーター）に写し、自分の動きを数手先まで試して、サイコロが消える・つながる手を探す。
+//   - 手の候補：4方向 × 8通りのやり方 ＝ 32 手（nn.js の行動の番号と同じ並び。方向×8＋やり方）。
+//   - 毎手、盤面の良さ（value）が高い上位 width 個だけを残して先へ進める（ビームサーチ。全部を読むと数が爆発するため）。
+//   - 結果は「最初の一手 → その先で見つけた一番よい盤面の良さ」の表。nn.js の nnThink が、よい手の中から重みの好みで選ぶ。
+//   - 開始時より 0.3 以上よくなる手が無ければ null を返す（そのときは先読みせず、重みの方策どおりに動く）。
+//
+// 2つの実装がある：
+//   - 新（engine:'new'、標準）：nn-sim.js を使う。積んだ列・持つ・投げる・置くまで読める。
+//   - 旧（engine:'old'）：お題用の puzzle-sim.js を使う。1段のマスだけ。新旧の比較のために残してある。
 import * as board from './board.js';
 import { faces } from './orient.js';
 import { ORIENT, act as simAct, makeState, orientOf } from './puzzle-sim.js';
 import { DEFAULT_W, act, makeSim, orientId, value as simValue } from './nn-sim.js';
 import { features, valueState } from './nn-value.js';
 
+// 旧実装の手の並び（[やり方, 距離]）。新実装と並びが違うので、結果を返す時に planOld の末尾で行動の番号に直している
 const MOVES = [['normal', 2], ['special', 2], ['jump', 2], ['jump', 1], ['flip', 2], ['flip', 1]];
+// 方向 0〜3 ＝ 上（奥）・右・下（手前）・左 の、x と z の増分
 const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
 
 // 盤面をシミュレーターの形に：1段だけのマスのサイコロだけ写す（積んだ列・沈んでいる最中のものは無いものとして扱う）
@@ -21,8 +32,10 @@ function stateOf(c) {
   return makeState(N, [c.x, c.z], dice);
 }
 
+// 旧実装の盤面の評価で使う作業用の置き場（毎回作ると遅いので使い回す）。seen：調べ済みのマス、stk：同じ目をたどる時の積み木
 const seen = new Uint8Array(4096), stk = new Int16Array(4096);
-// 盤面の良さ：消えた数・連鎖・つながりかけの進み具合・サイコロへの近さ
+// 【旧】盤面の良さ：消えた数・連鎖・つながりかけの進み具合・サイコロへの近さ
+// 同じ目で隣り合ったサイコロの塊ごとに、塊の大きさ÷必要な個数（その目の数）を足す（phi：そろいかけの進み具合）。
 function valueOld(S) {
   const N = S.size, n = N * N; if (seen.length < n) return 10 * S.sunk;
   seen.fill(0, 0, n);
@@ -47,7 +60,7 @@ function valueOld(S) {
   return 10 * S.sunk + 3 * S.maxChain + phi - (near === 99 ? 0 : 0.05 * near);
 }
 
-// 先読みの結果：{ best: Map（最初の一手の番号 dir*6+j → その先で一番よかった盤面の良さ）, v0 }。開始より良くなる手が無ければ null
+// 【旧】先読みの結果：{ best: Map（最初の一手の番号 dir*6+j → その先で一番よかった盤面の良さ）, v0 }。開始より良くなる手が無ければ null
 function planOld(c, depth, width = 8) {
   const S0 = stateOf(c), v0 = valueOld(S0), best = new Map();
   let beam = [{ S: S0, first: -1, v: v0 }];
@@ -61,7 +74,7 @@ function planOld(c, depth, width = 8) {
     }
     next.sort((a, b) => b.v - a.v);
     beam = next.slice(0, width);
-    if (!beam.length || (lim && performance.now() - t0 >= lim)) break;
+    if (!beam.length) break;
   }
   let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v;
   if (!(vmax - v0 >= 0.3)) return null;
@@ -71,9 +84,14 @@ function planOld(c, depth, width = 8) {
 }
 
 // ---- 新しい先読み：積んだ列・持つ・投げる・置くまで読む（nn-sim.js）----
+// 設定：w＝盤面の評価の重み、width＝ビームの幅（各手で残す盤面の数）、beta＝価値関数の混ぜ具合、budget＝時間上限（ミリ秒、0＝なし）
 export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 8, beta: 0, budget: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
-const vbuf = new Float32Array(34);
+const vbuf = new Float32Array(34); // 価値関数に渡す特徴量の置き場（使い回し）
+// 盤面の良さ＝手で決めた評価（nn-sim.js の value）＋ beta × 学習した価値関数。beta が 0 の間は前者だけ
 const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
+// 実際の盤面（board.js）と生き物 c の状態を、nn-sim.js の模擬の盤面に写す。
+//   cols：マスごとの、下から順のサイコロ番号の並び／o：サイコロごとの向き番号／s：沈み具合（0 普通・1 沈み中）／
+//   ch：連鎖の数／occ：ほかの生き物がいるマス（通れない）／held：持っているサイコロ（無ければ -1）
 export function simOf(c) {
   const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [];
   const add = (d) => { const f = faces(d); o.push(orientId(f.t, f.n)); s.push(d.state === 'sinking' ? 1 : 0); ch.push(d.chain || 0); return o.length - 1; };
@@ -82,6 +100,8 @@ export function simOf(c) {
   const held = c.held ? add(c.held) : -1;
   return makeSim(N, c.x, c.z, cols, Int8Array.from(o), Int8Array.from(s), Int8Array.from(ch), occ, held);
 }
+// 新しい先読み。depth 手先まで、各手で上位 width 個の盤面だけを残して進める。
+// best は「最初の一手 → その手から始まる道筋で見つかった一番よい盤面の良さ」。
 function planNew(c, depth, width) {
   const S0 = simOf(c), w = searchCfg.w, v0 = value(S0, w), best = new Map();
   let beam = [{ S: S0, first: -1 }];
@@ -90,23 +110,25 @@ function planNew(c, depth, width) {
     const next = [];
     for (const nd of beam) if (!lim || performance.now() - t0 < lim) for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
       let S, v;
+      // j は手のやり方：0 歩く・1 押す/降りる・2〜3 跳ぶ・4〜5 サイコロごと動く・6 持つ（持っていれば投げる）・7 置く
       if (j === 6 && nd.S.held >= 0) { // 投げる：出た目（1〜6）ごとの平均を価値にして、平均に近い目の盤面で先を読む
         const r = []; let sum = 0;
         for (let t = 1; t <= 6; t++) { const X = act(nd.S, dir, j, t); if (!X) break; const xv = value(X, w); r.push([X, xv]); sum += xv; }
         if (!r.length) continue;
         v = sum / r.length; S = r.reduce((a, b) => (Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a))[0];
       } else { S = act(nd.S, dir, j); if (!S) continue; v = value(S, w); }
-      const first = nd.first < 0 ? dir * 8 + j : nd.first;
+      const first = nd.first < 0 ? dir * 8 + j : nd.first; // 最初の一手の番号（2手目以降は、最初の手を引き継ぐ）
       if (!(best.get(first) >= v)) best.set(first, v);
       next.push({ S, first, v });
     }
-    next.sort((a, b) => b.v - a.v);
+    next.sort((a, b) => b.v - a.v); // 良い順に並べて、上位だけを次の手へ（ビームサーチ）
     beam = next.slice(0, width);
     if (!beam.length || (lim && performance.now() - t0 >= lim)) break;
   }
-  let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v;
-  if (!(vmax - v0 >= 0.3)) return null;
+  let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v; // 一番よい手の価値
+  if (!(vmax - v0 >= 0.3)) return null; // 開始時とほぼ変わらない（消える・つながる見込みが無い）なら、先読みの答えは出さない
   return { best, vmax };
 }
+// 先読みの入口。c：考える生き物、depth：何手先まで、width：ビームの幅。使う実装は searchCfg.engine で選ぶ
 export function plan(c, depth, width = searchCfg.width) { return searchCfg.engine === 'old' ? planOld(c, depth, width) : planNew(c, depth, width); }
 export { MOVES };
