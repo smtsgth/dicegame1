@@ -12,6 +12,8 @@ import { diePose } from './die-pose.js';
 import { view } from './view.js';
 import { rep, recAct } from './replay.js';
 
+// 生き物 c が方向 dir（0〜3）へ動く。入口：お題・チュートリアルでは持ち上げを禁じ、お題は専用の判定へ、再生中は人の操作を受け付けない。
+// 動けたら true（記録・チュートリアルにも知らせる）
 // mode: normal | special(Shift: 飛び降り/押す) | jump(1マス跳ぶ) | flip(サイコロごとジャンプ)
 export function act(c, dir, mode = 'normal', dist = 2) {
   if ((mode === 'grab' || mode === 'place') && (G.pz || G.tut)) return false; // お題・チュートリアルでは持ち上げない
@@ -22,6 +24,7 @@ export function act(c, dir, mode = 'normal', dist = 2) {
   if (ok && G.tut) view.tutRecord(c);
   return ok;
 }
+// 実際に動かす部分。何が起きるかは decideAct（PureScript）が決め、ここはその kind ごとに、生き物・サイコロのアニメーションと音を始める
 export function actRaw(c, dir, mode = 'normal', dist = 2) {
   if (G.state !== 'play' || c.anim || c.tricks || c.faint) return false; // 技を決めている間・倒れている間は動かない
   c.facing = dir;
@@ -65,6 +68,7 @@ export function actRaw(c, dir, mode = 'normal', dist = 2) {
 
 // ---- サイコロを持ち上げる・投げる ----
 export { HOLD_Y };
+// 隣のサイコロを持ち上げる（頭の上へ）。下のサイコロは顔を出すので、そろい判定をする
 function grabDie(c, dir) {
   const [dx, dz] = DIRS[dir], nx = c.x + dx, nz = c.z + dz;
   const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
@@ -96,6 +100,7 @@ function placeHeld(c, dir) {
   view.audio.sfx('hop', vol);
   return true;
 }
+// 持っているサイコロを投げる。落ちる所は throwTarget（遠くまで空いていれば遠く）。出る目は回る数とひねりでランダム（nn-sim.js の先読みは、この6通りの平均で読む）
 function throwDie(c, dir) {
   const d = c.held; if (!d) return false;
   const [dx, dz] = DIRS[dir];
@@ -120,6 +125,7 @@ function throwDie(c, dir) {
 }
 
 // 跳び越えるマスのいちばん高い所（積んだサイコロの上・そこにいる生き物の頭）
+// 生き物の頭の高さ（跳び越える時の障害物として数える）
 const CREATURE_H = 0.95;
 const obstacleTop = (x, z, self) => (inBounds(x, z) ? surfaceY(x, z) + (creatureAt(x, z, self) ? CREATURE_H : 0) : 0);
 // 2マス跳ぶとき、間のマスの上を飛び越えるのに要る弧の高さ（生き物の足が間のマスの上にいるあいだ、障害物より上を通る）
@@ -134,11 +140,13 @@ function jumpArcMin(c, fx0, fz0, tx, tz) {
   }
   return need;
 }
+// 生き物が (nx,nz) へ動く動きを始める（位置は先に書き換え、見た目の動きは anim が追う）。kind：walk・climb・hop・jump・jump1
 export function startMove(c, nx, nz, kind, dur = c.walkT ?? WALK_TIME) {
   c.anim = { type: 'move', kind, fx: c.x, fz: c.z, tx: nx, tz: nz, t: 0, dur };
   c.x = nx; c.z = nz;
 }
 
+// サイコロ d の上にいる生き物が、そのサイコロを転がして進む（生き物は ride で乗ったまま）
 function startRoll(c, d, dir) {
   const [dx, dz] = DIRS[dir];
   const fx0 = d.x, fz0 = d.z, fromLv = d.lv;
@@ -152,6 +160,7 @@ function startRoll(c, d, dir) {
   c.anim = { type: 'ride', die: d };
 }
 
+// サイコロごとジャンプ：足元のサイコロを rolls 回転がしながら (tx,tz) へ跳ばす（2マス先なら間の障害物を越える高さにする）
 function startFlip(c, d, dir, tx, tz, rolls) {
   const [dx, dz] = DIRS[dir];
   const far = Math.abs(tx - d.x) + Math.abs(tz - d.z) >= 2, mx = d.x + dx, mz = d.z + dz;
@@ -177,6 +186,7 @@ function startFlip(c, d, dir, tx, tz, rolls) {
   view.fx.dust(new THREE.Vector3(p0.x, p0.y - 0.5, p0.z), 6);
 }
 
+// 押されたサイコロが dist マス滑る
 function startSlide(c, d, dir, dist = 1) {
   const [dx, dz] = DIRS[dir];
   const fx0 = d.x, fz0 = d.z;

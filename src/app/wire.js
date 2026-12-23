@@ -12,8 +12,11 @@ import { diceBusy, pzAct, pzUpdate, pzVanish } from './puzzle-mode.js';
 import { view } from './view.js';
 import { rep, replayInject } from './replay.js';
 
+// 学習中に使う「見た目のない入れ物」を作る標準の関数（view.js が持っている）
 const stubMake = view.makeCreature; // 空の入れ物を作る標準のもの（学習中に使う）
 
+// view.js は、ゲームを進める部分が画面にお願いする窓口で、標準では何もしない（学習や Node ではそのまま使う）。
+// ここで、画面のあるアプリの本物（演出・音・HUD・入力・チュートリアル・お題）に差し替える
 Object.assign(view, {
   fx, audio, cam, popup, bigText, flash,
   tutEvent, tutRecord, tutUpdate, pzAct, pzUpdate, diceBusy, pzVanish,

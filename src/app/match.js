@@ -10,14 +10,17 @@ import { view } from './view.js';
 
 // 判定は PureScript（src/game/rules.js）。ここでは返ってきた順に沈め始め、得点を足し、演出する
 // 積んだサイコロ（2段目以上）は消えない。消えるのは床に置いた1段目だけ
+// サイコロ d が止まった・顔を出した時に呼ぶ。rechain の連鎖数をそろえてから、sinks を順に沈め始める
 export function checkMatch(d) {
   if (!d) return;
   const m = findMatch(d);
   for (const s of m.rechain) s.chain = m.chain;
   for (const s of m.sinks) startSinking(s);
 }
+// 倍率を表示用の文字に（0.1 刻みなどの誤差を丸める）
 export const fmtMul = (m) => String(Math.round(m * 100000) / 100000);
 
+// 1まとまりを沈め始める：状態を sinking にして連鎖・持ち主を付け、チュートリアル・お題・得点の記録、演出（celebrate）を行う
 function startSinking({ dice: list, chain, isOne, owner: ownerId, v, pts }) {
   const owner = ownerId != null ? creatures[ownerId] : null;
   for (const d of list) { d.state = 'sinking'; d.chain = chain; d.owner = ownerId; }
@@ -34,7 +37,8 @@ function startSinking({ dice: list, chain, isOne, owner: ownerId, v, pts }) {
   celebrate(list, v, chain, pts, isOne, owner);
 }
 
-// 演出
+// ---- 演出 ----
+// CPU の空中技の難しさ：強さの設定 ＋ 連鎖 ＋ 消した数 ＋ 少しのばらつき
 function cpuTrickLevel(c, chain, count) {
   return (c.ai?.trickLv ?? 3) + Math.min(3, chain - 1) + (count >= 6 ? 1 : 0) + Math.floor(rand() * 3) - 1;
 }
@@ -114,6 +118,7 @@ function celebrateScore({ list, v, chain, owner, baseY, center, col, vol, near, 
   }
 }
 
+// 消えた組の演出の入口：サイコロごと → 足元 → 得点・音 の順
 function celebrate(list, v, chain, pts, isOne, owner) {
   const ctx = celebrateContext(list, v, chain, owner);
   celebrateDice(ctx);
@@ -121,6 +126,7 @@ function celebrate(list, v, chain, pts, isOne, owner) {
   celebrateScore(ctx, pts, isOne);
 }
 
+// 音と演出の大きさ（0〜1）：操作中の生き物のものは最大、ほかはカメラの注目点から離れるほど小さくする（遠くの CPU の音で騒がしくならない）
 export function volAt(pos, owner) {
   if (owner && owner === G.human) return 1;
   const d = Math.hypot(pos.x - view.cam.target.x, pos.z - view.cam.target.z);

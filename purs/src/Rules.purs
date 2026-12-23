@@ -69,17 +69,21 @@ points :: Number -> Int -> Int -> Int -> Boolean -> Int
 points rate v n chain isOne =
   Int.round (Int.toNumber (v * n * 10) * chainMul rate chain * (if isOne then 2.0 else 1.0))
 
+-- 上下左右（奥・右・手前・左）の隣のマスへの増分
 dirs :: Array { dx :: Int, dz :: Int }
 dirs = [ { dx: 0, dz: -1 }, { dx: 1, dz: 0 }, { dx: 0, dz: 1 }, { dx: -1, dz: 0 } ]
 
+-- そのマスの一番上のサイコロ（無ければ Nothing）。JavaScript の null を Maybe に直す
 atM :: View -> Int -> Int -> Maybe Die
 atM w x z = toMaybe (w.at x z)
 
+-- d はそのマスの一番上か（下に埋まっているサイコロは判定に加われない）
 isTop :: View -> Die -> Boolean
 isTop w d = case atM w d.x d.z of
   Just t -> t.id == d.id
   Nothing -> false
 
+-- 上下左右の隣のマスの一番上のサイコロ（あるものだけ）
 neighborsOf :: View -> Die -> Array Die
 neighborsOf w d = A.mapMaybe (\{ dx, dz } -> atM w (d.x + dx) (d.z + dz)) dirs
 
@@ -102,7 +106,11 @@ floodSameTop w start v = go (Set.singleton start.id) [ start ] (start : Nil)
       in
         go r.seen r.found r.stack
 
--- サイコロ d が止まった・顔を出した時の判定
+-- サイコロ d が止まった・顔を出した時の判定。場合分け：
+--   1. 判定に加われない（動いている・床の1段目でない・一番上でない）→ 何も起きない
+--   2. 1の目 → 隣に沈み中のサイコロがあれば、それと同じ連鎖でいっしょに沈む（連鎖を引き継ぐ）
+--   3. それ以外 → 同じ目でつながった塊を調べる。塊に沈み中のものがあれば連鎖が1つ増える（rechain）。
+--      なければ、止まっている数が目の数以上でそろって沈む（連鎖 1）
 checkMatch :: View -> Die -> Match
 checkMatch w d
   | d.state /= "normal" || w.busy d || d.lv /= 0 || not (isTop w d) = none
@@ -131,6 +139,7 @@ checkMatch w d
         else if A.length normals >= v then { rechain: [], chain: 1, sinks: sinkAll w normals 1 false group owner }
         else none
 
+-- 何も起きない時の結果
 none :: Match
 none = { rechain: [], chain: 0, sinks: [] }
 

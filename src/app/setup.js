@@ -8,6 +8,7 @@ import { G } from './state.js';
 import { checkMatch } from './match.js';
 import { view } from './view.js';
 
+// サイコロ d を盤面から外す。積まれていて上のものが消えたら、下のサイコロが顔を出してそろい判定を受ける
 export function removeDie(d) {
   const wasTop = isTop(d);
   liftDie(d);
@@ -16,12 +17,15 @@ export function removeDie(d) {
   if (wasTop && G.state === 'play') { const below = at(d.x, d.z); if (below) checkMatch(below); }
 }
 
+// 前の試合の生き物を、画面の部品ごと片づける
 function clearCreatures() {
   for (const c of creatures) view.removeCreature(c);
   setCreatures([]);
 }
 
 // 生き物を輪の形に並べる（他と重ならない空きマスへ）。足元に何もなければサイコロを 1 つ置く
+// ここで作る生き物 c の項目：id 番号／x,z 位置／facing 向き／anim 今の動き／held 持っているサイコロ／score・maxChain・cleared 成績／
+// thinkT 次に考えるまでの時間／rollT・walkT・jumpT 動きの所要時間（種族と CPU の速さ設定で変わる）／ai CPU の設定
 export function placeCreatures(setups) {
   clearCreatures();
   const n = setups.length;
@@ -62,6 +66,7 @@ export function placeCreatures(setups) {
 }
 
 // 残りのマスに、密度に応じてサイコロをばらまく
+// density（0〜1）の確率で空きマスにサイコロを置く。終わる埋まり具合に最初から近づかないよう、数に上限がある
 export function scatterDice(density) {
   // 最初から終了ラインに届かないよう、置く数に上限を設ける
   const maxDice = Math.floor(N * N * (endFill() - 0.04));
@@ -72,6 +77,7 @@ export function scatterDice(density) {
 }
 
 // 盤面を作り直す：大きさを決め、生き物とサイコロを置く
+// 盤面を作り直す：大きさ → 生き物 → サイコロ の順（サイコロは生き物の足元を避けて置く）
 export function setupBoard(size, density, setups) {
   resetBoard(size);
   placeCreatures(setups);

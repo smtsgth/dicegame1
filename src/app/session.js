@@ -7,7 +7,10 @@ import { creatures } from '../game/board.js';
 import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
 
+// CPU の表示名（人が遊ぶ時は「CPU1」「CPU2」…、観戦の時は種族名）
 const CPU_NAMES = Array.from({ length: MAX_PLAYERS }, (_, i) => `CPU${i + 1}`);
+// 試合に出る生き物の一覧 [{ name, isAI, species, color, ai, aiName }…] を作る。
+// 人が遊ぶなら最初が「あなた」。CPU の枠（settings.aiSlots）の順に残りを埋め、種族・色が「おまかせ」ならなるべく被らない乱数で決める
 export function makeSetups() {
   const list = [];
   const used = new Set();
