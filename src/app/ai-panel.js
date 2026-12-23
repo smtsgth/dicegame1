@@ -17,7 +17,9 @@ import { syncTitleUI, syncSetSummary } from './title.js';
 // ---- CPU の細かい設定 ----
 let aiTab = 0;
 let aiMin = 0; // 学習の窓から開いたとき、選んだ CPU の番号までは必ず出す
+// CPU の数（人が遊ぶなら人数−1）。学習の窓から開いた時は、選んだ CPU の番号までは必ず出す
 const cpuCount = () => Math.max(aiMin, settings.control === 'human' ? settings.players - 1 : settings.players);
+// CPU 設定の要約（タイトル画面の釦の文字）を更新する
 export function syncAiSummary() {
   const n = cpuCount();
   const used = settings.aiSlots.slice(0, Math.max(1, n)).map((s) => s.preset);
@@ -36,6 +38,7 @@ document.addEventListener('click', (e) => {
 });
 // ×1.0 に戻す釦を付ける項目（速さ・跳ぶ高さの見た目の倍率）
 const X1_KEYS = ['walkSpeed', 'rollSpeed', 'jumpSpeed', 'jumpArc', 'flipArc'];
+// CPU 設定の窓を作る：CPU ごとのタブ、強さ・性格のつまみ、キャラクター・色、ニューラルの重み
 function renderAiPanel() {
   const n = cpuCount();
   if (aiTab >= n) aiTab = 0;
@@ -88,6 +91,7 @@ $('trainaibtn').addEventListener('click', () => {
 $('aiclose').addEventListener('click', () => { if (trainer.onChange) trainer.onChange(); $('aipanel').classList.add('hidden'); saveSettings(); syncAiSummary(); syncSetSummary(); if (G.state === 'pause') applyAiToGame(); });
 // 一時停止中に CPU設定 を開く。閉じたら、いま遊んでいる CPU にすぐ反映する
 $('pauseaibtn').addEventListener('click', () => { aiMin = 0; audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); });
+// いま遊んでいる CPU に、設定の変更をすぐ反映する（チュートリアル・お題では反映しない）
 function applyAiToGame() {
   if (G.tut || G.pz) return;
   creatures.filter((c) => c.isAI).forEach((c, k) => {
@@ -115,15 +119,21 @@ $('aipresets').addEventListener('click', (e) => {
 });
 // ---- 強さ・性格の設定を 8 組まで保存して呼び出す（キャラクターは保存しない） ----
 const AI_SAVE_KEY = 'korokoro-aisaves', AI_SAVE_N = 8;
+// 保存した CPU 設定（8組）を読む
 const loadAiSaves = () => {
   try { const a = JSON.parse(localStorage.getItem(AI_SAVE_KEY)); if (Array.isArray(a)) return Array.from({ length: AI_SAVE_N }, (_, i) => a[i] || null); } catch { /* 壊れていたら空 */ }
   return Array(AI_SAVE_N).fill(null);
 };
 let aiSaves = loadAiSaves(), aiSaveSel = 0, aiSaveFlash = -1;
+// 保存日時を「月/日 時:分」の文字に
 const saveDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// HTML に入れる文字を無害にする
 export const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// 保存枠の名前（無ければ「設定N」）
 const saveName = (v, i) => (v && v.name) || `設定${i + 1}`;
+// CPU 設定の保存枠を端末に保存する
 function storeAiSaves() { try { localStorage.setItem(AI_SAVE_KEY, JSON.stringify(aiSaves)); } catch { /* 保存できない環境 */ } }
+// 保存枠の一覧（呼び出し・保存・名前・削除）を作る
 function renderAiSaves(n) {
   const el = $('aisaves');
   if (n === 0) { el.innerHTML = ''; return; }
@@ -218,6 +228,7 @@ $('aisliders').addEventListener('input', (e) => {
 // 100% を超えられる項目：スライダーを動かしている間、つまみの上に説明の吹き出しを出す
 const aiTip = document.createElement('div'); aiTip.id = 'aitip'; aiTip.hidden = true; document.body.appendChild(aiTip);
 let aiTipTimer = 0;
+// つまみの説明（ツールチップ）を出す
 function showAiTip(el) {
   const def = AI_PARAM_DEFS.find((d) => d.key === el.dataset.k);
   if (!def || !def.tip || def.max <= 1 || el.disabled) return;
@@ -231,6 +242,7 @@ function showAiTip(el) {
   aiTip.classList.toggle('below', below);
   aiTip.style.setProperty('--ax', `${Math.max(12, Math.min(w - 12, x - left))}px`);
 }
+// ツールチップを少し待って隠す
 const hideAiTip = (ms = 1200) => { clearTimeout(aiTipTimer); aiTipTimer = setTimeout(() => { aiTip.hidden = true; }, ms); };
 $('aisliders').addEventListener('input', (e) => { if (e.target.type === 'range') showAiTip(e.target); });
 $('aisliders').addEventListener('pointerdown', (e) => { if (e.target.type === 'range') showAiTip(e.target); });

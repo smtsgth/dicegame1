@@ -4,7 +4,9 @@ import { mergeByMaterial } from './merge.js';
 
 // ab: 能力値 [ころがし, あるき, ジャンプ] を 1〜10 の10段階で（10 がいちばん速い）。
 // 速さの倍率（時間の倍率・小さいほど速い）は能力値から決める：10 → ×0.65 … 5 → ×1.025 … 1 → ×1.325
+// 能力値（1〜10）から、動きの時間の倍率にする（速いほど小さい）
 const abilityMul = (lv) => 0.65 + (10 - lv) * 0.075;
+// 生き物の種類の一覧。id 識別名／ab 能力値[ころがし, あるき, ジャンプ]／name 名前／colors 5色／colorNames 色の名前。roll・walk・jump（時間の倍率）は下のループで足す
 export const SPECIES = [
   { id: 'mofu', ab: [5, 5, 5], name: 'モフ', colors: [0xfff4dc, 0xffd3e2, 0xd4f5e4, 0xd6e8ff, 0xe6dcff], colorNames: ['クリーム', 'さくら', 'ミント', 'そら', 'ラベンダー'] },
   { id: 'pyon', ab: [3, 9, 8], name: 'ピョン', colors: [0xffffff, 0xc89a72, 0xa9adb8, 0xffc2d6, 0x55505e], colorNames: ['しろ', 'ちゃいろ', 'はいいろ', 'ピンク', 'くろ'] },
@@ -20,10 +22,14 @@ export const SPECIES = [
 ];
 for (const sp of SPECIES) [sp.roll, sp.walk, sp.jump] = sp.ab.map(abilityMul);
 
+// 生き物の材質（色・ざらつき）
 const mat = (color, rough = 0.8, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
+// 色を白に近づける
 const lighten = (c, k) => new THREE.Color(c).lerp(new THREE.Color(0xffffff), k);
+// 色を黒に近づける
 const darken = (c, k) => new THREE.Color(c).lerp(new THREE.Color(0x000000), k);
 
+// 形と材質から、位置つきの物体を作る（影を落とすかも指定）
 function mesh(geo, m, x = 0, y = 0, z = 0, shadow = true) {
   const o = new THREE.Mesh(geo, m);
   o.position.set(x, y, z);
@@ -247,6 +253,7 @@ const builders = {
   },
 };
 
+// 種族と色の番号から生き物のモデルを作る。部品は材質ごとにまとめて描画を軽くし、体（弾む）と足は別々にまとめる
 export function buildCreature(speciesIdx, colorIdx) {
   const sp = SPECIES[speciesIdx] || SPECIES[0];
   const g = builders[sp.id](sp.colors[colorIdx % 5]);

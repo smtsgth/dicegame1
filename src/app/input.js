@@ -15,7 +15,10 @@ import { pzUndo } from './puzzle-mode.js';
 export const held = new Map();
 let grabHeld = false, grabUsed = false;
 let shiftHeld = false, spaceHeld = false, flipHeld = false, shiftToggle = false, jumpToggle = false, flipToggle = false;
+// 画面の方向（上・右・下・左）を、カメラの向きに合わせたゲームの方向（奥・右・手前・左）に直す
 export const screenToWorldDir = (i) => (i - camQuadrant() + 8) % 4;
+// いま押している修飾キー（Shift・Space・X・K）や釦のトグルから、動きのやり方を決める。
+// 優先：持つ/置く(K) → サイコロごと(X) → 跳ぶ(Space) → 押す・降りる(Shift) → 歩く
 function humanMode() {
   if (grabHeld) { grabUsed = true; return shiftHeld || shiftToggle ? 'place' : 'grab'; } // Shift+K＋方向：その向きへ置く
   if (flipHeld || flipToggle) return 'flip';
@@ -23,6 +26,7 @@ function humanMode() {
   if (shiftHeld || shiftToggle) return 'special';
   return 'normal';
 }
+// 方向キーが押された時：操作中の生き物に動きを頼む（跳ぶ・サイコロごとは Shift で1マスだけ）。動けたら1回きりの釦を戻す
 export function humanAct(screenDir) {
   if (!G.human) return;
   const mode = humanMode();
@@ -31,6 +35,7 @@ export function humanAct(screenDir) {
   const ok = act(G.human, screenToWorldDir(screenDir), mode, short ? 1 : 2);
   if (ok) clearOneShot();
 }
+// 1回だけ有効な釦（ジャンプ・サイコロごと）を、動けたら元に戻す（スマホの釦用）
 function clearOneShot() {
   if (jumpToggle) { jumpToggle = false; $('jumpbtn').classList.remove('on'); }
   if (flipToggle) { flipToggle = false; $('flipbtn').classList.remove('on'); }
@@ -110,9 +115,13 @@ export function setCamFix(v, quiet = false) {
   if (!quiet) toast(settings.camFix ? '📌 視点固定' : '🎥 視点：生き物を追う');
   if ($('camfix')) $('camfix').value = settings.camFix ? 'fix' : 'follow';
 }
+// 視点固定／生き物を追う、の切り替え
 function toggleCamFix() { setCamFix(!settings.camFix); }
+// 視点を s×90度 回す（目標の角度 yawTarget を動かし、なめらかな追従は描画側）
 function rotateCam(s) { cam.yawTarget = (Math.round(cam.yawTarget / (Math.PI / 2)) + s) * Math.PI / 2; }
+// 視点の見下ろし角を d だけ変える（-0.6〜0.6 に制限）
 function tiltCam(d) { cam.pitchAdj = THREE.MathUtils.clamp(cam.pitchAdj + d, -0.6, 0.6); }
+// 拡大・縮小（距離の増減）。盤面が全部収まる距離より遠くへは引かない
 function zoom(d) {
   if (G.state === 'pause') return; // 一時停止中は拡大縮小しない（ホイールで曲名や設定を操作しても視点が動かない）
   if (fitMode()) { cam.dist = THREE.MathUtils.clamp(Math.max(cam.dist, G.fitD) + d, G.fitD, G.fitD + 30); return; } // 全部収まる距離より近づかない
@@ -120,6 +129,7 @@ function zoom(d) {
 }
 // 盤面全体（四隅）がいまの注視点・向きで画面に入る距離（これより遠くへは引かない）
 const camPitchAt = (dist) => THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
+// （上の計算の続き）盤面の四隅が画面に収まる距離を、数回の繰り返しで求める
 function boardDist() {
   const h = N / 2 + 0.3, t = settings.camFix ? _fc.set(0, 0, 0) : cam.target;
   const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * camera.aspect;
@@ -201,6 +211,7 @@ function pointerDir(sx, sy) {
   return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
 }
 let ptrDist = 2;
+// マウス・タッチの操作：指している方向へ動く。ボタンや修飾キーで やり方（押す・跳ぶ・サイコロごと）を決める。隣のマスなら1マス、その先なら2マス
 export function mouseAct() {
   if (!G.human || G.state !== 'play') return;
   const dir = pointerDir(ptr.x, ptr.y);
@@ -231,6 +242,7 @@ canvasEl.addEventListener('pointermove', (e) => {
     tiltCam(dy * 0.006);
   }
 });
+// 指を離した・取り消された時：ドラッグでなければ、その場で1回動く
 const ptrEnd = (e) => {
   activePtrs.delete(e.pointerId);
   if (e.pointerId !== ptr.id) return;
@@ -246,6 +258,7 @@ const marker = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92),
   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
 marker.rotation.x = -Math.PI / 2; marker.renderOrder = 5; marker.visible = false;
 scene.add(marker);
+// マウスが指している方向のマスに出す目印（移動の先）を、毎フレーム更新する
 export function updateMarker() {
   marker.visible = false;
   if (!G.human || G.state !== 'play' || !hover.on || ptr.dragging) return;
@@ -292,11 +305,13 @@ renderer.domElement.addEventListener('touchmove', (e) => {
 
 // 下の操作説明を出す／しまう（H キー・右下の釦）。どちらにしたかは覚えておく
 const HELP_KEY = 'korokoro-help';
+// 操作説明の表示・非表示
 function setHelp(on) {
   document.body.classList.toggle('nohelp', !on);
   $('helpbtn').textContent = on ? '⌨ しまう' : '⌨ 操作説明';
   try { localStorage.setItem(HELP_KEY, on ? '1' : '0'); } catch (e) { /* 保存できなくても表示は切り替える */ }
 }
+// 操作説明の切り替え
 function toggleHelp() { setHelp(document.body.classList.contains('nohelp')); }
 $('helpbtn').addEventListener('click', (e) => { toggleHelp(); e.currentTarget.blur(); });
 setHelp((() => { try { return localStorage.getItem(HELP_KEY) !== '0'; } catch (e) { return true; } })());

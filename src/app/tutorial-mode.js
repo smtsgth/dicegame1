@@ -41,15 +41,18 @@ export const ALL_QUATS = (() => {
   }
   return out;
 })();
+// 上の目 top（と、方向 next の面の目）に合う向きを探す（レッスンの盤面を決めた形に作るため）
 function quatFor(top, next) {
   return ALL_QUATS.find((q) => topValue(q) === top && (!next || faceToward(q, -DIRS[next[0]][0], -DIRS[next[0]][1]) === next[1])) || ALL_QUATS[0];
 }
+// レッスンの目標になる出来事（移動・転がし・消した、など）が起きたか確かめる。達成したらレッスンを終える
 export function tutEvent(c, e) {
   if (!G.tut || c !== G.human || G.tut.cleared) return;
   if (LESSONS[G.tut.i].goal(e)) {
     G.tut.cleared = true; G.tut.done.add(G.tut.i); G.tut.doneT = 0; G.tut.shown = false;
   }
 }
+// 操作中の生き物が動いた時に、その動きを tutEvent に知らせる
 export function tutRecord(c) {
   const a = c.anim; if (!a) return;
   if (a.type === 'move') tutEvent(c, { type: 'move', kind: a.kind });
@@ -57,6 +60,7 @@ export function tutRecord(c) {
   for (const d of dice) if (d.anim && d.anim.type === 'slide' && d.anim.t === 0 && d.owner === c.id) { tutEvent(c, { type: 'slide' }); break; }
 }
 let tutKeyText = '';
+// 画面の下の「いま押すキー」の案内を出す・消す
 export function tutKey(text) {
   const el = $('tutkey');
   if (!text) { el.classList.remove('show'); tutKeyText = ''; return; }
@@ -90,7 +94,9 @@ function tutLayout(L) {
   const ox = Math.floor((TUT_BOARD - (2 * e.span + 1)) / 2) - e.minX;
   return { ox: [ox, ox + e.span + 1], oz: Math.floor((TUT_BOARD - e.zspan) / 2) - e.minZ, split: ox + e.maxX + 1 };
 }
+// 盤を左右に分けたレッスンで、x がどちら側か
 const tutSide = (x) => (x > G.tut.lay.split ? 1 : 0);
+// レッスンの片側のサイコロを片付けて、お手本の配置に置き直す
 function tutPlace(side) {
   const L = LESSONS[G.tut.i], ox = G.tut.lay.ox[side], oz = G.tut.lay.oz;
   // その側のサイコロを片付けて置き直す
@@ -103,6 +109,7 @@ function tutPlace(side) {
   const c = creatures[side ? 1 : 0];
   c.x = L.start[0] + ox; c.z = L.start[1] + oz; c.facing = 1; c.anim = null;
 }
+// レッスン i を始める：盤・サイコロ・お手本の動きを用意する
 function tutSetup(i) {
   const L = LESSONS[i];
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // Space で押したボタンがまた押されないように
@@ -126,6 +133,7 @@ function tutReplay() { tutPlace(0); G.tut.step = 0; G.tut.wait = 1.0; G.tut.cap 
 // 自分の側をやり直す（右半分だけ置き直す）
 function tutRetry() { tutPlace(1); G.tut.cleared = false; held.clear(); tutUI(); }
 const TUT_NEXT_DELAY = 3.2; // できてから次のレッスンへ進むまで（秒）
+// 毎フレーム：できた後は少し見せて次のレッスンへ／それ以外は、お手本の手を1手ずつ自動で見せ（キーの案内つき）、終わったら最初から繰り返す
 export function tutUpdate(dt) {
   if (G.tut.cleared) {
     // できた！ → 少し見せてから自動で次のレッスンへ
@@ -151,6 +159,7 @@ export function tutUpdate(dt) {
   if (G.tut.step >= L.steps.length) G.tut.wait += 1.5;
   tutUI();
 }
+// レッスンの選択・説明・進み具合の表示を更新する
 function tutUI() {
   if (!G.tut) return;
   const L = LESSONS[G.tut.i];
@@ -162,6 +171,7 @@ function tutUI() {
   $('tutnext').classList.toggle('glow', G.tut.cleared);
   $('tutskip').hidden = G.tut.i + 1 >= LESSONS.length;
 }
+// チュートリアルを始める：遊ぶ前の設定を預かり、専用の設定・盤で始める
 export function startTutorial(i = 0) {
   audio.init(); audio.sfx('ui');
   saveSettings();
@@ -185,6 +195,7 @@ export function startTutorial(i = 0) {
   tutSetup(i);
   startGameMusic();
 }
+// チュートリアルを終える：預かった設定を戻す
 export function endTutorial() {
   Object.assign(settings, G.tut.saved);
   G.tut = null;

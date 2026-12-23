@@ -6,6 +6,7 @@
 const VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
 const groups = new Map(); // select → その select を操るボタンの並び
 
+// <select> の今の値に合わせて、ボタンの選択状態を直す
 function refresh(sel) {
   const v = VALUE.get.call(sel);
   for (const box of groups.get(sel) || []) {
@@ -17,6 +18,7 @@ function refresh(sel) {
   }
 }
 
+// <select> に対応するボタンの並び box を作り、押されたら値を変えて change を起こす
 function bind(sel, box) {
   if (!sel) return;
   if (!groups.has(sel)) {

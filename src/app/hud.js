@@ -12,6 +12,7 @@ import { SPECIES } from '../creatures.js';
 const mm = $('minimap'), mmg = mm.getContext('2d');
 // 右上の地図：小 → 大 → 非表示 を切り替える（L キー・地図をクリック・非表示のときは地図ボタン）
 const MAP_MODES = { small: [180, '地図：小'], large: [300, '地図：大'], off: [0, '地図：非表示'] };
+// 地図の大きさ・表示を settings.map に合わせる
 function applyMap() {
   const m = MAP_MODES[settings.map] ? settings.map : 'small';
   mm.classList.toggle('hidden', m === 'off');
@@ -19,6 +20,7 @@ function applyMap() {
   $('mapbtn').classList.toggle('hidden', m !== 'off');
   if (m !== 'off' && mm.width !== MAP_MODES[m][0]) { mm.width = mm.height = MAP_MODES[m][0]; mm.style.width = mm.style.height = MAP_MODES[m][0] + 'px'; }
 }
+// 地図を 小 → 大 → 非表示 の順で切り替える（to を渡すと、その表示にする）
 export function cycleMap(to) {
   const order = ['small', 'large', 'off'];
   settings.map = to || order[(order.indexOf(settings.map) + 1) % order.length];
@@ -38,6 +40,7 @@ const MT = 8;
 let mmCodes = new Float64Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1, mmComposite = '';
 // 地図の地面：盤面と同じ2色の市松模様（x0..x1, z0..z1 のマス）
 const GROUND = ['#7cc07a', '#6fb46e'];
+// 地図の地面（市松）を、区画の範囲だけ描く
 function drawMapGround(x0, z0, x1, z1, pad, cs) {
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
     mlg.fillStyle = GROUND[(x + z) & 1];
@@ -92,6 +95,7 @@ function scanMapCells(nt) {
   }
   return { maxL, dirty };
 }
+// 地図の盤面を描く：変わった区画だけ描き直し、サイコロを目の色で塗る（毎回全部は描かない）
 function drawMapBoard(W, pad, cs) {
   const size = `${W},${N}`;
   const nt = Math.ceil(N / MT);
@@ -135,6 +139,7 @@ function drawMapBoard(W, pad, cs) {
   return true;
 }
 const PIP_LAYOUT = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+// サイコロの目の絵（9マスの点）を作る
 function setPips(el, v) {
   el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i${PIP_LAYOUT[v]?.includes(i) ? ` style="background:${PIP_COLORS[v]}"` : ''}></i>`).join('');
   el.classList.toggle('one', v === 1);
@@ -144,7 +149,9 @@ export const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((
 
 // 変わったときだけDOMを書き換える（レイアウトの再計算を減らす）
 const hudCache = {};
+// 文字が変わった時だけ書き換える
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
+// HTML が変わった時だけ書き換える
 function setHTML(id, v) { if (hudCache['h' + id] !== v) { hudCache['h' + id] = v; $(id).innerHTML = v; } }
 // スコア表：表の中身を決める値（レベル・追っている相手・あなた・みんなの点数・名前・CPU の名前・色）が前と同じなら、
 // 同じ表になるので作り直さない（並べ替えや文字列づくり、点数の桁区切りを毎回しない）
@@ -154,6 +161,7 @@ const numFmt = new Intl.NumberFormat(); // 点数の桁区切り（toLocaleStrin
 // 顔のアイコン。体の平たい生き物（モチ）は顔が低いので、丸の中で上へずらして顔を見せる（sp-低い）
 // 地図に描く顔のアイコン（読み込み終わるまでは null。読み込めたら地図を描き直す）
 const mapIcons = new Map();
+// 地図に描く生き物の顔の絵（読み込み中は null）
 function mapIcon(c) {
   if (!(c.species >= 0)) return null;
   const key = c.species + ',' + Math.max(0, c.color);
@@ -167,6 +175,7 @@ function mapIcon(c) {
   return e.ok ? e.img : null;
 }
 export const avatar = (c) => { const u = c.species >= 0 ? speciesIcon(c.species, Math.max(0, c.color)) : ''; return u ? `<img src="${u}" alt=""${SPECIES[c.species]?.id === 'mochi' ? ' class="low"' : ''}/>` : ''; };
+// スコア表を更新する：中身を決める値が前と同じなら作り直さない（key で比べる）
 function updateBoard() {
   let key = `${G.level}|${G.followIdx}|${creatures.length}`;
   for (const c of creatures) key += `|${c.score},${c === G.human ? 1 : 0},${c.slotColor},${c.name},${c.isAI ? 1 : 0},${c.aiName || ''},${c.species},${c.color}`;
@@ -245,6 +254,7 @@ function drawMapCreatures(W, pad, cs) {
   }
 }
 
+// 毎フレームの表示更新：時計・埋まり具合・コンパス・地図。重い所は数フレームに1回にする
 export function updateHUD() {
   if (G.state === 'title' || !creatures.length) return;
   if ((hudTick & 3) === 0) updateBoard();
@@ -275,6 +285,7 @@ export function updateHUD() {
 }
 
 const DIE1_SVG = '<svg viewBox="0 0 24 24" aria-label="サイコロの1の目"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#fffaf0" stroke="#c9b9a0" stroke-width="1.5"/><circle cx="12" cy="12" r="4" fill="#e23b3b"/></svg>';
+// 3D の位置 pos に、上へ浮かぶ得点の文字を出す（学習中は出さない）
 export function popup(pos, text, cls = '', color, name = '') {
   if (G.training) return;
   const p = pos.clone().project(camera);
@@ -295,6 +306,7 @@ export function popup(pos, text, cls = '', color, name = '') {
   $('popups').appendChild(el);
   setTimeout(() => el.remove(), cls.includes('calm') ? 700 : cls.includes('chain') ? 1000 : 1500);
 }
+// 画面の中央に大きな文字（3・2・1・GO!・連鎖）を出す。power が大きいほど大きく熱く
 export function bigText(text, power = 1, sub = '', scale = 1, calm = false) {
   if (G.training) return;
   const el = $('bigtext');
@@ -305,6 +317,7 @@ export function bigText(text, power = 1, sub = '', scale = 1, calm = false) {
   el.style.fontSize = `${Math.round(Math.min(110, 56 + power * 8) * scale)}px`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
+// 画面全体を一瞬、color で光らせる
 export function flash(color) {
   if (G.training) return;
   const el = $('flash');
@@ -312,6 +325,7 @@ export function flash(color) {
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
 }
 let toastTimer = null;
+// 画面の下にお知らせを3秒出す（曲名・地図の切り替えなど）
 export function toast(text, icon = '') {
   const el = $('songtoast');
   el.textContent = text;

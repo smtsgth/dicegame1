@@ -68,6 +68,7 @@ function disposeBoard() {
   if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); }
 }
 
+// 盤面全体を作る：盤の大きさ・霧・視点の遠さを合わせ、床と景色を作り直し、サイコロの入れ物を用意して、生き物とサイコロを置く（中身は setup.js）
 export function buildBoard(size, density, setups) {
   resetBoard(size);
   // 広い盤面でも端まで見えるように霧と描画距離を広げる

@@ -369,6 +369,7 @@ function treeKit() {
 
   return { up, leafKinds, limbs, addLimb, cluster };
 }
+// 広葉樹を立てる（幹・枝・葉のかたまり）。s は大きさの倍率
 function broadTree(kit, x, z, s) {
   const { addLimb, cluster } = kit;
   const base = new THREE.Vector3(x, GROUND_Y, z);
@@ -383,6 +384,7 @@ function broadTree(kit, x, z, s) {
     cluster('broad', end, rand(1.0, 1.4) * s, 45, 0.9 * s);
   }
 }
+// 白樺を立てる
 function birchTree(kit, x, z, s) {
   const { addLimb, cluster } = kit;
   const base = new THREE.Vector3(x, GROUND_Y, z);
@@ -396,6 +398,7 @@ function birchTree(kit, x, z, s) {
   }
   cluster('birch', top, 0.9 * s, 40, 0.75 * s);
 }
+// 針葉樹を立てる
 function pineTree(kit, x, z, s) {
   const { addLimb, leafKinds, up } = kit;
   const base = new THREE.Vector3(x, GROUND_Y, z);
@@ -421,7 +424,9 @@ function pineTree(kit, x, z, s) {
     }
   }
 }
+// 茂みを作る
 function bush(kit, x, z, s) { kit.cluster('broad', new THREE.Vector3(x, GROUND_Y + 0.45 * s, z), 0.8 * s, 34, 0.75 * s); }
+// 木の枝と葉を、種類ごとにまとめた描画物にして、風でそよぐ表現（時間 uTime）を付ける
 function addTreeMeshes({ group, uniforms, R }, { limbs, leafKinds }) {
   const q = new THREE.Quaternion(), sc = new THREE.Vector3();
   const barkMats = Object.fromEntries(['broad', 'birch', 'pine'].map((k) => [k, new THREE.MeshLambertMaterial({ map: barkTexture(k) })]));
@@ -458,6 +463,7 @@ function addTrees(S) {
   for (let i = 0; i < Q.bushes; i++) { const [x, z] = outside(half + 1.5, R - 4); bush(kit, x, z, rand(0.7, 1.3)); }
   addTreeMeshes(S, kit);
 }
+// 盤の外の景色（空・地面・草・花・岩・木）を、画質に合わせた細かさで作る。戻り値：group（シーンに足す）／update(t)（風の時間）／beforeRender(camera)（映る草の区画だけ描く）
 export function buildScenery(renderer, N, quality = 'medium') {
   const Q = SCENERY_LEVELS[quality] || SCENERY_LEVELS.medium;
   const group = new THREE.Group();

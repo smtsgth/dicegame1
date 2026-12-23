@@ -32,6 +32,7 @@ class Synth {
   // ---- ベース（弦をはじく音） ----
   // エレキベース：はじいた瞬間は明るく、すぐ丸くなる（フィルタが閉じていく）。音量もはじいた後ゆっくり減る
   // upright：ウッドベース（ジャズのウォーキング）。こもった「ボン」という胴鳴りで、減りが早い
+  // ベース（録音があればそれ、無ければ合成。upright で ウッドベース風）
   _bass(B, f, t, dur, v, upright = false) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpNote(upright ? 'ubass' : 'ebass', B, f, t, dur, v)) return;
@@ -62,6 +63,7 @@ class Synth {
   // 暗く丸い音：のこぎり波を、ホルンの響く高さ（約450Hz）を持ち上げたフィルタに通す。
   // 吹き始めは唇で音程を少し下からすくい上げ、息の「フッ」と一緒に音がふくらんで明るくなる。
   // players 人で少しずつずらして吹く（合奏の厚み）。長い音には遅れてゆるいビブラート
+  // ホーン（金管・木管の合奏風。players で重ねる数、bright で明るさ）
   _horn(B, f, t, dur, v, players = 1, bright = false) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpNote('horn', B, f, t, dur, v * Math.sqrt(players))) return;
@@ -102,6 +104,7 @@ class Synth {
   // ---- 実際の楽器の録音で鳴らす（ピアノ以外） ----
   // 録音は assets/inst/（作り方と出どころは scripts/build-instruments.py と assets/inst/README.md）。
   // 楽器ごとに、近い高さの録音の再生速度を変えて音程を作る。録音の範囲から外れすぎる高さと、読み込み前は合成の音で鳴らす
+  // 録音した楽器 inst の音を、周波数 f に合わせて再生速度を変えて鳴らす（det で少しずらして厚みを出す）
   _smpNote(inst, B, f, t, dur, v, det = 0) {
     const S = this.instSmp && this.instSmp.ready && this.instSmp.inst[inst];
     if (!S) return false;
@@ -127,6 +130,7 @@ class Synth {
     src.start(t); src.stop(end + 0.02);
     return true;
   }
+  // 録音したドラム name を鳴らす
   _smpDrum(name, B, t, v) {
     const S = this.instSmp && this.instSmp.ready && this.instSmp.drums[name];
     if (!S) return false;
@@ -137,6 +141,7 @@ class Synth {
     return true;
   }
   // 録音の読み込み：一覧（manifest.json）を読み、楽器ごとに録音を音にする。録音ごとの大きさのばらつきはならす
+  // 楽器・ドラム・効果音の録音（assets）を読み込んで、使える状態にする（読み込めるまでは合成音で代用）
   _loadInst(ctx) {
     const S = (this.instSmp = { ready: false, inst: {}, drums: {}, se: {} });
     if (typeof fetch !== 'function' || !ctx.decodeAudioData) return;
@@ -182,6 +187,7 @@ class Synth {
   // Salamander Grand Piano V3（Alexander Holm, CC BY 3.0。assets/piano/README.md）を、短3度おきの16音（C4〜A7）で使う。
   // 間の音程は、近い録音の再生速度を変えて作る（最大で半音1.5個分なので、音色はほとんど変わらない）。
   // 録音を読み込み終わるまでの最初の数秒だけは、合成のピアノで鳴らす
+  // ピアノ：録音（音の高さごとのサンプル）があればそれ、無ければ合成
   _piano(B, f, t, dur, v) {
     const S = this.pianoSmp;
     const midi = 69 + 12 * Math.log2(f / 440);
@@ -201,6 +207,7 @@ class Synth {
     src.start(t, PIANO_ONSET); src.stop(end + 0.5);
   }
   // 録音を読み込む（ファイルは1回だけ取りに行き、音の道を作り直すたびにその ctx で音にする）
+  // ピアノの録音を読み込む
   _loadPiano(ctx) {
     const S = (this.pianoSmp = { ready: false, list: [] });
     if (typeof fetch !== 'function' || !ctx.decodeAudioData) return;
@@ -229,6 +236,7 @@ class Synth {
   // ・響板と胴の響き（全部の音で共有）：響板が得意な帯域が少し持ち上がり、弦の音に短い「胴鳴り」が付く
   // ・弾く人から聞いた広がり：低い音は左、高い音は右から少し聞こえる
   // ・鍵盤を離すとダンパーのフェルトが弦に触れる小さな「スッ」
+  // ピアノの合成音（録音が無い時）：倍音と、減衰の違う複数の発振器
   _pianoSynth(B, f, t, dur, v) {
     const ctx = this.ctx, end = t + dur;
     const dk = Math.min(1.5, 440 / f + 0.5), peak = 0.037 * v;
@@ -267,6 +275,7 @@ class Synth {
     if (dur > 0.12) this.noise(B, end - 0.1, 0.05, { vol: 0.0025 * v, type: 'bandpass', f: Math.min(2500, f * 2), q: 1.2 });
   }
   // ピアノの響板と胴（声部の出口ごとに1つ作って、全部の音で共有する）
+  // ピアノの胴の響き（共鳴フィルタ）を作る。バスごとに1度だけ
   _pianoBody(B) {
     if (!this._pbody) this._pbody = new WeakMap();
     let n = this._pbody.get(B);
@@ -294,6 +303,7 @@ class Synth {
     return n;
   }
   // 倍音の強さの並びから波形を作る（同じものは使い回す）
+  // 倍音の振幅から波形を作って覚える（名前ごとに1度だけ）
   _wave(name, amps) {
     if (!this.waves[name]) {
       const re = new Float32Array(amps.length), im = Float32Array.from(amps);
@@ -304,6 +314,7 @@ class Synth {
 
   // ---- ドラム（生の楽器に近い音） ----
   // バスドラム：皮の胴鳴り（音程が下がりながら響く）＋ビーターの当たる「ドッ」
+  // キック（バスドラム）
   _kick(B, t, v) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpDrum('kick', B, t, v)) return;
@@ -315,6 +326,7 @@ class Synth {
     this.noise(B, t, 0.018, { vol: 0.12 * v, type: 'lowpass', f: 2800, q: 0.7 }); // ビーターの当たり
   }
   // スネア：胴の2つの響き＋裏のスナッピー（響き線）のザーッ
+  // スネア
   _snare(B, t, v) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpDrum('snare', B, t, v)) return;
@@ -324,6 +336,7 @@ class Synth {
     this.noise(B, t, 0.012, { vol: 0.1 * v, type: 'bandpass', f: 1200, q: 1 }); // スティックの当たり
   }
   // クロススティック（ボサノバのリム）：木と金属の「コッ」
+  // リムショット
   _rim(B, t, v) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpDrum('rim', B, t, v)) return;
@@ -332,6 +345,7 @@ class Synth {
     this.noise(B, t, 0.02, { vol: 0.06 * v, type: 'bandpass', f: 3000, q: 2 });
   }
   // シンバルの金属音：ずれた高さの四角波を重ね、高い所だけ通す（本物のシンバルの複雑な倍音に近づける）
+  // 金属的な音（ハイハット・シンバルの元）：複数の高い周波数の矩形波を重ねる
   _metal(B, t, dur, vol, hp) {
     const ctx = this.ctx, mix = ctx.createGain(), bp = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter(), g = ctx.createGain();
     mix.gain.value = 0.25;
@@ -344,6 +358,7 @@ class Synth {
     mix.connect(bp).connect(hi).connect(g).connect(B);
   }
   // シンバルの「シャー」：明るい雑音を、シンバル特有の響く高さ（約7k・10k・13kHz）に寄せる
+  // シャーッというノイズの余韻（シンバルなど）
   _sizzle(B, t, dur, vol, a = 0.001) {
     const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6000; hp.Q.value = 0.5;
@@ -354,6 +369,7 @@ class Synth {
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
   // ハイハット：スティックの先が当たる「チッ」＋短い「ツ」（閉じた音）／長く鳴る「シャーン」（開いた音）
+  // ハイハット（open で開いた音）
   _hat(B, t, open, v) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpDrum(open ? 'ohat' : 'hat', B, t, v)) return;
@@ -365,6 +381,7 @@ class Synth {
     }
   }
   // クラッシュシンバル（ループの頭）：当たった瞬間の「バシャ」と、長く広がる「シャーン」
+  // クラッシュシンバル
   _crash(B, t, v) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpDrum('crash', B, t, v)) return;
@@ -379,6 +396,7 @@ class Synth {
   // ---- 弦楽器（ストリングス合奏） ----
   // 弓でこする弦の倍音（のこぎり波に近い並び）を、2人ぶん少しずらして重ねる。
   // 弓が当たって音がふくらむようにゆっくり立ち上がり、明るさも少しずつ開く。ビブラートは共有
+  // ストリングス（att で立ち上がり、voices で重ねる数）
   _strings(B, f, t, dur, v, att = 0.18, voices = 2) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpNote('strings', B, f, t, dur, v * Math.sqrt(voices / 2))) return;
@@ -404,6 +422,7 @@ class Synth {
   // ---- オルガン（パイプ／ドローバー） ----
   // 足の長さの違うパイプ（16'・8'・4'・2 2/3'・2'）を重ねる。鍵盤を押した瞬間の「カチッ」というキークリック、
   // 回転スピーカーのようなゆっくりした揺れ（音量と音程がわずかに波打つ）で、電子音ではなくオルガンらしく
+  // オルガン（reg で音色）
   _organ(B, f, t, dur, v, reg = 'soft') {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpNote('organ', B, f, t, dur, v)) return;
@@ -427,6 +446,7 @@ class Synth {
   // ---- フルート（息で鳴らす笛） ----
   // 基音が中心で倍音は少なめ（reedy＝リコーダー・ファイフのように奇数倍音が多め）。
   // 吹き始めの「フッ」というタンギングと、鳴っている間もかすかに混じる息の「サー」、遅れてかかるビブラート
+  // フルート（reedy でリードの息っぽい音）
   _flute(B, f, t, dur, v, det = 0, reedy = false) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpNote(reedy ? 'piccolo' : 'flute', B, f, t, dur, v, det)) return;
@@ -453,6 +473,7 @@ class Synth {
 
   // ---- マリンバ（木の板をマレットで叩く） ----
   // 板の基音（下の共鳴管で長めに響く）＋約4倍・約10倍の高い響き（すぐ消える）＋マレットの「トッ」
+  // マリンバ
   _marimba(B, f, t, v) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpNote('marimba', B, f, t, 0, v)) return;
@@ -470,6 +491,7 @@ class Synth {
   }
 
   // light：ハモリの声部は楽器1つだけで軽く鳴らす
+  // 主旋律の音（曲ごとの lead の音色。light で軽く）
   _lead(f, t, dur, v, light = false) {
     const L = this.leadBus, type = this.def.lead;
     // 高い音ほど耳に強く響くので、ミ（E6）より上は 1オクターブにつき LEAD_HI_DB dB 控えめにする（LEAD_HI_TO より上は同じ）

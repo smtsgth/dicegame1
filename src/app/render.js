@@ -19,8 +19,10 @@ const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
 const _col = new THREE.Color(), _white = new THREE.Color(1, 1, 1);
 const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
 
+// 生き物・サイコロの見た目の足元の高さ（いるサイコロの上面。お題で消えかけのサイコロも含む）
 const visY = (x, z) => (at(x, z) ? surfaceY(x, z) : ghostY(x, z)); // 見た目の足元（お題の消えかけのサイコロも含む）
 
+// 全サイコロを1回で描く入れ物（InstancedMesh）を、cap 個ぶんの大きさで作る（足りなくなったら render が作り直す）
 export function makeDiceMesh(cap) {
   if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); }
   G.diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, cap);
@@ -38,6 +40,7 @@ export function makeDiceMesh(cap) {
 // シェーダーを選び直していた。中身は three.js の既定（RGBA に深さを詰める MeshDepthMaterial）と同じなので、影は変わらない
 const _depthMats = new Map(), _shadowSeen = new WeakSet();
 let shadowTick = 0;
+// 影の深さの材質を、物の種類ごとに共有に差し替える（材質の選び直しを減らして軽くする。影の見た目は同じ）
 function shareShadowDepth() {
   scene.traverse((o) => {
     if (!o.isMesh || !o.castShadow || _shadowSeen.has(o)) return;
@@ -154,6 +157,7 @@ function updateCamera(dt) {
   return camD;
 }
 
+// 毎フレームの描画：サイコロの位置・向き・色を入れ物に書き込み、生き物・空中技・魂・カメラを動かして、画面を描く
 export function render(dt) {
   clockT += dt;
   if (G.diceMesh && dice.size > G.diceMesh.userData.cap) makeDiceMesh(Math.max(dice.size + 64, G.diceMesh.userData.cap * 2));
@@ -219,6 +223,7 @@ function applyTrick(c) {
 
 // 魂（解けなかったときに体から抜けて昇っていく）
 let soul = null;
+// 魂（白いおばけ）の3D を作る。解けなかったお題で、倒れた生き物から抜けて昇っていく
 function makeSoul() {
   const g = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
@@ -230,6 +235,7 @@ function makeSoul() {
   g.visible = false; scene.add(g);
   return g;
 }
+// 魂の位置と透明度を、倒れてからの時間 c.faint.t に合わせて決める
 function poseSoul(c) {
   if (!soul) soul = makeSoul();
   const t = c.faint.t - 0.45; // 倒れてから少しして抜け出す
@@ -273,6 +279,7 @@ function creatureSpot(c, dt, a, body) {
   return { px, py, pz, hop };
 }
 
+// 生き物の位置・向き・弾み・空中技の回転・持っているサイコロを決めて、モデルに反映する
 function poseCreature(c, dt) {
   const a = c.anim, body = c.mesh.userData.body;
   let px, py, pz, hop = 0;

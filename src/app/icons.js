@@ -2,8 +2,10 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { buildCreature } from '../creatures.js';
 
+// アイコンの画像（種族,色 ごとに1度だけ描いて、データ URL を覚えておく）
 const iconCache = new Map();
 let iconR = null, iconScene = null, iconCam = null;
+// 種族 i・色 c の顔の小さな画像（データ URL）。専用の小さな 3D 描画で1度だけ撮る。描けなければ空の文字
 export function speciesIcon(i, c = 0) {
   const key = i + ',' + c;
   if (iconCache.has(key)) return iconCache.get(key);
