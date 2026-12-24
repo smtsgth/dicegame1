@@ -85,7 +85,10 @@ function planOld(c, depth, width = 8) {
 
 // ---- 新しい先読み：積んだ列・持つ・投げる・置くまで読む（nn-sim.js）----
 // 設定：w＝盤面の評価の重み、width＝ビームの幅（各手で残す盤面の数）、beta＝価値関数の混ぜ具合、budget＝時間上限（ミリ秒、0＝なし）
-export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 8, beta: 0, budget: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
+//   band＝一番よい手と「ほぼ同じ価値」とみなす幅（nn.js が、この幅に入る手の中から重みの好みで選ぶ）／minGain＝開始時よりこれだけ良くなる手が無ければ、先読みの答えを出さない
+//   gamma＝深い手ほど価値の伸びを割り引く率（1＝割り引かない。1 未満だと、早く得られる手を好む）／perFirst＝ビームに残す、同じ最初の一手から始まる盤面の数の上限（0＝上限なし）
+// width 24・band 0 は、300〜400 試合ずつ比べて決めた（幅 8→24 で大きく強くなり、24 より広げても伸びは小さい）。gamma<1 と perFirst>0 は弱くなったので使わない
+export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, perFirst: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
 const vbuf = new Float32Array(34); // 価値関数に渡す特徴量の置き場（使い回し）
 // 盤面の良さ＝手で決めた評価（nn-sim.js の value）＋ beta × 学習した価値関数。beta が 0 の間は前者だけ
 const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
@@ -106,7 +109,8 @@ function planNew(c, depth, width) {
   const S0 = simOf(c), w = searchCfg.w, v0 = value(S0, w), best = new Map();
   let beam = [{ S: S0, first: -1 }];
   const t0 = performance.now(), lim = searchCfg.budget; // 思考ごとの時間上限（ミリ秒、0＝なし）。超えたらそこまでの読みで決める
-  for (let d = 1; d <= depth; d++) {
+  const { gamma, perFirst, minGain } = searchCfg;
+  for (let d = 1, gd = 1; d <= depth; d++, gd *= gamma) { // gd：d 手目の割引（gamma の d−1 乗）
     const next = [];
     for (const nd of beam) if (!lim || performance.now() - t0 < lim) for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
       let S, v;
@@ -118,15 +122,19 @@ function planNew(c, depth, width) {
         v = sum / r.length; S = r.reduce((a, b) => (Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a))[0];
       } else { S = act(nd.S, dir, j); if (!S) continue; v = value(S, w); }
       const first = nd.first < 0 ? dir * 8 + j : nd.first; // 最初の一手の番号（2手目以降は、最初の手を引き継ぐ）
-      if (!(best.get(first) >= v)) best.set(first, v);
+      const vd = gd === 1 ? v : v0 + (v - v0) * gd; // 深い手ほど、開始時からの伸びを割り引く
+      if (!(best.get(first) >= vd)) best.set(first, vd);
       next.push({ S, first, v });
     }
     next.sort((a, b) => b.v - a.v); // 良い順に並べて、上位だけを次の手へ（ビームサーチ）
-    beam = next.slice(0, width);
+    if (perFirst) { // 同じ最初の一手から始まる盤面は perFirst 個まで（ビームが1つの手の枝だけで埋まらないように）
+      const cnt = new Map(); beam = [];
+      for (const nd of next) { const k = cnt.get(nd.first) | 0; if (k >= perFirst) continue; cnt.set(nd.first, k + 1); beam.push(nd); if (beam.length >= width) break; }
+    } else beam = next.slice(0, width);
     if (!beam.length || (lim && performance.now() - t0 >= lim)) break;
   }
   let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v; // 一番よい手の価値
-  if (!(vmax - v0 >= 0.3)) return null; // 開始時とほぼ変わらない（消える・つながる見込みが無い）なら、先読みの答えは出さない
+  if (!(vmax - v0 >= minGain)) return null; // 開始時とほぼ変わらない（消える・つながる見込みが無い）なら、先読みの答えは出さない
   return { best, vmax };
 }
 // 先読みの入口。c：考える生き物、depth：何手先まで、width：ビームの幅。使う実装は searchCfg.engine で選ぶ
