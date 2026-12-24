@@ -1,5 +1,5 @@
 // CPU の細かい設定の窓：キャラクター・強さ・性格のスライダー・8 組の保存・項目の説明の吹き出し
-import { AI_LEVELS, AI_LEVEL_NAMES, AI_PARAM_DEFS, AUTO_DEFAULT, OFF_DEFAULT, aiTipText, resolveAuto } from '../ai.js';
+import { AI_LEVELS, AI_LEVEL_NAMES, AI_PARAM_DEFS, AUTO_DEFAULT, OFF_DEFAULT, aiTipText, nnFields, resolveAuto } from '../ai.js';
 import { JUMP_TIME, RISE_TIME, ROLL_TIME, SINK_TIME, WALK_TIME } from '../game/constants.js';
 import { settings } from '../game/settings.js';
 import { creatures } from '../game/board.js';
@@ -48,7 +48,7 @@ function renderAiPanel() {
   $('aipresets').innerHTML = n === 0 ? '' : Object.keys(AI_LEVELS).map((k) =>
     `<button class="sp${slot.preset === k ? ' on' : ''}" data-p="${k}">${AI_LEVEL_NAMES[k]}</button>`).join('') +
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
-  $('ainn').innerHTML = n === 0 ? '' : `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（強さ・性格の設定は使わない）">ニューラルネットで動く</button>${nnWeightsHtml(slot)}`;
+  $('ainn').innerHTML = n === 0 ? '' : `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（性格の設定は使わない。考える時間と動く速さは使う）">ニューラルネットで動く</button>${nnWeightsHtml(slot)}`;
   const auto = Array.isArray(slot.auto) ? slot.auto : [], off = Array.isArray(slot.off) ? slot.off : [];
   const eff = resolveAuto(slot, settings);
   // 各項目の「初期値」釦：初期値は「ふつう」の値（自動・無効の入り方も初期のものに）。いま初期値なら押せない
@@ -114,7 +114,7 @@ $('aitabs').addEventListener('click', (e) => { const b = e.target.closest('butto
 $('aipresets').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const old = settings.aiSlots[aiTab];
-  settings.aiSlots[aiTab] = { preset: b.dataset.p, ...AI_LEVELS[b.dataset.p], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: old.species ?? -1, color: old.color ?? -1 };
+  settings.aiSlots[aiTab] = { preset: b.dataset.p, ...AI_LEVELS[b.dataset.p], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: old.species ?? -1, color: old.color ?? -1, ...nnFields(old) };
   renderAiPanel();
 });
 // ---- 強さ・性格の設定を 8 組まで保存して呼び出す（キャラクターは保存しない） ----

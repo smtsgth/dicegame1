@@ -1,6 +1,6 @@
 // タイトル画面：設定の UI・設定の窓・生き物選び（CPU の細かい設定は ai-panel.js、3D プレビューは preview.js）
 import { PARTS, PART_NAMES, SONGS } from '../audio.js';
-import { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
+import { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT, nnFields } from '../ai.js';
 import { settings, snap } from '../game/settings.js';
 import { creatures } from '../game/board.js';
 import { chainMul } from '../game/rules.js';
@@ -103,7 +103,7 @@ for (const [id, key, el0, d] of [['riseminus', 'riseTime', 'riseTime', -0.125], 
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
 $('ailevel').addEventListener('change', (e) => {
   const p = e.target.value;
-  if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ preset: p, ...AI_LEVELS[p], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: o.species ?? -1, color: o.color ?? -1 }));
+  if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ preset: p, ...AI_LEVELS[p], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: o.species ?? -1, color: o.color ?? -1, ...nnFields(o) }));
   syncAiSummary();
 });
 
