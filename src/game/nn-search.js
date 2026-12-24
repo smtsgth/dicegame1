@@ -12,7 +12,7 @@
 import * as board from './board.js';
 import { faces } from './orient.js';
 import { ORIENT, act as simAct, makeState, orientOf } from './puzzle-sim.js';
-import { DEFAULT_W, act, makeSim, orientId, value as simValue } from './nn-sim.js';
+import { DEFAULT_W, act, makeSim, orientId, rivalGain, value as simValue } from './nn-sim.js';
 import { features, valueState } from './nn-value.js';
 
 // 旧実装の手の並び（[やり方, 距離]）。新実装と並びが違うので、結果を返す時に planOld の末尾で行動の番号に直している
@@ -88,7 +88,7 @@ function planOld(c, depth, width = 8) {
 //   band＝一番よい手と「ほぼ同じ価値」とみなす幅（nn.js が、この幅に入る手の中から重みの好みで選ぶ）／minGain＝開始時よりこれだけ良くなる手が無ければ、先読みの答えを出さない
 //   gamma＝深い手ほど価値の伸びを割り引く率（1＝割り引かない。1 未満だと、早く得られる手を好む）／perFirst＝ビームに残す、同じ最初の一手から始まる盤面の数の上限（0＝上限なし）
 // width 24・band 0 は、300〜400 試合ずつ比べて決めた（幅 8→24 で大きく強くなり、24 より広げても伸びは小さい）。gamma<1 と perFirst>0 は弱くなったので使わない
-export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, perFirst: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
+export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, perFirst: 0, rival: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
 const vbuf = new Float32Array(34); // 価値関数に渡す特徴量の置き場（使い回し）
 // 盤面の良さ＝手で決めた評価（nn-sim.js の value）＋ beta × 学習した価値関数。beta が 0 の間は前者だけ
 const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
@@ -99,9 +99,16 @@ export function simOf(c) {
   const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [];
   const add = (d) => { const f = faces(d); o.push(orientId(f.t, f.n)); s.push(d.state === 'sinking' ? 1 : 0); ch.push(d.chain || 0); return o.length - 1; };
   for (let i = 0; i < N * N; i++) cols[i] = grid[i].map(add);
-  const occ = new Uint8Array(N * N); for (const k of creatures) if (k !== c && k.x >= 0) occ[k.z * N + k.x] = 1;
+  const occ = new Uint8Array(N * N), rivals = []; // rivals：手を打てるほかの生き物（相手の手を読むのに使う）
+  for (const k of creatures) {
+    if (k === c || k.x < 0) continue;
+    occ[k.z * N + k.x] = 1;
+    if (searchCfg.rival && !k.faint && !k.tricks) rivals.push({ x: k.x, z: k.z, held: k.held ? add(k.held) : -1 });
+  }
   const held = c.held ? add(c.held) : -1;
-  return makeSim(N, c.x, c.z, cols, Int8Array.from(o), Int8Array.from(s), Int8Array.from(ch), occ, held);
+  const S = makeSim(N, c.x, c.z, cols, Int8Array.from(o), Int8Array.from(s), Int8Array.from(ch), occ, held);
+  S.rivals = rivals;
+  return S;
 }
 // 新しい先読み。depth 手先まで、各手で上位 width 個の盤面だけを残して進める。
 // best は「最初の一手 → その手から始まる道筋で見つかった一番よい盤面の良さ」。
@@ -109,7 +116,8 @@ function planNew(c, depth, width) {
   const S0 = simOf(c), w = searchCfg.w, v0 = value(S0, w), best = new Map();
   let beam = [{ S: S0, first: -1 }];
   const t0 = performance.now(), lim = searchCfg.budget; // 思考ごとの時間上限（ミリ秒、0＝なし）。超えたらそこまでの読みで決める
-  const { gamma, perFirst, minGain } = searchCfg;
+  const { gamma, perFirst, minGain, rival, band } = searchCfg;
+  const roots = new Map(); // 最初の一手 → その手を打った直後の盤面
   for (let d = 1, gd = 1; d <= depth; d++, gd *= gamma) { // gd：d 手目の割引（gamma の d−1 乗）
     const next = [];
     for (const nd of beam) if (!lim || performance.now() - t0 < lim) for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
@@ -122,6 +130,7 @@ function planNew(c, depth, width) {
         v = sum / r.length; S = r.reduce((a, b) => (Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a))[0];
       } else { S = act(nd.S, dir, j); if (!S) continue; v = value(S, w); }
       const first = nd.first < 0 ? dir * 8 + j : nd.first; // 最初の一手の番号（2手目以降は、最初の手を引き継ぐ）
+      if (nd.first < 0) roots.set(first, S);
       const vd = gd === 1 ? v : v0 + (v - v0) * gd; // 深い手ほど、開始時からの伸びを割り引く
       if (!(best.get(first) >= vd)) best.set(first, vd);
       next.push({ S, first, v });
@@ -135,6 +144,15 @@ function planNew(c, depth, width) {
   }
   let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v; // 一番よい手の価値
   if (!(vmax - v0 >= minGain)) return null; // 開始時とほぼ変わらない（消える・つながる見込みが無い）なら、先読みの答えは出さない
+  if (rival && S0.rivals.length) { // 相手の手を読む：最初の一手ごとに、相手が次の 1 手で取れる分の rival 倍を引く
+    let top = -Infinity;
+    for (const [first, v] of [...best].sort((a, b) => b[1] - a[1])) {
+      if (v < top - band) break; // 引く値は 0 以上なので、これより下の手は選ばれない
+      const adj = v - rival * rivalGain(roots.get(first), w);
+      best.set(first, adj); if (adj > top) top = adj;
+    }
+    vmax = top;
+  }
   return { best, vmax };
 }
 // 先読みの入口。c：考える生き物、depth：何手先まで、width：ビームの幅。使う実装は searchCfg.engine で選ぶ

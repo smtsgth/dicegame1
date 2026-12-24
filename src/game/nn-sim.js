@@ -61,14 +61,14 @@ const copy = (S) => ({ ...S, cols: S.cols.slice(), o: S.o.slice(), s: S.s.slice(
 const mark = (S, k) => { if (!S.live.includes(k)) S.live = [...S.live, k]; };
 const setCol = (S, x, z, arr) => { S.cols[z * S.N + x] = arr; };
 
-// group：座標 (x0,z0) から、同じ目 v で上下左右につながった塊（それぞれの列のいちばん上。沈んでいるものも含む）
+// group：座標 (x0,z0) から、同じ目 v で上下左右につながった塊（床の1段目にあるサイコロだけ。沈んでいるものも含む）
 function group(S, v, x0, z0) {
   const N = S.N, seen = new Set([z0 * N + x0]), q = [[x0, z0]], out = [];
   while (q.length) {
     const [x, z] = q.pop(); out.push(topId(S, x, z));
     for (let d = 0; d < 4; d++) {
       const nx = x + DX[d], nz = z + DZ[d]; if (!inB(S, nx, nz) || seen.has(nz * N + nx)) continue;
-      const t = topId(S, nx, nz); if (t < 0 || topV(S, t) !== v) continue;
+      const t = topId(S, nx, nz); if (t < 0 || h(S, nx, nz) !== 1 || topV(S, t) !== v) continue; // 積んだサイコロは判定に加わらない
       seen.add(nz * N + nx); q.push([nx, nz]);
     }
   }
@@ -85,17 +85,18 @@ function sink(S, list, chain, isOne, area) {
   // 隣の1の目（とそれに繋がる1の目）も一緒に沈む
   S.pos = new Map(); for (let k = 0; k < S.cols.length; k++) { const c = S.cols[k]; for (const id of c) S.pos.set(id, [k % S.N, (k / S.N) | 0]); } // 位置の表は、1の目を探す時だけ作る
   const found = [], seen = new Set(), q = [];
-  const add = (x, z) => { const t = inB(S, x, z) ? topId(S, x, z) : -1; if (t >= 0 && S.s[t] === 0 && topV(S, t) === 1 && !seen.has(t)) { seen.add(t); found.push(t); q.push(t); } };
+  const add = (x, z) => { const t = inB(S, x, z) && h(S, x, z) === 1 ? topId(S, x, z) : -1; if (t >= 0 && S.s[t] === 0 && topV(S, t) === 1 && !seen.has(t)) { seen.add(t); found.push(t); q.push(t); } };
   const posOf = (i) => { const c = S.pos.get(i); return c; };
   for (const i of area) { const [x, z] = posOf(i); for (let d = 0; d < 4; d++) add(x + DX[d], z + DZ[d]); }
   while (q.length) { const [x, z] = posOf(q.pop()); for (let d = 0; d < 4; d++) add(x + DX[d], z + DZ[d]); }
   if (found.length) sink(S, found, chain, true, found);
 }
 // サイコロ i（列のいちばん上）が x,z に来た：そろったか確かめる。決まりは本体の判定と同じ：
+//   ・沈むのは床の1段目だけ（積んだサイコロは何も起きない）
 //   ・1の目：沈み中のサイコロの隣に来たら、それといっしょに沈む（連鎖を引き継ぐ）
 //   ・それ以外：同じ目の隣があって、つながった塊が「目の数」以上になれば沈む（塊に沈み中のものがあれば、連鎖が1つ増える）
 function checkMatch(S, i, x, z) {
-  if (S.s[i] !== 0) return;
+  if (S.s[i] !== 0 || h(S, x, z) !== 1) return;
   const v = topV(S, i);
   const nbs = []; for (let d = 0; d < 4; d++) { const nx = x + DX[d], nz = z + DZ[d]; if (inB(S, nx, nz)) { const t = topId(S, nx, nz); if (t >= 0) nbs.push(t); } }
   if (v === 1) { const sk = nbs.find((k) => S.s[k] === 1); if (sk !== undefined) sink(S, [i], Math.max(1, S.ch[sk]), true, [i]); return; }
@@ -140,6 +141,10 @@ export function act(S0, dir, j, top = 0) {
       if (!inB(S, nx, nz) || !free(S, nx, nz)) return null; const t = topId(S, nx, nz);
       if (t < 0 || !still(S, t) || Math.abs(h(S, nx, nz) - sc) > 1.01) return null;
       S.held = lift(nx, nz); S.moved = true; ok = true;
+      const below = topId(S, nx, nz);
+      if (below >= 0) { // 下のサイコロが顔を出し、そろえば沈む。ただし得点はそのサイコロを最後に動かした生き物のものなので、数えない
+        const { sunk, pts, maxChain } = S; checkMatch(S, below, nx, nz); Object.assign(S, { sunk, pts, maxChain });
+      }
     }
   } else if (mode === 'place') { // 置く：持っているサイコロを隣に置く（高さの差は1段まで）
     if (!held || !free(S, nx, nz)) return null; const t = topId(S, nx, nz);
@@ -197,6 +202,23 @@ function push(S, S0, dir, one) {
   S.cols[nz * S.N + nx] = []; S.cols[tz * S.N + tx] = col; mark(S, tz * S.N + tx); S.cx = nx; S.cz = nz; S.moved = true;
   checkMatch(S, col[col.length - 1], tx, tz);
   return finish(S, S0.s);
+}
+
+// ほかの生き物（S.rivals＝[{x, z, held}]）が、この盤面から 1 手で取れる分のうち、いちばん大きいもの（評価 value と同じ物差し）。
+// 投げる手は出る目が決まらないので数えない
+export function rivalGain(S, w) {
+  const me = S.cz * S.N + S.cx; let best = 0;
+  for (const r of S.rivals) {
+    const occ = S.occ.slice(); occ[r.z * S.N + r.x] = 0; occ[me] = 1; // その生き物から見ると、自分のいたマスは空き、こちらのマスは通れない
+    const T = { ...S, cx: r.x, cz: r.z, held: r.held, occ };
+    for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
+      if (j === 6 && r.held >= 0) continue;
+      const X = act(T, dir, j); if (!X) continue;
+      const g = w.sunk * (X.sunk - S.sunk) + w.pts * (X.pts - S.pts);
+      if (g > best) best = g;
+    }
+  }
+  return best;
 }
 
 // 盤面の良さ（数が大きいほどよい）。先読みで、どの盤面を残すかを決める物差し：
