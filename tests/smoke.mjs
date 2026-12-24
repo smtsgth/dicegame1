@@ -80,6 +80,9 @@ try {
   await setLevel('easy');
   s0 = await slot0();
   check('全体の「CPUの強さ」でもニューラルの指定が残る', s0.preset === 'easy' && s0.nn && s0.nnDepth === 3, JSON.stringify(s0));
+  await setLevel('tatsujin');
+  const t0 = await ev(() => { const s = window.__game.settings.aiSlots[0]; return [s.preset, s.depth, s.radius, s.delay, s.trick, document.getElementById('ailevel').value]; });
+  check('「たつじん」は先読み・範囲が最大で、考える時間なし・空中技なし', JSON.stringify(t0) === JSON.stringify(['tatsujin', 100, 240, 0, false, 'tatsujin']), JSON.stringify(t0));
   await setLevel('normal'); // あとのテストのために戻す
   await page.click('#ainn [data-nn]');
   await page.click('#aiclose');

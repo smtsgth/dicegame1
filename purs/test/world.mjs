@@ -102,7 +102,8 @@ export const jsWorld = (G, me) => ({
 });
 
 // 性格：プリセットから始めて、各項目を範囲の中でばらつかせる
-const LEVELS = Object.values(AI_LEVELS);
+// 記録（ai-golden.json）を作った時のプリセット。後から足したプリセットは入れない（引く順が変わって、記録と合わなくなるので）
+const LEVELS = ['easy', 'normal', 'hard', 'oni'].map((k) => AI_LEVELS[k]);
 // 乱数で性格の項目（AI_PARAM_DEFS）の値を作る
 export function makeParams() {
   if (process.env.AI_LEVEL) return { ...AI_LEVELS[process.env.AI_LEVEL] }; // AI_LEVEL=oni など：プリセットそのまま（速さを測るとき）

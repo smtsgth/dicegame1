@@ -18,6 +18,7 @@ module AIConfig
   , normalLevel
   , hardLevel
   , oniLevel
+  , tatsujinLevel
   , aiLevels
   , aiLevelNames
   , lookupLevel
@@ -234,11 +235,16 @@ oniLevel :: Level
 oniLevel =
   { depth: 20.0, radius: 64.0, delay: 0.12, randomness: 0.0, chainLove: 1.5, setup: 1.4, oneLove: 1.5, chainLong: 3.0, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, trick: true, trickRate: 0.5, trickLv: 7.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
 
+-- たつじん：「おに」の先読みと見る範囲を最大にし、考える時間を 0（動き終わったらすぐ次の手）にして、空中技をしない。
+-- 連鎖の好み・できる動き・速さは「おに」と同じ。性格の割合・頻度のうち、プリセットで「無効」にする項目はここでも無効
+tatsujinLevel :: Level
+tatsujinLevel = oniLevel { depth = 100.0, radius = 240.0, delay = 0.0, trick = false }
+
 aiLevels :: Array (Tuple String Level)
-aiLevels = [ Tuple "easy" easyLevel, Tuple "normal" normalLevel, Tuple "hard" hardLevel, Tuple "oni" oniLevel ]
+aiLevels = [ Tuple "easy" easyLevel, Tuple "normal" normalLevel, Tuple "hard" hardLevel, Tuple "oni" oniLevel, Tuple "tatsujin" tatsujinLevel ]
 
 aiLevelNames :: Array (Tuple String String)
-aiLevelNames = [ Tuple "easy" "よわい", Tuple "normal" "ふつう", Tuple "hard" "つよい", Tuple "oni" "おに", Tuple "custom" "カスタム" ]
+aiLevelNames = [ Tuple "easy" "よわい", Tuple "normal" "ふつう", Tuple "hard" "つよい", Tuple "oni" "おに", Tuple "tatsujin" "たつじん", Tuple "custom" "カスタム" ]
 
 lookupLevel :: String -> Maybe Level
 lookupLevel k = lookup k aiLevels
