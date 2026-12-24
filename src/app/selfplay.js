@@ -77,15 +77,16 @@ const SINK = { value: false, eval: false, imitate: false, dagger: false, distill
 
 // 1試合を最後まで回して、記録を返す。
 //   seed：乱数の種（0なら固定しない）／depth：測る試合の先読みの手数／ddepth：distill の先読みの手数
+//   nnLevel：ニューラルの席だけ、考える時間などの設定をこの強さにする（無指定なら level と同じ。scripts/nn-eval.mjs が使う）
 // duel：席ごとに重み（ws[i]）か、null（ふつうの CPU）を指定する対抗戦
-export function playGame({ kind, level = 'normal', cfg = null, seed = 0, ws = null, depth = 0, ddepth = 2 }) {
+export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, seed = 0, ws = null, depth = 0, ddepth = 2 }) {
   const dp = kind === 'eval' || kind === 'duel' ? depth : kind === 'distill' ? ddepth : kind === 'value' ? depth : 0; // distill：先読み2手で選んだ（3手と強さがほぼ同じで4割速い）動きを写し取る // 先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）
   const saved = { ...settings, aiSlots: settings.aiSlots }; // 終わったら元の設定に戻す（画面のあるスレッドで回しても、遊んでいる設定を壊さない）
   Object.assign(settings, GAME);
   if (kind === 'duel') {
     ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
     settings.aiSlots = ws.map((p, i) => slotOf(!!p, level, 'duel' + i, cfg, dp));
-  } else settings.aiSlots = Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], level, '', cfg, dp));
+  } else settings.aiSlots = Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], (FLAGS[kind][i] && nnLevel) || level, '', cfg, dp));
   if (seed) seedRandom(seed);
   setupBoard(settings.size, settings.dens / 100, makeSetups());
   initSession(); G.state = 'play';
