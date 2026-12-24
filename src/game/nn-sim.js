@@ -204,12 +204,6 @@ function push(S, S0, dir, one) {
   return finish(S, S0.s);
 }
 
-// 動いている途中のサイコロが着いた後の盤面にする：list は着く場所 [サイコロ番号, x, z]。そろうものは沈み始める。
-// これは自分の先読みの手ではないので、沈めた数・得点は数えない
-export function settle(S, list) {
-  for (const [i, x, z] of list) if (topId(S, x, z) === i) checkMatch(S, i, x, z);
-  S.sunk = 0; S.pts = 0; S.maxChain = 0;
-}
 // ほかの生き物（S.rivals＝[{x, z, held}]）が、この盤面から 1 手で取れる分のうち、いちばん大きいもの（評価 value と同じ物差し）。
 // 投げる手は出る目が決まらないので数えない
 export function rivalGain(S, w) {

@@ -1,8 +1,6 @@
 // ニューラルCPUの先読み用シミュレーター（src/game/nn-sim.js）の決まりを、小さな盤面で確かめる（Node だけで動く）。
 // 本体との突き合わせは scripts/sim-diff.mjs（ブラウザが要る）。
-import * as THREE from '../vendor/three.module.min.js';
-import { DEFAULT_W, TOPO, act, makeSim, rivalGain, settle } from '../src/game/nn-sim.js';
-import { landingFaces } from '../src/game/orient.js';
+import { DEFAULT_W, TOPO, act, makeSim, rivalGain } from '../src/game/nn-sim.js';
 
 let ok = 0, ng = 0;
 const check = (name, cond, info = '') => { if (cond) ok++; else ng++; console.log(`${cond ? 'OK' : 'NG'}  ${name}${info ? `  (${info})` : ''}`); };
@@ -35,12 +33,5 @@ check('持ち上げて顔を出した下の段がそろうと沈み、自分の�
 const rival = [{ x: 2, z: 3, held: 2 }];
 check('相手が 1 手でそろえられる塊があれば、その分を返す', rivalGain(sim({ '2,1': [2] }, [0, 0], 0, rival), DEFAULT_W) > 0);
 check('相手がそろえられなければ 0', rivalGain(sim({ '2,1': [3] }, [0, 0], 0, rival), DEFAULT_W) === 0);
-// 動いている途中のサイコロ：着いた後の面と、そこでの沈み。自分の得点には数えない
-const d = { top: 1, q: new THREE.Quaternion(), anim: { type: 'roll', q0: new THREE.Quaternion(), axis: new THREE.Vector3(0, 0, -1) } };
-check('転がっている最中のサイコロは、着いた後の目で読む', landingFaces(d).t === 4, `目 ${landingFaces(d).t}`);
-const S = sim({ '2,1': [2], '2,2': [2] }, [0, 0]);
-settle(S, [[1, 2, 2]]);
-check('着いてそろうものは沈み始め、自分の得点にはしない', S.s[0] === 1 && S.s[1] === 1 && S.sunk === 0 && S.pts === 0);
-
 console.log(`${ok}/${ok + ng} 件 OK`);
 process.exit(ng ? 1 : 0);

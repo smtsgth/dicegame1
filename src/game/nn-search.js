@@ -10,9 +10,9 @@
 //   - 新（engine:'new'、標準）：nn-sim.js を使う。積んだ列・持つ・投げる・置くまで読める。
 //   - 旧（engine:'old'）：お題用の puzzle-sim.js を使う。1段のマスだけ。新旧の比較のために残してある。
 import * as board from './board.js';
-import { faces, landingFaces } from './orient.js';
+import { faces } from './orient.js';
 import { ORIENT, act as simAct, makeState, orientOf } from './puzzle-sim.js';
-import { DEFAULT_W, act, makeSim, orientId, rivalGain, settle, value as simValue } from './nn-sim.js';
+import { DEFAULT_W, act, makeSim, orientId, rivalGain, value as simValue } from './nn-sim.js';
 import { features, valueState } from './nn-value.js';
 
 // 旧実装の手の並び（[やり方, 距離]）。新実装と並びが違うので、結果を返す時に planOld の末尾で行動の番号に直している
@@ -88,7 +88,7 @@ function planOld(c, depth, width = 8) {
 //   band＝一番よい手と「ほぼ同じ価値」とみなす幅（nn.js が、この幅に入る手の中から重みの好みで選ぶ）／minGain＝開始時よりこれだけ良くなる手が無ければ、先読みの答えを出さない
 //   gamma＝深い手ほど価値の伸びを割り引く率（1＝割り引かない。1 未満だと、早く得られる手を好む）／perFirst＝ビームに残す、同じ最初の一手から始まる盤面の数の上限（0＝上限なし）
 // width 24・band 0 は、300〜400 試合ずつ比べて決めた（幅 8→24 で大きく強くなり、24 より広げても伸びは小さい）。gamma<1 と perFirst>0 は弱くなったので使わない
-export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, perFirst: 0, rival: 0, peek: false }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
+export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, perFirst: 0, rival: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
 const vbuf = new Float32Array(34); // 価値関数に渡す特徴量の置き場（使い回し）
 // 盤面の良さ＝手で決めた評価（nn-sim.js の value）＋ beta × 学習した価値関数。beta が 0 の間は前者だけ
 const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
@@ -96,13 +96,9 @@ const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? sea
 //   cols：マスごとの、下から順のサイコロ番号の並び／o：サイコロごとの向き番号／s：沈み具合（0 普通・1 沈み中）／
 //   ch：連鎖の数／occ：ほかの生き物がいるマス（通れない）／held：持っているサイコロ（無ければ -1）
 export function simOf(c) {
-  const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [], moving = [], peek = searchCfg.peek;
-  const add = (d) => { const f = peek ? landingFaces(d) : faces(d); o.push(orientId(f.t, f.n)); s.push(d.state === 'sinking' ? 1 : 0); ch.push(d.chain || 0); return o.length - 1; };
-  for (let i = 0; i < N * N; i++) cols[i] = grid[i].map((d) => {
-    const n = add(d);
-    if (peek && d.anim && d.anim.type !== 'held' && d.anim.twist === undefined) moving.push([n, i % N, (i / N) | 0]); // 動いている途中：着いたらそろうかを後で調べる
-    return n;
-  });
+  const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [];
+  const add = (d) => { const f = faces(d); o.push(orientId(f.t, f.n)); s.push(d.state === 'sinking' ? 1 : 0); ch.push(d.chain || 0); return o.length - 1; };
+  for (let i = 0; i < N * N; i++) cols[i] = grid[i].map(add);
   const occ = new Uint8Array(N * N), rivals = []; // rivals：手を打てるほかの生き物（相手の手を読むのに使う）
   for (const k of creatures) {
     if (k === c || k.x < 0) continue;
@@ -112,7 +108,6 @@ export function simOf(c) {
   const held = c.held ? add(c.held) : -1;
   const S = makeSim(N, c.x, c.z, cols, Int8Array.from(o), Int8Array.from(s), Int8Array.from(ch), occ, held);
   S.rivals = rivals;
-  if (moving.length) settle(S, moving);
   return S;
 }
 // 新しい先読み。depth 手先まで、各手で上位 width 個の盤面だけを残して進める。
