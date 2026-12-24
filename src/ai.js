@@ -26,6 +26,9 @@ export function resolveAuto(slot, S) {
 // 強さのプリセットと名前
 export const AI_LEVELS = Object.fromEntries(PS.levelsJs.map(({ key, level }) => [key, { ...level }]));
 export const AI_LEVEL_NAMES = Object.fromEntries(PS.levelNamesJs.map(({ key, name }) => [key, name]));
+// ニューラルの指定（ニューラルにするか nn・使う重み nnw・先読みの手数 nnDepth）。強さのプリセットに入れ替える時も、これは残す
+// （指定していない項目は、キーを作らない。先読みの手数などが「未指定＝標準」のままになる）
+export const nnFields = (slot) => Object.fromEntries(['nn', 'nnw', 'nnDepth'].filter((k) => slot?.[k] !== undefined).map((k) => [k, slot[k]]));
 
 // 計測用（テストから見る）：考えた回数と、役に立つ手が見つからず歩き回った回数、手の種類ごとの数
 // 考えるのは PureScript 版（purs/src/AI.purs をまとめた src/ps.js）。ゲーム本体がその結果をここへ足す
