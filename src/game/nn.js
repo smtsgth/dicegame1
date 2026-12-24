@@ -18,7 +18,7 @@ import { rand } from './rng.js';
 import { N, grid, dice, inBounds, creatureAt } from './board.js';
 import { decideAct, grabbable, throwTarget, placeTarget } from './rules.js';
 import { faces } from './orient.js';
-import { plan } from './nn-search.js';
+import { plan, searchCfg } from './nn-search.js';
 
 // R：見る範囲の半径（自分を中心に 7×7）／W：一辺／F：1マスあたりの数の個数／EXTRA：マス以外の入力（足元の高さ・盤の埋まり具合・持っているサイコロ）
 export const R = 3, W = 2 * R + 1, F = 10, EXTRA = 9;
@@ -237,13 +237,13 @@ export function nnThink(c, rng = rand) {
   const p = softmax(z, mask, bp, brain.explore);
   // 先読み：数手先までで消える・つながる動きが見つかったら、そのうちで重みがいちばん好む行動にする
   if (brain.vrec) brain.vrec(c); // 価値関数の学習用：この局面の特徴を記録する
-  const depth = c.ai && c.ai.nnDepth !== undefined ? c.ai.nnDepth | 0 : 4; // 決めていなければ 4 手先まで
+  const depth = c.ai && c.ai.nnDepth !== undefined ? c.ai.nnDepth | 0 : 2; // 決めていなければ 2 手先まで（幅 24 なら、以前の 4 手・幅 8 より速くて強い。3 手以上はさらに強いが、時間が増える）
   if (depth > 0) {
     const pl = plan(c, depth);
     if (pl) {
       let pick = -1;
       for (const [first, v] of pl.best) {
-        if (v < pl.vmax - 0.25) continue; // 一番よい手とほぼ同じ価値（0.25 以内）の手だけを候補にする
+        if (v < pl.vmax - searchCfg.band) continue; // 一番よい手と同じ価値（band 以内。標準 0＝同点）の手だけを候補にし、重みの好みで選ぶ
         const a = first;
         if (mask[a] && (pick < 0 || p[a] > p[pick])) pick = a;
       }

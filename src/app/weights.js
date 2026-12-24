@@ -16,7 +16,7 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 export const trainer = {
   distillDepth: 4, // 蒸留で先読みする手数（2・4 手を比べて強さは同程度。教えるのが正確な 4 手にした）
   budget: Math.max(0, Number(localStorage.getItem('korokoro-nn-budget') ?? 0) | 0), // 先読みの時間上限（ミリ秒、0＝なし）
-  depth: Math.max(0, Math.min(6, Number(localStorage.getItem('korokoro-nn-depth') ?? 4) | 0)), // 強さを測る・対抗戦での先読みの手数
+  depth: Math.max(0, Math.min(6, Number(localStorage.getItem('korokoro-nn-depth') ?? 2) | 0)), // 強さを測る・対抗戦での先読みの手数
   running: false, games: 0, updates: 0, phase: 'imitate', // imitate：ふつうのCPUのまね／self：自己対戦
   live: [],   // 他のCPUと対戦中：更新ごとの直近60試合のニューラルの平均得点（グラフ用、保存しない）
   recent: [], // 他のCPUと対戦した直近の試合：{nn, opp, win}（保存しない）
