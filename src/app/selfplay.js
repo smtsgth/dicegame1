@@ -75,6 +75,10 @@ const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false
 // SINK：学ぶために行動の記録（観測・選んだ手・得点）を残す種類（true）。まね系は記録でなく shown（正解つき）を残す
 const SINK = { value: false, eval: false, imitate: false, dagger: false, distill: false, self: true, cpu: true, duel: false };
 
+// 種をそのまま乱数（xorshift32）の状態にすると、連番の種では最初に引く値が似て、生き物の種類（動く速さが変わる）が偏る。
+// そのため、かき混ぜた値を状態にする（同じ種なら同じ展開になるのは変わらない）
+const mixSeed = (n) => { let z = Math.imul(n | 0, 0x9e3779b1); z ^= z >>> 16; z = Math.imul(z, 0x85ebca6b); z ^= z >>> 13; z = Math.imul(z, 0xc2b2ae35); return (z ^ (z >>> 16)) || 1; };
+
 // 1試合を最後まで回して、記録を返す。
 //   seed：乱数の種（0なら固定しない）／depth：測る試合の先読みの手数／ddepth：distill の先読みの手数
 //   nnLevel：ニューラルの席だけ、考える時間などの設定をこの強さにする（無指定なら level と同じ。scripts/nn-eval.mjs が使う）
@@ -87,7 +91,7 @@ export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, see
     ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
     settings.aiSlots = ws.map((p, i) => slotOf(!!p, level, 'duel' + i, cfg, dp));
   } else settings.aiSlots = Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], (FLAGS[kind][i] && nnLevel) || level, '', cfg, dp));
-  if (seed) seedRandom(seed);
+  if (seed) seedRandom(mixSeed(seed));
   setupBoard(settings.size, settings.dens / 100, makeSetups());
   initSession(); G.state = 'play';
   const trajs = board.creatures.map(() => []); // 生き物ごとの行動の記録（self・cpu で使う）

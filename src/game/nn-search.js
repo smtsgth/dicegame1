@@ -4,6 +4,7 @@
 //   - 手の候補：4方向 × 8通りのやり方 ＝ 32 手（nn.js の行動の番号と同じ並び。方向×8＋やり方）。
 //   - 毎手、盤面の良さ（value）が高い上位 width 個だけを残して先へ進める（ビームサーチ。全部を読むと数が爆発するため）。
 //   - 結果は「最初の一手 → その先で見つけた一番よい盤面の良さ」の表。nn.js の nnThink が、よい手の中から重みの好みで選ぶ。
+//   - 相手の手を読む：ほかの生き物が次の 1 手で取れる分を、最初の一手の良さから引く（searchCfg.rival）。
 //   - 開始時より 0.3 以上よくなる手が無ければ null を返す（そのときは先読みせず、重みの方策どおりに動く）。
 //
 // 2つの実装がある：
@@ -88,7 +89,9 @@ function planOld(c, depth, width = 8) {
 //   band＝一番よい手と「ほぼ同じ価値」とみなす幅（nn.js が、この幅に入る手の中から重みの好みで選ぶ）／minGain＝開始時よりこれだけ良くなる手が無ければ、先読みの答えを出さない
 //   gamma＝深い手ほど価値の伸びを割り引く率（1＝割り引かない。1 未満だと、早く得られる手を好む）／perFirst＝ビームに残す、同じ最初の一手から始まる盤面の数の上限（0＝上限なし）
 // width 24・band 0 は、300〜400 試合ずつ比べて決めた（幅 8→24 で大きく強くなり、24 より広げても伸びは小さい）。gamma<1 と perFirst>0 は弱くなったので使わない
-export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, perFirst: 0, rival: 0 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
+// rival：最初の一手ごとに、ほかの生き物が次の 1 手で取れる分の rival 倍を引く（取られそうな塊を残さず、相手が取れる塊は先に取る。0＝読まない）。
+// 0.25 は、偏りのない 800 試合ずつで比べて決めた：おに相手の 1 位が 39.6%→44.4%、ふつう・つよい相手でも悪くならない。大きくすると弱くなる
+export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, perFirst: 0, rival: 0.25 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
 const vbuf = new Float32Array(34); // 価値関数に渡す特徴量の置き場（使い回し）
 // 盤面の良さ＝手で決めた評価（nn-sim.js の value）＋ beta × 学習した価値関数。beta が 0 の間は前者だけ
 const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);

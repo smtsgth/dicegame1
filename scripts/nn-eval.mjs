@@ -2,7 +2,7 @@
 // 4 人戦なので、強さが同じなら 1 位は 25% 前後になる。
 // 使い方：node scripts/nn-eval.mjs [--games 400] [--seed 500000] [--cfg JSON]... [--net 重みのファイル] [--workers 数]
 //   --cfg  比べる設定（何個でも。1 個目が基準で、2 個目以降には、同じ種での得点の差も出す。無指定は、今の標準の設定だけ）
-//          depth 先読みの手数（無指定は 2）／width・band・minGain など読み方（src/game/nn-search.js の searchCfg）
+//          depth 先読みの手数（無指定は 2）／width・band・rival（相手の手を読む強さ）など読み方（src/game/nn-search.js の searchCfg）
 //          w 評価の係数の一部（例 {"w":{"chain":3}}）／level 相手の強さ（easy・normal・hard・oni）
 //          nnLevel NN の席の強さ（考える時間などが変わる。無指定は level と同じ）
 //   例：node scripts/nn-eval.mjs --cfg '{"depth":4,"width":8,"band":0.25}' --cfg '{}'
