@@ -8,13 +8,17 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 
 export const DEFAULT_NET = fileURLToPath(new URL('../assets/nn/default.json', import.meta.url));
 
-// 設定 cfg に書ける項目。depth・level・nnLevel は試合の条件、w は評価の係数の一部、ほかは読み方（nn-search.js の searchCfg）
+// 設定 cfg に書ける項目。depth・level・nnLevel・ai は試合の条件、w は評価の係数の一部、ほかは読み方（nn-search.js の searchCfg）
 export async function checkCfg(cfg) {
   const { searchCfg } = await import('../src/game/nn-search.js');
   const { DEFAULT_W } = await import('../src/game/nn-sim.js');
-  const keys = [...Object.keys(searchCfg), 'depth', 'level', 'nnLevel'];
+  const { AI_LEVELS } = await import('../src/ai.js');
+  const keys = [...Object.keys(searchCfg), 'depth', 'level', 'nnLevel', 'ai'];
   for (const k of Object.keys(cfg)) if (!keys.includes(k)) throw new Error(`設定に知らない項目があります: ${k}（使えるのは ${keys.join(' ')}）`);
   for (const k of Object.keys(cfg.w || {})) if (!(k in DEFAULT_W)) throw new Error(`係数に知らない項目があります: ${k}（使えるのは ${Object.keys(DEFAULT_W).join(' ')}）`);
+  const aiKeys = [...Object.keys(AI_LEVELS.normal), 'off', 'auto'];
+  for (const k of Object.keys(cfg.ai || {})) if (!aiKeys.includes(k)) throw new Error(`CPUの設定に知らない項目があります: ${k}（使えるのは ${aiKeys.join(' ')}）`);
+  if (cfg.ai && cfg.nnLevel) throw new Error('ai と nnLevel は同時に指定できません（ai は全員の席にかかります）');
   return cfg;
 }
 
@@ -68,14 +72,18 @@ if (!isMainThread && workerData?.nnPool) {
   const { netFromB64 } = await import('../src/game/weights-io.js');
   const { playGame } = await import('../src/app/selfplay.js');
   const { searchCfg } = await import('../src/game/nn-search.js');
+  const { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT } = await import('../src/ai.js');
   setBrain(netFromB64(JSON.parse(readFileSync(workerData.net, 'utf8')).st));
   const base = { ...searchCfg };
   parentPort.on('message', ({ id, cfg, seeds }) => {
-    const { depth = 2, level = 'normal', nnLevel = '', w = {}, ...search } = cfg;
+    const { depth = 2, level = 'normal', nnLevel = '', ai = null, w = {}, ...search } = cfg;
+    // ai：CPU の細かい設定（level のプリセットに上書き。全員の席にかける。NN の席も考える時間・速さ・空中技はこれになる。
+    // 値を指定した項目は、プリセットで「無効」でも有効になる）
+    const custom = ai && { ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: OFF_DEFAULT.filter((k) => !(k in ai)), ...ai };
     Object.assign(searchCfg, base, search, { w: { ...base.w, ...w } });
     const t = performance.now();
     const games = seeds.map((seed) => {
-      const [nn, ...others] = playGame({ kind: 'eval', level, nnLevel, seed, depth }).scores;
+      const [nn, ...others] = playGame({ kind: 'eval', level, nnLevel, cfg: custom, seed, depth }).scores;
       return [nn, others.reduce((s, x) => s + x, 0) / others.length, nn > Math.max(...others) ? 1 : 0]; // 同点は1位に数えない
     });
     parentPort.postMessage({ id, games, ms: performance.now() - t });
