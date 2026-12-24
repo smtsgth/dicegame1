@@ -187,6 +187,26 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `cd purs && npm install && npm test` でビルドとテスト。依存パッケージは `deps.json` の版を GitHub から取ってくる（依存を変えたら `node scripts/update-deps.mjs` で作り直す）
   - `npx spago build` でもビルドできる（PureScript のパッケージ配布サーバー packages.registry.purescript.org を使う。HTTPS プロキシ経由の環境では `NODE_USE_ENV_PROXY=1 npx spago build`）
 
+## ニューラルCPUの強さを測る・調整する
+
+ブラウザは要りません（Node で、盤面を進める部分をそのまま動かします）。同じ乱数の種なら同じ盤面で始まるので、設定どうしを同じ条件で比べられます。
+
+```sh
+# 強さを測る：NN の席 1 つと通常CPU 3 つで 400 試合（4 コアで約 1 分）
+node scripts/nn-eval.mjs
+# 設定を比べる（1 つ目が基準。同じ種での得点の差と、その標準誤差も出る）
+node scripts/nn-eval.mjs --cfg '{"depth":4,"width":8,"band":0.25}' --cfg '{}'
+node scripts/nn-eval.mjs --cfg '{"level":"oni"}' --cfg '{"level":"oni","nnLevel":"normal"}'
+# 先読みの評価の係数を調整する（4 コアで 1 時間強。良ければ、表示される行を nn-sim.js に書き写す）
+node scripts/nn-tune.mjs
+# 先読み 1 回にかかる時間を測る
+node scripts/nn-think.mjs
+```
+
+- `--cfg` に書ける項目と、ほかの指定は、各スクリプトの先頭のコメントにあります。
+- 差が標準誤差の 2 倍より小さければ、ばらつきと見分けがつきません。調整に使った乱数の種では比べないでください（`nn-tune.mjs` は、使っていない種で比べます）。
+- 試合を並列に回す部分は `scripts/nn-pool.mjs` です。
+
 ## 起動方法
 
 ES Modules を使っているため、ローカルの Web サーバー経由で開いてください。
@@ -212,6 +232,7 @@ npm test             # まとめて流す（2分ほど）
 - `tests/replay.mjs` 再現：ゲームの乱数を固定して、いろいろな設定（強さ・人数・広さ・積める高さ・湧き上がりの速さ・連鎖倍率・時間切れなど）で CPU どうしのゲームを進め、5秒ごとの盤面と点数が記録（`tests/golden/replay.json`）と同じか。ルールや CPU の考え方をわざと変えた時は `npm run replay:update` で記録を作り直し、理由をコミットに書く
 - `tests/puzzles.mjs` お題 2,000問を答えどおりに打って、すべてクリアになるか（`--quick` で 200問）
 - `tests/bench.mjs` 速さの計測（`npm run bench`）。同じ展開で、1フレームあたりのゲームを進める時間・CPU の1回の思考・描く時間を測り、保存した結果（`tests/golden/bench.json`、`npm run bench:save`）と比べる。テストのブラウザは GPU を使わないので描く時間は実際より遅い。同じ環境での前後の比較用
+- `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
 - `tests/lib.mjs` テストの道具（ブラウザで開く・乱数を固定して進める）
 - `purs/output` がある時（`cd purs && npm install && npm run build`）は PureScript の部分のテスト（CPU の思考・お題のシミュレーター・設定データ）も流す
 

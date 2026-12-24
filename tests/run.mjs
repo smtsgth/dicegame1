@@ -14,6 +14,7 @@ const RUNS = [
   ['お題（答えどおりに解ける）', 'tests/puzzles.mjs'],
   ['重みのファイル（safetensors）の書き出し・読み込み', 'tests/weights-io.mjs'],
   ['お題の自動作成（Node だけで作れて、同じ種なら同じ問題）', 'tests/puzzlegen.mjs'],
+  ['ニューラルCPUの測定・調整の道具（Node だけで動く）', 'tests/nn-tools.mjs'],
 ];
 const hasPurs = existsSync(join(ROOT, 'purs/output/AI/index.js'));
 if (hasPurs) {

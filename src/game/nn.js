@@ -219,8 +219,9 @@ export function softmax(z, mask, p = new Float32Array(OUT), temp = 1) {
 // brain：いま使っている重みと、学習・計測のための差し込み口（普段は全部 null）
 //   record(c,x,mask,a)  選んだ行動を記録（方策勾配の学習用）   watch  ふつうのCPUが決めた行動を見る（まね）
 //   teach(c,x,mask)  この局面で正解を聞く（DAgger）   pick(c,x,mask,a)  先読みが選んだ行動を記録（蒸留）   vrec  価値関数の学習用
+//   probe(c)  先読みの直前に呼ぶ、計測用（scripts/nn-think.mjs が、実際の局面で先読みの時間を計る）
 //   explore  softmax の温度（1＝学習用に幅広く試す、0.4＝遊ぶ・測る時）
-export const brain = { net: null, record: null, watch: null, teach: null, pick: null, vrec: null, explore: 0.4 }; // watch：ふつうのCPUの決めた行動を見ている（まねの学習用）
+export const brain = { net: null, record: null, watch: null, teach: null, pick: null, vrec: null, probe: null, explore: 0.4 }; // watch：ふつうのCPUの決めた行動を見ている（まねの学習用）
 export const setBrain = (net) => { brain.net = net; };
 export const nets = new Map(); // 名前を付けて保存した重み（id → Net）。CPU ごとに選べる
 // 思考のたびに作らない作業用の置き場（観測・できる印・確率）
@@ -237,6 +238,7 @@ export function nnThink(c, rng = rand) {
   const p = softmax(z, mask, bp, brain.explore);
   // 先読み：数手先までで消える・つながる動きが見つかったら、そのうちで重みがいちばん好む行動にする
   if (brain.vrec) brain.vrec(c); // 価値関数の学習用：この局面の特徴を記録する
+  if (brain.probe) brain.probe(c);
   const depth = c.ai && c.ai.nnDepth !== undefined ? c.ai.nnDepth | 0 : 2; // 決めていなければ 2 手先まで（幅 24 なら、以前の 4 手・幅 8 より速くて強い。3 手以上はさらに強いが、時間が増える）
   if (depth > 0) {
     const pl = plan(c, depth);
