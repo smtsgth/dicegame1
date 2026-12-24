@@ -232,6 +232,7 @@ npm test             # まとめて流す（2分ほど）
 - `tests/replay.mjs` 再現：ゲームの乱数を固定して、いろいろな設定（強さ・人数・広さ・積める高さ・湧き上がりの速さ・連鎖倍率・時間切れなど）で CPU どうしのゲームを進め、5秒ごとの盤面と点数が記録（`tests/golden/replay.json`）と同じか。ルールや CPU の考え方をわざと変えた時は `npm run replay:update` で記録を作り直し、理由をコミットに書く
 - `tests/puzzles.mjs` お題 2,000問を答えどおりに打って、すべてクリアになるか（`--quick` で 200問）
 - `tests/bench.mjs` 速さの計測（`npm run bench`）。同じ展開で、1フレームあたりのゲームを進める時間・CPU の1回の思考・描く時間を測り、保存した結果（`tests/golden/bench.json`、`npm run bench:save`）と比べる。テストのブラウザは GPU を使わないので描く時間は実際より遅い。同じ環境での前後の比較用
+- `tests/nn-sim.mjs` ニューラルCPUの先読み用シミュレーターの決まり（床の段だけが沈む・相手が 1 手で取れる分・動いている途中のサイコロ）
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
 - `tests/lib.mjs` テストの道具（ブラウザで開く・乱数を固定して進める）
 - `purs/output` がある時（`cd purs && npm install && npm run build`）は PureScript の部分のテスト（CPU の思考・お題のシミュレーター・設定データ）も流す

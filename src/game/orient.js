@@ -26,6 +26,15 @@ export function faceToward(q, dx, dz) {
 export function faces(d) {
   return { t: d.top, b: 7 - d.top, n: faceToward(d.q, 0, -1), s: faceToward(d.q, 0, 1), e: faceToward(d.q, 1, 0), w: faceToward(d.q, -1, 0) };
 }
+// 転がし中・サイコロごと跳んでいる途中のサイコロが、着いた時の面（回し方は app/update.js の finishAnim と同じ）。
+// それ以外の動きと、投げたサイコロ（出る目が読めない）は、今の面
+export function landingFaces(d) {
+  const A = d.anim;
+  if (!A || (A.type !== 'roll' && A.type !== 'flip') || A.twist !== undefined) return faces(d);
+  const q = new THREE.Quaternion().setFromAxisAngle(A.axis, A.type === 'flip' ? A.angle : Math.PI / 2);
+  snapQuat(q.multiply(A.q0));
+  return faces({ top: topValue(q), q });
+}
 const _m = new THREE.Matrix4();
 // 向きを 90 度刻みにそろえる（回転行列の各成分を 0/±1 に丸める。転がしたあとの誤差をためないため）
 export function snapQuat(q) {
