@@ -13,7 +13,7 @@
 import * as board from './board.js';
 import { faces } from './orient.js';
 import { ORIENT, act as simAct, makeState, orientOf } from './puzzle-sim.js';
-import { DEFAULT_W, act, makeSim, orientId, rivalGain, value as simValue } from './nn-sim.js';
+import { DEFAULT_W, act, makeSim, moveTimes, orientId, rivalGain, value as simValue } from './nn-sim.js';
 import { features, valueState } from './nn-value.js';
 
 // 旧実装の手の並び（[やり方, 距離]）。新実装と並びが違うので、結果を返す時に planOld の末尾で行動の番号に直している
@@ -97,10 +97,12 @@ const vbuf = new Float32Array(34); // 価値関数に渡す特徴量の置き場
 const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
 // 実際の盤面（board.js）と生き物 c の状態を、nn-sim.js の模擬の盤面に写す。
 //   cols：マスごとの、下から順のサイコロ番号の並び／o：サイコロごとの向き番号／s：沈み具合（0 普通・1 沈み中）／
-//   ch：連鎖の数／occ：ほかの生き物がいるマス（通れない）／held：持っているサイコロ（無ければ -1）
+//   ch：連鎖の数／occ：ほかの生き物がいるマス（通れない）／held：持っているサイコロ（無ければ -1）／
+//   手ごとの時間は c の動きの速さと考える時間から作り、沈み中のサイコロには残り時間を付ける
 export function simOf(c) {
-  const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [];
-  const add = (d) => { const f = faces(d); o.push(orientId(f.t, f.n)); s.push(d.state === 'sinking' ? 1 : 0); ch.push(d.chain || 0); return o.length - 1; };
+  const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [], rem = [];
+  const tm = moveTimes({ walkT: c.walkT, rollT: c.rollT, jumpT: c.jumpT, delay: c.ai?.delay ?? 0.3 });
+  const add = (d) => { const f = faces(d); o.push(orientId(f.t, f.n)); s.push(d.state === 'sinking' ? 1 : 0); ch.push(d.chain || 0); rem.push(d.state === 'sinking' ? d.h * tm.sink : 0); return o.length - 1; };
   for (let i = 0; i < N * N; i++) cols[i] = grid[i].map(add);
   const occ = new Uint8Array(N * N), rivals = []; // rivals：手を打てるほかの生き物（相手の手を読むのに使う）
   for (const k of creatures) {
@@ -109,7 +111,7 @@ export function simOf(c) {
     if (searchCfg.rival && !k.faint && !k.tricks) rivals.push({ x: k.x, z: k.z, held: k.held ? add(k.held) : -1 });
   }
   const held = c.held ? add(c.held) : -1;
-  const S = makeSim(N, c.x, c.z, cols, Int8Array.from(o), Int8Array.from(s), Int8Array.from(ch), occ, held);
+  const S = makeSim(N, c.x, c.z, cols, Int8Array.from(o), Int8Array.from(s), Int8Array.from(ch), occ, held, { tm, rem });
   S.rivals = rivals;
   return S;
 }
