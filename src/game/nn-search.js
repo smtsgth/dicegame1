@@ -3,6 +3,7 @@
 // 何をするか：いまの盤面を模擬（シミュレーター）に写し、自分の動きを数手先まで試して、サイコロが消える・つながる手を探す。
 //   - 手の候補：4方向 × 8通りのやり方 ＝ 32 手（nn.js の行動の番号と同じ並び。方向×8＋やり方）。
 //   - 毎手、盤面の良さ（value）が高い上位 width 個だけを残して先へ進める（ビームサーチ。全部を読むと数が爆発するため）。
+//     違う手順で同じ盤面になったものは 1 つにまとめるので、残す width 個はすべて違う盤面になる。
 //   - 結果は「最初の一手 → その先で見つけた一番よい盤面の良さ」の表。nn.js の nnThink が、よい手の中から重みの好みで選ぶ。
 //   - 相手の手を読む：ほかの生き物が次の 1 手で取れる分を、最初の一手の良さから引く（searchCfg.rival）。
 //   - 開始時より 0.3 以上よくなる手が無ければ null を返す（そのときは先読みせず、重みの方策どおりに動く）。
@@ -13,7 +14,7 @@
 import * as board from './board.js';
 import { faces } from './orient.js';
 import { ORIENT, act as simAct, makeState, orientOf } from './puzzle-sim.js';
-import { DEFAULT_W, act, makeSim, moveTimes, orientId, rivalGain, value as simValue } from './nn-sim.js';
+import { DEFAULT_W, act, hashOf, makeSim, moveTimes, orientId, rivalGain, value as simValue } from './nn-sim.js';
 import { features, valueState } from './nn-value.js';
 
 // 旧実装の手の並び（[やり方, 距離]）。新実装と並びが違うので、結果を返す時に planOld の末尾で行動の番号に直している
@@ -87,11 +88,11 @@ function planOld(c, depth, width = 8) {
 // ---- 新しい先読み：積んだ列・持つ・投げる・置くまで読む（nn-sim.js）----
 // 設定：w＝盤面の評価の重み、width＝ビームの幅（各手で残す盤面の数）、beta＝価値関数の混ぜ具合、budget＝時間上限（ミリ秒、0＝なし）
 //   band＝一番よい手と「ほぼ同じ価値」とみなす幅（nn.js が、この幅に入る手の中から重みの好みで選ぶ）／minGain＝開始時よりこれだけ良くなる手が無ければ、先読みの答えを出さない
-//   gamma＝深い手ほど価値の伸びを割り引く率（1＝割り引かない。1 未満だと、早く得られる手を好む）／perFirst＝ビームに残す、同じ最初の一手から始まる盤面の数の上限（0＝上限なし）
+//   gamma＝深い手ほど価値の伸びを割り引く率（1＝割り引かない。1 未満だと、早く得られる手を好む）
 // width 24・band 0 は、300〜400 試合ずつ比べて決めた（幅 8→24 で大きく強くなり、24 より広げても伸びは小さい）。gamma<1 と perFirst>0 は弱くなったので使わない
 // rival：最初の一手ごとに、ほかの生き物が次の 1 手で取れる分の rival 倍を引く（取られそうな塊を残さず、相手が取れる塊は先に取る。0＝読まない）。
 // 0.25 は、偏りのない 800 試合ずつで比べて決めた：おに相手の 1 位が 39.6%→44.4%、ふつう・つよい相手でも悪くならない。大きくすると弱くなる
-export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, perFirst: 0, rival: 0.25 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
+export const searchCfg = { engine: 'new', w: { ...DEFAULT_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, rival: 0.25 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
 const vbuf = new Float32Array(34); // 価値関数に渡す特徴量の置き場（使い回し）
 // 盤面の良さ＝手で決めた評価（nn-sim.js の value）＋ beta × 学習した価値関数。beta が 0 の間は前者だけ
 const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
@@ -115,46 +116,53 @@ export function simOf(c) {
   S.rivals = rivals;
   return S;
 }
-// 新しい先読み。depth 手先まで、各手で上位 width 個の盤面だけを残して進める。
-// best は「最初の一手 → その手から始まる道筋で見つかった一番よい盤面の良さ」。
+// 新しい先読み。depth 手先まで、各手で上位 width 個の盤面だけを残して進める（ビームサーチ）。
+// 違う手順でも同じ盤面になることがとても多い（右→上と上→右、歩くのと跳ぶのなど。まとめないと、4 手目に残した 24 個のうち、
+// 違う盤面は 4 個ほどしかなかった）。そこで、盤面の指紋（hashOf）が同じものは 1 つにまとめて、残す width 個を全部違う盤面にする。
+// 前の手数までに出てきた盤面へ戻る手も捨てる。まとめた分、速くなり、同じ幅でもずっと広く読める。
+// 戻り値の best は「最初の一手 → その手から始まる道筋で見つかった一番よい盤面の良さ」。
 function planNew(c, depth, width) {
-  const S0 = simOf(c), w = searchCfg.w, v0 = value(S0, w), best = new Map();
-  let beam = [{ S: S0, first: -1 }];
+  const S0 = simOf(c), { w, gamma, minGain, rival, band } = searchCfg, v0 = value(S0, w);
   const t0 = performance.now(), lim = searchCfg.budget; // 思考ごとの時間上限（ミリ秒、0＝なし）。超えたらそこまでの読みで決める
-  const { gamma, perFirst, minGain, rival, band } = searchCfg;
-  const roots = new Map(); // 最初の一手 → その手を打った直後の盤面
+  const gain = new Float64Array(32).fill(-Infinity), roots = new Array(32); // 最初の一手ごとの：見つかった一番よい良さ／打った直後の盤面
+  // ビームに残す盤面の1件：S 盤面／v 良さ／u 割り引いた後の良さ／t ここまでの時間／fm この盤面へ行ける最初の一手の集まり（32 通りをビットで持つ）
+  const credit = (fm, u) => { for (let m = fm; m; m &= m - 1) { const a = 31 - Math.clz32(m & -m); if (u > gain[a]) gain[a] = u; } }; // fm の手すべてに、良さ u を届ける
+  const seen = new Set([hashOf(S0)]); // これまでの手数で出てきた盤面の指紋
+  let beam = [{ S: S0, t: 0, fm: 0 }];
   for (let d = 1, gd = 1; d <= depth; d++, gd *= gamma) { // gd：d 手目の割引（gamma の d−1 乗）
-    const next = [];
+    const at = new Map(), next = []; // at：この手数で出てきた盤面（指紋 → 1件）
     for (const nd of beam) if (!lim || performance.now() - t0 < lim) for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
-      let S, v;
+      let S, v, key;
       // j は手のやり方：0 歩く・1 押す/降りる・2〜3 跳ぶ・4〜5 サイコロごと動く・6 持つ（持っていれば投げる）・7 置く
       if (j === 6 && nd.S.held >= 0) { // 投げる：出た目（1〜6）ごとの平均を価値にして、平均に近い目の盤面で先を読む
         const r = []; let sum = 0;
         for (let t = 1; t <= 6; t++) { const X = act(nd.S, dir, j, t); if (!X) break; const xv = value(X, w); r.push([X, xv]); sum += xv; }
         if (!r.length) continue;
         v = sum / r.length; S = r.reduce((a, b) => (Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a))[0];
-      } else { S = act(nd.S, dir, j); if (!S) continue; v = value(S, w); }
-      const first = nd.first < 0 ? dir * 8 + j : nd.first; // 最初の一手の番号（2手目以降は、最初の手を引き継ぐ）
-      if (nd.first < 0) roots.set(first, S);
-      const vd = gd === 1 ? v : v0 + (v - v0) * gd; // 深い手ほど、開始時からの伸びを割り引く
-      if (!(best.get(first) >= vd)) best.set(first, vd);
-      next.push({ S, first, v });
+        key = -1 - hashOf(S); // 良さが平均なので、投げずに同じ盤面になった場合とは分ける（負の数にする）
+      } else { S = act(nd.S, dir, j); if (!S) continue; key = hashOf(S); }
+      if (seen.has(key)) continue;
+      const a = dir * 8 + j, fm = nd.fm || 1 << a, t = nd.t + S.took, old = at.get(key); // a：行動の番号。2手目以降は、最初の一手を引き継ぐ
+      if (d === 1) roots[a] = S;
+      if (!old) { v ??= value(S, w); const e = { S, v, u: gd === 1 ? v : v0 + (v - v0) * gd, t, fm }; at.set(key, e); next.push(e); } // 深い手ほど、開始時からの伸びを割り引く
+      else if (Math.abs(t - old.t) < 1e-6) old.fm |= fm; // 同じ盤面に同じ時間で着く：最初の一手を足す
+      else if (t < old.t) { credit(old.fm, old.u); old.S = S; old.t = t; old.fm = fm; } // もっと速い手順：入れ替える（遅い方の最初の一手には、ここまでの良さだけ届ける）
+      else credit(fm, old.u); // 遅い手順：良さだけ届けて、先は読まない
     }
-    next.sort((a, b) => b.v - a.v); // 良い順に並べて、上位だけを次の手へ（ビームサーチ）
-    if (perFirst) { // 同じ最初の一手から始まる盤面は perFirst 個まで（ビームが1つの手の枝だけで埋まらないように）
-      const cnt = new Map(); beam = [];
-      for (const nd of next) { const k = cnt.get(nd.first) | 0; if (k >= perFirst) continue; cnt.set(nd.first, k + 1); beam.push(nd); if (beam.length >= width) break; }
-    } else beam = next.slice(0, width);
-    if (!beam.length || (lim && performance.now() - t0 >= lim)) break;
+    for (const e of next) credit(e.fm, e.u);
+    if (d === depth || !next.length || (lim && performance.now() - t0 >= lim)) break;
+    for (const k of at.keys()) seen.add(k);
+    next.sort((a, b) => b.v - a.v); beam = next.slice(0, width); // 良い順に並べて、上位だけを次の手へ
   }
-  let vmax = -Infinity; for (const v of best.values()) if (v > vmax) vmax = v; // 一番よい手の価値
+  const best = new Map(); let vmax = -Infinity; // vmax：一番よい手の価値
+  gain.forEach((u, a) => { if (u === -Infinity) return; best.set(a, u); if (u > vmax) vmax = u; });
   if (!(vmax - v0 >= minGain)) return null; // 開始時とほぼ変わらない（消える・つながる見込みが無い）なら、先読みの答えは出さない
   if (rival && S0.rivals.length) { // 相手の手を読む：最初の一手ごとに、相手が次の 1 手で取れる分の rival 倍を引く
     let top = -Infinity;
-    for (const [first, v] of [...best].sort((a, b) => b[1] - a[1])) {
+    for (const [a, v] of [...best].sort((p, q) => q[1] - p[1])) {
       if (v < top - band) break; // 引く値は 0 以上なので、これより下の手は選ばれない
-      const adj = v - rival * rivalGain(roots.get(first), w);
-      best.set(first, adj); if (adj > top) top = adj;
+      const adj = v - rival * rivalGain(roots[a], w);
+      best.set(a, adj); if (adj > top) top = adj;
     }
     vmax = top;
   }

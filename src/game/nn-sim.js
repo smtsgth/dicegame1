@@ -64,9 +64,9 @@ export function moveTimes({ walkT = WALK_TIME, rollT = ROLL_TIME, jumpT = JUMP_T
 export function makeSim(N, cx, cz, cols, o, s, ch, occ, held, { tm = moveTimes(), rem } = {}) {
   const cfg = { climbH: settings.climb * UNIT, jump1H: Math.max(settings.jump1H * UNIT, settings.climb * UNIT), pushMax: settings.pushMax, maxStack: settings.maxStack, throwMax: settings.throwMax, chainRate: settings.chainRate };
   const live = []; for (let k = 0; k < cols.length; k++) if (cols[k].length) live.push(k); // 空でなくなったことのある列（盤面の評価で、全マスを見ずに済ませる）
-  const r = Float32Array.from({ length: o.length }, (_, i) => (s[i] === 1 ? rem?.[i] ?? tm.sink : 0)), sk = [];
+  const r = Array.from(o, (_, i) => (s[i] === 1 ? rem?.[i] ?? tm.sink : 0)), sk = [];
   for (let i = 0; i < s.length; i++) if (s[i] === 1) sk.push(i);
-  return { N, cx, cz, cols, live, o, s, ch, r, sk, occ, held, sunk: 0, pts: 0, maxChain: 0, tm, took: 0, land: 0, cfg };
+  return { N, cx, cz, cols, live, o: Array.from(o), s: Array.from(s), ch: Array.from(ch), r, sk, occ, held, sunk: 0, pts: 0, maxChain: 0, tm, took: 0, land: 0, cfg };
 }
 
 // ---- 盤面を読む小さな関数 ----
@@ -150,94 +150,114 @@ function finish(S) {
 
 // 手を打つ：dir 0〜3、j 0〜7（歩く/転がす・降りる/押す・1マス跳ぶ・2マス跳ぶ・サイコロごと1マス・2マス・持つ・置く）。できなければ null
 export const MV = [['normal', 2], ['special', 2], ['jump', 1], ['jump', 2], ['flip', 1], ['flip', 2], ['grab', 1], ['place', 1]]; // nn.js の行動の並びと同じ
+// 自分だけが (x,z) へ動く手の結果。took はかかる時間。沈み中のサイコロが無ければ盤面は変わらないので、配列は写さずに使い回す
+const moveTo = (S0, x, z, took) => { const S = S0.sk.length ? copy(S0) : { ...S0 }; S.cx = x; S.cz = z; timing(S, took); return finish(S); };
+// サイコロ id を向き o で (x,z) の列の上に置いて、そろったか確かめる（着くまでに沈み切るサイコロは先に消す）
+function put(S, id, x, z, o) { const k = z * S.N + x; S.o[id] = o; S.cols[k] = [...S.cols[k], id]; mark(S, k); expire(S, S.land); checkMatch(S, id, x, z); }
+// (x,z) の列のいちばん上を取り上げて、その番号を返す
+function lift(S, x, z) { const k = z * S.N + x, c = S.cols[k]; S.cols[k] = c.slice(0, -1); return c[c.length - 1]; }
 // 戻り値は新しい盤面。top は投げる時だけ使う（1〜6 ＝ 着いたサイコロの上の目。0 なら向きはそのまま）
+// 打てるかは元の盤面 S0 で確かめ、打てると決まってから写しを作る（打てない手が多いので、その分速い）
 export function act(S0, dir, j, top = 0) {
-  const [mode, dist] = MV[j], S = copy(S0), { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir];
+  const [mode, dist] = MV[j], { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir];
   const nx = cx + dx, nz = cz + dz, held = S0.held >= 0;
-  if (held && mode === 'special' && topId(S0, cx, cz) < 0) return null; // 持っている間は、床の上で押し飛ばせない
   const own = topId(S0, cx, cz), sc = h(S0, cx, cz);
-  const move = (x, z) => // 自分だけが動く（サイコロは動かない）
-    { S.cx = x; S.cz = z; return true; };
-  const put = (id, x, z, o) => { // サイコロ id を (x,z) の列の上に置いて、そろったか確かめる（着くまでに沈み切るサイコロは先に消す）
-    S.o[id] = o; const c = S.cols[z * S.N + x]; S.cols[z * S.N + x] = [...c, id]; mark(S, z * S.N + x); expire(S, S.land); checkMatch(S, id, x, z);
-  };
-  const lift = (x, z) => // (x,z) の列のいちばん上を取り上げて、その番号を返す
-    { const c = S.cols[z * S.N + x], id = c[c.length - 1]; S.cols[z * S.N + x] = c.slice(0, -1); return id; };
-  let ok = false; // この手が打てたか
+  if (held && mode === 'special' && own < 0) return null; // 持っている間は、床の上で押し飛ばせない
   // ここから、やり方ごとの処理。それぞれ、ゲーム本体（Act.purs）と同じ条件で打てない時は null を返す
   if (mode === 'grab') { // 持つ（持っていれば投げる）
     if (held) { // 投げる：着いたサイコロの上の面はランダム。top（1〜6）で出た目を指定する（0なら向きそのまま）
-      let best = null;
-      for (let k = 1; k <= cfg.throwMax; k++) { const x = cx + dx * k, z = cz + dz * k; if (!inB(S, x, z)) break; const t = topId(S, x, z); if (free(S, x, z) && h(S, x, z) < cfg.maxStack && (t < 0 || still(S, t))) best = [x, z]; }
-      if (!best) return null; timing(S, S.tm.hand, S.tm.fly(Math.abs(best[0] - cx) + Math.abs(best[1] - cz))); put(S.held, best[0], best[1], top ? TOPO[top] : S.o[S.held]); S.held = -1; ok = true;
-    } else {
-      if (!inB(S, nx, nz) || !free(S, nx, nz)) return null; const t = topId(S, nx, nz);
-      if (t < 0 || !still(S, t) || Math.abs(h(S, nx, nz) - sc) > 1.01) return null;
-      S.held = lift(nx, nz); timing(S, S.tm.hand, 0); ok = true;
-      const below = topId(S, nx, nz);
-      if (below >= 0) { // 下のサイコロが顔を出し、そろえば沈む。ただし得点はそのサイコロを最後に動かした生き物のものなので、数えない
-        const { sunk, pts, maxChain } = S; checkMatch(S, below, nx, nz); Object.assign(S, { sunk, pts, maxChain });
-      }
+      let best = 0;
+      for (let k = 1; k <= cfg.throwMax; k++) { const x = cx + dx * k, z = cz + dz * k; if (!inB(S0, x, z)) break; const t = topId(S0, x, z); if (free(S0, x, z) && h(S0, x, z) < cfg.maxStack && (t < 0 || still(S0, t))) best = k; }
+      if (!best) return null;
+      const S = copy(S0); timing(S, S.tm.hand, S.tm.fly(best));
+      put(S, S.held, cx + dx * best, cz + dz * best, top ? TOPO[top] : S.o[S.held]); S.held = -1;
+      return finish(S);
     }
-  } else if (mode === 'place') { // 置く：持っているサイコロを隣に置く（高さの差は1段まで）
-    if (!held || !free(S, nx, nz)) return null; const t = topId(S, nx, nz);
-    if (h(S, nx, nz) >= cfg.maxStack || (t >= 0 && !still(S, t)) || Math.abs(h(S, nx, nz) - sc) > 1.01) return null;
-    timing(S, S.tm.hand, S.tm.place); put(S.held, nx, nz, S.o[S.held]); S.held = -1; ok = true;
-  } else if (mode === 'flip') { // 乗っているサイコロごと動く：自分の足元のサイコロを転がしながら、1マス（または2マス）先へ
-    if (held || own < 0) {
-      if (held) return null;
-      if (!free(S, nx, nz)) return null;
-      return topId(S0, nx, nz) < 0 ? step(S, S0, dir, 'normal') : push(S, S0, dir, true); // 床の上：隣が空なら歩くだけ、サイコロがあれば1マスだけ押す
+    if (!free(S0, nx, nz)) return null; const t = topId(S0, nx, nz);
+    if (t < 0 || !still(S0, t) || Math.abs(h(S0, nx, nz) - sc) > 1.01) return null;
+    const S = copy(S0); S.held = lift(S, nx, nz); timing(S, S.tm.hand, 0);
+    const below = topId(S, nx, nz);
+    if (below >= 0) { // 下のサイコロが顔を出し、そろえば沈む。ただし得点はそのサイコロを最後に動かした生き物のものなので、数えない
+      const { sunk, pts, maxChain } = S; checkMatch(S, below, nx, nz); Object.assign(S, { sunk, pts, maxChain });
     }
-    if (!still(S, own)) return null;
-    const tx = cx + dx * dist, tz = cz + dz * dist; if (!free(S, tx, tz)) return null;
-    const th = h(S, tx, tz);
-    timing(S, S.tm.flip);
-    if (th > 0) { const t = topId(S, tx, tz); if (!(th < cfg.maxStack && th <= sc && still(S, t))) return null; lift(cx, cz); put(own, tx, tz, rollN(S.o[own], dir, 1)); }
-    else { lift(cx, cz); put(own, tx, tz, rollN(S.o[own], dir, dist)); }
-    S.cx = tx; S.cz = tz; ok = true;
-  } else if (mode === 'jump') { // 跳ぶ：サイコロは動かさず、1マス（高さ制限がゆるい）または2マス先へ
-    if (dist === 1) { if (!free(S, nx, nz) || h(S, nx, nz) - sc > cfg.jump1H) return null; timing(S, S.tm.jump1); ok = move(nx, nz); }
-    else if (own < 0) return step(S, S0, dir, 'normal');
-    else { const jx = cx + dx * 2, jz = cz + dz * 2; if (!free(S, jx, jz) || h(S, jx, jz) - sc > cfg.climbH) return null; timing(S, S.tm.jump); ok = move(jx, jz); }
-  } else return step(S, S0, dir, mode);
-  return ok ? finish(S) : null;
+    return finish(S);
+  }
+  if (mode === 'place') { // 置く：持っているサイコロを隣に置く（高さの差は1段まで）
+    if (!held || !free(S0, nx, nz)) return null; const t = topId(S0, nx, nz);
+    if (h(S0, nx, nz) >= cfg.maxStack || (t >= 0 && !still(S0, t)) || Math.abs(h(S0, nx, nz) - sc) > 1.01) return null;
+    const S = copy(S0); timing(S, S.tm.hand, S.tm.place); put(S, S.held, nx, nz, S.o[S.held]); S.held = -1;
+    return finish(S);
+  }
+  if (mode === 'flip') { // 乗っているサイコロごと動く：自分の足元のサイコロを転がしながら、1マス（または2マス）先へ
+    if (held) return null;
+    if (own < 0) { // 床の上：隣が空なら歩くだけ、サイコロがあれば1マスだけ押す
+      if (!free(S0, nx, nz)) return null;
+      return topId(S0, nx, nz) < 0 ? step(S0, dir, 'normal') : push(S0, dir, true);
+    }
+    if (!still(S0, own)) return null;
+    const tx = cx + dx * dist, tz = cz + dz * dist; if (!free(S0, tx, tz)) return null;
+    const th = h(S0, tx, tz);
+    if (th > 0 && !(th < cfg.maxStack && th <= sc && still(S0, topId(S0, tx, tz)))) return null;
+    const S = copy(S0); timing(S, S.tm.flip); lift(S, cx, cz); put(S, own, tx, tz, rollN(S.o[own], dir, th > 0 ? 1 : dist)); S.cx = tx; S.cz = tz;
+    return finish(S);
+  }
+  if (mode === 'jump') { // 跳ぶ：サイコロは動かさず、1マス（高さ制限がゆるい）または2マス先へ
+    if (dist === 1) return !free(S0, nx, nz) || h(S0, nx, nz) - sc > cfg.jump1H ? null : moveTo(S0, nx, nz, S0.tm.jump1);
+    if (own < 0) return step(S0, dir, 'normal');
+    const jx = cx + dx * 2, jz = cz + dz * 2;
+    return !free(S0, jx, jz) || h(S0, jx, jz) - sc > cfg.climbH ? null : moveTo(S0, jx, jz, S0.tm.jump);
+  }
+  return step(S0, dir, mode);
 }
 // 歩く（mode='normal'）・降りる/押す（'special'）：隣へ1マス進む。
 //   自分がサイコロに乗っている時：隣が同じ高さ以上なら乗り移る／低ければ足元のサイコロを転がして落とす。
 //   床にいる時：隣が空なら歩く／サイコロがあれば（special なら）押す、（normal なら）登る
-function step(S, S0, dir, mode) {
-  const { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir], nx = cx + dx, nz = cz + dz;
-  if (!inB(S, nx, nz) || !free(S, nx, nz)) return null;
-  const own = topId(S, cx, cz), sc = h(S, cx, cz), there = topId(S, nx, nz), hn = h(S, nx, nz);
-  const walk = () => { S.cx = nx; S.cz = nz; timing(S, hn > sc ? S.tm.climb : S.tm.walk); return finish(S); };
+function step(S0, dir, mode) {
+  const { cx, cz, cfg } = S0, nx = cx + DX[dir], nz = cz + DZ[dir];
+  if (!free(S0, nx, nz)) return null;
+  const own = topId(S0, cx, cz), sc = h(S0, cx, cz), there = topId(S0, nx, nz), hn = h(S0, nx, nz);
+  const walk = () => moveTo(S0, nx, nz, hn > sc ? S0.tm.climb : S0.tm.walk);
   if (own >= 0) {
     if (mode === 'special') return there >= 0 && hn - sc > cfg.climbH ? null : walk();
     if (hn >= sc) return hn - sc > cfg.climbH ? null : walk(); // 隣が同じ高さ以上：乗り移る
-    if (!still(S, own) || (there >= 0 && !still(S, there)) || hn >= cfg.maxStack) return there >= 0 ? walk() : null;
+    if (!still(S0, own) || (there >= 0 && !still(S0, there)) || hn >= cfg.maxStack) return there >= 0 ? walk() : null;
     // 転がす
-    const id = own; S.cols[cz * S.N + cx] = S.cols[cz * S.N + cx].slice(0, -1);
-    S.o[id] = ROLL[S.o[id] * 4 + dir]; S.cols[nz * S.N + nx] = [...S.cols[nz * S.N + nx], id]; mark(S, nz * S.N + nx); S.cx = nx; S.cz = nz;
-    timing(S, S.tm.roll); expire(S, S.land); checkMatch(S, id, nx, nz);
+    const S = copy(S0); timing(S, S.tm.roll); lift(S, cx, cz); put(S, own, nx, nz, ROLL[S.o[own] * 4 + dir]); S.cx = nx; S.cz = nz;
     return finish(S);
   }
   if (there < 0) return walk();
-  if (mode === 'special') return push(S, S0, dir, false);
+  if (mode === 'special') return push(S0, dir, false);
   return hn > cfg.climbH ? null : walk();
 }
 // 床の上から隣の列を押す：列をまるごと、何かに当たるまで（one なら1マス）滑らせる
 // （one ＝ 1マスだけ滑らせる。flip を床の上で使った時）
-function push(S, S0, dir, one) {
+function push(S0, dir, one) {
   const { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir], nx = cx + dx, nz = cz + dz;
-  if (S0.held >= 0 || !inB(S, nx, nz) || !free(S, nx, nz)) return null;
-  const col = S.cols[nz * S.N + nx]; if (!col.length || col.length > cfg.pushMax || col.some((i) => !still(S, i))) return null;
-  let far = 0; while (inB(S, nx + dx * (far + 1), nz + dz * (far + 1)) && free(S, nx + dx * (far + 1), nz + dz * (far + 1)) && !S.cols[(nz + dz * (far + 1)) * S.N + nx + dx * (far + 1)].length) far++;
+  if (S0.held >= 0 || !free(S0, nx, nz)) return null;
+  const col = S0.cols[nz * S0.N + nx]; if (!col.length || col.length > cfg.pushMax || col.some((i) => !still(S0, i))) return null;
+  let far = 0; while (free(S0, nx + dx * (far + 1), nz + dz * (far + 1)) && !h(S0, nx + dx * (far + 1), nz + dz * (far + 1))) far++;
   if (!far) return null;
-  const k = one ? 1 : far, tx = nx + dx * k, tz = nz + dz * k;
+  const k = one ? 1 : far, tx = nx + dx * k, tz = nz + dz * k, S = copy(S0);
   S.cols[nz * S.N + nx] = []; S.cols[tz * S.N + tx] = col; mark(S, tz * S.N + tx); S.cx = nx; S.cz = nz;
   timing(S, S.tm.walk, S.tm.slide(k)); expire(S, S.land); // 自分は歩く時間、サイコロは滑り終わってから着く
   checkMatch(S, col[col.length - 1], tx, tz);
   return finish(S);
+}
+
+// 盤面の指紋：自分の位置・持っているサイコロの向き・サイコロの並び（向きと沈み）・ここまでの得が同じなら、同じ数になる。
+// 先読みで、違う手順でたどり着いた同じ盤面をまとめるのに使う。マスを見る順番によらないよう、サイコロごとの値を足し合わせる
+export function hashOf(S) {
+  let a = Math.imul(S.cz * S.N + S.cx + 1, 0x9e3779b1) ^ Math.imul(S.held >= 0 ? S.o[S.held] + 1 : 0, 0x5bd1e995);
+  let b = Math.imul(S.sunk * 64 + S.maxChain + 1, 0x85ebca6b) ^ Math.imul(Math.round(S.pts * 64) + 1, 0xc2b2ae35);
+  for (let li = 0; li < S.live.length; li++) {
+    const k = S.live[li], c = S.cols[k];
+    for (let i = 0; i < c.length; i++) {
+      const id = c[i], s = S.s[id];
+      let m = Math.imul(((k * 16 + i) * 24 + S.o[id]) * 64 + (s === 1 ? 1 + (S.ch[id] & 31) : 0), 0x2c1b3c6d); m ^= m >>> 15; m = Math.imul(m, 0x297a2d39); m ^= m >>> 13;
+      a = (a + m) | 0; b ^= Math.imul(m, 0x9e3779b1);
+    }
+  }
+  return (a >>> 0) * 2097152 + ((b ^ (b >>> 16)) & 2097151); // 53 ビットまでの整数（32 ビット ＋ 21 ビット）
 }
 
 // ほかの生き物（S.rivals＝[{x, z, held}]）が、この盤面から 1 手で取れる分のうち、いちばん大きいもの（評価 value と同じ物差し）。
