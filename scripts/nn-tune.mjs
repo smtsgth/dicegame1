@@ -1,7 +1,7 @@
-// 先読みの評価の係数（src/game/nn-sim.js の DEFAULT_W）を、CEM（クロスエントロピー法）で調整する。
+// 先読みの評価の係数（src/game/nn-sim.js の DEFAULT_W。--depth が DEEP_DEPTH 以上なら DEEP_W）を、CEM（クロスエントロピー法）で調整する。
 // 毎世代、今の分布（項目ごとの平均と広がり）から候補を引き、同じ種の試合で比べて、上位の平均へ分布を寄せる。
 // 種は世代ごとに変えるので、特定の盤面に合わせ込みにくい。比べる値は「NN の得点 − 0.5 × CPU の平均」。
-// 終わったら、最後の 6 世代の平均を、調整に使っていない種で今の係数と比べて、DEFAULT_W の行を表示する（ソースは書き換えない）。
+// 終わったら、最後の 6 世代の平均を、調整に使っていない種で今の係数と比べて、係数の行を表示する（ソースは書き換えない）。
 // 使い方：node scripts/nn-tune.mjs [--gens 18] [--pop 16] [--elite 5] [--games 100] [--depth 2] [--cfg JSON]
 //                                  [--validate 400] [--out 途中結果のファイル] [--resume] [--net 重みのファイル] [--workers 数]
 //   --cfg    調整中の読み方や相手を変える（例 {"width":32} や {"level":"hard"}。w は使えない。係数は調整の対象なので）
@@ -11,7 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { DEFAULT_W } from '../src/game/nn-sim.js';
+import { DEEP_DEPTH, DEEP_W, DEFAULT_W } from '../src/game/nn-sim.js';
 import { checkCfg, createPool, pairedDiff } from './nn-pool.mjs';
 
 const { values: a } = parseArgs({ options: {
@@ -27,18 +27,20 @@ try { // 書き間違いは、試合を始める前に止める
   if (extra.w) throw new Error('w は指定できません（係数は調整の対象です）');
   cfg = await checkCfg({ depth: Number(a.depth), ...extra });
 } catch (e) { console.error(`--cfg ${a.cfg}：${e.message}`); process.exit(1); }
-const keys = Object.keys(DEFAULT_W);
+// 調整するのは、指定の手数の先読みで実際に使う係数
+const [wName, startW] = cfg.depth >= DEEP_DEPTH ? ['DEEP_W', DEEP_W] : ['DEFAULT_W', DEFAULT_W];
+const keys = Object.keys(startW);
 // 最初の広がり（項目ごと）。ここに無い項目は、今の値の半分（最低 0.3）
 const STD0 = { sunk: 1.5, chain: 2, phi: 0.5, pairs: 1.5, near: 0.03, held: 0.3, pts: 0.3, phi2: 0.5, d1: 0.5, nd1: 0.05, heldfit: 0.5, link: 0.5, stack: 0.3 };
-const std0 = keys.map((k) => STD0[k] ?? Math.max(0.3, Math.abs(DEFAULT_W[k]) * 0.5));
+const std0 = keys.map((k) => STD0[k] ?? Math.max(0.3, Math.abs(startW[k]) * 0.5));
 const toW = (v) => Object.fromEntries(keys.map((k, i) => [k, Number(v[i].toFixed(4))]));
 const gauss = () => Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random());
 const score = (r) => r.nn - 0.5 * r.cpu;
 
-let mean = keys.map((k) => DEFAULT_W[k]), std = std0.slice(), history = [], g0 = 0;
+let mean = keys.map((k) => startW[k]), std = std0.slice(), history = [], g0 = 0;
 if (a.resume && existsSync(a.out)) {
   const o = JSON.parse(readFileSync(a.out, 'utf8'));
-  mean = keys.map((k) => o.mean[k] ?? DEFAULT_W[k]); std = keys.map((k, i) => o.std[k] ?? std0[i]); history = o.history; g0 = history.length;
+  mean = keys.map((k) => o.mean[k] ?? startW[k]); std = keys.map((k, i) => o.std[k] ?? std0[i]); history = o.history; g0 = history.length;
   console.log(`${a.out} の ${g0} 世代の続きから`);
 }
 const pool = await createPool({ ...(a.net && { net: a.net }), ...(a.workers && { workers: Number(a.workers) }) });
@@ -71,5 +73,5 @@ const show = (name, r) => console.log(`  ${name}  NN ${Math.round(r.nn)}  CPU平
 show('今の係数  ', now);
 show('調整した係数', tuned);
 console.log(`  NN得点の差 ${Math.round(d.mean)} ±${Math.round(d.se)}／比べる値の差 ${Math.round(sc.mean)} ±${Math.round(sc.se)}（±の 2 倍より小さければ、ばらつきと見分けがつかない）`);
-console.log(`\n良ければ src/game/nn-sim.js の DEFAULT_W を次の行にする：\nexport const DEFAULT_W = { ${keys.map((k) => `${k}: ${found[k]}`).join(', ')} };`);
+console.log(`\n良ければ src/game/nn-sim.js の ${wName} を次の行にする：\nexport const ${wName} = { ${keys.map((k) => `${k}: ${found[k]}`).join(', ')} };`);
 await pool.close();

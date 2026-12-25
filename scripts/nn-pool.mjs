@@ -15,7 +15,7 @@ export async function checkCfg(cfg) {
   const { AI_LEVELS } = await import('../src/ai.js');
   const keys = [...Object.keys(searchCfg), 'depth', 'mix', 'level', 'nnLevel', 'ai'];
   for (const k of Object.keys(cfg)) if (!keys.includes(k)) throw new Error(`設定に知らない項目があります: ${k}（使えるのは ${keys.join(' ')}）`);
-  for (const k of Object.keys(cfg.w || {})) if (!(k in DEFAULT_W)) throw new Error(`係数に知らない項目があります: ${k}（使えるのは ${Object.keys(DEFAULT_W).join(' ')}）`);
+  for (const k of Object.keys({ ...cfg.w, ...cfg.deepW })) if (!(k in DEFAULT_W)) throw new Error(`係数に知らない項目があります: ${k}（使えるのは ${Object.keys(DEFAULT_W).join(' ')}）`);
   const aiKeys = [...Object.keys(AI_LEVELS.normal), 'off', 'auto'];
   for (const k of Object.keys(cfg.ai || {})) if (!aiKeys.includes(k)) throw new Error(`CPUの設定に知らない項目があります: ${k}（使えるのは ${aiKeys.join(' ')}）`);
   if (cfg.ai && cfg.nnLevel) throw new Error('ai と nnLevel は同時に指定できません（ai は全員の席にかかります）');
@@ -80,7 +80,8 @@ if (!isMainThread && workerData?.nnPool) {
     // ai：CPU の細かい設定（level のプリセットに上書き。全員の席にかける。NN の席も考える時間・速さ・空中技はこれになる。
     // 値を指定した項目は、プリセットで「無効」でも有効になる）
     const custom = ai && { ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: OFF_DEFAULT.filter((k) => !(k in ai)), ...ai };
-    Object.assign(searchCfg, base, search, { w: { ...base.w, ...w } });
+    // w は、浅い先読み用と深い先読み用の両方に重ねる（どの手数でも、指定した値で測れる）
+    Object.assign(searchCfg, base, search, { w: { ...base.w, ...w }, deepW: { ...base.deepW, ...search.deepW, ...w } });
     const t = performance.now();
     const games = seeds.map((seed) => {
       const [nn, ...others] = playGame({ kind: 'eval', level, nnLevel, cfg: custom, seed, depth, mix }).scores;
