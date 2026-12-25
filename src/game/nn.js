@@ -11,13 +11,14 @@ import { rand } from './rng.js';
 //   2. net.forward：x から行動ごとの点 z（logit）を出す（隠れ層 H=32 の小さな多層パーセプトロン）
 //   3. softmax：できる行動だけで確率 p にする（temperature は brain.explore。小さいほど一番良い手に偏る）
 //   4. 先読み（nn-search.js）：数手先までで消える・つながる手が見つかれば、その候補の中で p が一番高い手を選ぶ
-//   5. 見つからなければ p に従って行動を1つ引く
+//   5. 見つからなければ p に従って行動を1つ引く（併用 c.ai.nnMix がオンなら、代わりに通常の CPU の考え方 cpu.js で決める）
 // ■ 行動の番号：方向 dir(0〜3) × 8 ＋ やり方 j(0〜7)。nn-sim.js の MV と同じ並び
 // ■ 重みの形（Float32Array 1本）：w1[H][IN]・b1[H]・w2[OUT][H]・b2[OUT]・wf[OUT][NF]
 //   wf は「行動ごとの手がかり」を足す重み（行動 k の点 ＋＝ wf[k][f] × その手がかり f）
 import { N, grid, dice, inBounds, creatureAt } from './board.js';
 import { decideAct, grabbable, throwTarget, placeTarget } from './rules.js';
 import { faces } from './orient.js';
+import { cpuThink } from './cpu.js';
 import { plan, searchCfg } from './nn-search.js';
 
 // R：見る範囲の半径（自分を中心に 7×7）／W：一辺／F：1マスあたりの数の個数／EXTRA：マス以外の入力（足元の高さ・盤の埋まり具合・持っているサイコロ）
@@ -252,6 +253,9 @@ export function nnThink(c, rng = rand) {
       if (pick >= 0) { if (brain.pick) brain.pick(c, x, mask, pick); if (brain.record) brain.record(c, Float32Array.from(x), Uint8Array.from(mask), pick); return ACTIONS[pick]; }
     }
   }
+  // 先読みで決まらなかった時（併用）：重みの代わりに、通常の CPU がこの席の強さ・性格の設定で考える（動かないと決めたら null のまま、次の思考まで待つ）。
+  // 先読みなし（depth 0）では使わない（いつも通常の CPU と同じ動きになってしまう）
+  if (depth > 0 && c.ai?.nnMix) return cpuThink(c);
   // 先読みで決まらなかった時：確率 p に従って行動を1つ引く（乱数 r を、できる行動の確率で順に引いていく）
   let r = rng(), a = OUT - 1;
   for (let k = 0; k < OUT; k++) { if (!mask[k]) continue; a = k; r -= p[k]; if (r <= 0) break; }

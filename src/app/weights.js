@@ -163,8 +163,8 @@ export function oppSpec() {
   const level = oppLevel();
   if (level !== 'custom') return { level, cfg: null };
   const s = settings.aiSlots[trainer.opp.slot] || settings.aiSlots[0];
-  const { nn, nnw, species, color, ...cfg } = JSON.parse(JSON.stringify(s));
-  void nn; void nnw; void species; void color;
+  const { nn, nnw, nnMix, species, color, ...cfg } = JSON.parse(JSON.stringify(s)); // 併用も外す（重みを学ぶ・比べるための試合なので）
+  void nn; void nnw; void nnMix; void species; void color;
   return { level, cfg };
 }
 export function setOpp(o) {

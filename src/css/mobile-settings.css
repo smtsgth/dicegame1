@@ -166,6 +166,7 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #ainn { flex-wrap: wrap; }
 .nnwlist { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .nnwlist .sp { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 10px; cursor: pointer; }
+.nnwlist + .aichead { margin-top: 12px; }
 .saveitem .sp { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #trainparval, #traingamesval { color: #c26a00; font-weight: bold; }
 #arena { margin-top: 10px; padding-top: 8px; border-top: 1px solid #eef2f8; text-align: center; }
