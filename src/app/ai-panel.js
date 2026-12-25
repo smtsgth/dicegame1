@@ -48,7 +48,7 @@ function renderAiPanel() {
   $('aipresets').innerHTML = n === 0 ? '' : Object.keys(AI_LEVELS).map((k) =>
     `<button class="sp${slot.preset === k ? ' on' : ''}" data-p="${k}">${AI_LEVEL_NAMES[k]}</button>`).join('') +
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
-  $('ainn').innerHTML = n === 0 ? '' : `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（性格の設定は使わない。考える時間と動く速さは使う）">ニューラルネットで動く</button>${nnWeightsHtml(slot)}`;
+  $('ainn').innerHTML = n === 0 ? '' : `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（性格の設定は、下の「併用」がオンの時だけ使う。考える時間と動く速さはいつも使う）">ニューラルネットで動く</button>${nnWeightsHtml(slot)}`;
   const auto = Array.isArray(slot.auto) ? slot.auto : [], off = Array.isArray(slot.off) ? slot.off : [];
   const eff = resolveAuto(slot, settings);
   // 各項目の「初期値」釦：初期値は「ふつう」の値（自動・無効の入り方も初期のものに）。いま初期値なら押せない
@@ -162,8 +162,8 @@ function saveAiSlot(slot, i) {
 // 保存枠 i の設定を、いまの CPU に呼び出す
 function loadAiSlot(slot, i) {
   const v = aiSaves[i]; if (!v) return;
-  // 今の版の項目をもとに、保存した値で上書き（あとから増えた項目は今の値のまま）
-  settings.aiSlots[aiTab] = { ...slot, ...JSON.parse(JSON.stringify(v.slot)), species: slot.species ?? -1, color: slot.color ?? -1 };
+  // 今の版の項目をもとに、保存した値で上書き（あとから増えた項目は今の値のまま。ニューラルの併用だけは、保存に無ければオフ）
+  settings.aiSlots[aiTab] = { ...slot, nnMix: false, ...JSON.parse(JSON.stringify(v.slot)), species: slot.species ?? -1, color: slot.color ?? -1 };
   { const ns = settings.aiSlots[aiTab], dd = AI_PARAM_DEFS.find((d) => d.key === 'delay'); if (dd && ns.delay > dd.max) ns.delay = dd.max; } // 上限を超えた古い保存値
   aiSaveFlash = i; audio.sfx('ui'); renderAiPanel(); toast(`「${saveName(v, i)}」を CPU${aiTab + 1} に呼び出しました`);
 }

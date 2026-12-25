@@ -68,22 +68,27 @@ try {
   await page.click('#aibtn');
   check('CPU の設定画面が開く', await visible('aipanel'));
   check('CPU の設定項目が並ぶ', (await ev(() => document.querySelectorAll('#aipanel input, #aipanel select').length)) > 20);
-  // ニューラルの指定（ニューラルにするか・使う重み・先読みの手数）は、強さのプリセットを選び直しても残る
-  const slot0 = () => ev(() => { const s = window.__game.settings.aiSlots[0]; return { preset: s.preset, nn: !!s.nn, nnDepth: s.nnDepth }; });
+  // ニューラルの指定（ニューラルにするか・使う重み・先読みの手数・通常のCPUの考え方との併用）は、強さのプリセットを選び直しても残る
+  const slot0 = () => ev(() => { const s = window.__game.settings.aiSlots[0]; return { preset: s.preset, nn: !!s.nn, nnDepth: s.nnDepth, nnMix: !!s.nnMix }; });
   await page.click('#aitabs [data-i="0"]');
   await page.click('#ainn [data-nn]');
+  check('併用は最初はオフ', !(await slot0()).nnMix && await ev(() => document.querySelector('#ainn [data-nnm="0"]').classList.contains('on')));
+  await page.click('#ainn [data-nnd="0"]');
+  check('先読みなしの時は、併用の切り替えを出さない', await ev(() => !document.querySelector('#ainn [data-nnm]')));
   await page.click('#ainn [data-nnd="3"]');
+  await page.click('#ainn [data-nnm="1"]');
   await page.click('#aipresets [data-p="oni"]');
   let s0 = await slot0();
-  check('強さのボタンでニューラルの指定が残る', s0.preset === 'oni' && s0.nn && s0.nnDepth === 3, JSON.stringify(s0));
+  check('強さのボタンでニューラルの指定が残る', s0.preset === 'oni' && s0.nn && s0.nnDepth === 3 && s0.nnMix, JSON.stringify(s0));
   const setLevel = (p) => ev((v) => { const el = document.getElementById('ailevel'); el.value = v; el.dispatchEvent(new Event('change')); }, p);
   await setLevel('easy');
   s0 = await slot0();
-  check('全体の「CPUの強さ」でもニューラルの指定が残る', s0.preset === 'easy' && s0.nn && s0.nnDepth === 3, JSON.stringify(s0));
+  check('全体の「CPUの強さ」でもニューラルの指定が残る', s0.preset === 'easy' && s0.nn && s0.nnDepth === 3 && s0.nnMix, JSON.stringify(s0));
   await setLevel('tatsujin');
   const t0 = await ev(() => { const s = window.__game.settings.aiSlots[0]; return [s.preset, s.depth, s.radius, s.delay, s.trick, document.getElementById('ailevel').value]; });
   check('「たつじん」は先読み・範囲が最大で、考える時間なし・空中技なし', JSON.stringify(t0) === JSON.stringify(['tatsujin', 100, 240, 0, false, 'tatsujin']), JSON.stringify(t0));
   await setLevel('normal'); // あとのテストのために戻す
+  await page.click('#ainn [data-nnm="0"]');
   await page.click('#ainn [data-nn]');
   await page.click('#aiclose');
   check('CPU の設定画面が閉じる', !(await visible('aipanel')));

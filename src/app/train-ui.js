@@ -31,14 +31,17 @@ function drawChart() {
 }
 // HTML に入れる文字を無害にする
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// CPU設定：ニューラルのCPUが使う重みを選ぶ釦（「学習中の重み」か、保存した重みのどれか）
+// CPU設定：ニューラルのCPUが使う重みを選ぶ釦（「学習中の重み」か、保存した重みのどれか）・先読みの手数・通常のCPUの考え方との併用
+// 併用は、先読みで良い手が見つからない時の動き方なので、先読みが「なし」の時は出さない
 export function nnWeightsHtml(slot) {
   if (!slot.nn) return '';
-  const list = listSaves(), cur = list.some((s) => s.id === slot.nnw) ? slot.nnw : '';
+  const list = listSaves(), cur = list.some((s) => s.id === slot.nnw) ? slot.nnw : '', depth = slot.nnDepth ?? 2;
   const b = (id, label) => `<button type="button" class="sp${id === cur ? ' on' : ''}" data-nnw="${esc(id)}">${esc(label)}</button>`;
   return `<div class="nnw"><div class="aichead">使う重み</div><div class="nnwlist">${b('', '学習中の重み')}${list.map((s) => b(s.id, s.name)).join('')}</div>
     <div class="aichead">先読み（数手先まで動かして、サイコロが消える動きを探す。多いほど強いが、考えるのに時間がかかる）</div>
-    <div class="nnwlist">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<button type="button" class="sp${d === (slot.nnDepth ?? 2) ? ' on' : ''}" data-nnd="${d}">${d ? d + '手' : 'なし'}</button>`).join('')}</div></div>`;
+    <div class="nnwlist">${[0, 1, 2, 3, 4, 5, 6].map((d) => `<button type="button" class="sp${d === depth ? ' on' : ''}" data-nnd="${d}">${d ? d + '手' : 'なし'}</button>`).join('')}</div>${depth ? `
+    <div class="aichead">通常のCPUの考え方を併用（先読みで良い手が見つからない時に、このCPUの強さ・性格の設定で考える。強くなるが、重みの違いは出にくくなる）</div>
+    <div class="nnwlist">${['オフ', 'オン'].map((label, v) => `<button type="button" class="sp${!!v === !!slot.nnMix ? ' on' : ''}" data-nnm="${v}" aria-pressed="${!!v === !!slot.nnMix}">${label}</button>`).join('')}</div>` : ''}</div>`;
 }
 // ---- 重み対抗戦 ----
 const arenaSel = new Set(['cur', 'cpu']);
@@ -192,8 +195,9 @@ export function initTrainUi(deps) {
   $('trainbudget').addEventListener('change', (e) => { trainer.budget = Number(e.target.value); searchCfg.budget = trainer.budget; try { localStorage.setItem('korokoro-nn-budget', trainer.budget); } catch (er) { /* なし */ } });
   $('traindepth').addEventListener('change', (e) => { trainer.depth = Number(e.target.value); try { localStorage.setItem('korokoro-nn-depth', trainer.depth); } catch (er) { /* なし */ } });
   $('ainn').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-nnw], [data-nnd]'); if (!b) return;
-    if (b.dataset.nnd !== undefined) ui.slot().nnDepth = Number(b.dataset.nnd); else ui.slot().nnw = b.dataset.nnw;
+    const b = e.target.closest('[data-nnw], [data-nnd], [data-nnm]'); if (!b) return;
+    const slot = ui.slot(), { nnw, nnd, nnm } = b.dataset;
+    if (nnd !== undefined) slot.nnDepth = Number(nnd); else if (nnm !== undefined) slot.nnMix = nnm === '1'; else slot.nnw = nnw;
     audio.sfx('ui'); ui.render();
   });
   trainer.onChange = renderTrain;

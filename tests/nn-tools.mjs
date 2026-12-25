@@ -13,9 +13,12 @@ const run = (...args) => {
 };
 
 // 強さの測定：同じ種なら同じ結果になる（nnLevel の無指定は level と同じ）
-const e = run('scripts/nn-eval.mjs', '--games', '4', '--workers', '2', '--cfg', '{}', '--cfg', '{"nnLevel":"normal"}', '--cfg', '{"depth":1,"w":{"chain":3}}');
+const e = run('scripts/nn-eval.mjs', '--games', '4', '--workers', '2', '--cfg', '{}', '--cfg', '{"nnLevel":"normal"}', '--cfg', '{"depth":1,"w":{"chain":3}}', '--cfg', '{"mix":true}');
 check('強さの測定が最後まで動く', e.code === 0 && /^3: /m.test(e.out), e.code === 0 ? '' : e.err);
 check('同じ条件なら、同じ種の試合は同じ結果（差 +0 ±0）', /^2: .*差 \+0 ±0/m.test(e.out), (e.out.match(/^2: .*$/m) || [''])[0]);
+// 併用（mix）：先読みで決まらない時の動き方だけが変わる（先読みなしの試合では、何も変わらない）
+const m = run('scripts/nn-eval.mjs', '--games', '4', '--workers', '2', '--cfg', '{"depth":0}', '--cfg', '{"depth":0,"mix":true}');
+check('併用は、先読みありの時だけ動きを変える', /^4: .*差 /m.test(e.out) && !/^4: .*差 \+0 ±0/m.test(e.out) && /^2: .*差 \+0 ±0/m.test(m.out), `${(e.out.match(/^4: .*$/m) || [e.err])[0]} / ${(m.out.match(/^2: .*$/m) || [m.err])[0]}`);
 const bad = run('scripts/nn-eval.mjs', '--cfg', '{"widht":8}');
 check('知らない設定の項目は、試合の前に止める', bad.code !== 0, `終了コード ${bad.code}`);
 // 係数の調整：2 世代と検証まで通る
