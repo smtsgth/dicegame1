@@ -80,7 +80,8 @@ if (!isMainThread && workerData?.nnPool) {
     // ai：CPU の細かい設定（level のプリセットに上書き。全員の席にかける。NN の席も考える時間・速さ・空中技はこれになる。
     // 値を指定した項目は、プリセットで「無効」でも有効になる）
     const custom = ai && { ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: OFF_DEFAULT.filter((k) => !(k in ai)), ...ai };
-    Object.assign(searchCfg, base, search, { w: { ...base.w, ...w } });
+    // w は、浅い先読み用と深い先読み用の両方に重ねる（どの手数でも、指定した値で測れる）
+    Object.assign(searchCfg, base, search, { w: { ...base.w, ...w }, deepW: { ...base.deepW, ...w } });
     const t = performance.now();
     const games = seeds.map((seed) => {
       const [nn, ...others] = playGame({ kind: 'eval', level, nnLevel, cfg: custom, seed, depth, mix }).scores;
