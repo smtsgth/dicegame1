@@ -87,10 +87,10 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pzpanel.hidden { display: none; }
 #pzpanel .tuthead { display: flex; align-items: center; gap: 8px; }
 #pzpanel .sp1 { flex: 1; }
-#pzname { font-weight: 900; color: #ff8a00; }
+#pzname { font-weight: 900; font-size: 20px; color: #ff8a00; font-variant-numeric: tabular-nums; }
 #pzgoal { margin: 6px 2px 2px; font-size: 18px; font-weight: 900; }
 #pzmoves { margin: 2px; font-size: 14px; }
-#pzmoves b { color: #ff8a00; font-size: 16px; }
+#pzmoves b { color: #ff8a00; font-size: 20px; }
 #pzmoves b.zero { color: #e0405a; }
 #pzmsg { margin: 2px 2px 8px; font-size: 13px; color: #6b7590; min-height: 1.3em; }
 #pzmsg.ok { color: #1f9d55; font-weight: bold; font-size: 15px; }
@@ -99,7 +99,19 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pzpanel .pznav .sp1 { flex: 1; }
 #pzpanel button:disabled { opacity: .45; cursor: default; }
 #pzpanel .tutbtns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-#pzpanel button.glow { background: #ff9a1f; color: #fff; animation: tutglow 1s ease-in-out infinite alternate; }
+/* 釦：タイトル画面の釦と同じ白基調（色は縁と文字で見分ける）。右の小さな枠は押すキー */
+#pzpanel .pzbtn { --bc: #c3cee0; --tc: #3a4566; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 12px; cursor: pointer; white-space: nowrap;
+  background: #fff; border: 2px solid var(--bc); border-bottom-width: 4px; color: var(--tc); box-shadow: 0 3px 10px rgba(30,40,70,.12); }
+#pzpanel .pzbtn.gold { --bc: #ffbf20; --tc: #b06a00; }
+#pzpanel .pzbtn.blue { --bc: #7fb6ff; --tc: #2d6cc0; }
+#pzpanel .pzbtn.green { --bc: #7fd6a2; --tc: #1f8a52; }
+#pzpanel .pzbtn.violet { --bc: #c3a6ff; --tc: #6a4bc0; }
+#pzpanel .pzbtn:hover:not(:disabled) { background: #fffaf0; }
+#pzpanel .pzbtn[hidden] { display: none; }
+#pzpanel .pzbtn kbd { min-width: 1.6em; padding: 0 5px; font: bold 12px/1.5 system-ui, sans-serif; text-align: center; border-radius: 5px; background: #f4f7fc; color: #3a4566; border: 1px solid #c3cee0; border-bottom-width: 2px; }
+@media (pointer: coarse) { #pzpanel .pzbtn kbd { display: none; } #pzpanel .pzbtn { padding: 6px 9px; font-size: 13px; } #pzname { font-size: 18px; } }
+@media (max-height: 500px) { #pzpanel .pzbtn { padding: 2px 9px; border-bottom-width: 3px; } } /* 横向きのスマートフォンでは、盤面が隠れないよう低くする */
+#pzpanel button.pzbtn.glow { background: #ff9a1f; border-color: #e07d00; color: #fff; animation: tutglow 1s ease-in-out infinite alternate; }
 #pzpanel button:disabled { opacity: .4; }
 #pzlist .panel { width: min(760px, 96vw); }
 #pzlist { z-index: 21; } /* お題の問題の窓（上のパネル）より前に出す */

@@ -51,6 +51,8 @@ const PLAY_KEYS = {
   KeyN: nextSong, KeyB: prevSong, KeyM: toggleMute, KeyL: () => cycleMap(), KeyH: () => toggleHelp(),
   NumpadAdd: () => zoom(-2), NumpadSubtract: () => zoom(2),
 };
+// お題解きの間だけのキー：上の窓の釦を押したのと同じ
+const PZ_KEYS = { KeyT: 'pzretry', KeyO: 'pzans', KeyI: 'pzmenu', KeyY: 'pzquit', Comma: 'pzprev', Period: 'pznext' };
 const ZOOM_KEYS = { '+': -2, '=': -2, '-': 2 }; // 配列によって場所の違うキーは、出る文字で見分ける
 // 一時停止中：開いている窓があれば、Esc でその窓を閉じるのが先
 function pauseKey(e) {
@@ -81,6 +83,7 @@ window.addEventListener('keydown', (e) => {
   if (G.state === 'title') return;
   if (G.state === 'pause') { pauseKey(e); return; }
   if (moveKey(e)) return;
+  if (G.pz && PZ_KEYS[e.code]) { if (!e.repeat && $('pzlist').classList.contains('hidden')) $(PZ_KEYS[e.code]).click(); return; }
   if (PLAY_KEYS[e.code]) PLAY_KEYS[e.code](e); else if (e.key in ZOOM_KEYS) zoom(ZOOM_KEYS[e.key]);
 });
 window.addEventListener('keyup', (e) => {

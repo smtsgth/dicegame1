@@ -176,25 +176,26 @@ export function pzUpdate(dt) {
   if (c.faint) c.faint.t += dt;
   if (G.pz.retryT > 0 && G.pz.failed) { G.pz.retryT -= dt; if (G.pz.retryT <= 0) { G.pz.retryT = 0; pzSetup(G.pz.lv, G.pz.i, 'try'); } }
 }
+const label = (id) => $(id).querySelector('span'); // 釦の文字の所（隣にキーの絵がある）
 // お題の名前・目標・手数・手順の表示を更新する
 function pzUI() {
   const P = G.pz.P, [, name, sub] = PZ_LEVELS.find((l) => l[0] === G.pz.lv);
-  $('pzname').textContent = `${name} ${sub} No.${G.pz.i + 1}${pzIsDone(G.pz.lv, G.pz.i) ? ' ✔' : ''}`;
+  $('pzname').textContent = `${name} ${sub} No.${G.pz.i + 1}\u00a0/\u00a0${PUZZLES[G.pz.lv].length}${pzIsDone(G.pz.lv, G.pz.i) ? ' ✔' : ''}`;
   $('pzgoal').textContent = pzGoalText(P);
   $('pzmoves').innerHTML = G.pz.phase === 'demo' ? `👀 お手本（答え）を見せています` :
-    `サイコロを動かせるのは <b>${P.m}回</b>まで　あと <b class="${P.m - G.pz.moves <= 0 ? 'zero' : ''}">${Math.max(0, P.m - G.pz.moves)}回</b>`;
+    `サイコロを動かせる回数　残り <b class="${P.m - G.pz.moves <= 0 ? 'zero' : ''}">${Math.max(0, P.m - G.pz.moves)}</b> / ${P.m} 回`;
   $('pzmsg').textContent = G.pz.phase === 'demo' ? (G.pz.demoDone ? 'これで達成！自分でもやってみよう' : '')
     : G.pz.solved ? `クリア！（${G.pz.moves}手）${G.pz.autoNext > 0 ? '　まもなく次の問題へ…' : ''}` : G.pz.failed ? (G.pz.retryT > 0 ? '回数を使い切った……まもなくやり直し（「1手もどす」で続きから）' : '回数を使い切った……「1手もどす」か「やり直す」で')
     : '歩く・跳ぶ・飛び降りるは回数に入らない。沈んだサイコロは、次にサイコロを動かすと消える';
   $('pzmsg').className = G.pz.solved ? 'ok' : G.pz.failed ? 'ng' : '';
   $('pzundo').hidden = G.pz.phase !== 'try';
   $('pzundo').disabled = !G.pz.history.length;
-  $('pzretry').textContent = G.pz.phase === 'try' ? 'やり直す' : '自分でやる';
+  label('pzretry').textContent = G.pz.phase === 'try' ? 'やり直す' : '自分でやる';
   $('pzretry').classList.toggle('glow', G.pz.phase === 'demo' && G.pz.demoDone || G.pz.failed);
-  $('pzans').textContent = G.pz.phase === 'demo' ? 'もう一度見る' : '答えを見る';
+  label('pzans').textContent = G.pz.phase === 'demo' ? 'もう一度見る' : '答えを見る';
   // 前後の問題（段階の端では隣の段階へ。最初・最後の問題では押せない／一覧へ）
   const nx = pzNeighbor(1), pv = pzNeighbor(-1);
-  $('pznext').textContent = !nx ? '一覧へ' : nx[0] !== G.pz.lv ? '次の段階へ ▶' : '次の問題 ▶';
+  label('pznext').textContent = !nx ? '一覧へ' : nx[0] !== G.pz.lv ? '次の段階へ ▶' : '次の問題 ▶';
   $('pznext').classList.toggle('glow', G.pz.solved);
   $('pzprev').disabled = !pv;
 }
