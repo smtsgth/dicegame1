@@ -1,0 +1,78 @@
+// 曲のデータ：音階・ドラムのパターン・20 曲の定義・声部の名前と、曲ごとの声部のつり合い。曲を作る部分は ../songs.js、鳴らす部分は ../audio.js
+
+// 音階（主音からの半音の数）
+export const MODES = {
+  major: [0, 2, 4, 5, 7, 9, 11],
+  minor: [0, 2, 3, 5, 7, 8, 10],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  lydian: [0, 2, 4, 6, 7, 9, 11],
+  harmonic: [0, 2, 3, 5, 7, 8, 11],
+};
+
+// ドラムパターン（1小節のステップ数ぶん。x=鳴らす）
+export const DRUMS = {
+  pop: { k: 'x.......x.x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' },
+  march: { k: 'x...x...x...x...', s: '....x..x....x.xx', h: '..x...x...x...x.' },
+  four: { k: 'x...x...x...x...', s: '....x.......x...', h: '..o...o...o...o.' },
+  shuffle: { k: 'x.....x.x.......', s: '....x.......x...', h: 'x.xx.xx.xx.xx.x.' },
+  bossa: { k: 'x..x..x.x..x..x.', s: '..x..x....x..x..', h: 'x.x.x.x.x.x.x.x.' },
+  rush: { k: 'x.x.x.x.x.x.x.x.', s: '....x.......x...', h: 'xxxxxxxxxxxxxxxx' },
+  half: { k: 'x.........x.....', s: '........x.......', h: 'x...x...x...x...' },
+  festival: { k: 'x..x..x.x..x....', s: '....x.......x.x.', h: 'x.x.x.x.x.x.x.x.' },
+  waltz: { k: 'x...........', s: '....x...x...', h: 'x.x.x.x.x.x.' },
+  none: { k: '', s: '', h: '' },
+};
+
+// 曲データ（すべてこのゲームのためのオリジナル。パラメータから自動作曲する）
+export const SONGS = [
+  { title: 'はじまりの草原', bpm: 112, key: 60, mode: 'major', A: [0, 4, 5, 3], B: [3, 4, 2, 5], lead: 'square', bass: 'pop', drums: 'pop', arp: true, pad: true, seed: 11, density: 0.75 },
+  { title: 'コロコロ行進曲', bpm: 120, key: 62, mode: 'major', A: [0, 3, 4, 0], B: [5, 3, 1, 4], lead: 'square', bass: 'march', drums: 'march', arp: false, pad: false, seed: 23, density: 0.8 },
+  { title: 'モフのおさんぽ', bpm: 100, key: 65, mode: 'mixolydian', A: [0, 6, 3, 0], B: [3, 6, 0, 4], lead: 'triangle', bass: 'walk', drums: 'shuffle', swing: 0.18, arp: false, pad: true, seed: 37, density: 0.65 },
+  { title: 'サイコロ・ステップ', bpm: 126, key: 57, mode: 'dorian', A: [0, 3, 0, 6], B: [2, 3, 4, 6], lead: 'sawtooth', bass: 'root8', drums: 'four', arp: true, pad: true, seed: 41, density: 0.7 },
+  { title: 'ひだまりの午後', bpm: 92, key: 67, mode: 'lydian', A: [0, 1, 0, 4], B: [5, 1, 3, 4], lead: 'bell', bass: 'long', drums: 'bossa', arp: true, pad: true, seed: 53, density: 0.55 },
+  { title: 'よるのダイス工場', bpm: 118, key: 57, mode: 'minor', A: [0, 5, 6, 4], B: [3, 0, 6, 4], lead: 'square', bass: 'root8', drums: 'four', arp: true, pad: true, seed: 67, density: 0.7 },
+  { title: 'くもの上のワルツ', bpm: 138, key: 65, mode: 'major', A: [0, 3, 4, 0], B: [5, 1, 4, 0], lead: 'bell', bass: 'waltz', drums: 'waltz', beats: 3, arp: false, pad: true, seed: 71, density: 0.7 },
+  { title: 'チェイン・ラッシュ', bpm: 150, key: 64, mode: 'minor', A: [0, 6, 5, 6], B: [3, 4, 0, 4], lead: 'sawtooth', bass: 'root8', drums: 'rush', arp: true, pad: false, seed: 83, density: 0.85 },
+  { title: 'ころがる虹', bpm: 132, key: 64, mode: 'major', A: [0, 5, 3, 4], B: [1, 4, 0, 5], lead: 'square', bass: 'pop', drums: 'pop', arp: true, pad: true, seed: 97, density: 0.8 },
+  { title: 'しずかな湖', bpm: 76, key: 62, mode: 'major', A: [0, 2, 3, 0], B: [5, 3, 1, 4], lead: 'sine', bass: 'long', drums: 'none', arp: true, pad: true, seed: 101, density: 0.45 },
+  { title: 'からくり時計', bpm: 110, key: 60, mode: 'harmonic', A: [0, 3, 4, 0], B: [5, 1, 4, 4], lead: 'bell', bass: 'march', drums: 'march', arp: true, pad: false, seed: 113, density: 0.75 },
+  { title: 'おまつりサイコロ', bpm: 128, key: 62, mode: 'major', A: [0, 0, 3, 4], B: [5, 3, 4, 0], lead: 'square', bass: 'root8', drums: 'festival', penta: true, arp: false, pad: false, seed: 127, density: 0.85 },
+  { title: 'ほしふる平原', bpm: 96, key: 66, mode: 'lydian', A: [0, 1, 5, 4], B: [3, 1, 0, 4], lead: 'triangle', bass: 'long', drums: 'half', arp: true, pad: true, seed: 131, density: 0.55 },
+  { title: 'いそげ！モフ', bpm: 160, key: 67, mode: 'major', A: [0, 4, 3, 4], B: [5, 4, 3, 4], lead: 'square', bass: 'root8', drums: 'rush', arp: false, pad: false, seed: 149, density: 0.9 },
+  { title: 'ゆきのダイス', bpm: 88, key: 62, mode: 'minor', A: [0, 5, 2, 6], B: [3, 0, 3, 4], lead: 'bell', bass: 'long', drums: 'half', arp: true, pad: true, seed: 151, density: 0.5 },
+  { title: 'ジャングル・ロール', bpm: 116, key: 59, mode: 'dorian', A: [0, 3, 0, 3], B: [6, 3, 4, 6], lead: 'triangle', bass: 'walk', drums: 'bossa', penta: true, arp: false, pad: true, seed: 163, density: 0.7 },
+  { title: 'ネオン・キューブ', bpm: 124, key: 56, mode: 'minor', A: [0, 0, 5, 6], B: [3, 3, 4, 4], lead: 'sawtooth', bass: 'root8', drums: 'four', arp: true, pad: true, seed: 173, density: 0.7 },
+  { title: 'さばくの蜃気楼', bpm: 104, key: 62, mode: 'harmonic', A: [0, 1, 0, 4], B: [5, 4, 1, 4], lead: 'sawtooth', bass: 'pop', drums: 'shuffle', swing: 0.12, arp: false, pad: true, seed: 181, density: 0.65 },
+  { title: 'ちいさな冒険', bpm: 108, key: 65, mode: 'mixolydian', A: [0, 6, 0, 3], B: [4, 3, 6, 0], lead: 'square', bass: 'pop', drums: 'pop', arp: true, pad: false, seed: 191, density: 0.75 },
+  { title: 'フィナーレ・ファンファーレ', bpm: 138, key: 60, mode: 'major', A: [0, 3, 4, 0], B: [3, 4, 5, 4], lead: 'sawtooth', bass: 'march', drums: 'march', arp: true, pad: true, seed: 199, density: 0.8 },
+];
+
+// 声部のキーと、画面に出す名前
+export const PARTS = ['melody', 'piano', 'chords', 'bass', 'drums'];
+export const PART_NAMES = { melody: 'メロディ', piano: 'ピアノ', chords: '伴奏の和音', bass: 'ベース', drums: 'ドラム' };
+
+// 曲ごとの声部のつり合い（実際に鳴らして測った音量から決めた倍率。1＝そのまま）
+// 目安：メロディが一番前、ベースとドラムがその下、伴奏の和音（弦・オルガン・ホルン）とピアノは後ろで支える（曲の始め14秒を書き出して測定）
+export const SONG_MIX = [
+  {melody: 1.76, piano: 1.07, chords: 1.15, bass: 0.7, drums: 0.85}, // 0 はじまりの草原
+  {melody: 1.83, piano: 1.3, chords: 1.73, bass: 0.69, drums: 0.7}, // 1 コロコロ行進曲
+  {melody: 1.68, piano: 1.3, chords: 1.08, bass: 0.78, drums: 0.85}, // 2 モフのおさんぽ
+  {melody: 2.58, piano: 1, chords: 1.24, bass: 0.77, drums: 0.68}, // 3 サイコロ・ステップ
+  {melody: 2.37, piano: 1.19, chords: 1.11, bass: 0.94, drums: 0.65}, // 4 ひだまりの午後
+  {melody: 1.66, piano: 1.06, chords: 1.13, bass: 0.76, drums: 0.69}, // 5 よるのダイス工場
+  {melody: 1.7, piano: 1.3, chords: 1.24, bass: 0.89, drums: 1.02}, // 6 くもの上のワルツ
+  {melody: 2.75, piano: 1.02, chords: 1.79, bass: 0.77, drums: 0.46}, // 7 チェイン・ラッシュ
+  {melody: 1.66, piano: 1.07, chords: 1.12, bass: 0.68, drums: 0.77}, // 8 ころがる虹
+  {melody: 1.75, piano: 1.19, chords: 1.08, bass: 0.91, drums: 1.3}, // 9 しずかな湖
+  {melody: 1.72, piano: 1.07, chords: 1.73, bass: 0.69, drums: 0.7}, // 10 からくり時計
+  {melody: 1.72, piano: 1.3, chords: 1.76, bass: 0.76, drums: 0.61}, // 11 おまつりサイコロ
+  {melody: 1.63, piano: 1.17, chords: 1.1, bass: 0.87, drums: 1.08}, // 12 ほしふる平原
+  {melody: 1.63, piano: 1.3, chords: 1.81, bass: 0.78, drums: 0.44}, // 13 いそげ！モフ
+  {melody: 2.14, piano: 1.19, chords: 1.12, bass: 0.91, drums: 1.15}, // 14 ゆきのダイス
+  {melody: 1.7, piano: 1.3, chords: 1.16, bass: 0.74, drums: 0.6}, // 15 ジャングル・ロール
+  {melody: 2.57, piano: 1.02, chords: 1.24, bass: 0.76, drums: 0.69}, // 16 ネオン・キューブ
+  {melody: 2.56, piano: 1.3, chords: 1.12, bass: 0.7, drums: 0.89}, // 17 さばくの蜃気楼
+  {melody: 1.55, piano: 1.13, chords: 1.68, bass: 0.7, drums: 0.85}, // 18 ちいさな冒険
+  {melody: 2.82, piano: 1, chords: 1.23, bass: 0.69, drums: 0.65}, // 19 フィナーレ・ファンファーレ
+];

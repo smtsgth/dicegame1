@@ -1,31 +1,6 @@
 // 楽器と太鼓の合成（AudioSys に差し込む部品）。ベース・ホルン・ピアノ・録音の楽器・ドラム・弦・オルガン・フルート・マリンバ・メロディ
 import { AudioSys } from './audio.js';
-import { mtof } from './songs.js';
-
-// ピアノの録音（名前、MIDI の音の高さ、大きさの補正）。補正は録音ごとの大きさのばらつきをならし、
-// 高い音ほど小さくなる本物の傾き（1オクターブで約 -4.5dB）を半分だけ残す値（鳴り始め 0.5 秒の左右それぞれの大きさから計算。
-// この録音は2本のマイクで左右の位相がずれているので、左右を混ぜずに測る）
-const PIANO_SMP = [
-  ['C4', 60, 1.144], ['Ds4', 63, 1.362], ['Fs4', 66, 1.152], ['A4', 69, 0.956], ['C5', 72, 0.914], ['Ds5', 75, 0.955], ['Fs5', 78, 0.691], ['A5', 81, 0.987],
-  ['C6', 84, 1.150], ['Ds6', 87, 0.574], ['Fs6', 90, 0.960], ['A6', 93, 0.888], ['C7', 96, 0.924], ['Ds7', 99, 1.254], ['Fs7', 102, 1.062], ['A7', 105, 1.415],
-].map(([n, m, g]) => [n, m, g * Math.pow(10, (2.27 / 20) * (m - 86) / 12)]);
-const PIANO_ONSET = 0.008; // 録音の頭の無音（約 0.01〜0.015 秒）を飛ばして、叩いた瞬間から鳴らす
-const PIANO_GAIN = 0.49; // 合成のピアノと同じくらいの大きさにする
-// 録音の楽器の鳴らし方（合成の音と録音を同じ条件で鳴らして測った値）：
-//   gain＝合成の音と同じくらいの大きさにする倍率、tilt と mid＝高さによる大きさの傾き（1オクターブあたりの dB。mid の高さで gain ちょうど）。
-//   録音そのものの「高い音ほど小さい（大きい）」傾きを半分だけ残し、曲の中のつり合いが大きく崩れないようにしてある。
-//   rel＝鳴らし終わりに消える速さ（秒。0＝自然に消えるまで鳴らす）
-const INST_PLAY = {
-  ebass: { gain: 0.4816, tilt: -0.87, mid: 50, rel: 0.06 }, ubass: { gain: 0.4743, tilt: 1.77, mid: 48, rel: 0.08 },
-  strings: { gain: 0.0149, tilt: 2.17, mid: 71, rel: 0.18 }, organ: { gain: 0.0156, tilt: -0.52, mid: 71, rel: 0.08 },
-  horn: { gain: 0.0165, tilt: -3.28, mid: 67, rel: 0.12 }, flute: { gain: 0.0103, tilt: -3.67, mid: 88, rel: 0.08 },
-  piccolo: { gain: 0.0184, tilt: -3.1, mid: 90, rel: 0.06 }, marimba: { gain: 0.0249, tilt: 1.09, mid: 78, rel: 0 },
-};
-// メロディの高い音を控えめにする：LEAD_HI_FROM（MIDI）より上を 1オクターブにつき LEAD_HI_DB dB、LEAD_HI_TO まで
-const LEAD_HI_FROM = 88, LEAD_HI_TO = 104, LEAD_HI_DB = -5;
-const DRUM_GAIN = { kick: 2.158, snare: 1.074, rim: 0.71, hat: 0.896, ohat: 2.214, crash: 1.846 };
-
-const CHORDS_TRIM = 0.42;
+import { CHORDS_TRIM, DRUM_GAIN, INST_PLAY, LEAD_HI_DB, LEAD_HI_FROM, LEAD_HI_TO, PIANO_GAIN, PIANO_ONSET, PIANO_SMP } from './data/sounds.js';
 
 class Synth {
 

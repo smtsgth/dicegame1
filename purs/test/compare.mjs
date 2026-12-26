@@ -2,7 +2,7 @@
 //   node purs/test/compare.mjs [乱数で試す回数]
 import * as J from './ref/puzzle-sim.js';
 import * as P from '../output/PuzzleSim/index.js';
-import { PUZZLES } from '../../src/puzzles.js';
+import { PUZZLES } from '../../src/data/puzzles.js';
 
 let fails = 0;
 // 失敗を数えて、最初の10個だけ表示する

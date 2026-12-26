@@ -8,7 +8,7 @@ OUT = os.path.join(ROOT, 'assets', 'font')
 URL = 'https://raw.githubusercontent.com/google/fonts/main/ofl/mplusrounded1c/MPLUSRounded1c-%s.ttf'
 os.makedirs(WORK, exist_ok=True); os.makedirs(OUT, exist_ok=True)
 chars = set()
-for f in [os.path.join(ROOT, 'index.html')] + glob.glob(os.path.join(ROOT, 'src', '**', '*.js'), recursive=True) + glob.glob(os.path.join(ROOT, 'src', '**', '*.css'), recursive=True):
+for f in [os.path.join(ROOT, 'index.html')] + glob.glob(os.path.join(ROOT, 'src', '**', '*.js'), recursive=True) + glob.glob(os.path.join(ROOT, 'src', '**', '*.css'), recursive=True) + glob.glob(os.path.join(ROOT, 'assets', 'icons', '*.svg')):
     chars |= set(open(f, encoding='utf-8').read())
 # 英数字・記号・ひらがな・カタカナ・全角英数はすべて入れておく
 chars |= {chr(c) for c in range(0x20, 0x7f)} | {chr(c) for c in range(0x3000, 0x3100)} | {chr(c) for c in range(0xff01, 0xff5f)} | set('×÷±°・…―─‐～←↑→↓')

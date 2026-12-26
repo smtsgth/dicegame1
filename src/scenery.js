@@ -1,13 +1,7 @@
 // 盤面の外の景色：風にそよぐ草、細かい葉の木（広葉樹・針葉樹・白樺）、茂み、花、岩、空
 import * as THREE from '../vendor/three.module.min.js';
+import { SCENERY_LEVELS } from './data/display.js';
 import { mergeByMaterial } from './merge.js';
-
-// 画質ごとの景色の細かさ
-const SCENERY_LEVELS = {
-  high: { blades: 60000, flowers: 1600, trees: 70, bushes: 40, rocks: 26 },
-  medium: { blades: 32000, flowers: 1000, trees: 50, bushes: 28, rocks: 18 },
-  low: { blades: 12000, flowers: 500, trees: 30, bushes: 16, rocks: 10 },
-};
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const GROUND_Y = -1.2;

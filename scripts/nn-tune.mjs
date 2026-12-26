@@ -1,4 +1,4 @@
-// 先読みの評価の係数（src/game/nn-sim.js の DEFAULT_W。--depth が DEEP_DEPTH 以上なら DEEP_W）を、CEM（クロスエントロピー法）で調整する。
+// 先読みの評価の係数（src/data/nn-weights.js の DEFAULT_W。--depth が DEEP_DEPTH 以上なら DEEP_W）を、CEM（クロスエントロピー法）で調整する。
 // 毎世代、今の分布（項目ごとの平均と広がり）から候補を引き、同じ種の試合で比べて、上位の平均へ分布を寄せる。
 // 種は世代ごとに変えるので、特定の盤面に合わせ込みにくい。比べる値は「NN の得点 − 0.5 × CPU の平均」。
 // 終わったら、最後の 6 世代の平均を、調整に使っていない種で今の係数と比べて、係数の行を表示する（ソースは書き換えない）。
@@ -73,5 +73,5 @@ const show = (name, r) => console.log(`  ${name}  NN ${Math.round(r.nn)}  CPU平
 show('今の係数  ', now);
 show('調整した係数', tuned);
 console.log(`  NN得点の差 ${Math.round(d.mean)} ±${Math.round(d.se)}／比べる値の差 ${Math.round(sc.mean)} ±${Math.round(sc.se)}（±の 2 倍より小さければ、ばらつきと見分けがつかない）`);
-console.log(`\n良ければ src/game/nn-sim.js の ${wName} を次の行にする：\nexport const ${wName} = { ${keys.map((k) => `${k}: ${found[k]}`).join(', ')} };`);
+console.log(`\n良ければ src/data/nn-weights.js の ${wName} を次の行にする：\nexport const ${wName} = { ${keys.map((k) => `${k}: ${found[k]}`).join(', ')} };`);
 await pool.close();
