@@ -59,8 +59,15 @@ export class ValueNet {
     for (let i = 0; i < VF; i++) z[i] = (f[i] - fmu[i]) / fsd[i];
     return forward(this.p, z, this.h) * this.ysd + this.ymu;
   }
-  toJSON() { return { VF, VH, p: Array.from(this.p, (v) => +v.toFixed(5)), fmu: Array.from(this.fmu, (v) => +v.toFixed(5)), fsd: Array.from(this.fsd, (v) => +v.toFixed(5)), ymu: this.ymu, ysd: this.ysd }; }
-  static fromJSON(o) { return o && o.VF === VF && o.VH === VH && o.p.length === ValueNet.size() ? new ValueNet(Float32Array.from(o.p), Float32Array.from(o.fmu), Float32Array.from(o.fsd), o.ymu, o.ysd) : null; }
+  toJSON() {
+    const r5 = (a) => Array.from(a, (v) => +v.toFixed(5));
+    return { VF, VH, p: r5(this.p), fmu: r5(this.fmu), fsd: r5(this.fsd), ymu: this.ymu, ysd: this.ysd };
+  }
+  // 形が違えば null（使えない）
+  static fromJSON(o) {
+    if (!o || o.VF !== VF || o.VH !== VH || o.p.length !== ValueNet.size()) return null;
+    return new ValueNet(...[o.p, o.fmu, o.fsd].map((a) => Float32Array.from(a)), o.ymu, o.ysd);
+  }
 }
 // 使っている価値関数（無ければ null。nn-search.js が beta > 0 の時だけ使う）
 export const valueState = { net: null };
@@ -107,7 +114,11 @@ function makeAdam(p, lr) {
   const m = new Float32Array(p.length), v = new Float32Array(p.length); let t = 0;
   return (g, cnt) => {
     t++; const c1 = 1 - 0.9 ** t, c2 = 1 - 0.999 ** t;
-    for (let i = 0; i < p.length; i++) { const gi = g[i] / cnt; m[i] = 0.9 * m[i] + 0.1 * gi; v[i] = 0.999 * v[i] + 0.001 * gi * gi; p[i] -= lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8); }
+    for (let i = 0; i < p.length; i++) {
+      const gi = g[i] / cnt;
+      m[i] = 0.9 * m[i] + 0.1 * gi; v[i] = 0.999 * v[i] + 0.001 * gi * gi;
+      p[i] -= lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+    }
   };
 }
 // 並びをかき混ぜる

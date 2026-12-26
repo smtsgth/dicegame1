@@ -9,12 +9,17 @@ import { MAX_CUSTOM, addCustom, clearCustom, pzDoneCount, pzIsDone } from './puz
 let pzTab = 'l1'; // 開いている段階のタブ
 let onPick; // 問題を選んだ時に呼ぶ関数（puzzle-mode.js から受け取る）
 export function initPzList(pick) { onPick = pick; }
+// 難易度のタブ1つ（名前・説明・解いた数）と、問題の釦1つ
+const tabHtml = ([l, name, sub]) => btnHtml(`${name}<small>${sub}</small><small>${pzDoneCount(l)}/${PUZZLES[l].length}</small>`,
+  { cls: 'sp', on: l === pzTab, data: { l }, title: sub });
+const puzzleHtml = (P, i) => btnHtml(`${i + 1}<small>${P.m}手</small>`,
+  { cls: pzIsDone(pzTab, i) ? 'pzb done' : 'pzb', data: { i }, title: `${pzGoalText(P)}（${P.m}回）` });
 // お題の一覧：難易度のタブと、問題のボタン（解いたものに印）
 function renderPzList() {
   const lv = pzTab;
   $('pzgen').hidden = lv !== 'cu'; // 自動作成の操作は、自作を選んでいる時だけ出す
-  $('pztabs').innerHTML = PZ_LEVELS.map(([l, n, sub]) => btnHtml(`${n}<small>${sub}</small><small>${pzDoneCount(l)}/${PUZZLES[l].length}</small>`, { cls: 'sp', on: l === lv, data: { l }, title: sub })).join('');
-  $('pzgrid').innerHTML = PUZZLES[lv].map((P, i) => btnHtml(`${i + 1}<small>${P.m}手</small>`, { cls: pzIsDone(lv, i) ? 'pzb done' : 'pzb', data: { i }, title: `${pzGoalText(P)}（${P.m}回）` })).join('');
+  $('pztabs').innerHTML = PZ_LEVELS.map(tabHtml).join('');
+  $('pzgrid').innerHTML = PUZZLES[lv].map(puzzleHtml).join('');
 }
 // ---- お題の自動作成：Web Worker の専用ソルバーに作らせる ----
 let genW = null;
@@ -27,12 +32,14 @@ function startGen() {
   if (genW) return;
   const lv = 'l' + $('pzgenlv').value, count = +$('pzgencnt').value;
   if (PUZZLES.cu.length >= MAX_CUSTOM) { genStatus(`自作は ${MAX_CUSTOM} 問までです。いらないものを消してください。`); return; }
-  try { genW = new Worker(new URL('./puzzle-gen-worker.js', import.meta.url), { type: 'module' }); } catch (e) { genStatus('この端末では自動作成を使えません。'); return; }
+  try {
+    genW = new Worker(new URL('./puzzle-gen-worker.js', import.meta.url), { type: 'module' });
+  } catch (e) { genStatus('この端末では自動作成を使えません。'); return; }
   $('pzgenbtn').disabled = true; genStatus('作っています…');
   genW.onmessage = (e) => {
     const m = e.data;
     if (m.puzzle) { addCustom(m.puzzle); renderPzList(); genStatus(`作っています… ${m.made} / ${count}`); }
-    if (m.done) { genStatus(m.made >= count ? `${m.made} 問できました` : `${m.made} 問できました（時間内にここまで。もう一度つくると増えます）`); stopGen(); }
+    if (m.done) { genStatus(`${m.made} 問できました${m.made >= count ? '' : '（時間内にここまで。もう一度つくると増えます）'}`); stopGen(); }
   };
   genW.onerror = () => { genStatus('作れませんでした。'); stopGen(); };
   genW.postMessage({ id: 1, level: lv, count, seed: (Date.now() % 2147483646) + 1, all: false });

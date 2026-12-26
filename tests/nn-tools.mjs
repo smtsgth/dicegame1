@@ -4,9 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
+import { check, finish } from './check.mjs';
 
-let ok = 0, ng = 0;
-const check = (name, cond, info = '') => { if (cond) ok++; else ng++; console.log(`${cond ? 'OK' : 'NG'}  ${name}${info ? `  (${info})` : ''}`); };
 const run = (...args) => {
   const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: 240000 });
   return { code: r.status, out: r.stdout || '', err: (r.stderr || '').trim().split('\n').slice(-3).join(' / ') };
@@ -28,5 +27,4 @@ check('係数の調整が最後まで動き、DEFAULT_W の行を出す', t.code
 const k = run('scripts/nn-think.mjs', '--games', '1', '--cfg', '1:8');
 check('思考時間の測定が最後まで動く', k.code === 0 && /^1:8 +\d+ +[\d.]+/m.test(k.out), k.code === 0 ? '' : k.err);
 
-console.log(`${ok}/${ok + ng} 件 OK`);
-process.exit(ng ? 1 : 0);
+finish('nn-tools');

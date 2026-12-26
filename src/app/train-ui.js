@@ -25,36 +25,51 @@ function drawChart() {
   };
   const sm = (a, k = 8) => a.map((_, i) => { const s = a.slice(Math.max(0, i - k + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
   line(sm(trainer.hist), '#ff8a00');                       // 自己対戦の平均得点
-  line(trainer.opp.mode === 'cpu' && trainer.live.length > 1 ? sm(trainer.live, 4) : trainer.evals.map((e) => e.nn), '#2a7de1');         // ふつうのCPUと対戦した時のニューラルネットCPUの得点
+  // 通常のCPUと対戦した時のニューラルの得点
+  const useLive = trainer.opp.mode === 'cpu' && trainer.live.length > 1;
+  line(useLive ? sm(trainer.live, 4) : trainer.evals.map((e) => e.nn), '#2a7de1');
 }
 const MIMIC_NAMES = { imitate: 'まね（ふつうのCPU）', dagger: 'まね（自分の局面を直してもらう）', distill: 'まね（先読みの動き）' };
-const average = (list, k) => list.reduce((a, b) => a + b[k], 0) / list.length;
+// ニューラルと相手の平均得点。k：記録の中の、相手の得点の名前
+const scorePair = (list, k) => {
+  const avg = (key) => fmtN(list.reduce((a, b) => a + b[key], 0) / list.length);
+  return `ニューラル <b>${avg('nn')}</b> ／ 相手 <b>${avg(k)}</b>`;
+};
 // 学習の様子の文：状態・段階と回数・ベスト・強さの測定か、学習中の対戦の成績。live：他のCPUとの対戦で学習していて、記録がある
 function statHtml(live) {
   const { phase, opp, recent, status, running } = trainer, evals = trainer.evals.slice(-3), best = bestInfo();
   const stage = phase === 'imitate' ? MIMIC_NAMES[mimicKind()] : opp.mode === 'cpu' ? `他のCPU「${levelName()}」と対戦` : '自己対戦';
   const rows = [status || (running ? '' : '待機中'), `段階：<b>${stage}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b>`];
   if (best) rows.push(`ベスト：<b>${fmtN(best.score)}</b>点（更新 ${fmtN(best.updates)} 回目）`);
-  if (live) rows.push(`学習中の対戦（直近${recent.length}試合）：ニューラル <b>${fmtN(average(recent, 'nn'))}</b> ／ 相手 <b>${fmtN(average(recent, 'opp'))}</b>　勝率 <b>${Math.round(100 * recent.filter((x) => x.win).length / recent.length)}%</b>`);
-  else if (evals.length) rows.push(`「${levelName()}」のCPUと対戦した平均得点：ニューラル <b>${fmtN(average(evals, 'nn'))}</b> ／ 相手 <b>${fmtN(average(evals, 'cpu'))}</b>`);
+  if (live) {
+    const wins = recent.filter((x) => x.win).length;
+    rows.push(`学習中の対戦（直近${recent.length}試合）：${scorePair(recent, 'opp')}　勝率 <b>${Math.round(100 * wins / recent.length)}%</b>`);
+  } else if (evals.length) rows.push(`「${levelName()}」のCPUと対戦した平均得点：${scorePair(evals, 'cpu')}`);
   return rows.map((r) => `<div>${r}</div>`).join('');
 }
 // 学習の設定のつまみ・選択を、いまの値に合わせる（学習中は変えられない）
 function syncOptions() {
   const { running, opp } = trainer;
   for (const [id, v] of [['trainpar', trainer.par], ['traingames', trainer.gpu]]) { $(id).value = v; $(id + 'val').textContent = v; }
-  for (const [id, v] of [['trainmode', opp.mode], ['trainlevel', opp.level], ['trainslot', String(opp.slot)]]) { $(id).value = v; $(id).nextElementSibling.classList.toggle('locked', running); }
+  for (const [id, v] of [['trainmode', opp.mode], ['trainlevel', opp.level], ['trainslot', String(opp.slot)]]) {
+    $(id).value = v; $(id).nextElementSibling.classList.toggle('locked', running);
+  }
   $('trainslotrow').hidden = opp.level !== 'custom';
   for (const id of ['trainpar', 'traingames', 'trainmode', 'trainlevel', 'trainslot', 'trainaibtn', 'trainreset', 'traindefault', 'trainclose']) $(id).disabled = running;
 }
 // 学習の窓の表示を全部更新する：段階・試合数・更新数・強さの測定・グラフ・他CPUとの対戦状況
 function renderTrain() {
-  const vsCpu = trainer.phase !== 'imitate' && trainer.opp.mode === 'cpu', live = vsCpu && trainer.recent.length > 0, best = bestInfo(); // 対戦学習中は、毎回の更新で表示を新しくする
+  const vsCpu = trainer.phase !== 'imitate' && trainer.opp.mode === 'cpu';
+  const live = vsCpu && trainer.recent.length > 0; // 対戦学習中は、毎回の更新で表示を新しくする
   renderSaves(); renderArena();
   $('trainstat').innerHTML = statHtml(live);
-  $('trainlegend').innerHTML = `<span style="color:#ff8a00">━</span> ${vsCpu ? '学習中の対戦の得点' : '自己対戦の平均得点'}　<span style="color:#2a7de1">━</span> ${live ? '直近60試合のニューラルの平均得点' : '他のCPUと対戦した時のニューラルの得点'}`;
+  const key = (color, text) => `<span style="color:${color}">━</span> ${text}`; // グラフの線の色の説明
+  $('trainlegend').innerHTML = key('#ff8a00', vsCpu ? '学習中の対戦の得点' : '自己対戦の平均得点') + '　' +
+    key('#2a7de1', live ? '直近60試合のニューラルの平均得点' : '他のCPUと対戦した時のニューラルの得点');
   syncOptions();
-  $('trainbest').disabled = trainer.running || !best; $('trainbest').title = best ? `直近3回の平均 ${fmtN(best.score)}点（更新 ${fmtN(best.updates)} 回目）` : '強さを 3 回測ると記録されます';
+  const best = bestInfo();
+  $('trainbest').disabled = trainer.running || !best;
+  $('trainbest').title = best ? `直近3回の平均 ${fmtN(best.score)}点（更新 ${fmtN(best.updates)} 回目）` : '強さを 3 回測ると記録されます';
   $('trainstart').textContent = trainer.running ? '止める' : '学習を始める';
   drawChart();
 }
@@ -86,7 +101,9 @@ function bindTraining() {
     if (G.state !== 'title') return;
     audio.sfx('ui'); await startTraining(); renderTrain();
   });
-  $('trainreset').addEventListener('click', () => { if (confirm('学習した内容を消して、最初からやり直します。よろしいですか？')) { resetBrain(); renderTrain(); } });
+  $('trainreset').addEventListener('click', () => {
+    if (confirm('学習した内容を消して、最初からやり直します。よろしいですか？')) { resetBrain(); renderTrain(); }
+  });
   $('trainbest').addEventListener('click', () => { if (loadBest()) renderTrain(); });
   $('traindefault').addEventListener('click', async () => { await loadDefault(); renderTrain(); });
 }

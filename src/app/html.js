@@ -8,6 +8,8 @@ export function btnHtml(html, { cls = '', on = false, data = {}, title = '', pre
 }
 // 色を選ぶ丸い釦（c：0xRRGGBB）
 export const swatchHtml = (c, name, on, data) => btnHtml('', { cls: 'sw', on, data, title: name, style: `background:#${c.toString(16).padStart(6, '0')}` });
+// 一覧の右に並べる小さい釦
+export const miniBtn = (label, data) => btnHtml(label, { cls: 'mini', data });
 // 生き物の能力値（10段階）：10マスのバーと数字。ab：[ころがし, あるき, ジャンプ]
 export const abilityHtml = (ab) => ['ころがし', 'あるき', 'ジャンプ'].map((t, k) =>
   `<span>${t}</span><i class="ab">${'<b></b>'.repeat(ab[k])}${'<u></u>'.repeat(10 - ab[k])}</i><em>${ab[k]}</em>`).join('');

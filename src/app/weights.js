@@ -12,7 +12,7 @@ const netOf = (o) => { try { return o && (o.st ? netFromB64(o.st) : Net.fromJSON
 
 const KEY = 'korokoro-nn';
 const OLD_KEY = 'korokoro-nn-old'; // 古い形の重みの保存枠（今の CPU では使えないので取っておくだけ）
-const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+export const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 // trainer：学習の状態と設定（画面もここを読む）。running 動作中か／games・updates 試合数・更新回数／phase 学ぶ段階／
 // hist・evals・live・recent グラフ用の記録／depth 測る時の先読み／budget 先読みの時間上限／distillDepth 蒸留の先読み
 export const trainer = {
@@ -31,7 +31,9 @@ export const loaded = { id: '' };   // 選んでいる保存済みの重み（�
 // ---- 重みの保存・読み込み ----
 // いまの重みと学習の記録を、端末（localStorage）に保存する
 export function save() {
-  if (brain.net) saveJSON(KEY, { st: netToB64(brain.net), games: trainer.games, updates: trainer.updates, phase: trainer.phase, hist: trainer.hist.slice(-300), evals: trainer.evals.slice(-100) });
+  if (!brain.net) return;
+  const { games, updates, phase, hist, evals } = trainer;
+  saveJSON(KEY, { st: netToB64(brain.net), games, updates, phase, hist: hist.slice(-300), evals: evals.slice(-100) });
 }
 // 保存した記録 o を「いまの重み」にして、学習の状態も復元する（読めない形なら false）
 function applySaved(o) {
@@ -149,7 +151,10 @@ export function deleteWeights(id) { readSaves(); saves = saves.filter((s) => s.i
 export async function loadBrain() {
   readSaves();
   if (brain.net) return;
-  try { const s = loadStr(KEY); if (s) { const o = JSON.parse(s); if (applySaved(o)) { if (!o.st) save(); return; } } } catch (e) { /* なし */ }   // 前の版（JSON）なら書き換える
+  try {
+    const o = JSON.parse(loadStr(KEY) || 'null');
+    if (o && applySaved(o)) { if (!o.st) save(); return; } // 前の版（JSON）なら書き換える
+  } catch (e) { /* 壊れていれば、標準の重みを使う */ }
   await loadDefault(true);
 }
 export async function loadDefault(quiet = false) {

@@ -89,7 +89,11 @@ for (const [id, key] of SLIDERS) {
   $(id).addEventListener('input', (e) => { settings[key] = Number(e.target.value); FOLLOW[key]?.(); syncTitleUI(); if (key === 'seVol') audio.sfx('ui'); });
 }
 // −／＋ の釦：[id の頭, 設定の項目, つまみの id, 1 回で動く量]
-for (const [pre, key, slider, d] of [['rise', 'riseTime', 'riseTime', 0.125], ['sink', 'sinkTime', 'sinkTime', 0.125], ['chain', 'chainRate', 'chainrate', 0.25], ['time', 'time', 'timelimit', 15]]) {
+const STEPPERS = [
+  ['rise', 'riseTime', 'riseTime', 0.125], ['sink', 'sinkTime', 'sinkTime', 0.125],
+  ['chain', 'chainRate', 'chainrate', 0.25], ['time', 'time', 'timelimit', 15],
+];
+for (const [pre, key, slider, d] of STEPPERS) {
   const step = (v) => {
     const el = $(slider); settings[key] = snap(settings[key] + v, d, Number(el.min), Number(el.max));
     audio.sfx('ui'); syncTitleUI();

@@ -162,26 +162,9 @@ h2 { margin: 0 0 12px; }
 .row2 select { margin-top: 0 !important; flex: 1; }
 .mini { font-family: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: none; background: #6d7fa8; color: #fff; cursor: pointer; white-space: nowrap; }
 .note { font-size: 13px; color: #c3d0ee; margin: 0 0 10px; }
-#aitabs, #aipresets { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
-#aitabs .sp small { display: block; font-size: 10px; opacity: .8; }
-#aipresets .custom { font-size: 13px; padding: 5px 9px; border-radius: 9px; border: 1px dashed rgba(255,255,255,.3); color: #9fb3d9; }
-#aipresets .custom.on { border-color: #ffcf4a; color: #ffcf4a; }
-#aisliders { text-align: left; }
 
-#aipanel .panel { max-width: 640px; }
 #pause { z-index: 21; } /* お題・チュートリアルのパネルより前に出す */
-#aipanel { z-index: 31; } /* 一時停止の窓・学習の窓（30）より前に出す */
-.aiwrap { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px; margin-bottom: 10px; }
-#aipreview { width: 120px; height: 120px; flex: none; }
-#aichar { flex: 1; min-width: 0; text-align: left; }
-.aichead { font-size: 13px; margin-bottom: 6px; color: #c3d0ee; }
-.aichead b { color: #ffe27a; }
-.aisp { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-.aisp .sp { font-size: 12px; padding: 4px 7px; }
-.aicol { display: flex; gap: 6px; }
-.aicol .sw { width: 26px; height: 26px; }
 .sw.rnd { background: #3a4466; color: #ffe27a; font-weight: bold; font-size: 14px; padding: 0; }
-@media (max-width: 520px) { .aiwrap { flex-direction: column; } }
 
 /* 大きな文字の倍率表示・高連鎖は虹色に揺れる */
 #bigtext small { display: block; text-align: center; font-size: .42em; letter-spacing: .1em; margin-top: -.15em; }
@@ -193,4 +176,3 @@ h2 { margin: 0 0 12px; }
 /* 連鎖の表示の名前の行。CPU は名前だけを 1P〜 に割り当てた色で */
 .popup.chain .nm { display: block; }
 .popup.chain.cpu .nm { color: var(--c); -webkit-text-fill-color: var(--c); }
-

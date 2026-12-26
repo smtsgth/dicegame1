@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="src/css/game.css" />
 <link rel="stylesheet" href="src/css/screens.css" />
 <link rel="stylesheet" href="src/css/mobile-settings.css" />
+<link rel="stylesheet" href="src/css/cpu-panel.css" />
 </head>
 <body>
 <div id="app"></div>
@@ -62,23 +63,23 @@
 </div>
 <!-- チュートリアルの説明の窓（レッスンの選択・お手本の説明・できたかの表示） -->
 <div id="tutpanel" class="hidden">
-  <div class="tuthead"><span id="tutphase">チュートリアル</span><select id="tutlesson"></select><button id="tutquit" class="mini">やめる</button></div>
+  <div class="tuthead"><span id="tutphase">チュートリアル</span><select id="tutlesson"></select><button id="tutquit" class="keybtn">やめる<kbd>Y</kbd></button></div>
   <p id="tutcap"></p>
-  <div class="tutbtns"><button id="tutdemo" class="mini">お手本を最初から</button><button id="tuttry" class="mini">自分の側をやり直す</button><button id="tutskip" class="mini">とばす</button><button id="tutnext" class="mini"></button></div>
+  <div class="tutbtns"><button id="tutdemo" class="keybtn violet">お手本を最初から<kbd>O</kbd></button><button id="tuttry" class="keybtn gold">自分の側をやり直す<kbd>T</kbd></button><button id="tutskip" class="keybtn green">とばす<kbd>&gt;</kbd></button><button id="tutnext" class="keybtn green"><span></span><kbd>&gt;</kbd></button></div>
 </div>
 <div id="tutkey"></div>
 <div id="pzpanel" class="hidden">
-  <div class="tuthead"><span id="pzname"></span><span class="sp1"></span><button id="pzmenu" class="pzbtn">一覧<kbd>I</kbd></button><button id="pzquit" class="pzbtn">やめる<kbd>Y</kbd></button></div>
+  <div class="tuthead"><span id="pzname"></span><span class="sp1"></span><button id="pzmenu" class="keybtn">一覧<kbd>I</kbd></button><button id="pzquit" class="keybtn">やめる<kbd>Y</kbd></button></div>
   <p id="pzgoal"></p>
   <p id="pzmoves"></p>
   <p id="pzmsg"></p>
-  <div class="tutbtns"><button id="pzundo" class="pzbtn blue">1手もどす<kbd>U</kbd></button><button id="pzretry" class="pzbtn gold"><span></span><kbd>T</kbd></button><button id="pzans" class="pzbtn violet"><span></span><kbd>O</kbd></button></div>
-  <div class="pznav"><button id="pzprev" class="pzbtn green"><kbd>&lt;</kbd>◀ 前の問題</button><span class="sp1"></span><button id="pznext" class="pzbtn green"><span></span><kbd>&gt;</kbd></button></div>
+  <div class="tutbtns"><button id="pzundo" class="keybtn blue">1手もどす<kbd>U</kbd></button><button id="pzretry" class="keybtn gold"><span></span><kbd>T</kbd></button><button id="pzans" class="keybtn violet"><span></span><kbd>O</kbd></button></div>
+  <div class="pznav"><button id="pzprev" class="keybtn green"><kbd>&lt;</kbd>◀ 前の問題</button><span class="sp1"></span><button id="pznext" class="keybtn green"><span></span><kbd>&gt;</kbd></button></div>
 </div>
-<!-- お題解きを Y キーでやめる時の確認 -->
-<div id="pzask" class="overlay hidden subpanel" role="alertdialog" aria-labelledby="pzaskmsg"><div class="panel">
-  <p id="pzaskmsg">お題解きをやめて、タイトルへ戻りますか？</p>
-  <div class="askbtns"><button id="pzaskno" class="pzbtn green">続ける<kbd>Esc</kbd></button><button id="pzaskyes" class="pzbtn gold">やめる<kbd>Y</kbd></button></div>
+<!-- お題解き・チュートリアルを Y キーでやめる時の確認 -->
+<div id="askquit" class="overlay hidden subpanel" role="alertdialog" aria-labelledby="askquitmsg"><div class="panel">
+  <p id="askquitmsg"></p>
+  <div class="askbtns"><button id="askquitno" class="keybtn green">続ける<kbd>Esc</kbd></button><button id="askquityes" class="keybtn gold">やめる<kbd>Y</kbd></button></div>
 </div></div>
 <div id="popups"></div>
 <div id="bigtext"></div>
@@ -229,7 +230,7 @@
   <p class="note">CPUごとにキャラクターと、強さ・性格を細かく決められます。強さはプリセットを選んでからスライダーで調整してください。</p>
   <div id="aitabs"></div>
   <div class="aiwrap">
-    <canvas id="aipreview" width="120" height="120"></canvas>
+    <div class="aipv"><canvas id="aipreview" width="120" height="120"></canvas><div id="aistats" class="abstats"></div></div>
     <div id="aichar"></div>
   </div>
   <div id="aipresets"></div>
