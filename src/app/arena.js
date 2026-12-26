@@ -6,7 +6,10 @@ import { trainer } from './weights.js';
 // 対抗戦を回す：席を試合ごとにずらして（公平にするため）duel の試合を Worker で並列に回し、重みごとの平均得点・1位の回数を集める。Worker が作れなければ1試合ずつ
 export async function runArena(entries, games, spec, par, onProgress) {
   const k = entries.length, seats = (g) => Array.from({ length: 4 }, (_, i) => (i < k ? (i + g) % k : -1));
-  const jobs = Array.from({ length: games }, (_, g) => { const seat = seats(g); return { id: g, kind: 'duel', depth: trainer.depth, level: spec.level, cfg: spec.cfg, seed: 1000 + g * 7919, seat, ws: seat.map((e) => (e >= 0 ? entries[e].p : null)) }; });
+  const jobs = Array.from({ length: games }, (_, g) => {
+    const seat = seats(g);
+    return { id: g, kind: 'duel', depth: trainer.depth, level: spec.level, cfg: spec.cfg, seed: 1000 + g * 7919, seat, ws: seat.map((e) => (e >= 0 ? entries[e].p : null)) };
+  });
   const sum = new Array(k).fill(0), cnt = new Array(k).fill(0), wins = new Array(k).fill(0);
   let done = 0;
   const add = (job, scores) => {

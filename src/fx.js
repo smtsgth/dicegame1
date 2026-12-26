@@ -198,8 +198,7 @@ export class FX {
     }
   }
 
-  // サイコロのかけら（目の色と白）
-  // サイコロが消える時のかけら（色つき）
+  // サイコロが消える時のかけら（目の色と白）
   shards(pos, color, n = 10) {
     const hex = new THREE.Color(color).getHex();
     this.confetti(pos, n, 0.7, [0xffffff, 0xfff6e0, hex]);

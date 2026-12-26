@@ -10,7 +10,11 @@ import { updateMinimap } from './minimap.js';
 
 let hudTick = 0;
 // 1時間を超えたら 1:02:03 のように時間も出す
-export const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(Math.floor(s % 60)).padStart(2, '0'); return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`; };
+const two = (n) => String(n).padStart(2, '0');
+export function fmtTime(s) {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = two(Math.floor(s % 60));
+  return h > 0 ? `${h}:${two(m)}:${ss}` : `${m}:${ss}`;
+}
 
 // 変わったときだけDOMを書き換える（レイアウトの再計算を減らす）
 const hudCache = {};
@@ -23,7 +27,11 @@ function setHTML(id, v) { if (hudCache['h' + id] !== v) { hudCache['h' + id] = v
 // 同じ表になるので作り直さない（並べ替えや文字列づくり、点数の桁区切りを毎回しない）
 let boardKey = '';
 const numFmt = new Intl.NumberFormat(); // 点数の桁区切り（toLocaleString() と同じ結果。毎回作らずに使い回す）
-export const avatar = (c) => { const u = c.species >= 0 ? speciesIcon(c.species, Math.max(0, c.color)) : ''; return u ? `<img src="${u}" alt=""${SPECIES[c.species]?.id === 'mochi' ? ' class="low"' : ''}/>` : ''; };
+// 生き物の顔の絵（絵が無ければ空）。もちは背が低いので、絵を下げる
+export function avatar(c) {
+  const url = c.species >= 0 ? speciesIcon(c.species, Math.max(0, c.color)) : '';
+  return url ? `<img src="${url}" alt=""${SPECIES[c.species]?.id === 'mochi' ? ' class="low"' : ''}/>` : '';
+}
 // スコア表を更新する：中身を決める値が前と同じなら作り直さない（key で比べる）
 function updateBoard() {
   let key = `${G.level}|${G.followIdx}|${creatures.length}`;

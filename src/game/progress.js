@@ -35,8 +35,7 @@ export const endReason = (fill, elapsed) => PS.endReason({ fill, endFill: endFil
 // カウントダウン：{ readyT, go, show }
 export const countdown = (step, dt, readyT) => PS.countdown(step)(dt)(readyT);
 
-// CPU の考える間隔を進める。今考えるなら true
-// 戻り値が true の時だけ、その CPU が今回考える。間隔は c.ai.delay を基準にばらつかせる（乱数は rng.js）
+// CPU の考える間隔を進める。戻り値が true の時だけ、その CPU が今回考える。間隔は c.ai.delay を基準にばらつかせる（乱数は rng.js）
 export function thinkTick(c, dt) {
   const r = PS.thinkTimer(c.ai.delay)(dt)(c.thinkT)(randomState());
   c.thinkT = r.t;

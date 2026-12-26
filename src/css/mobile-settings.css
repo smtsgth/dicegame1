@@ -65,7 +65,7 @@ select.segsrc { display: none; }
 /* 一時停止の「サイコロの速さ・画面」窓：見出しの右（入らなければ下）にボタンの並び */
 .subpanel .psegs { display: flex; flex-direction: column; gap: 8px; margin: 0 auto 16px; max-width: 520px; }
 .subpanel .psegrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; color: #3a4566; }
-.subpanel .psegrow > b { width: 6.6em; flex: none; white-space: nowrap; text-align: left; font-weight: normal; }
+.subpanel .psegrow > b { min-width: 7.6em; flex: none; white-space: nowrap; text-align: left; font-weight: normal; }
 .subpanel .psegrow .seg { flex: 1 1 14em; margin-top: 0; }
 .subpanel .psegrow .seg button { font-size: 13px; padding: 6px 8px; }
 .subpanel .psubh { margin: 4px auto 8px; max-width: 520px; text-align: left; font-size: 15px; color: #ff8a00; }
@@ -101,24 +101,6 @@ select.segsrc { display: none; }
 button.rst { font: inherit; font-size: 11px; font-weight: 700; padding: 0 8px; margin-left: 4px; line-height: 1.7; border-radius: 8px; border: 1px solid #dfe6f1; background: #eef2f8; color: #3a4566; cursor: pointer; white-space: nowrap; flex: none; }
 button.rst:hover:not(:disabled) { background: #ffcf4a; border-color: #ffbf20; }
 button.rst:disabled { opacity: .4; cursor: default; }
-.subpanel .pvols label > button.rst { margin-left: 0; }
-@media (max-width: 400px) { .subpanel .pvols label > button.rst { padding: 0 5px; font-size: 10px; } }
-
-/* 一時停止の窓：初期値釦がある行とない行で、スライダーの幅をそろえる（値の欄＋釦の欄の幅は全行で同じ） */
-.subpanel .pvols label > span { width: 5.6em; }
-.subpanel .pvols label > button.rst, .subpanel .pvols label > i.rstsp { width: 3.6em; flex: none; padding: 0; text-align: center; margin-left: 0; }
-.subpanel .pvols label > i.rstsp { height: 1px; }
-@media (max-width: 520px) { .subpanel .pvols label > span { width: 5.2em; } }
-@media (max-width: 400px) { .subpanel .pvols label > span { width: 4.6em; } .subpanel .pvols label > button.rst, .subpanel .pvols label > i.rstsp { width: 3.2em; } }
-/* とても狭い画面（〜360px）：初期値釦は次の行の右端に出し、スライダーの幅を確保する */
-@media (max-width: 360px) {
-  .subpanel .pvols label:has(button.rst) { flex-wrap: wrap; row-gap: 2px; }
-  .subpanel .pvols label > i.rstsp { display: none; }
-  .subpanel .pvols label > button.rst { order: 9; margin-left: auto; width: auto; padding: 0 10px; }
-  .subpanel .pvols label:has(button.rst) input[type=range] { flex: 1 1 9em; }
-  .subpanel .pvols label:has(button.rst) > span { order: 8; margin-left: auto; width: auto; }
-  .subpanel .pvols label > button.rst { margin-left: 0; }
-}
 
 #aisliders button.rst { margin-left: 4px; }
 
@@ -166,11 +148,17 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #replaylist .sn { text-align: left; white-space: normal; }
 #replaylist .sp { flex: none; max-width: none; }
 .saveitem .mini:disabled { opacity: .45; }
+.aiend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; } /* CPU の窓の一番下の釦（戻る・決定） */
+.aiend .big { padding: 10px 20px; }
+.aiend small { font-size: 12px; }
 .nnw { flex: 1 1 100%; }
 #ainn { flex-wrap: wrap; }
 .nnwlist { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .nnwlist .sp { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 10px; cursor: pointer; }
 .nnwlist + .aichead { margin-top: 12px; }
+.tipq { width: 20px; height: 20px; margin-left: 6px; padding: 0; border: 1px solid #c9d3e3; border-radius: 50%; background: #fff; color: #ff8a00; font: bold 12px/1 system-ui, sans-serif; cursor: help; vertical-align: 1px; flex: none; }
+#aitip ul { margin: 6px 0; padding: 0; list-style: none; }
+#aitip li { margin: 4px 0; padding: 5px 8px; border-radius: 8px; background: rgba(120,140,190,.12); }
 .saveitem .sp { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #trainparval, #traingamesval { color: #c26a00; font-weight: bold; }
 #arena { margin-top: 10px; padding-top: 8px; border-top: 1px solid #eef2f8; text-align: center; }

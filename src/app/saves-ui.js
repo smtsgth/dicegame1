@@ -1,22 +1,21 @@
 // 学習の窓の「保存した重み」：保存枠の一覧・保存・呼び出し・削除・ファイルの書き出しと読み込み
 import { $, audio } from './core.js';
-import { esc } from './html.js';
+import { btnHtml, esc } from './html.js';
 import { MAX_SAVES, deleteWeights, exportWeights, importWeights, listSaves, loadWeights, loaded, saveWeights, trainer } from './weights.js';
 
 let onChange; // 重みが変わった時に呼ぶ（学習の窓の表示を作り直す）
 let saveSel = '';   // 保存先の枠（空なら新しい枠）
 // 保存した重み 1 つぶんの行：呼び出す釦（いま使っているものは色つき）・試合数・書き出し・消す
 function saveItemHtml(s) {
-  const id = esc(s.id);
-  return `<div class="saveitem"><button type="button" class="sp${s.id === loaded.id ? ' on' : ''}" data-load="${id}" ${trainer.running ? 'disabled' : ''}>${esc(s.name)}</button>
-    <span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span>
-    <button type="button" class="mini" data-export="${id}">書出</button><button type="button" class="mini" data-del="${id}">消す</button></div>`;
+  const mini = (label, data) => btnHtml(label, { cls: 'mini', data });
+  return `<div class="saveitem">${btnHtml(esc(s.name), { cls: 'sp', on: s.id === loaded.id, data: { load: s.id }, disabled: trainer.running })}
+    <span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span>${mini('書出', { export: s.id })}${mini('消す', { del: s.id })}</div>`;
 }
 // 保存した重みの一覧と、保存枠の数の表示を作る
 export function renderSaves() {
   const list = listSaves();
   if (saveSel && !list.some((s) => s.id === saveSel)) saveSel = '';
-  $('saveslots').innerHTML = [['', '＋新しい枠'], ...list.map((s) => [s.id, s.name])].map(([id, n]) => `<button type="button" class="${id === saveSel ? 'on' : ''}" data-slot="${esc(id)}">${esc(n)}</button>`).join('');
+  $('saveslots').innerHTML = [{ id: '', name: '＋新しい枠' }, ...list].map((s) => btnHtml(esc(s.name), { on: s.id === saveSel, data: { slot: s.id } })).join('');
   $('wexport').textContent = saveSel ? '選んだ枠を書き出す' : 'いまの重みを書き出す';
   $('wimport').textContent = saveSel ? 'ファイルをこの枠へ' : 'ファイルを新しい枠へ';
   $('wimportcur').disabled = trainer.running;
@@ -35,7 +34,9 @@ function saved(r, tip) {
 function bindFiles() {
   const download = ({ name, bytes }) => {
     const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-    a.href = url; a.download = `${name.replace(/[\\/:*?"<>|]/g, '_')}.safetensors`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    a.href = url; a.download = `${name.replace(/[\\/:*?"<>|]/g, '_')}.safetensors`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   let fileTarget = '';
   $('wexport').addEventListener('click', () => { const f = exportWeights(saveSel); if (f) { audio.sfx('ui'); download(f); } else alert('書き出す重みがありません。'); });

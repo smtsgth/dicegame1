@@ -3,6 +3,7 @@ import { PZ_LEVELS } from '../data/puzzle-levels.js';
 import { PUZZLES } from '../data/puzzles.js';
 import { pzGoalText } from '../game/puzzle-data.js';
 import { $, audio } from './core.js';
+import { btnHtml } from './html.js';
 import { MAX_CUSTOM, addCustom, clearCustom, pzDoneCount, pzIsDone } from './puzzle-store.js';
 
 let pzTab = 'l1'; // 開いている段階のタブ
@@ -12,8 +13,8 @@ export function initPzList(pick) { onPick = pick; }
 function renderPzList() {
   const lv = pzTab;
   $('pzgen').hidden = lv !== 'cu'; // 自動作成の操作は、自作を選んでいる時だけ出す
-  $('pztabs').innerHTML = PZ_LEVELS.map(([k, n, sub]) => `<button class="sp${k === lv ? ' on' : ''}" data-l="${k}" title="${sub}">${n}<small>${sub}</small><small>${pzDoneCount(k)}/${PUZZLES[k].length}</small></button>`).join('');
-  $('pzgrid').innerHTML = PUZZLES[lv].map((P, i) => `<button class="pzb${pzIsDone(lv, i) ? ' done' : ''}" data-i="${i}" title="${pzGoalText(P)}（${P.m}回）">${i + 1}<small>${P.m}手</small></button>`).join('');
+  $('pztabs').innerHTML = PZ_LEVELS.map(([l, n, sub]) => btnHtml(`${n}<small>${sub}</small><small>${pzDoneCount(l)}/${PUZZLES[l].length}</small>`, { cls: 'sp', on: l === lv, data: { l }, title: sub })).join('');
+  $('pzgrid').innerHTML = PUZZLES[lv].map((P, i) => btnHtml(`${i + 1}<small>${P.m}手</small>`, { cls: pzIsDone(lv, i) ? 'pzb done' : 'pzb', data: { i }, title: `${pzGoalText(P)}（${P.m}回）` })).join('');
 }
 // ---- お題の自動作成：Web Worker の専用ソルバーに作らせる ----
 let genW = null;

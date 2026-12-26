@@ -19,7 +19,6 @@ const b64 = (f32) => bytesToB64(new Uint8Array(f32.buffer, f32.byteOffset, f32.b
 // base64 の文字列を Float32Array に戻す
 export const fromB64 = (s) => new Float32Array(b64ToBytes(s).buffer);
 
-// 試合の始まりに呼ぶ。seed：その時の乱数の状態
 // 試合の始まりに呼ぶ：設定・CPU の重みを写し、記録を始める（seed ＝ その時の乱数の状態）
 export function recBegin(seed) {
   const snap = JSON.parse(JSON.stringify(settings)), w = {};

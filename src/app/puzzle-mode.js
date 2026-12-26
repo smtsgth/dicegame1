@@ -181,6 +181,14 @@ export function pzUpdate(dt) {
   if (G.pz.failed && pzTimer('retryT', dt)) pzSetup(G.pz.lv, G.pz.i, 'try');
 }
 const label = (id) => $(id).querySelector('span'); // 釦の文字の所（隣にキーの絵がある）
+// 窓の下に出す一言：お手本・達成・失敗・ふだんの説明
+function pzMessage() {
+  const pz = G.pz;
+  if (pz.phase === 'demo') return pz.demoDone ? 'これで達成！自分でもやってみよう' : '';
+  if (pz.solved) return `クリア！（${pz.moves}手）${pz.autoNext > 0 ? '　まもなく次の問題へ…' : ''}`;
+  if (pz.failed) return `回数を使い切った……${pz.retryT > 0 ? 'まもなくやり直し（「1手もどす」で続きから）' : '「1手もどす」か「やり直す」で'}`;
+  return '歩く・跳ぶ・飛び降りるは回数に入らない。沈んだサイコロは、次にサイコロを動かすと消える';
+}
 // お題の名前・目標・手数・手順の表示を更新する
 function pzUI() {
   const P = G.pz.P, [, name, sub] = PZ_LEVELS.find((l) => l[0] === G.pz.lv);
@@ -188,9 +196,7 @@ function pzUI() {
   $('pzgoal').textContent = pzGoalText(P);
   $('pzmoves').innerHTML = G.pz.phase === 'demo' ? `👀 お手本（答え）を見せています` :
     `サイコロを動かせる回数　残り <b class="${P.m - G.pz.moves <= 0 ? 'zero' : ''}">${Math.max(0, P.m - G.pz.moves)}</b> / ${P.m} 回`;
-  $('pzmsg').textContent = G.pz.phase === 'demo' ? (G.pz.demoDone ? 'これで達成！自分でもやってみよう' : '')
-    : G.pz.solved ? `クリア！（${G.pz.moves}手）${G.pz.autoNext > 0 ? '　まもなく次の問題へ…' : ''}` : G.pz.failed ? (G.pz.retryT > 0 ? '回数を使い切った……まもなくやり直し（「1手もどす」で続きから）' : '回数を使い切った……「1手もどす」か「やり直す」で')
-    : '歩く・跳ぶ・飛び降りるは回数に入らない。沈んだサイコロは、次にサイコロを動かすと消える';
+  $('pzmsg').textContent = pzMessage();
   $('pzmsg').className = G.pz.solved ? 'ok' : G.pz.failed ? 'ng' : '';
   $('pzundo').hidden = G.pz.phase !== 'try';
   $('pzundo').disabled = !G.pz.history.length;

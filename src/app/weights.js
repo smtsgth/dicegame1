@@ -53,14 +53,21 @@ export function trackBest() {
 }
 // ベストの重みを、学習に使う「いまの重み」にする
 export function loadBest() {
-  try { const o = loadJSON(BEST_KEY); if (!o || !applySaved({ st: o.st, net: o.net, games: o.games, updates: o.updates, phase: 'self' })) return false; } catch (e) { return false; }
+  try {
+    const o = loadJSON(BEST_KEY);
+    if (!o || !applySaved({ st: o.st, net: o.net, games: o.games, updates: o.updates, phase: 'self' })) return false;
+  } catch (e) { return false; }
   save(); changed(); return true;
 }
 
 // 対抗戦に出せる重み：いまの重み・保存した重み・ふつうのCPU（p が null）
 export function arenaEntries() {
   readSaves();
-  return [{ id: 'cur', name: 'いまの重み', p: brain.net ? brain.net.p.slice() : null }, ...saves.map((o) => ({ id: o.id, name: o.name, p: nets.get(o.id).p.slice() })), { id: 'cpu', name: `${levelName()}のCPU`, p: null }];
+  return [
+    { id: 'cur', name: 'いまの重み', p: brain.net ? brain.net.p.slice() : null },
+    ...saves.map((o) => ({ id: o.id, name: o.name, p: nets.get(o.id).p.slice() })),
+    { id: 'cpu', name: `${levelName()}のCPU`, p: null },
+  ];
 }
 
 // ---- 名前を付けた重み（16 個まで）。CPU ごとに選べるように nets へも入れておく ----
@@ -115,14 +122,17 @@ function putSave(o, slotId = '') {
 const metaOf = (o, name) => ({ name, games: o.games, updates: o.updates, phase: o.phase });
 // 枠 id（空ならいまの重み）を書き出す：{ name, bytes }
 export function exportWeights(id = '') {
-  if (!id) return brain.net ? { name: 'いまの重み', bytes: toSafetensors(brain.net, metaOf({ games: trainer.games, updates: trainer.updates, phase: trainer.phase }, 'いまの重み')) } : null;
+  if (!id) return brain.net ? { name: 'いまの重み', bytes: toSafetensors(brain.net, metaOf(trainer, 'いまの重み')) } : null;
   const o = readSaves().find((s) => s.id === id), net = netOf(o);
   return net ? { name: o.name, bytes: toSafetensors(net, metaOf(o, o.name)) } : null;
 }
 // ファイルの中身を、target（'cur'：いまの重み／枠の id：その枠に上書き／''：新しい枠）へ読み込む。壊れていれば Error
 export function importWeights(bytes, fileName, target) {
   const { net, meta } = fromSafetensors(bytes);
-  const o = { name: String(meta.name || fileName.replace(/\.[^.]*$/, '') || '無題').slice(0, 12), games: +meta.games || 0, updates: +meta.updates || 0, phase: meta.phase === 'self' ? 'self' : 'imitate', st: netToB64(net) };
+  const o = {
+    name: String(meta.name || fileName.replace(/\.[^.]*$/, '') || '無題').slice(0, 12),
+    games: +meta.games || 0, updates: +meta.updates || 0, phase: meta.phase === 'self' ? 'self' : 'imitate', st: netToB64(net),
+  };
   if (target === 'cur') { applySaved(o); save(); changed(); return 'ok'; }
   if (target) { const s = readSaves().find((x) => x.id === target); if (s) o.name = s.name; }
   return putSave(o, target);
@@ -163,8 +173,14 @@ export const changed = () => { if (trainer.onChange) trainer.onChange(); };
 const OPP_KEY = 'korokoro-nn-opp';
 trainer.opp = { mode: 'self', level: 'normal', slot: 0 };   // level：強さの段階か 'custom'（CPU設定の細かい設定で作った slot 番目のCPU）
 const savedOpp = loadJSON(OPP_KEY);
-if (savedOpp) trainer.opp = { mode: savedOpp.mode === 'cpu' ? 'cpu' : 'self', level: AI_LEVELS[savedOpp.level] || savedOpp.level === 'custom' ? savedOpp.level : 'normal', slot: Math.max(0, Math.min(7, savedOpp.slot | 0)) };
-export const oppLevel = () => (AI_LEVELS[trainer.opp.level] || trainer.opp.level === 'custom' ? trainer.opp.level : 'normal');
+const isLevel = (l) => l === 'custom' || !!AI_LEVELS[l]; // 選べる強さか
+if (savedOpp) {
+  trainer.opp = {
+    mode: savedOpp.mode === 'cpu' ? 'cpu' : 'self', level: isLevel(savedOpp.level) ? savedOpp.level : 'normal',
+    slot: Math.max(0, Math.min(7, savedOpp.slot | 0)),
+  };
+}
+export const oppLevel = () => (isLevel(trainer.opp.level) ? trainer.opp.level : 'normal');
 export const levelName = (l = oppLevel()) => (l === 'custom' ? `カスタム（CPU${trainer.opp.slot + 1}）` : AI_LEVEL_NAMES[l]);
 // 試合の Worker へ渡す相手の指定：{ level, cfg }。カスタムのときは、CPU設定の細かい設定（slot 番目）をそのまま写して渡す
 export function oppSpec() {

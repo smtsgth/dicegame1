@@ -74,10 +74,14 @@ function phi() {
 // 席（AIの設定）を作る。nn：ニューラルか／level：通常CPUの強さ／nnw：使う重みの名前（対抗戦用）／nnDepth：先読みの手数／
 // nnMix：先読みで決まらない時に通常CPUの考え方を使うか（併用。重みを学ぶ・比べる試合では使わない）
 // cfg：カスタム（CPU設定の細かい設定）のとき、その設定そのもの
-const slotOf = (nn, level, nnw = '', cfg = null, nnDepth = 0, nnMix = false) => (cfg ? { ...cfg, preset: 'custom', species: -1, color: -1, nn, nnw, nnDepth, nnMix } : { ...presetSlot(level), nn, nnw, nnDepth, nnMix });
+function slotOf(nn, level, nnw = '', cfg = null, nnDepth = 0, nnMix = false) {
+  const base = cfg ? { ...cfg, preset: 'custom', species: -1, color: -1 } : presetSlot(level);
+  return { ...base, nn, nnw, nnDepth, nnMix };
+}
 
 // 席ごとの「ニューラルか」。種類：eval（1 体だけニューラル・残りは CPU）／imitate（全員 CPU・その行動を写し取る）／self（全員ニューラル）／cpu（1 体だけニューラル・学ぶ）
-const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false, false], dagger: [true, true, true, true], distill: [true, true, true, true], value: [true, true, true, true], self: [true, true, true, true], cpu: [true, false, false, false] };
+const ALL = [true, true, true, true], FIRST = [true, false, false, false], NONE = [false, false, false, false];
+const FLAGS = { eval: FIRST, imitate: NONE, dagger: ALL, distill: ALL, value: ALL, self: ALL, cpu: FIRST };
 // SINK：学ぶために行動の記録（観測・選んだ手・得点）を残す種類（true）。まね系は記録でなく shown（正解つき）を残す
 const SINK = { value: false, eval: false, imitate: false, dagger: false, distill: false, self: true, cpu: true, duel: false };
 
@@ -91,7 +95,7 @@ const exploreOf = (kind) => (SINK[kind] ? 1 : kind === 'dagger' ? 0.8 : 0.4);
 const depthOf = (kind, depth, ddepth) => (kind === 'distill' ? ddepth : ['eval', 'duel', 'value'].includes(kind) ? depth : 0);
 // 席の設定を作る。対抗戦（duel）では、重みに 'duel0'〜 の名前を付けて席ごとに使わせる
 function makeSeats({ kind, level, nnLevel, cfg, ws, mix }, dp) {
-  if (kind !== 'duel') return Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], (FLAGS[kind][i] && nnLevel) || level, '', cfg, dp, kind === 'eval' && mix));
+  if (kind !== 'duel') return FLAGS[kind].map((nn) => slotOf(nn, (nn && nnLevel) || level, '', cfg, dp, kind === 'eval' && mix));
   ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
   return ws.map((p, i) => slotOf(!!p, level, 'duel' + i, cfg, dp));
 }
@@ -102,7 +106,12 @@ function makeHooks(kind, { trajs, shown, vtraj }) {
   const show = (x, m, a) => shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a });
   if (SINK[kind]) return { ...NO_HOOKS, record: (c, x, mask, a) => { trajs[c.id].push({ x, mask, a, score: scoreNow(c) }); } };
   switch (kind) {
-    case 'imitate': return { ...NO_HOOKS, watch: (c, mv) => { const a = actionIndex(mv); if (a < 0) return; const m = new Uint8Array(OUT), x = observe(c, undefined, m); if (m[a]) shown.push({ x, mask: m, a }); } };
+    // ふつうのCPUが選んだ動きを正解にする
+    case 'imitate': return { ...NO_HOOKS, watch: (c, mv) => {
+      const a = actionIndex(mv); if (a < 0) return;
+      const m = new Uint8Array(OUT), x = observe(c, undefined, m);
+      if (m[a]) shown.push({ x, mask: m, a });
+    } };
     // ニューラルが動いた局面で、ふつうのCPUならどうするかを正解にする
     case 'dagger': return { ...NO_HOOKS, teach: (c, x, m) => { const mv = cpuThink(c); if (!mv) return; const a = actionIndex(mv); if (a >= 0 && m[a]) show(x, m, a); } };
     // 先読みが選んだ動きを正解にする
@@ -115,7 +124,11 @@ function makeHooks(kind, { trajs, shown, vtraj }) {
 // value：局面ごとの特徴 vx と、そのあとの得点の増え方（割引合計）vy。finals：生き物ごとの最後の得点
 function valueSamples(vtraj, finals) {
   const vx = [], vy = [];
-  vtraj.forEach((steps, i) => { if (!steps.length) return; const R = returns(steps, finals[i], GAMMA); steps.forEach((s, k) => { vx.push(s.f); vy.push(R[k]); }); });
+  vtraj.forEach((steps, i) => {
+    if (!steps.length) return;
+    const R = returns(steps, finals[i], GAMMA);
+    steps.forEach((s, k) => { vx.push(s.f); vy.push(R[k]); });
+  });
   return { vx, vy };
 }
 

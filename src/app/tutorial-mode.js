@@ -120,13 +120,18 @@ export function tutUpdate(dt) {
   if (G.tut.step >= L.steps.length) G.tut.wait += 1.5;
   tutUI();
 }
+// できた後の一言：次のレッスンまでの秒数か、全部終わったこと
+function tutNextText() {
+  if (G.tut.i + 1 >= LESSONS.length) return 'これで全部のレッスンが終わり！';
+  return G.tut.shown ? `${Math.max(1, G.tut.left)}秒後に次のレッスンへ…` : '';
+}
 // レッスンの選択・説明・進み具合の表示を更新する
 function tutUI() {
   if (!G.tut) return;
   const L = LESSONS[G.tut.i];
   $('tutlesson').innerHTML = LESSONS.map((l, k) => `<option value="${k}"${k === G.tut.i ? ' selected' : ''}>${G.tut.done.has(k) ? '✔ ' : ''}${k + 1}. ${l.title}</option>`).join('');
   $('tutcap').innerHTML = `<span class="who cpu">👀 お手本（左）</span>${G.tut.cap}<br><span class="who me">✋ あなた（右）</span>` +
-    (G.tut.cleared ? `<b class="ok">できた！ ${G.tut.i + 1 < LESSONS.length ? (G.tut.shown ? `${Math.max(1, G.tut.left)}秒後に次のレッスンへ…` : '') : 'これで全部のレッスンが終わり！'}</b>` : L.task);
+    (G.tut.cleared ? `<b class="ok">できた！ ${tutNextText()}</b>` : L.task);
   $('tutnext').hidden = !G.tut.cleared && !G.tut.done.has(G.tut.i);
   $('tutnext').textContent = G.tut.i + 1 < LESSONS.length ? '次のレッスン ▶' : 'おわる';
   $('tutnext').classList.toggle('glow', G.tut.cleared);

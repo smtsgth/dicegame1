@@ -161,7 +161,7 @@ formatDef d v = case d.fmt of
 --  randWalk / randJump / randPush / randFlip  気まぐれで動くときに使う動き（歩く・転がす／ジャンプ／押し飛ばし／サイコロごとジャンプ）
 aiParamDefs :: Array ParamDef
 aiParamDefs =
-  [ { key: "depth", label: "先読み（手数）", kind: RangeItem, min: 1.0, max: 100.0, step: 1.0, fmt: Just (Plain "" "手"), tip: Nothing, off: false }
+  [ { key: "depth", label: "先読み（サイコロ1個を転がす回数）", kind: RangeItem, min: 1.0, max: 100.0, step: 1.0, fmt: Just (Plain "" "回"), tip: Nothing, off: false }
   , { key: "radius", label: "見る範囲", kind: RangeItem, min: 2.0, max: 240.0, step: 1.0, fmt: Just (Plain "" "マス"), tip: Nothing, off: false }
   , { key: "delay", label: "考える時間", kind: RangeItem, min: 0.0, max: 2.0, step: 0.05, fmt: Just (Fixed 2 "" "秒"), tip: Nothing, off: false }
   , { key: "randomness", label: "気まぐれ", kind: RangeItem, min: 0.0, max: 1.0, step: 0.02, fmt: Just (Percent), tip: Nothing, off: true }
