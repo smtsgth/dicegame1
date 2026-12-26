@@ -29,10 +29,9 @@ for (const L of LEVELS) L.ok0 = L.ok;
 const DIRCH = 'urdl'; // ↑→↓←
 const MODECH = { 'normal,2': '', 'special,2': 's', 'jump,2': 'j', 'jump,1': 'J', 'flip,2': 'x', 'flip,1': 'X' };
 
-// 難易度 L のランダムな盤面 { N, start, dice:[[x,z,向き番号]…] }。最初からそろってしまう形などは捨てて null
-function randomBoard(L) {
-  const N = L.N;
-  const n = ri(L.dice[0], L.dice[1]);
+const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+// n 個のサイコロを重ならないマスに、乱数の向きで置く [[x, z, 向き番号]…]
+function scatter(N, n) {
   const cells = new Set(), dice = [];
   while (dice.length < n) {
     const x = ri(0, N - 1), z = ri(0, N - 1);
@@ -40,34 +39,47 @@ function randomBoard(L) {
     cells.add(x + ',' + z);
     dice.push([x, z, ri(0, 23)]);
   }
-  if (ALL) {
-    // 目の組み合わせ：v の目を v 個以上まとめた組（2〜6）と、そばで一緒に消える 1 の目
-    const tops = [];
-    while (tops.length < n) {
-      const left = n - tops.length;
-      if (left === 1 || (tops.length && rnd() < 0.15)) { tops.push(1); continue; }
-      const v = ri(2, Math.min(6, left));
-      const c = Math.min(left, v + (rnd() < 0.2 ? 1 : 0));
-      for (let i = 0; i < c; i++) tops.push(v);
+  return dice;
+}
+// 全部消せる見込みのある目の組み合わせ n 個：v の目を v 個以上まとめた組（2〜6）と、そばで一緒に消える 1 の目を、混ぜて並べる
+function clearableTops(n) {
+  const tops = [];
+  while (tops.length < n) {
+    const left = n - tops.length;
+    if (left === 1 || (tops.length && rnd() < 0.15)) { tops.push(1); continue; }
+    const v = ri(2, Math.min(6, left));
+    const c = Math.min(left, v + (rnd() < 0.2 ? 1 : 0));
+    for (let i = 0; i < c; i++) tops.push(v);
+  }
+  for (let i = tops.length - 1; i > 0; i--) { const j = ri(0, i); [tops[i], tops[j]] = [tops[j], tops[i]]; }
+  return tops;
+}
+// 上の目が top になる向き番号を1つ選ぶ
+function orientFor(top) { const os = ORIENT.map((o, k) => [o, k]).filter(([o]) => o.t === top); return os[ri(0, os.length - 1)][1]; }
+// 最初から消える形（同じ目が目の数以上つながっている所）があるか
+function alreadyMatched(dice) {
+  const topAt = new Map(dice.map(([x, z, o]) => [x + ',' + z, ORIENT[o].t])), seen = new Set();
+  return dice.some(([x, z, o]) => {
+    const v = ORIENT[o].t; if (v === 1 || seen.has(x + ',' + z)) return false;
+    const group = [[x, z]]; seen.add(x + ',' + z); // 塊のマス。前から順に、隣の同じ目を後ろへ足していく
+    for (const [a, b] of group) for (const [dx, dz] of DIRS4) {
+      const k = (a + dx) + ',' + (b + dz);
+      if (!seen.has(k) && topAt.get(k) === v) { seen.add(k); group.push([a + dx, b + dz]); }
     }
-    for (let i = tops.length - 1; i > 0; i--) { const j = ri(0, i); [tops[i], tops[j]] = [tops[j], tops[i]]; }
-    dice.forEach((d, i) => { const os = ORIENT.map((o, k) => [o, k]).filter(([o]) => o.t === tops[i]); d[2] = os[ri(0, os.length - 1)][1]; });
-    // 全部同じ組で 1 がそばにいなければ消えない形を避けるため、1 だけの盤面はやめる
-    if (tops.every((t) => t === 1)) return null;
+    return group.length >= v;
+  });
+}
+// 難易度 L のランダムな盤面 { N, start, dice:[[x,z,向き番号]…] }。最初からそろってしまう形などは捨てて null
+function randomBoard(L) {
+  const N = L.N, n = ri(L.dice[0], L.dice[1]), dice = scatter(N, n);
+  if (ALL) {
+    const tops = clearableTops(n);
+    dice.forEach((d, i) => { d[2] = orientFor(tops[i]); });
+    if (tops.every((t) => t === 1)) return null; // 全部同じ組で 1 がそばにいなければ消えない形を避けるため、1 だけの盤面はやめる
   }
-  // 最初から消える形・1 だけのサイコロが多すぎる盤面はやめる
-  const topAt = new Map(dice.map(([x, z, o]) => [x + ',' + z, ORIENT[o].t]));
-  const seen = new Set();
-  for (const [x, z, o] of dice) {
-    const v = ORIENT[o].t, k0 = x + ',' + z; if (seen.has(k0) || v === 1) continue;
-    const st = [[x, z]], grp = new Set([k0]);
-    while (st.length) { const [a, b] = st.pop(); for (const [dx, dz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const k = (a + dx) + ',' + (b + dz); if (!grp.has(k) && topAt.get(k) === v) { grp.add(k); st.push([a + dx, b + dz]); } } }
-    for (const k of grp) seen.add(k);
-    if (grp.size >= v) return null;
-  }
-  let start;
-  if (rnd() < 0.5) start = dice[ri(0, n - 1)].slice(0, 2);
-  else { do { start = [ri(0, N - 1), ri(0, N - 1)]; } while (cells.has(start.join(','))); }
+  if (alreadyMatched(dice)) return null;
+  if (rnd() < 0.5) return { N, start: dice[ri(0, n - 1)].slice(0, 2), dice }; // 半分は、サイコロの上から始める
+  let start; do { start = [ri(0, N - 1), ri(0, N - 1)]; } while (dice.some(([x, z]) => x === start[0] && z === start[1]));
   return { N, start, dice };
 }
 
@@ -185,7 +197,6 @@ function pathOf(S0, acts, moves) {
   }
   return path;
 }
-const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 // 盤面 B で達成できるお題と、その最短の手順を探す { found：お題 → { depth 手数, path 手の文字 }, overflow }
 function solve(B, L) {
@@ -227,19 +238,20 @@ function walkGen(B, L) {
   return found;
 }
 
-// 解けたお題の中から、出すものを1つ選ぶ（同じ手数でもっと上のお題が取れるなら上を優先）
+// お題 g の出やすさ（0 なら出さない）。同じ手数でもっと上のお題（M+1 個・N+1 チェイン）が取れるなら、上のほうを出す
+function goalWeight(g, found, L, B) {
+  if (g === 'all') return L.goals.all * (B.dice.length >= 4 ? 1.5 : 1);
+  const [, kind, num] = /^(chain|clear)(\d+)$/.exec(g) || [], n = Number(num);
+  if (!kind || found[kind + (n + 1)]?.depth === found[g].depth) return 0;
+  if (kind === 'chain') return L.goals.chain * n / 2;
+  return n < 2 ? 0 : L.goals.clear;
+}
+// 解けたお題の中から、出すものを1つ選ぶ [お題, { depth, path }, 重み]
 function pickGoal(found, L, B) {
   const cand = [];
   for (const [g, f] of Object.entries(found)) {
-    if (f.depth < L.depth[0] || f.depth > L.depth[1]) continue;
-    let w = 0;
-    if (!L.ok(g)) continue;
-    if (g === 'all') w = L.goals.all * (B.dice.length >= 4 ? 1.5 : 1);
-    else if (g.startsWith('chain')) w = L.goals.chain * Number(g.slice(5)) / 2;
-    else if (g.startsWith('clear')) { const m = Number(g.slice(5)); if (m < 2) continue; if (found['clear' + (m + 1)]?.depth === f.depth) continue; w = L.goals.clear; }
-    else continue;
-    // 同じ手数でもっと上のお題が達成できるなら、上のほうを出す
-    if (g.startsWith('chain') && found['chain' + (Number(g.slice(5)) + 1)]?.depth === f.depth) continue;
+    if (f.depth < L.depth[0] || f.depth > L.depth[1] || !L.ok(g)) continue;
+    const w = goalWeight(g, found, L, B);
     if (w > 0) cand.push([g, f, w * (1 + f.depth / 10)]);
   }
   if (ALL) { const c = cand.find((x) => x[0] === 'all'); return c || null; }

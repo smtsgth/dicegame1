@@ -40,6 +40,23 @@ export function createQuality(renderer, scene, sun) {
     }
     if (sun.shadow.mapSize.x !== q.shadow) setShadowSize(q.shadow);
   }
+  // いちばん下げた解像度でも重い時：影を粗くし、それでもとても重ければ影を消す（画質か影を選び直すと戻る）
+  function lighten(ms) {
+    if (++dynRes.slow < 2) return;
+    if (sun.shadow.mapSize.x > 1024) { setShadowSize(1024); dynRes.slow = 0; }
+    else if (ms > 30 && dynRes.slow >= 4 && renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; needsMat(); }
+  }
+  // 平均フレーム時間 ms から、次の解像度を決める
+  function nextPR(ms) {
+    if (ms > 22) {
+      const pr = Math.max(MIN_PR, dynRes.pr * (ms > 45 ? 0.65 : 0.85));
+      if (pr === dynRes.pr) lighten(ms);
+      return pr;
+    }
+    if (ms >= 14) return dynRes.pr;
+    dynRes.slow = 0;
+    return Math.min(maxPR(), dynRes.pr * 1.1);
+  }
   // 自動：0.5秒ごとに平均フレーム時間を見て、重ければ解像度を下げ、余裕があれば戻す
   // とても重いときは大きく下げ、いちばん下げても重ければ影も粗くする
   function autoResolution(realDt) {
@@ -50,19 +67,7 @@ export function createQuality(renderer, scene, sun) {
     const ms = (dynRes.time / dynRes.frames) * 1000;
     dynRes.frames = 0; dynRes.time = 0;
     if (dynRes.cool > 0) { dynRes.cool--; return; }
-    let pr = dynRes.pr;
-    if (ms > 22) {
-      pr = Math.max(MIN_PR, pr * (ms > 45 ? 0.65 : 0.85));
-      if (pr === dynRes.pr && ++dynRes.slow >= 2) {
-        if (sun.shadow.mapSize.x > 1024) {
-          setShadowSize(1024); dynRes.slow = 0;
-        } else if (ms > 30 && dynRes.slow >= 4 && renderer.shadowMap.enabled) {
-          // それでもとても重いときは影を消す（画質か影を選び直すと戻る）
-          renderer.shadowMap.enabled = false; needsMat();
-        }
-      }
-    }
-    else if (ms < 14) { pr = Math.min(maxPR(), pr * 1.1); dynRes.slow = 0; }
+    const pr = nextPR(ms);
     if (Math.abs(pr - dynRes.pr) > 0.02) {
       dynRes.pr = pr; dynRes.cool = 1;
       setRes(pr);

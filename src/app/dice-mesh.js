@@ -11,9 +11,11 @@ const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
 const _col = new THREE.Color(), _white = new THREE.Color(1, 1, 1);
 const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
 
+// サイコロの入れ物を捨てる
+export function dropDiceMesh() { if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); } }
 // 全サイコロを1回で描く入れ物（InstancedMesh）を、cap 個ぶんの大きさで作る（足りなくなったら render が作り直す）
 export function makeDiceMesh(cap) {
-  if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); }
+  dropDiceMesh();
   G.diceMesh = new THREE.InstancedMesh(diceGeo, diceMat, cap);
   G.diceMesh.castShadow = true; G.diceMesh.receiveShadow = true;
   G.diceMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

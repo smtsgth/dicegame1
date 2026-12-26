@@ -1,4 +1,5 @@
 // 成績とリプレイの置き場（画面に依存しない部分）：端末への保存と読み出し、共有リンク用の圧縮
+import { b64ToBytes, bytesToB64 } from '../game/base64.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
 import { addStats, prune, shrink } from './records.js';
 
@@ -14,13 +15,11 @@ async function pipe(bytes, S) {
 // 記録を JSON → gzip → URL に載せられる base64url の文字列にする（共有リンク用）
 export async function pack(obj) {
   const u = await pipe(new TextEncoder().encode(JSON.stringify(obj)), CompressionStream);
-  let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return bytesToB64(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 // 共有リンクの文字列を記録に戻す
 export async function unpack(str) {
-  const t = atob(str.replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(t.length);
-  for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
+  const u = b64ToBytes(str.replace(/-/g, '+').replace(/_/g, '/'));
   return JSON.parse(new TextDecoder().decode(await pipe(u, DecompressionStream)));
 }
 

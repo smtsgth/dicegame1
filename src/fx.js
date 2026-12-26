@@ -273,6 +273,33 @@ export class FX {
     this._updatePools(dt);
   }
 
+  // 持ち主（s.home）へ飛んでいく粒：少し漂ってから加速し、着いたら光って消える。e3・e4：速さの減り方
+  _steer(s, dt, e3, e4) {
+    if (s.delay > 0) { s.delay -= dt; s.vx *= e3; s.vy *= e3; s.vz *= e3; return; }
+    const t = s.home.position, dx = t.x - s.x, dy = t.y + 0.6 - s.y, dz = t.z - s.z, d = Math.hypot(dx, dy, dz);
+    if (d < 0.35) { s.life = 0; this.star(new THREE.Vector3(t.x, t.y + 0.6, t.z), new THREE.Color(s.r, s.g, s.b), 1.1, 0.3); }
+    const acc = 40;
+    s.vx += (dx / d) * acc * dt; s.vy += (dy / d) * acc * dt; s.vz += (dz / d) * acc * dt;
+    s.vx *= e4; s.vy *= e4; s.vz *= e4;
+  }
+  // 粒 s を、描く配列の n 番目に書き込む
+  _drawSpark(n, s) {
+    const k = n * 3;
+    this.sPos[k] = s.x; this.sPos[k + 1] = s.y; this.sPos[k + 2] = s.z;
+    this.sCol[k] = s.r; this.sCol[k + 1] = s.g; this.sCol[k + 2] = s.b;
+    const f = s.life / s.max;
+    this.sSize[n] = s.size * (0.5 + 0.5 * f);
+    this.sAlpha[n] = Math.min(1, f * 1.8) * (0.75 + 0.25 * Math.sin(s.life * 40));
+  }
+  // 尾を引く粒は、今いる所に小さな粒を残す（この回で動いた後の位置）
+  _leaveTrails(nb) {
+    const born = this._born;
+    for (let i = 0; i < nb; i++) {
+      const s = born[i];
+      this.spark(s.x, this._bornY[i], s.z, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, s.trail, s.tiny ? 0.12 : 0.2, 0.35 + Math.random() * 0.2, -0.5);
+      born[i] = null;
+    }
+  }
   // 光の粒
   _updateSparks(dt) {
     let n = 0;
@@ -286,17 +313,7 @@ export class FX {
     for (let i = 0; i < sparks.length; i++) {
       const s = sparks[i];
       s.life -= dt;
-      if (s.home) {
-        // 持ち主へ向かって加速
-        if (s.delay > 0) { s.delay -= dt; s.vx *= e3; s.vy *= e3; s.vz *= e3; }
-        else {
-          const t = s.home.position, dx = t.x - s.x, dy = t.y + 0.6 - s.y, dz = t.z - s.z, d = Math.hypot(dx, dy, dz);
-          if (d < 0.35) { s.life = 0; this.star(new THREE.Vector3(t.x, t.y + 0.6, t.z), new THREE.Color(s.r, s.g, s.b), 1.1, 0.3); }
-          const acc = 40;
-          s.vx += (dx / d) * acc * dt; s.vy += (dy / d) * acc * dt; s.vz += (dz / d) * acc * dt;
-          s.vx *= e4; s.vy *= e4; s.vz *= e4;
-        }
-      }
+      if (s.home) this._steer(s, dt, e3, e4);
       if (s.life <= 0) { if (s.boom) this._boom(s); continue; }
       s.vy += s.grav * dt;
       const drag = s.home ? 1 : eDrag;
@@ -306,22 +323,11 @@ export class FX {
       if (s.y < 0.02) { s.y = 0.02; s.vy *= -0.4; }
       sparks[w++] = s;
       if (n >= MAX_SPARKS) continue; // 途中で増えて上限を超えた分は、この回は描かない（次の回の始めに古い方から捨てる）
-      const k = n * 3;
-      this.sPos[k] = s.x; this.sPos[k + 1] = s.y; this.sPos[k + 2] = s.z;
-      this.sCol[k] = s.r; this.sCol[k + 1] = s.g; this.sCol[k + 2] = s.b;
-      const f = s.life / s.max;
-      this.sSize[n] = s.size * (0.5 + 0.5 * f);
-      this.sAlpha[n] = Math.min(1, f * 1.8) * (0.75 + 0.25 * Math.sin(s.life * 40));
-      n++;
+      this._drawSpark(n++, s);
     }
     sparks.length = w;
     this._busy = false;
-    // 尾を引く粒は、今いる所に小さな粒を残す（この回で動いた後の位置）
-    for (let i = 0; i < nb; i++) {
-      const s = born[i];
-      this.spark(s.x, this._bornY[i], s.z, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, s.trail, s.tiny ? 0.12 : 0.2, 0.35 + Math.random() * 0.2, -0.5);
-      born[i] = null;
-    }
+    this._leaveTrails(nb);
     const g = this.points.geometry;
     g.setDrawRange(0, n);
     this.points.visible = n > 0;
@@ -367,42 +373,42 @@ export class FX {
 
   // リング・地面の光・光の柱・十字光・土ぼこり：まとめて描く入れ物へ
   _updatePools(dt) {
-    const P = this.pools, m = this._m, q = this._q, sc = this._s;
     for (const pl of this.poolList) pl.begin();
-    this.rings = this.rings.filter((r) => {
-      r.life -= dt;
-      if (r.life <= 0) return false;
-      const f = 1 - r.life / r.max;
-      P.ring.put(m.compose(r.p, FLAT, sc.setScalar(0.1 + (1 - Math.pow(1 - f, 3)) * r.maxR)), r.c, r.a * (1 - f));
+    this.rings = this._age(this.rings, dt, (r, f) => this._drawRing(r, f));
+    this.glows = this._age(this.glows, dt, (g, f) => this._drawGlow(g, f));
+    this._updateDusts(dt);
+    for (const pl of this.poolList) pl.end();
+  }
+  // 一覧 list を dt 秒進め、残っているものごとに draw(もの, 進み具合 0〜1) を呼ぶ。消えたものを除いた一覧を返す
+  _age(list, dt, draw) {
+    return list.filter((o) => {
+      o.life -= dt;
+      if (o.life <= 0) return false;
+      draw(o, 1 - o.life / o.max);
       return true;
     });
-    this.glows = this.glows.filter((g) => {
-      g.life -= dt;
-      if (g.life <= 0) return false;
-      const f = 1 - g.life / g.max;
-      if (g.kind === 'beam') {
-        const r = g.radius * (1 - f * 0.6);
-        P.beam.put(m.compose(g.p, q.identity(), sc.set(r * 2, g.height * (0.4 + Math.min(1, f * 4) * 0.6), r * 2)), g.c, Math.min(1, (1 - f) * 2) * 0.6);
-      } else if (g.kind === 'star') {
-        if (this.camera) q.copy(this.camera.quaternion); else q.identity();
-        q.multiply(this._qz.setFromAxisAngle(this._z, f * g.spin));
-        P.star.put(m.compose(g.p, q, sc.setScalar(Math.max(0.01, g.size * Math.sin(Math.PI * Math.min(1, f * 1.1))))), g.c, 1 - f * 0.5);
-      } else if (g.kind === 'spread') {
-        P.ground.put(m.compose(g.p, FLAT, sc.setScalar(g.size * (0.15 + 0.85 * (1 - (1 - f) * (1 - f))))), g.c, (1 - f) * 0.75);
-      } else {
-        P.ground.put(m.compose(g.p, FLAT, sc.setScalar(g.size * (0.6 + f * 0.6))), g.c, (1 - f) * (1 - f) * 0.5);
-      }
-      return true;
-    });
+  }
+  _drawRing(r, f) { this.pools.ring.put(this._m.compose(r.p, FLAT, this._s.setScalar(0.1 + (1 - Math.pow(1 - f, 3)) * r.maxR)), r.c, r.a * (1 - f)); }
+  // 光の板：beam 立ちのぼる柱／star こちらを向いて回る十字／spread 足元に広がる円／ground 地面の光
+  _drawGlow(g, f) {
+    const P = this.pools, m = this._m, q = this._q, sc = this._s;
+    if (g.kind === 'beam') {
+      const r = g.radius * (1 - f * 0.6);
+      P.beam.put(m.compose(g.p, q.identity(), sc.set(r * 2, g.height * (0.4 + Math.min(1, f * 4) * 0.6), r * 2)), g.c, Math.min(1, (1 - f) * 2) * 0.6);
+    } else if (g.kind === 'star') {
+      if (this.camera) q.copy(this.camera.quaternion); else q.identity();
+      q.multiply(this._qz.setFromAxisAngle(this._z, f * g.spin));
+      P.star.put(m.compose(g.p, q, sc.setScalar(Math.max(0.01, g.size * Math.sin(Math.PI * Math.min(1, f * 1.1))))), g.c, 1 - f * 0.5);
+    } else if (g.kind === 'spread') {
+      P.ground.put(m.compose(g.p, FLAT, sc.setScalar(g.size * (0.15 + 0.85 * (1 - (1 - f) * (1 - f))))), g.c, (1 - f) * 0.75);
+    } else {
+      P.ground.put(m.compose(g.p, FLAT, sc.setScalar(g.size * (0.6 + f * 0.6))), g.c, (1 - f) * (1 - f) * 0.5);
+    }
+  }
+  // 土ぼこり。半透明なので、奥から順に描く（1つずつ描いていた時と同じ重なり方に）
+  _updateDusts(dt) {
     const eDust = Math.exp(-5 * dt);
-    this.dusts = this.dusts.filter((d) => {
-      d.life -= dt;
-      if (d.life <= 0) return false;
-      d.p.addScaledVector(d.v, dt);
-      d.v.multiplyScalar(eDust);
-      return true;
-    });
-    // 土ぼこりは半透明なので、奥から順に描く（1つずつ描いていた時と同じ重なり方に）
+    this.dusts = this._age(this.dusts, dt, (d) => { d.p.addScaledVector(d.v, dt); d.v.multiplyScalar(eDust); });
     if (this.camera) {
       const cp = this.camera.position;
       for (const d of this.dusts) d.dist = d.p.distanceToSquared(cp);
@@ -410,8 +416,7 @@ export class FX {
     }
     for (const d of this.dusts) {
       const f = 1 - d.life / d.max;
-      P.dust.put(m.compose(d.p, q.identity(), sc.setScalar(0.6 + f * 1.4)), this.dustCol, 0.8 * (1 - f));
+      this.pools.dust.put(this._m.compose(d.p, this._q.identity(), this._s.setScalar(0.6 + f * 1.4)), this.dustCol, 0.8 * (1 - f));
     }
-    for (const pl of this.poolList) pl.end();
   }
 }

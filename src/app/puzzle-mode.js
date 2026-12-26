@@ -154,27 +154,31 @@ function pzSolved() {
   G.pz.autoNext = pzNeighbor(1) ? Math.max(PZ_AUTO_NEXT, tt + 0.6) : 0; // 技を決め終え、少し喜んでから次の問題へ自動で進む（最後の問題では進まない）
   pzUI();
 }
+// 待ち時間 G.pz[key] を dt 進める。ちょうど終わった時だけ true
+function pzTimer(key, dt) {
+  if (!(G.pz[key] > 0)) return false;
+  G.pz[key] -= dt;
+  if (G.pz[key] > 0) return false;
+  G.pz[key] = 0; return true;
+}
+// 解けなかった：仰向けに倒れて魂が抜け、少ししたら自動でやり直す
+function pzFail(c) {
+  G.pz.failed = true; c.tricks = null; c.faint = { t: 0 }; G.pz.retryT = PZ_RETRY;
+  audio.sfx('over'); pzUI();
+}
 // 毎フレーム：お手本の再生（demo）／目標の達成の判定／手数の上限で解けなければ、倒れて魂が抜け、少ししてから自動でやり直す／解けたら次のお題へ自動で進む
 export function pzUpdate(dt) {
-  const c = creatures[0];
-  const still = !diceBusy() && !c.anim;
-  if (G.pz.autoNext > 0 && G.pz.solved && G.pz.phase === 'try') {
-    G.pz.autoNext -= dt;
-    if (G.pz.autoNext <= 0) { G.pz.autoNext = 0; pzGo(1); return; }
-  }
+  const c = creatures[0], idle = () => !diceBusy() && !c.anim, still = idle();
+  if (G.pz.solved && G.pz.phase === 'try' && pzTimer('autoNext', dt)) { pzGo(1); return; }
   if (G.pz.phase === 'demo') { pzDemoStep(c, dt, still); return; }
   if (G.pz.check && still) {
     G.pz.check = false;
     if (!G.pz.solved && pzGoalMet(G.pz.P)) pzSolved();
   }
   if (still) pzVanish(G.pz.solved);
-  if (!G.pz.solved && !G.pz.failed && G.pz.moves >= G.pz.P.m && !diceBusy() && !c.anim && !G.pz.check) {
-    // 解けなかった：仰向けに倒れて魂が抜け、少ししたら自動でやり直す
-    G.pz.failed = true; c.tricks = null; c.faint = { t: 0 }; G.pz.retryT = PZ_RETRY;
-    audio.sfx('over'); pzUI();
-  }
+  if (!G.pz.solved && !G.pz.failed && G.pz.moves >= G.pz.P.m && idle() && !G.pz.check) pzFail(c);
   if (c.faint) c.faint.t += dt;
-  if (G.pz.retryT > 0 && G.pz.failed) { G.pz.retryT -= dt; if (G.pz.retryT <= 0) { G.pz.retryT = 0; pzSetup(G.pz.lv, G.pz.i, 'try'); } }
+  if (G.pz.failed && pzTimer('retryT', dt)) pzSetup(G.pz.lv, G.pz.i, 'try');
 }
 const label = (id) => $(id).querySelector('span'); // 釦の文字の所（隣にキーの絵がある）
 // お題の名前・目標・手数・手順の表示を更新する

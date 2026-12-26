@@ -6,7 +6,7 @@ import { buildScenery } from '../scenery.js';
 import { G } from './state.js';
 import { camera, qcfg, renderer, scene } from './core.js';
 import { placeCreatures, scatterDice } from './setup.js';
-import { makeDiceMesh } from './dice-mesh.js';
+import { dropDiceMesh, makeDiceMesh } from './dice-mesh.js';
 
 // 床・台・盤面の外の景色を作って G.boardGroup に載せる
 function buildGround() {
@@ -65,7 +65,7 @@ function disposeBoard() {
       for (const mt of [].concat(o.material || [])) { if (mt.map) mt.map.dispose(); mt.dispose(); }
     });
   }
-  if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); }
+  dropDiceMesh();
 }
 
 // 盤面全体を作る：盤の大きさ・霧・視点の遠さを合わせ、床と景色を作り直し、サイコロの入れ物を用意して、生き物とサイコロを置く（中身は setup.js）
@@ -83,7 +83,6 @@ export function buildBoard(size, density, setups) {
 
   // サイコロの入れ物は小さめに用意し、足りなくなったら大きく作り直す（広い盤面・高く積む設定でも重くならないように）
   makeDiceMesh(N * N * Math.min(2, Math.max(1, maxStack())));
-
 
   placeCreatures(setups);
   scatterDice(density);

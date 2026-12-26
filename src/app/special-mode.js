@@ -6,6 +6,11 @@ import { $, cam, saveSettings } from './core.js';
 import { held } from './input-state.js';
 import { tutKey } from './key-caps.js';
 
+// 窓（タイトル・結果・一時停止）をしまい、遊ぶ画面の表示を出す
+export function showPlay() {
+  for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
+  $('hud').classList.remove('hidden');
+}
 // 遊ぶ前の設定を預かって専用の設定 data にし、窓 panel を出す。G[name]（tut か pz）に state と預かった設定を置く
 export function enterSpecial(name, data, panel, state = {}) {
   saveSettings();
@@ -13,8 +18,7 @@ export function enterSpecial(name, data, panel, state = {}) {
   for (const k of Object.keys(data)) saved[k] = settings[k];
   Object.assign(settings, data);
   G[name] = { saved, ...state };
-  for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
-  $('hud').classList.remove('hidden');
+  showPlay();
   document.body.classList.add('tutorial');
   $(panel).classList.remove('hidden');
 }

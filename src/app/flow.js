@@ -10,7 +10,7 @@ import { held } from './input-state.js';
 import { avatar, fmtTime } from './hud.js';
 import { bigText } from './messages.js';
 import { startGameMusic, syncShuffleBtn } from './music.js';
-import { leaveSpecial } from './special-mode.js';
+import { leaveSpecial, showPlay } from './special-mode.js';
 import { closePart, closeSub, pauseShot, syncPauseVol } from './pause-panel.js';
 import { songIsOpen } from './set-song.js';
 import { setupTitleScene } from './title-scene.js';
@@ -34,8 +34,7 @@ export function startGame() {
   held.clear();
   // カウントダウン（設定の秒数。0 ならすぐ始まる）
   if (G.readyT > 0) { bigText(String(settings.countdown), 2); audio.sfx('ui', 0.9); }
-  for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
-  $('hud').classList.remove('hidden');
+  showPlay();
   $('compass').classList.toggle('hidden', !G.human);
   if (!G.training) startGameMusic();
 }

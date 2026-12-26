@@ -19,39 +19,40 @@ import { recTick } from './replay.js';
 
 export { ease } from '../game/ease.js';
 
+// 転がし・サイコロごとジャンプの終わり：回した分だけ向きを変え、上の目を決める
+function settleTurn(d, A) {
+  const qr = new THREE.Quaternion().setFromAxisAngle(A.axis, A.type === 'flip' ? A.angle : Math.PI / 2);
+  if (A.twist) qr.multiply(new THREE.Quaternion().setFromAxisAngle(A.twAxis, A.twist));
+  d.q.copy(qr.multiply(A.q0));
+  snapQuat(d.q);
+  d.top = topValue(d.q);
+}
+// 着地した所の音・土ぼこり・画面の揺れ。A.soft：そっと置いた時は控えめ
+function landEffects(d, A) {
+  const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
+  if (A.type === 'roll') view.audio.sfx('rollend', volAt(p, creatures[d.owner]) * 0.8); // 次の面に倒れた「コトン」
+  else if (A.type === 'flip' || A.type === 'fall') {
+    view.fx.dust(p, A.soft ? 3 : A.type === 'flip' ? 10 : 6);
+    const v = volAt(p, creatures[d.owner]) * (A.soft ? 0.5 : 1);
+    view.audio.sfx('land', v);
+    if (!A.soft) G.shake = Math.max(G.shake, 0.1 * v);
+  } else if (A.type === 'slide' && A.dist > 1 && d.lv === 0) {
+    p.y = 0.1;
+    view.fx.dust(p, 8); G.shake = Math.max(G.shake, 0.06 * volAt(p));
+    view.audio.sfx('land', volAt(p));
+  }
+}
 // 動きが終わったサイコロの後始末（向きを決める・着地の音と土ぼこり・そろい判定）
 // A.type：roll 転がし／flip サイコロごとジャンプ／fall 落下／slide 滑り／held 持たれている。着いたらそろい判定（checkMatch）へ
 function finishAnim(d) {
   const A = d.anim;
-  if (A.type === 'roll' || A.type === 'flip') {
-    const qr = new THREE.Quaternion().setFromAxisAngle(A.axis, A.type === 'flip' ? A.angle : Math.PI / 2);
-    if (A.twist) qr.multiply(new THREE.Quaternion().setFromAxisAngle(A.twAxis, A.twist));
-    d.q.copy(qr.multiply(A.q0));
-    snapQuat(d.q);
-    d.top = topValue(d.q);
-  }
-  if (A.type === 'roll' && A.fromLv <= d.lv) {
-    // 次の面に倒れた「コトン」
-    const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
-    view.audio.sfx('rollend', volAt(p, creatures[d.owner]) * 0.8);
-  }
+  if (A.type === 'roll' || A.type === 'flip') settleTurn(d, A);
   if (A.type === 'roll' && A.fromLv > d.lv) {
     // 積んだ上から転がり落ちた：下まで落とす
     d.anim = { type: 'fall', t: 0, dur: 0.1 + 0.09 * (A.fromLv - d.lv), y0: A.fromLv + 0.5 };
     return;
   }
-  if (A.type === 'flip' || A.type === 'fall') {
-    const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
-    view.fx.dust(p, A.soft ? 3 : A.type === 'flip' ? 10 : 6);
-    const v = volAt(p, creatures[d.owner]) * (A.soft ? 0.5 : 1);
-    view.audio.sfx('land', v);
-    if (!A.soft) G.shake = Math.max(G.shake, 0.1 * v);
-  }
-  if (d.anim.type === 'slide' && d.anim.dist > 1 && d.lv === 0) {
-    const p = new THREE.Vector3(worldX(d.x), 0.1, worldZ(d.z));
-    view.fx.dust(p, 8); G.shake = Math.max(G.shake, 0.06 * volAt(p));
-    view.audio.sfx('land', volAt(p));
-  }
+  landEffects(d, A);
   d.anim = null;
   checkMatch(d);
   // お題：サイコロの動きが全部止まったら、その手より前から沈んでいたサイコロはすぐ盤面から外す（見た目は沈みながら消える）
