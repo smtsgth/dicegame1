@@ -65,7 +65,11 @@ function pzSetCreature(c, who) {
 function pzSetup(lv, i, phase = 'try') {
   blurActive();
   const P = PUZZLES[lv][i];
-  Object.assign(G.pz, { lv, i, P, phase, autoNext: 0, retryT: 0, moves: 0, dm: 0, cleared: 0, maxChain: 0, solved: false, failed: false, check: false, history: [], step: 0, wait: 1.0, demoDone: false });
+  Object.assign(G.pz, {
+    lv, i, P, phase, autoNext: 0, retryT: 0,
+    moves: 0, dm: 0, cleared: 0, maxChain: 0, solved: false, failed: false, check: false, history: [], // 解いている途中の様子
+    step: 0, wait: 1.0, demoDone: false, // お手本の再生
+  });
   fx.clear(); $('popups').innerHTML = '';
   const who = phase === 'demo'
     ? { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 }

@@ -49,7 +49,10 @@ export class Net {
   }
   // 旧形式（JSON）での書き出し・読み込み。いまの保存は weights-io.js の safetensors。形が違えば null（使えない重み）
   toJSON() { return { v: 2, R, H, IN, OUT, p: Array.from(this.p, (v) => Math.round(v * 1e4) / 1e4) }; }
-  static fromJSON(o) { if (!o || o.v !== 2 || o.IN !== IN || o.H !== H || o.OUT !== OUT || !Array.isArray(o.p) || o.p.length !== sizeOf()) return null; return new Net(Float32Array.from(o.p)); }
+  static fromJSON(o) {
+    const same = o && o.v === 2 && o.IN === IN && o.H === H && o.OUT === OUT && Array.isArray(o.p) && o.p.length === sizeOf();
+    return same ? new Net(Float32Array.from(o.p)) : null;
+  }
 }
 
 // 印のついた行動だけで softmax（logit z → 確率 p）。temp が小さいほど、点の高い行動に偏る。印のない行動の確率は 0

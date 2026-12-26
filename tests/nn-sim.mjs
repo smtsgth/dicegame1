@@ -1,9 +1,7 @@
 // ニューラルCPUの先読み用シミュレーター（src/game/nn-sim.js）の決まりを、小さな盤面で確かめる（Node だけで動く）。
 // 本体との突き合わせは scripts/sim-diff.mjs（ブラウザが要る）。
 import { DEFAULT_W, TOPO, act, makeSim, rivalGain } from '../src/game/nn-sim.js';
-
-let ok = 0, ng = 0;
-const check = (name, cond, info = '') => { if (cond) ok++; else ng++; console.log(`${cond ? 'OK' : 'NG'}  ${name}${info ? `  (${info})` : ''}`); };
+import { check, finish } from './check.mjs';
 
 // 盤面を作る：piles は { 'x,z': [下の目, …, 上の目] }、held は持っているサイコロの目（0 なら持たない）
 const N = 5, PLACE_N = [0, 7], GRAB_N = [0, 6]; // 手の番号：[方向, やり方]（方向 0＝奥、やり方 7＝置く・6＝持つ）
@@ -44,5 +42,4 @@ X = two(0.2);
 check('置いたサイコロが着くまでに沈み切るなら、繋がらない', X && X.sunk === 0, X ? `沈めた数 ${X.sunk}` : '打てない');
 X = act(sim({ '2,0': [2] }, [2, 2], 0, [], { '2,0': 0.05 }), 1, 0); // 1 マス歩く間に沈み切る
 check('沈み切ったサイコロは盤面から消える', X && X.s[0] === 2 && !X.cols[0 * N + 2].length, X ? `沈み ${X.s[0]}` : '歩けない');
-console.log(`${ok}/${ok + ng} 件 OK`);
-process.exit(ng ? 1 : 0);
+finish('nn-sim');

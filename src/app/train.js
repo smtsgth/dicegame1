@@ -8,7 +8,7 @@ import { audio, fx } from './core.js';
 import { toTitle } from './flow.js';
 import { playGame } from './selfplay.js';
 import { isMimic, toSamples, transferList } from './packing.js';
-import { changed, ctl, levelName, loadBrain, oppSpec, save, trackBest, trainer } from './weights.js';
+import { changed, ctl, levelName, loadBrain, mean, oppSpec, save, trackBest, trainer } from './weights.js';
 import { loadStr, saveStr } from '../game/storage.js';
 
 export * from './weights.js';
@@ -84,7 +84,10 @@ function runGames(kind, n) {
   return Promise.all(ps);
 }
 // 1回待つ（画面を固めないため）。タブが裏にあっても止まりにくい Worker の時計を使い、無ければ setTimeout
-const tick = () => new Promise((res) => { timer = 1; if (clock) { clock.onmessage = () => { timer = 0; res(); }; clock.postMessage(0); } else timer = setTimeout(() => { timer = 0; res(); }, 0); });
+const tick = () => new Promise((resolve) => {
+  const done = () => { timer = 0; resolve(); };
+  if (clock) { timer = 1; clock.onmessage = done; clock.postMessage(0); } else timer = setTimeout(done, 0);
+});
 function makeClock() {
   try {
     const url = URL.createObjectURL(new Blob(['onmessage=()=>setTimeout(()=>postMessage(0),0)'], { type: 'text/javascript' }));
@@ -122,7 +125,6 @@ function statusText(m) {
   if (trainer.phase === 'imitate') return MIMIC_TEXT[mimicKind()]();
   return trainer.opp.mode === 'cpu' ? `「${levelName()}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
 }
-const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 // 強さを測る：先読みありで通常CPUと EVAL_GAMES 試合して、ニューラルとCPUの平均得点を記録する。ベストの重みも更新
 async function evaluate(my) {
@@ -177,7 +179,7 @@ async function loop(my) {
     trainer.games += rs.length;
     const scores = rs.map((r) => (kind === 'cpu' ? r.scores[0] : mean(r.scores)));
     if (kind === 'cpu') {
-      for (const r of rs) { const o = (r.scores[1] + r.scores[2] + r.scores[3]) / 3; trainer.recent.push({ nn: r.scores[0], opp: o, win: r.scores[0] > Math.max(r.scores[1], r.scores[2], r.scores[3]) }); }
+      for (const { scores: [nn, ...others] } of rs) trainer.recent.push({ nn, opp: mean(others), win: nn > Math.max(...others) });
       if (trainer.recent.length > 60) trainer.recent.splice(0, trainer.recent.length - 60);
       trainer.live.push(mean(trainer.recent.map((x) => x.nn)));
     }

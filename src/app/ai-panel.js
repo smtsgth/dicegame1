@@ -49,10 +49,10 @@ function charHtml(sp, col) {
   const name = def ? `${def.name}（${col >= 0 ? def.colorNames[col] : '色おまかせ'}）` : 'おまかせ';
   const kind = (i, html) => btnHtml(html, { cls: 'sp', on: i === sp || (i < 0 && sp < 0), data: { s: i } });
   const kinds = SPECIES.map((d, i) => kind(i, spIcon(i, i === sp ? col : 0) + d.name)).join('');
-  const colors = def && btnHtml('?', { cls: 'sw rnd', on: col < 0, data: { c: -1 }, title: 'おまかせ' }) + def.colors.map((c, i) => swatchHtml(c, def.colorNames[i], i === col, { c: i })).join('');
+  const anyColor = btnHtml('?', { cls: 'sw rnd', on: col < 0, data: { c: -1 }, title: 'おまかせ' });
+  const colors = def && anyColor + def.colors.map((c, i) => swatchHtml(c, def.colorNames[i], i === col, { c: i })).join('');
   return `
     <div class="aichead">キャラクター：<b>${name}</b></div>
-    ${def ? `<div class="abstats">${abilityHtml(def.ab)}</div>` : ''}
     <div class="aisp">${kind(-1, '<span class="ic q">?</span>おまかせ')}${kinds}</div>
     ${def ? `<div class="aicol">${colors}</div>` : ''}`;
 }
@@ -76,6 +76,7 @@ function renderAiPanel() {
   $('aisliders').innerHTML = AI_PARAM_DEFS.map((d) => (d.type === 'bool' ? boolRow(slot, d) : d.off ? offRow(slot, d) : rangeRow(slot, d, eff))).join('');
   const sp = slot.species ?? -1, col = slot.color ?? -1;
   $('aichar').innerHTML = charHtml(sp, col);
+  $('aistats').innerHTML = SPECIES[sp] ? abilityHtml(SPECIES[sp].ab) : ''; // おまかせの時は出さない
   aiPreviewSet(sp, col);
 }
 $('aichar').addEventListener('click', (e) => {

@@ -51,18 +51,25 @@ const PLAY_KEYS = {
   KeyN: nextSong, KeyB: prevSong, KeyM: toggleMute, KeyL: () => cycleMap(), KeyH: () => toggleHelp(),
   NumpadAdd: () => zoom(-2), NumpadSubtract: () => zoom(2),
 };
-// お題解きの間だけのキー：上の窓の釦を押したのと同じ
-const PZ_KEYS = { KeyT: 'pzretry', KeyO: 'pzans', KeyI: 'pzmenu', Comma: 'pzprev', Period: 'pznext' };
+// お題解き・チュートリアルの間だけのキー：上の窓の釦を押したのと同じ
+const PANEL_KEYS = {
+  pz: { KeyT: 'pzretry', KeyO: 'pzans', KeyI: 'pzmenu', Comma: 'pzprev', Period: 'pznext' },
+  tut: { KeyT: 'tuttry', KeyO: 'tutdemo', Period: () => ($('tutskip').hidden ? 'tutnext' : 'tutskip') }, // できた後は「次のレッスン」に替わる
+};
 // やめる（Y）は、押し間違いでやめてしまわないように確認の窓を出す。窓が出ている間は、もう一度 Y でやめ、Esc で続ける（ほかのキーは効かない）
-const askOpen = () => !$('pzask').classList.contains('hidden');
-function askQuit(open) { held.clear(); audio.sfx('ui'); $('pzask').classList.toggle('hidden', !open); }
+const askOpen = () => !$('askquit').classList.contains('hidden');
+function askQuit(open) {
+  held.clear(); audio.sfx('ui');
+  $('askquitmsg').textContent = `${G.pz ? 'お題解き' : 'チュートリアル'}をやめて、タイトルへ戻りますか？`;
+  $('askquit').classList.toggle('hidden', !open);
+}
 function askKey(e) {
   e.preventDefault();
   if (e.repeat) return;
-  if (e.code === 'KeyY') $('pzaskyes').click(); else if (e.code === 'Escape') $('pzaskno').click();
+  if (e.code === 'KeyY') $('askquityes').click(); else if (e.code === 'Escape') $('askquitno').click();
 }
-$('pzaskno').addEventListener('click', () => askQuit(false));
-$('pzaskyes').addEventListener('click', () => { $('pzask').classList.add('hidden'); $('pzquit').click(); });
+$('askquitno').addEventListener('click', () => askQuit(false));
+$('askquityes').addEventListener('click', () => { $('askquit').classList.add('hidden'); $(G.pz ? 'pzquit' : 'tutquit').click(); });
 const ZOOM_KEYS = { '+': -2, '=': -2, '-': 2 }; // 配列によって場所の違うキーは、出る文字で見分ける
 // 一時停止中：開いている窓があれば、Esc でその窓を閉じるのが先
 function pauseKey(e) {
@@ -94,9 +101,12 @@ window.addEventListener('keydown', (e) => {
   if (G.state === 'pause') { pauseKey(e); return; }
   if (askOpen()) { askKey(e); return; }
   if (moveKey(e)) return;
-  if (G.pz && (e.code in PZ_KEYS || e.code === 'KeyY')) {
+  const keys = PANEL_KEYS[G.pz ? 'pz' : G.tut ? 'tut' : ''];
+  if (keys && (e.code in keys || e.code === 'KeyY')) {
     if (e.repeat || !$('pzlist').classList.contains('hidden')) return;
-    if (e.code === 'KeyY') askQuit(true); else $(PZ_KEYS[e.code]).click();
+    if (e.code === 'KeyY') { askQuit(true); return; }
+    const k = keys[e.code], b = $(typeof k === 'function' ? k() : k);
+    if (!b.hidden) b.click();
     return;
   }
   if (PLAY_KEYS[e.code]) PLAY_KEYS[e.code](e); else if (e.key in ZOOM_KEYS) zoom(ZOOM_KEYS[e.key]);
@@ -120,7 +130,9 @@ document.querySelectorAll('#pad [data-dir]').forEach((b) => {
 });
 // 画面の釦：押した瞬間に動く
 const onPress = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); });
-for (const [id, key] of [['shiftbtn', 'shiftToggle'], ['jumpbtn', 'jumpToggle'], ['flipbtn', 'flipToggle']]) onPress(id, () => { mods[key] = !mods[key]; $(id).classList.toggle('on', mods[key]); });
+for (const [id, key] of [['shiftbtn', 'shiftToggle'], ['jumpbtn', 'jumpToggle'], ['flipbtn', 'flipToggle']]) {
+  onPress(id, () => { mods[key] = !mods[key]; $(id).classList.toggle('on', mods[key]); });
+}
 for (const [id, mode] of [['grabbtn', 'grab'], ['placebtn', 'place']]) onPress(id, () => { if (G.human) act(G.human, G.human.facing, mode); });
 onPress('trickbtn', () => humanTrick(mods.shiftToggle));
 onPress('rotL', () => rotateCam(-1)); onPress('rotR', () => rotateCam(1));

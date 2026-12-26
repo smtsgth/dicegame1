@@ -63,8 +63,10 @@ export function moveTimes({ walkT = WALK_TIME, rollT = ROLL_TIME, jumpT = JUMP_T
 // 盤面を作る：N・生き物の位置・列（[[サイコロ番号…] …] マスごと）・サイコロごとの向き・沈み・連鎖・ほかの生き物のいるマス・持っているサイコロの番号（無ければ -1）
 //   tm：手ごとの時間（moveTimes）／rem：サイコロごとの、沈み切るまでの残り時間（沈み中でなければ使わない。無指定は sinkTime）
 export function makeSim(N, cx, cz, cols, o, s, ch, occ, held, { tm = moveTimes(), rem } = {}) {
-  const cfg = { climbH: settings.climb * UNIT, jump1H: Math.max(settings.jump1H * UNIT, settings.climb * UNIT), pushMax: settings.pushMax, maxStack: settings.maxStack, throwMax: settings.throwMax, chainRate: settings.chainRate };
-  const live = []; for (let k = 0; k < cols.length; k++) if (cols[k].length) live.push(k); // 空でなくなったことのある列（盤面の評価で、全マスを見ずに済ませる）
+  const { climb, jump1H, pushMax, maxStack, throwMax, chainRate } = settings;
+  const cfg = { climbH: climb * UNIT, jump1H: Math.max(jump1H * UNIT, climb * UNIT), pushMax, maxStack, throwMax, chainRate };
+  const live = []; // 空でなくなったことのある列（盤面の評価で、全マスを見ずに済ませる）
+  for (let k = 0; k < cols.length; k++) if (cols[k].length) live.push(k);
   const r = Array.from(o, (_, i) => (s[i] === 1 ? rem?.[i] ?? tm.sink : 0)), sk = [];
   for (let i = 0; i < s.length; i++) if (s[i] === 1) sk.push(i);
   return { N, cx, cz, cols, live, o: Array.from(o), s: Array.from(s), ch: Array.from(ch), r, sk, occ, held, sunk: 0, pts: 0, maxChain: 0, tm, took: 0, land: 0, cfg };
@@ -106,12 +108,17 @@ function sink(S, list, chain, isOne, area) {
   S.pts += topV(S, list[0]) * list.length * (1 + (chain - 1) * S.cfg.chainRate) * (isOne ? 2 : 1); // 本当の得点（÷10）。目×個数×連鎖倍率
   if (isOne) return;
   // 隣の1の目（とそれに繋がる1の目）も一緒に沈む
-  S.pos = new Map(); for (let k = 0; k < S.cols.length; k++) { const c = S.cols[k]; for (const id of c) S.pos.set(id, [k % S.N, (k / S.N) | 0]); } // 位置の表は、1の目を探す時だけ作る
+  S.pos = new Map(); // サイコロ → マス。1の目を探す時だけ作る
+  for (let k = 0; k < S.cols.length; k++) for (const id of S.cols[k]) S.pos.set(id, [k % S.N, (k / S.N) | 0]);
   const found = [], seen = new Set(), q = [];
-  const add = (x, z) => { const t = inB(S, x, z) && h(S, x, z) === 1 ? topId(S, x, z) : -1; if (t >= 0 && S.s[t] === 0 && topV(S, t) === 1 && !seen.has(t)) { seen.add(t); found.push(t); q.push(t); } };
-  const posOf = (i) => { const c = S.pos.get(i); return c; };
-  for (const i of area) { const [x, z] = posOf(i); for (let d = 0; d < 4; d++) add(x + DX[d], z + DZ[d]); }
-  while (q.length) { const [x, z] = posOf(q.pop()); for (let d = 0; d < 4; d++) add(x + DX[d], z + DZ[d]); }
+  const add = (x, z) => {
+    const t = inB(S, x, z) && h(S, x, z) === 1 ? topId(S, x, z) : -1;
+    if (t < 0 || S.s[t] !== 0 || topV(S, t) !== 1 || seen.has(t)) return;
+    seen.add(t); found.push(t); q.push(t);
+  };
+  const addAround = (i) => { const [x, z] = S.pos.get(i); for (let d = 0; d < 4; d++) add(x + DX[d], z + DZ[d]); };
+  for (const i of area) addAround(i);
+  while (q.length) addAround(q.pop());
   if (found.length) sink(S, found, chain, true, found);
 }
 // サイコロ i（列のいちばん上）が x,z に来た：そろったか確かめる。決まりは本体の判定と同じ：
@@ -121,7 +128,11 @@ function sink(S, list, chain, isOne, area) {
 function checkMatch(S, i, x, z) {
   if (S.s[i] !== 0 || h(S, x, z) !== 1) return;
   const v = topV(S, i);
-  const nbs = []; for (let d = 0; d < 4; d++) { const nx = x + DX[d], nz = z + DZ[d]; if (inB(S, nx, nz)) { const t = topId(S, nx, nz); if (t >= 0) nbs.push(t); } }
+  const nbs = []; // 隣のマスの、一番上のサイコロ
+  for (let d = 0; d < 4; d++) {
+    const nx = x + DX[d], nz = z + DZ[d], t = inB(S, nx, nz) ? topId(S, nx, nz) : -1;
+    if (t >= 0) nbs.push(t);
+  }
   if (v === 1) { const sk = nbs.find((k) => S.s[k] === 1); if (sk !== undefined) sink(S, [i], Math.max(1, S.ch[sk]), true, [i]); return; }
   if (!nbs.some((k) => topV(S, k) === v)) return;
   const g = group(S, v, x, z), sinking = g.filter((k) => S.s[k] === 1), normals = g.filter((k) => S.s[k] === 0);
@@ -343,7 +354,10 @@ function countLinks(S) {
   for (let li = 0; li < S.live.length; li++) {
     const i = S.live[li], c = S.cols[i], t = c.length ? c[c.length - 1] : -1; if (t < 0 || S.s[t] !== 1) continue;
     const x = i % N, z = (i / N) | 0, v = topV(S, t);
-    for (let d = 0; d < 4; d++) { const nx = x + DX[d], nz = z + DZ[d]; if (!inB(S, nx, nz)) continue; const u = topId(S, nx, nz); if (u >= 0 && S.s[u] === 0 && topV(S, u) === v) link++; }
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DX[d], nz = z + DZ[d]; if (!inB(S, nx, nz)) continue;
+      const u = topId(S, nx, nz); if (u >= 0 && S.s[u] === 0 && topV(S, u) === v) link++;
+    }
   }
   return link;
 }

@@ -20,7 +20,8 @@ import { features, valueState } from './nn-value.js';
 // w は浅い先読み、deepW は DEEP_DEPTH 手以上の先読みで使う評価の係数（nn-sim.js）
 // rival：最初の一手ごとに、ほかの生き物が次の 1 手で取れる分の rival 倍を引く（取られそうな塊を残さず、相手が取れる塊は先に取る。0＝読まない）。
 // 0.25 は、偏りのない 800 試合ずつで比べて決めた：おに相手の 1 位が 39.6%→44.4%、ふつう・つよい相手でも悪くならない。大きくすると弱くなる
-export const searchCfg = { w: { ...DEFAULT_W }, deepW: { ...DEEP_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, rival: 0.25 }; // beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
+// beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
+export const searchCfg = { w: { ...DEFAULT_W }, deepW: { ...DEEP_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, rival: 0.25 };
 const vbuf = new Float32Array(34); // 価値関数に渡す特徴量の置き場（使い回し）
 // 盤面の良さ＝手で決めた評価（nn-sim.js の value）＋ beta × 学習した価値関数。beta が 0 の間は前者だけ
 const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
@@ -31,7 +32,12 @@ const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? sea
 export function simOf(c) {
   const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [], rem = [];
   const tm = moveTimes({ walkT: c.walkT, rollT: c.rollT, jumpT: c.jumpT, delay: c.ai?.delay ?? 0.3 });
-  const add = (d) => { const f = faces(d); o.push(orientId(f.t, f.n)); s.push(d.state === 'sinking' ? 1 : 0); ch.push(d.chain || 0); rem.push(d.state === 'sinking' ? d.h * tm.sink : 0); return o.length - 1; };
+  // サイコロを1個写して、その番号を返す
+  const add = (d) => {
+    const f = faces(d), sinking = d.state === 'sinking';
+    o.push(orientId(f.t, f.n)); s.push(sinking ? 1 : 0); ch.push(d.chain || 0); rem.push(sinking ? d.h * tm.sink : 0);
+    return o.length - 1;
+  };
   for (let i = 0; i < N * N; i++) cols[i] = grid[i].map(add);
   const occ = new Uint8Array(N * N), rivals = []; // rivals：手を打てるほかの生き物（相手の手を読むのに使う）
   for (const k of creatures) {
@@ -82,8 +88,10 @@ function expand(nd, layer, roots) {
 // 手を打った後の盤面 ch（時間 t、最初の一手 fm）を加える。同じ盤面がもうあれば、1 件にまとめる
 function merge({ at, next, gain, w, v0, gd }, { S, v: known, key }, t, fm) {
   const old = at.get(key);
-  if (!old) { const v = known ?? value(S, w), e = { S, v, u: gd === 1 ? v : v0 + (v - v0) * gd, t, fm }; at.set(key, e); next.push(e); } // 深い手ほど、開始時からの伸びを割り引く
-  else if (Math.abs(t - old.t) < 1e-6) old.fm |= fm; // 同じ盤面に同じ時間で着く：最初の一手を足す
+  if (!old) {
+    const v = known ?? value(S, w), e = { S, v, u: gd === 1 ? v : v0 + (v - v0) * gd, t, fm }; // u：深い手ほど、開始時からの伸びを割り引く
+    at.set(key, e); next.push(e);
+  } else if (Math.abs(t - old.t) < 1e-6) old.fm |= fm; // 同じ盤面に同じ時間で着く：最初の一手を足す
   else if (t < old.t) { credit(gain, old.fm, old.u); old.S = S; old.t = t; old.fm = fm; } // もっと速い手順：入れ替える（遅い方の最初の一手には、ここまでの良さだけ届ける）
   else credit(gain, fm, old.u); // 遅い手順：良さだけ届けて、先は読まない
 }
@@ -95,8 +103,10 @@ function merge({ at, next, gain, w, v0, gd }, { S, v: known, key }, t, fm) {
 // 前の手数までに出てきた盤面へ戻る手も捨てる。まとめた分、速くなり、同じ幅でもずっと広く読める。
 // 戻り値は { best：最初の一手（行動の番号）→ その手から始まる道筋で見つかった一番よい盤面の良さ, vmax }。よくなる手が無ければ null
 export function plan(c, depth, width = searchCfg.width) {
-  const S0 = simOf(c), { gamma, minGain, rival, budget } = searchCfg, w = depth >= DEEP_DEPTH ? searchCfg.deepW : searchCfg.w, v0 = value(S0, w);
-  const until = budget ? performance.now() + budget : Infinity, inTime = () => until === Infinity || performance.now() < until; // 思考ごとの時間上限（ミリ秒、0＝なし）。超えたらそこまでの読みで決める
+  const { gamma, minGain, rival, budget } = searchCfg, w = depth >= DEEP_DEPTH ? searchCfg.deepW : searchCfg.w;
+  const S0 = simOf(c), v0 = value(S0, w);
+  // 思考ごとの時間上限（ミリ秒、0＝なし）。超えたらそこまでの読みで決める
+  const until = budget ? performance.now() + budget : Infinity, inTime = () => until === Infinity || performance.now() < until;
   const gain = new Float64Array(32).fill(-Infinity), roots = new Array(32); // 最初の一手ごとの：見つかった一番よい良さ／打った直後の盤面
   const seen = new Set([hashOf(S0)]); // これまでの手数で出てきた盤面の指紋
   let beam = [{ S: S0, t: 0, fm: 0 }];

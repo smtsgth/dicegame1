@@ -19,7 +19,9 @@ export async function runArena(entries, games, spec, par, onProgress) {
     onProgress && onProgress(++done, games);
   };
   let ws = [];
-  try { for (let i = 0; i < par; i++) ws.push(new Worker(new URL('./selfplay-worker.js', import.meta.url), { type: 'module' })); } catch (e) { for (const w of ws) w.terminate(); ws = []; }
+  try {
+    for (let i = 0; i < par; i++) ws.push(new Worker(new URL('./selfplay-worker.js', import.meta.url), { type: 'module' }));
+  } catch (e) { for (const w of ws) w.terminate(); ws = []; }
   if (ws.length) {
     await new Promise((resolve) => {
       let next = 0, fin = 0;

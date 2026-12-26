@@ -1,10 +1,7 @@
 // 画面の流れのテスト：タイトル → ゲーム → 一時停止 → タイトル、チュートリアル、お題、CPU の設定、ゲームの終わり、設定の保存
 //   node tests/smoke.mjs
 import { openGame } from './lib.mjs';
-
-const results = [];
-// 1項目の合否を記録して表示する
-const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info }); console.log(`${ok ? 'OK' : 'NG'}  ${name}${info ? `  (${info})` : ''}`); };
+import { check, finish } from './check.mjs';
 
 const { page, errors, close } = await openGame();
 // ページの中で関数を実行する
@@ -92,7 +89,7 @@ try {
   await page.click('#aiclose');
   const slots0 = await ev(() => JSON.stringify(window.__game.settings.aiSlots));
   await page.click('#aibtn'); await page.click('#aipresets [data-p=oni]'); await page.click('#aichar [data-s="3"]');
-  check('CPU の窓に、選んだキャラクターの能力値が出る', (await ev(() => document.querySelectorAll('#aichar .abstats .ab').length)) === 3);
+  check('CPU の窓に、選んだキャラクターの能力値が出る', (await ev(() => document.querySelectorAll('#aistats .ab').length)) === 3);
   await page.click('[data-tip=depth]');
   check('ニューラルの先読みの説明が吹き出しで出る', await ev(() => !document.getElementById('aitip').hidden && document.getElementById('aitip').textContent.includes('通常のCPU')));
   await page.click('#aiback');
@@ -109,6 +106,19 @@ try {
   await page.click('#tutbtn');
   await steps(3);
   check('チュートリアルが始まる', await ev(() => !!window.__game.tut) && await visible('tutpanel'));
+  const fits = await ev(async () => { // 上の窓の高さが変わっても、盤面が収まる距離は同じ
+    const { G } = await import('/src/app/state.js'), { updateCamera } = await import('/src/app/camera.js');
+    const dist = new Set(), heights = new Set();
+    for (let k = 0; k < 150; k++) { window.__game.step(1 / 30); updateCamera(1 / 30); dist.add(G.fitD.toFixed(3)); heights.add(document.getElementById('tutpanel').offsetHeight); }
+    return { dist: [...dist], heights: [...heights] };
+  });
+  check('チュートリアルの窓の高さが変わっても、盤面の大きさは同じ', fits.dist.length === 1 && fits.heights.length > 1, JSON.stringify(fits));
+  await page.keyboard.press('Period');
+  check('チュートリアルの > キーで次のレッスンへ進む', (await ev(() => window.__game.tut.i)) === 1);
+  await page.keyboard.press('KeyY');
+  check('チュートリアルの Y キーで確認の窓が出る', await visible('askquit') && await ev(() => document.getElementById('askquitmsg').textContent.startsWith('チュートリアル')));
+  await page.keyboard.press('Escape');
+  check('Esc でチュートリアルを続ける', !(await visible('askquit')) && await ev(() => !!window.__game.tut));
   await page.click('#tutquit');
   await steps(0.2);
   check('チュートリアルからタイトルへ戻る', await visible('title'));
@@ -163,6 +173,4 @@ try {
 }
 check('ページのエラーが無い', errors.length === 0, errors.slice(0, 3).join(' / '));
 await close();
-const ng = results.filter((r) => !r.ok).length;
-console.log(JSON.stringify({ test: 'smoke', checks: results.length, fails: ng }));
-process.exit(ng ? 1 : 0);
+finish('smoke');

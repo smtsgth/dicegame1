@@ -1,15 +1,14 @@
 // 学習の窓の「保存した重み」：保存枠の一覧・保存・呼び出し・削除・ファイルの書き出しと読み込み
 import { $, audio } from './core.js';
-import { btnHtml, esc } from './html.js';
+import { btnHtml, esc, miniBtn } from './html.js';
 import { MAX_SAVES, deleteWeights, exportWeights, importWeights, listSaves, loadWeights, loaded, saveWeights, trainer } from './weights.js';
 
 let onChange; // 重みが変わった時に呼ぶ（学習の窓の表示を作り直す）
 let saveSel = '';   // 保存先の枠（空なら新しい枠）
 // 保存した重み 1 つぶんの行：呼び出す釦（いま使っているものは色つき）・試合数・書き出し・消す
 function saveItemHtml(s) {
-  const mini = (label, data) => btnHtml(label, { cls: 'mini', data });
-  return `<div class="saveitem">${btnHtml(esc(s.name), { cls: 'sp', on: s.id === loaded.id, data: { load: s.id }, disabled: trainer.running })}
-    <span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span>${mini('書出', { export: s.id })}${mini('消す', { del: s.id })}</div>`;
+    return `<div class="saveitem">${btnHtml(esc(s.name), { cls: 'sp', on: s.id === loaded.id, data: { load: s.id }, disabled: trainer.running })}
+    <span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span>${miniBtn('書出', { export: s.id })}${miniBtn('消す', { del: s.id })}</div>`;
 }
 // 保存した重みの一覧と、保存枠の数の表示を作る
 export function renderSaves() {

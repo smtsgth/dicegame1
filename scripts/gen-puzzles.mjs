@@ -4,6 +4,7 @@
 // 難易度ごとの手数の範囲に入るものを選ぶ。答え（最短手順）も一緒に保存する。
 // ルールシミュレーターは PureScript（purs/src/PuzzleSim.purs。窓口は scripts/puzzle-sim.mjs）。先に cd purs && npm run build でビルドしておく
 import { LEVELS, generateOne, pad, setAll, setSeed } from '../src/game/puzzle-gen.js';
+import { byMoves } from './puzzle-file.mjs';
 
 setSeed(Number(process.env.SEED || 20261209));
 setAll(process.env.GOAL === 'all');
@@ -21,9 +22,7 @@ for (const L of LEVELS.filter((l) => !process.env.ONLY || l.key === process.env.
     if (keys.has(k)) continue;
     keys.add(k); list.push(P);
   }
-  // 手数の少ない順（同じなら盤面の広さ・サイコロの数）に並べる
-  list.sort((a, b) => (a.m - b.m) || (a.N - b.N) || (a.d.length - b.d.length));
-  out[L.key] = list;
+  out[L.key] = list.sort(byMoves);
   console.error(L.key, list.length, 'tries', tries, ((Date.now() - t0) / 1000).toFixed(1) + 's',
     'goals', JSON.stringify(list.reduce((o, p) => (o[p.g] = (o[p.g] || 0) + 1, o), {})), 'moves', JSON.stringify(list.reduce((o, p) => (o[p.m] = (o[p.m] || 0) + 1, o), {})));
 }

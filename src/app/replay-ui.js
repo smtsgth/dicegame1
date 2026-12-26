@@ -11,7 +11,7 @@ import { fromB64, rep, replayPrepare } from './replay.js';
 import { placeOf, ranked, scoreOf } from './records.js';
 import { addRecord, getRecord, ghostFor, keepGhost, listRecords, pack, readStats, removeRecord, unpack } from './replay-store.js';
 import { fmtTime } from './hud.js';
-import { btnHtml, esc, fmtN } from './html.js';
+import { btnHtml, esc, fmtN, miniBtn } from './html.js';
 
 // ---- 終わった試合の保存 ----
 let last = null; // 直前の試合：{ rec, data }
@@ -61,19 +61,24 @@ function itemText(r) {
   return { head, sub: `${when(r.t)}　${r.size}×${r.size}　${fmtTime(r.time)}${extra}` };
 }
 // 通算の成績の文
-const statsText = (s) => [`自分の通算：${s.games} 試合`, `1位 ${s.wins} 回`, `最高 ${s.best.toLocaleString()} 点`, `平均 ${fmtN(s.total / s.games)} 点`, `最大 ${s.bestChain} チェイン`].join('　');
+const statsText = (s) => [
+  `自分の通算：${s.games} 試合`, `1位 ${s.wins} 回`, `最高 ${s.best.toLocaleString()} 点`,
+  `平均 ${fmtN(s.total / s.games)} 点`, `最大 ${s.bestChain} チェイン`,
+].join('　');
+// 一覧の1件（i 番目）
+function itemHtml(r, i) {
+  const { head, sub } = itemText(r), no = tab === 'new' ? '' : `${i + 1}. `;
+  const btns = r.data ? btnHtml('見る', { cls: 'sp', data: { play: r.id } }) + miniBtn('リンク', { link: r.id }) : '<span class="si">リプレイなし</span>';
+  return `<div class="saveitem"><span class="sn">${no}${esc(head)}<small class="si">${esc(sub)}</small></span>${btns}${miniBtn('消す', { del: r.id })}</div>`;
+}
 // 通算の成績と、試合の一覧を画面に作る
 function renderList() {
   const all = listRecords(), s = readStats();
   $('recsum').textContent = s && s.games ? statsText(s) : '';
   for (const b of $('rectabs').children) b.classList.toggle('on', b.dataset.tab === tab);
   const list = tab === 'new' ? all : ranked(all, tab === 'mine').slice(0, 20);
-  $('replaylist').innerHTML = list.length ? list.map((r, i) => {
-    const { head, sub } = itemText(r);
-    const mini = (label, data) => btnHtml(label, { cls: 'mini', data });
-    const btns = r.data ? btnHtml('見る', { cls: 'sp', data: { play: r.id } }) + mini('リンク', { link: r.id }) : '<span class="si">リプレイなし</span>';
-    return `<div class="saveitem"><span class="sn">${tab === 'new' ? '' : `${i + 1}. `}${esc(head)}<small class="si">${esc(sub)}</small></span>${btns}${mini('消す', { del: r.id })}</div>`;
-  }).join('') : '<p class="note">まだありません。試合が終わると自動で保存されます（途中でやめた試合は残りません）。</p>';
+  $('replaylist').innerHTML = list.map(itemHtml).join('') ||
+    '<p class="note">まだありません。試合が終わると自動で保存されます（途中でやめた試合は残りません）。</p>';
 }
 // 共有リンクを作ってクリップボードに入れる（長すぎる記録・ニューラルが出る試合は断る）
 async function copyLink(data) {

@@ -30,10 +30,13 @@ export function renderAiSaves(n) {
   const slots = aiSaves.map((v, i) => btnHtml(`<span class="nm">${esc(saveName(v, i))}</span>`, {
     cls: `sv${v ? ' has' : ''}${i === aiSaveSel ? ' on' : ''}${i === aiSaveFlash ? ' flash' : ''}`, data: { sel: i },
     title: v ? `${AI_LEVEL_NAMES[v.slot.preset] || ''} ${saveDate(v.t)} に保存` : '空き' })).join('');
-  const nameBox = `<input type="text" id="aisavename" maxlength="16" placeholder="${esc(saveName(null, aiSaveSel))}" value="${sel ? esc(sel.name || '') : ''}" ${sel ? '' : 'disabled title="保存すると名前を付けられます"'}/>`;
+  const nameBox = `<input type="text" id="aisavename" maxlength="16" placeholder="${esc(saveName(null, aiSaveSel))}"
+    value="${esc(sel?.name || '')}" ${sel ? '' : 'disabled title="保存すると名前を付けられます"'}/>`;
   const cpu = `CPU${ui.tab() + 1}`, no = aiSaveSel + 1;
-  el.innerHTML = `<div class="ttl">設定の保存（${AI_SAVE_N}組まで）</div><div class="grid">${slots}</div><div class="bt"><label class="svname">名前 ${nameBox}</label>` +
-    btnHtml('保存', { data: { act: 'save' }, title: `いまの ${cpu} の設定を ${no} に保存` }) + btnHtml('呼出', { data: { act: 'load' }, title: `${no} の設定を ${cpu} に呼び出す`, disabled: !sel }) + '</div>';
+  const save = btnHtml('保存', { data: { act: 'save' }, title: `いまの ${cpu} の設定を ${no} に保存` });
+  const load = btnHtml('呼出', { data: { act: 'load' }, title: `${no} の設定を ${cpu} に呼び出す`, disabled: !sel });
+  el.innerHTML = `<div class="ttl">設定の保存（${AI_SAVE_N}組まで）</div><div class="grid">${slots}</div>
+    <div class="bt"><label class="svname">名前 ${nameBox}</label>${save}${load}</div>`;
   aiSaveFlash = -1;
 }
 // 名前の変更（入力するたびに保存し、番号の釦の表示も変える）

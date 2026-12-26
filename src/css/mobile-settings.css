@@ -43,15 +43,15 @@
 /* スマートフォン・タブレットと Firefox では、動き続ける 3D の上のぼかし（backdrop-filter）が毎コマ全画面で重くなるので、
    ぼかしを止めて少し濃い地にする */
 @media (pointer: coarse) {
-  .overlay, #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
+  .overlay, #title, #aipanel, #pzlist, #setpanel, #replaypanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
   .overlay { background: rgba(12,16,28,.62); }
-  #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
+  #title, #aipanel, #pzlist, #setpanel, #replaypanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
   #creditpanel { background: rgba(236,242,250,.66); }
 }
 @supports (-moz-appearance: none) {
-  .overlay, #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
+  .overlay, #title, #aipanel, #pzlist, #setpanel, #replaypanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
   .overlay { background: rgba(12,16,28,.62); }
-  #title, #aipanel, #pzlist, #setpanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
+  #title, #aipanel, #pzlist, #setpanel, #replaypanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
   #creditpanel { background: rgba(236,242,250,.66); }
 }
 
@@ -88,26 +88,12 @@ select.segsrc { display: none; }
 
 .row2 > .seg { flex: 1; margin-top: 0; }
 .seg button:disabled { cursor: default; opacity: 1; }
-/* CPU設定：する・しないの項目と「無効」を押して切り替える釦に */
-#aisliders .tg { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid #dfe6f1; background: #eef2f8; color: #4a5578; transition: background .12s; }
-#aisliders .tg:hover { background: #e3eaf5; }
-#aisliders .tg.on { background: #ffd04d; border-color: #ffbf20; color: #3a2a00; }
-#aisliders .tg.chkb { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; font-weight: bold; text-align: left; }
-#aisliders .tg.chkb::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #c3cbdb; }
-#aisliders .tg.chkb.on::before { background: #3a2a00; }
-#aisliders .tg.offb { font-size: 11px; font-weight: 700; padding: 0 7px; margin-left: 4px; line-height: 1.6; border-radius: 8px; }
 
 /* 初期値に戻す釦（湧き上がる速さ・消える速さ） */
 button.rst { font: inherit; font-size: 11px; font-weight: 700; padding: 0 8px; margin-left: 4px; line-height: 1.7; border-radius: 8px; border: 1px solid #dfe6f1; background: #eef2f8; color: #3a4566; cursor: pointer; white-space: nowrap; flex: none; }
 button.rst:hover:not(:disabled) { background: #ffcf4a; border-color: #ffbf20; }
 button.rst:disabled { opacity: .4; cursor: default; }
 
-#aisliders button.rst { margin-left: 4px; }
-
-/* ニューラルネットCPU */
-#ainn { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 8px 0; }
-#ainn .tg { font: inherit; font-weight: bold; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid #dfe6f1; background: #eef2f8; color: #4a5578; cursor: pointer; }
-#ainn .tg.on { background: #ffd04d; border-color: #ffbf20; color: #3a2a00; }
 #trainpanel { z-index: 30; }
 #trainpanel .panel { max-width: 560px; }
 #trainstat { text-align: left; font-size: 14px; line-height: 1.7; color: #3a4566; margin: 8px 0; }
@@ -129,12 +115,9 @@ button.rst:disabled { opacity: .4; cursor: default; }
 @media (max-width: 640px) { .ttlside img { width: 34px; height: 34px; } .ttlside img:nth-child(n+3) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ttlside img, .ttlspark { animation: none; } }
 
-/* CPU設定：上の段は名前と値とスライダー、下の段にボタン（無効・初期値・×1.0・自動）を分けて並べる */
-#aisliders .abtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 26px; margin-top: 4px; }
-#aisliders .abtns:empty { display: none; }
 .seg.locked { opacity: .5; pointer-events: none; }
 
-/* ニューラル：保存した重みの一覧と、CPUごとの重みの選択 */
+/* 学習の窓：グラフ・釦と、保存した重みの一覧 */
 #trainsaves { text-align: left; margin: 8px 0; }
 #trainsaves .pickhead { margin-bottom: 4px; }
 .saverow { display: flex; gap: 6px; }
@@ -145,20 +128,9 @@ button.rst:disabled { opacity: .4; cursor: default; }
 .saveitem .si { color: #7a86a6; font-size: 12px; }
 .saveitem small.si { display: block; font-weight: normal; white-space: normal; }
 #rectabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
-#replaylist .sn { text-align: left; white-space: normal; }
+#replaylist .saveitem .sn { text-align: left; white-space: normal; }
 #replaylist .sp { flex: none; max-width: none; }
 .saveitem .mini:disabled { opacity: .45; }
-.aiend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; } /* CPU の窓の一番下の釦（戻る・決定） */
-.aiend .big { padding: 10px 20px; }
-.aiend small { font-size: 12px; }
-.nnw { flex: 1 1 100%; }
-#ainn { flex-wrap: wrap; }
-.nnwlist { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.nnwlist .sp { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 10px; cursor: pointer; }
-.nnwlist + .aichead { margin-top: 12px; }
-.tipq { width: 20px; height: 20px; margin-left: 6px; padding: 0; border: 1px solid #c9d3e3; border-radius: 50%; background: #fff; color: #ff8a00; font: bold 12px/1 system-ui, sans-serif; cursor: help; vertical-align: 1px; flex: none; }
-#aitip ul { margin: 6px 0; padding: 0; list-style: none; }
-#aitip li { margin: 4px 0; padding: 5px 8px; border-radius: 8px; background: rgba(120,140,190,.12); }
 .saveitem .sp { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #trainparval, #traingamesval { color: #c26a00; font-weight: bold; }
 #arena { margin-top: 10px; padding-top: 8px; border-top: 1px solid #eef2f8; text-align: center; }
@@ -169,7 +141,6 @@ button.rst:disabled { opacity: .4; cursor: default; }
 .arenatab td i { position: absolute; left: 4px; top: 4px; bottom: 4px; background: #ffe2a3; border-radius: 4px; z-index: 0; }
 .arenatab td b { position: relative; z-index: 1; padding-left: 4px; }
 #ghostscore { position: fixed; left: 12px; bottom: 60px; z-index: 5; background: rgba(255,255,255,.85); color: #5a4a9a; font-weight: bold; padding: 4px 10px; border-radius: 10px; font-size: 14px; pointer-events: none; }
-#replaylist .saveitem .sn { white-space: normal; }
 .big[hidden] { display: none; }
 #arenapick, #saveslots { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin: 4px 0 8px; border-radius: 12px; background: #e9eef6; }
 #arenapick button, #saveslots button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: #4a5578; font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; }

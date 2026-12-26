@@ -13,7 +13,8 @@ export function setListed(slot, list, k, on) {
   if (on) slot[list].push(k);
 }
 // 項目 k が初期値（「ふつう」の値。自動・無効の入り方も初期のもの）か
-export const isDefault = (slot, k) => slot[k] === AI_LEVELS.normal[k] && listOf(slot.auto).includes(k) === AUTO_DEFAULT.includes(k) && listOf(slot.off).includes(k) === OFF_DEFAULT.includes(k);
+export const isDefault = (slot, k) => slot[k] === AI_LEVELS.normal[k] &&
+  listOf(slot.auto).includes(k) === AUTO_DEFAULT.includes(k) && listOf(slot.off).includes(k) === OFF_DEFAULT.includes(k);
 // 項目 k を初期値に戻す
 export function setDefault(slot, k) {
   slot[k] = AI_LEVELS.normal[k];
