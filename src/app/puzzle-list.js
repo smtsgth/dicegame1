@@ -11,6 +11,7 @@ export function initPzList(pick) { onPick = pick; }
 // お題の一覧：難易度のタブと、問題のボタン（解いたものに印）
 function renderPzList() {
   const lv = pzTab;
+  $('pzgen').hidden = lv !== 'cu'; // 自動作成の操作は、自作を選んでいる時だけ出す
   $('pztabs').innerHTML = PZ_LEVELS.map(([k, n, sub]) => `<button class="sp${k === lv ? ' on' : ''}" data-l="${k}" title="${sub}">${n}<small>${sub}</small><small>${pzDoneCount(k)}/${PUZZLES[k].length}</small></button>`).join('');
   $('pzgrid').innerHTML = PUZZLES[lv].map((P, i) => `<button class="pzb${pzIsDone(lv, i) ? ' done' : ''}" data-i="${i}" title="${pzGoalText(P)}（${P.m}回）">${i + 1}<small>${P.m}手</small></button>`).join('');
 }
@@ -29,8 +30,8 @@ function startGen() {
   $('pzgenbtn').disabled = true; genStatus('作っています…');
   genW.onmessage = (e) => {
     const m = e.data;
-    if (m.puzzle) { addCustom(m.puzzle); pzTab = 'cu'; renderPzList(); genStatus(`作っています… ${m.made} / ${count}`); }
-    if (m.done) { genStatus(m.made >= count ? `${m.made} 問できました（自作のタブ）` : `${m.made} 問できました（時間内にここまで。もう一度つくると増えます）`); stopGen(); }
+    if (m.puzzle) { addCustom(m.puzzle); renderPzList(); genStatus(`作っています… ${m.made} / ${count}`); }
+    if (m.done) { genStatus(m.made >= count ? `${m.made} 問できました` : `${m.made} 問できました（時間内にここまで。もう一度つくると増えます）`); stopGen(); }
   };
   genW.onerror = () => { genStatus('作れませんでした。'); stopGen(); };
   genW.postMessage({ id: 1, level: lv, count, seed: (Date.now() % 2147483646) + 1, all: false });

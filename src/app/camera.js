@@ -26,6 +26,7 @@ export function rotateCam(s) { cam.yawTarget = (Math.round(cam.yawTarget / (Math
 export function tiltCam(d) { cam.pitchAdj = THREE.MathUtils.clamp(cam.pitchAdj + d, -0.6, 0.6); }
 // 拡大・縮小（距離の増減）。盤面が全部収まる距離より遠くへは引かない
 export function zoom(d) {
+  if (G.pz || !$('pzlist').classList.contains('hidden')) return; // お題解きとお題の一覧では、盤面全体が収まる大きさのまま動かさない
   if (G.state === 'pause') return; // 一時停止中は拡大縮小しない（ホイールで曲名や設定を操作しても視点が動かない）
   if (fitMode()) { cam.dist = THREE.MathUtils.clamp(Math.max(cam.dist, G.fitD) + d, G.fitD, G.fitD + 30); return; } // 全部収まる距離より近づかない
   cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(5, boardDist()));

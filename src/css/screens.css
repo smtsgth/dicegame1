@@ -117,6 +117,7 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pzask .askbtns .pzbtn { font-size: 15px; padding: 8px 18px; }
 #pzpanel button.pzbtn.glow { background: #ff9a1f; border-color: #e07d00; color: #fff; animation: tutglow 1s ease-in-out infinite alternate; }
 #pzpanel button:disabled { opacity: .4; }
+#pzlist, #pzpanel, #pzask { touch-action: pan-y; } /* 2本指でページを拡大させない（一覧の上下の送りはできる） */
 #pzlist .panel { width: min(760px, 96vw); }
 #pzlist { z-index: 21; } /* お題の問題の窓（上のパネル）より前に出す */
 #pztabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0; }
