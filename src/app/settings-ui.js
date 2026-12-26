@@ -1,5 +1,5 @@
 // 設定の窓：つまみ・選択の表示と書き込み、生き物選び、タイトルに出す「いまの設定」（CPU の細かい設定は ai-panel.js、3D プレビューは preview.js）
-import { PARTS, PART_NAMES } from '../audio.js';
+import { PARTS, PART_NAMES } from '../data/songs.js';
 import { AI_LEVELS, nnFields } from '../ai.js';
 import { RISE_TIME, SINK_TIME } from '../game/constants.js';
 import { settings, snap } from '../game/settings.js';

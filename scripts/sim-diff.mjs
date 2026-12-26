@@ -10,7 +10,7 @@ const r = await p.evaluate(async (T) => {
   const board = await import('/src/game/board.js'), { settings } = await import('/src/game/settings.js'), { seedRandom } = await import('/src/game/rng.js');
   const { G } = await import('/src/app/state.js'), { update } = await import('/src/app/update.js'), { act } = await import('/src/app/actions.js');
   const { setupBoard } = await import('/src/app/setup.js'), { initSession, makeSetups } = await import('/src/app/session.js');
-  const { GAME } = await import('/src/app/selfplay.js'), { observe, OUT } = await import('/src/game/nn.js'), SE = await import('/src/game/nn-search.js'), SIM = await import('/src/game/nn-sim.js');
+  const { GAME } = await import('/src/app/selfplay.js'), { OUT } = await import('/src/game/nn-net.js'), { observe } = await import('/src/game/nn-observe.js'), SE = await import('/src/game/nn-search.js'), SIM = await import('/src/game/nn-sim.js');
   Object.assign(settings, GAME, { sinkTime: 1000, riseTime: 1000, spawn: 0 });
   settings.aiSlots = Array.from({ length: 4 }, () => ({ preset: 'normal', nn: false, nnw: '', species: -1, color: -1 }));
   const settle = (c) => { let quiet = 0; for (let i = 0; i < 200 && quiet < 3; i++) { update(1 / 30); let busy = !!c.anim; for (const d of board.dice) if (d.anim) busy = true; quiet = busy ? 0 : quiet + 1; } };

@@ -3,7 +3,8 @@
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
 import { settings } from '../game/settings.js';
 import { loadJSON, loadStr, saveJSON } from '../game/storage.js';
-import { Net, brain, nets, setBrain } from '../game/nn.js';
+import { brain, nets, setBrain } from '../game/nn.js';
+import { Net } from '../game/nn-net.js';
 import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../game/weights-io.js';
 
 // 保存する記録の重み：st（safetensors の base64）。前の版の net（JSON）も読める

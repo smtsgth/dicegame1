@@ -1,5 +1,5 @@
 // 設定の窓の BGM 選び：曲名の表示・前と次・シャッフル・プルダウン
-import { SONGS } from '../audio.js';
+import { SONGS } from '../data/songs.js';
 import { settings } from '../game/settings.js';
 import { $, audio, saveSettings } from './core.js';
 import { esc } from './html.js';

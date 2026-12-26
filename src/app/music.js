@@ -1,5 +1,5 @@
 // BGM：曲の順番・シャッフル・ゲーム開始時の曲選び
-import { SONGS } from '../audio.js';
+import { SONGS } from '../data/songs.js';
 import { settings } from '../game/settings.js';
 import { $, audio, saveSettings } from './core.js';
 import { toast } from './messages.js';

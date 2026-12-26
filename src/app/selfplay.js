@@ -15,7 +15,10 @@ import { presetSlot } from './ai-slot.js';
 import { settings } from '../game/settings.js';
 import { seedRandom } from '../game/rng.js';
 import * as board from '../game/board.js'; // N・grid・creatures は盤面を作り直すたびに入れ替わるので、名前空間越しに読む
-import { Net, OUT, actionIndex, brain, nets, observe, returns } from '../game/nn.js';
+import { brain, nets } from '../game/nn.js';
+import { returns } from '../game/nn-learn.js';
+import { Net, OUT } from '../game/nn-net.js';
+import { actionIndex, observe } from '../game/nn-observe.js';
 import { GAMMA, pack } from './packing.js';
 import { cpuThink } from '../game/cpu.js';
 import { features } from '../game/nn-value.js';

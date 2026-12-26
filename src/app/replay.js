@@ -1,6 +1,7 @@
 // 試合の記録と再生（画面に依存しない部分）。
 // 同じ試合は「始めの乱数の状態・設定・フレームごとの経過時間・自分の操作」で完全に再現できる（CPU の考えも乱数で決まるため）。
 // 操作は、フレームの途中（humanControl の中）か、フレームの合間（キー・ボタンの押下）かを覚えておき、再生でも同じ所で入れる。
+import { b64ToBytes, bytesToB64 } from '../game/base64.js';
 import { G } from './state.js';
 import { settings } from '../game/settings.js';
 import { brain, nets } from '../game/nn.js';
@@ -14,9 +15,9 @@ const Q = 1e4;   // 経過時間は 1/10000 秒の整数で覚える（ゲーム
 export const quantize = (dt) => Math.max(1, Math.round(dt * Q)) / Q;
 
 // Float32Array を base64 の文字列にする（ニューラルの重みを記録に入れる時に使う）
-const b64 = (f32) => { let s = ''; const u = new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+const b64 = (f32) => bytesToB64(new Uint8Array(f32.buffer, f32.byteOffset, f32.byteLength));
 // base64 の文字列を Float32Array に戻す
-export const fromB64 = (s) => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return new Float32Array(u.buffer); };
+export const fromB64 = (s) => new Float32Array(b64ToBytes(s).buffer);
 
 // 試合の始まりに呼ぶ。seed：その時の乱数の状態
 // 試合の始まりに呼ぶ：設定・CPU の重みを写し、記録を始める（seed ＝ その時の乱数の状態）
