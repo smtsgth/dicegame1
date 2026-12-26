@@ -111,7 +111,17 @@ const games = (kind, n, my) => (pool.length ? runGames(kind, n) : playInline(kin
 
 // 基礎の学習は 3 段：ふつうのCPUの動きを見る → 自分で動いた局面をふつうのCPUに直してもらう → 先読みが選んだ動きを写す
 export const mimicKind = () => (trainer.updates < IMITATE_UPDATES / 3 ? 'imitate' : trainer.updates < IMITATE_UPDATES * 2 / 3 ? 'dagger' : 'distill');
-const statusText = (m) => m === 'eval' ? '強さを測っています…' : trainer.phase === 'imitate' ? (mimicKind() === 'imitate' ? `「${levelName()}」のCPUのまねで基礎を学習中…` : mimicKind() === 'dagger' ? `自分で動いた局面を「${levelName()}」のCPUに直してもらいながら学習中…` : '先読みで選んだ動きを写して学習中…') : trainer.opp.mode === 'cpu' ? `「${levelName()}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
+// 学習中の文：基礎の学習は段ごと、そのあとは相手ごと
+const MIMIC_TEXT = {
+  imitate: () => `「${levelName()}」のCPUのまねで基礎を学習中…`,
+  dagger: () => `自分で動いた局面を「${levelName()}」のCPUに直してもらいながら学習中…`,
+  distill: () => '先読みで選んだ動きを写して学習中…',
+};
+function statusText(m) {
+  if (m === 'eval') return '強さを測っています…';
+  if (trainer.phase === 'imitate') return MIMIC_TEXT[mimicKind()]();
+  return trainer.opp.mode === 'cpu' ? `「${levelName()}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
+}
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 // 強さを測る：先読みありで通常CPUと EVAL_GAMES 試合して、ニューラルとCPUの平均得点を記録する。ベストの重みも更新

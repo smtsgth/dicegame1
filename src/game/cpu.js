@@ -43,8 +43,10 @@ function psWorld(c) {
     sinkPerMove: ((c.ai?.delay ?? 0.3) + (c.rollT ?? ROLL_TIME)) / Math.max(0.01, settings.sinkTime),
   };
 }
+// 持っているサイコロを、思考に渡す形に写す
+const heldInfo = (d) => ({ id: d.id, x: d.x, z: d.z, lv: d.lv, state: d.state, anim: !!d.anim, top: d.top, h: d.h, chain: d.chain || 0, faces: faces(d) });
 // psStats：CPU が考えた回数・かかった時間（ミリ秒）・エラーの数。テストと速さの計測が読む
-export const psStats = { think: 0, ms: 0, errors: 0 }; // CPU が考えた回数と時間・エラーの数（テスト用）
+export const psStats = { think: 0, ms: 0, errors: 0 };
 // CPU c の次の手 { dir, mode, dist }（動かない時は null）を返す。
 // 盤面を psWorld で写して PureScript の思考（thinkJs）に渡す。c.psCtx に、その CPU の覚えていること・乱数の種・計測を持たせる
 export function cpuThink(c) {
@@ -52,7 +54,7 @@ export function cpuThink(c) {
     const t0 = performance.now();
     // CPU ごとに覚えておくこと・乱数の種（xorshift32。0 以外）
     if (!c.psCtx) c.psCtx = { seed: (1 + Math.floor(rand() * 0x7ffffffe)) | 0, mind: AIPS.emptyMind, stats: AIPS.emptyStats };
-    const res = AIPS.thinkJs(psWorld(c))({ x: c.x, z: c.z, held: c.held ? { id: c.held.id, x: c.held.x, z: c.held.z, lv: c.held.lv, state: c.held.state, anim: !!c.held.anim, top: c.held.top, h: c.held.h, chain: c.held.chain || 0, faces: faces(c.held) } : null })(c.ai)(c.psCtx);
+    const res = AIPS.thinkJs(psWorld(c))({ x: c.x, z: c.z, held: c.held ? heldInfo(c.held) : null })(c.ai)(c.psCtx);
     // 計測は aiStats へ足す
     const st = res.ctx.stats;
     aiStats.think += st.think; aiStats.explore += st.explore;

@@ -26,7 +26,7 @@ import { rand } from './rng.js';
 //   teach(c,x,mask)  この局面で正解を聞く（DAgger）   pick(c,x,mask,a)  先読みが選んだ行動を記録（蒸留）   vrec  価値関数の学習用
 //   probe(c)  先読みの直前に呼ぶ、計測用（scripts/nn-think.mjs が、実際の局面で先読みの時間を計る）
 //   explore  softmax の温度（1＝学習用に幅広く試す、0.4＝遊ぶ・測る時）
-export const brain = { net: null, record: null, watch: null, teach: null, pick: null, vrec: null, probe: null, explore: 0.4 }; // watch：ふつうのCPUの決めた行動を見ている（まねの学習用）
+export const brain = { net: null, record: null, watch: null, teach: null, pick: null, vrec: null, probe: null, explore: 0.4 };
 export const setBrain = (net) => { brain.net = net; };
 export const nets = new Map(); // 名前を付けて保存した重み（id → Net）。CPU ごとに選べる
 // 思考のたびに作らない作業用の置き場（観測・できる印・確率）

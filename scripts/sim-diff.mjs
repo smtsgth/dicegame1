@@ -1,10 +1,8 @@
 // 先読みのシミュレーター（src/game/nn-sim.js）と、実際のゲームの動きを突き合わせる。
-// 使い方：node scripts/sim-diff.mjs [盤面の数] （要：このフォルダで python3 -m http.server 8765）
-import { createRequire } from 'module';
-const { chromium } = createRequire(process.env.NODE_PATH ? process.env.NODE_PATH + '/' : '/usr/lib/node_modules/')('playwright');
-const b = await chromium.launch(), p = await b.newPage();
-p.on('pageerror', (e) => console.log('ERR', e.message));
-await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(2500);
+// 使い方：node scripts/sim-diff.mjs [盤面の数]
+import { openGame } from '../tests/lib.mjs';
+
+const { page: p, errors, close } = await openGame();
 const T = Number(process.argv[2] || 60);
 const r = await p.evaluate(async (T) => {
   const board = await import('/src/game/board.js'), { settings } = await import('/src/game/settings.js'), { seedRandom } = await import('/src/game/rng.js');
@@ -61,4 +59,5 @@ const r = await p.evaluate(async (T) => {
   return { stat, ex, NAMES };
 }, T);
 for (const j of Object.keys(r.stat)) { const s = r.stat[j]; console.log(r.NAMES[j].padEnd(10), JSON.stringify(s)); for (const e of r.ex[j] || []) console.log('    ', e); }
-await b.close();
+for (const e of errors) console.log('ERR', e);
+await close();

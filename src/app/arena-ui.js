@@ -4,7 +4,7 @@ import { presetSlot } from './ai-slot.js';
 import { runArena } from './arena.js';
 import { $, audio, saveSettings } from './core.js';
 import { startGame } from './flow.js';
-import { esc, fmtN } from './html.js';
+import { btnHtml, esc, fmtN } from './html.js';
 import { G } from './state.js';
 import { arenaEntries, oppSpec, trainer } from './weights.js';
 
@@ -15,7 +15,7 @@ let arenaBusy = false;
 export function renderArena() {
   const ents = arenaEntries();
   for (const id of [...arenaSel]) if (!ents.some((e) => e.id === id)) arenaSel.delete(id);
-  $('arenapick').innerHTML = ents.map((e) => `<button type="button" class="${arenaSel.has(e.id) ? 'on' : ''}" data-arena="${esc(e.id)}">${esc(e.name)}</button>`).join('');
+  $('arenapick').innerHTML = ents.map((e) => btnHtml(esc(e.name), { on: arenaSel.has(e.id), data: { arena: e.id } })).join('');
   $('arenawatch').disabled = trainer.running || !arenaSel.size;
   $('arenago').disabled = arenaBusy || trainer.running || arenaSel.size < 2 || arenaSel.size > MAX_ENTRIES;
   $('arenagamesval').textContent = $('arenagames').value;
@@ -31,11 +31,19 @@ function watchArena() {
   settings.control = 'watch'; settings.players = 4;
   settings.aiSlots = Array.from({ length: 4 }, (_, i) => {
     const e = ents[i % ents.length], o = keep.aiSlots[i] || {};
-    return { ...(cfg ? { ...cfg, preset: 'custom', species: o.species ?? -1, color: o.color ?? -1 } : presetSlot(level, o)), nn: e.id !== 'cpu', nnDepth: trainer.depth, nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
+    const base = cfg ? { ...cfg, preset: 'custom', species: o.species ?? -1, color: o.color ?? -1 } : presetSlot(level, o);
+    return { ...base, nn: e.id !== 'cpu', nnDepth: trainer.depth, nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
   });
   $('trainpanel').classList.add('hidden'); G.panelOpen = false;
   startGame();
   Object.assign(settings, keep); saveSettings();
+}
+// 結果の表：平均得点の高い順に、名前・得点（棒つき）・1位の回数
+function resultHtml(res, n) {
+  const mx = Math.max(1, ...res.map((r) => r.avg));
+  const rows = [...res].sort((a, b) => b.avg - a.avg).map((r) =>
+    `<tr><td>${esc(r.name)}</td><td><i style="width:${Math.max(2, r.avg / mx * 100)}%"></i><b>${fmtN(r.avg)}</b></td><td>${r.wins}/${n}</td></tr>`);
+  return `<table class="arenatab"><tr><th>重み</th><th>平均得点</th><th>1位</th></tr>${rows.join('')}</table>`;
 }
 // 対抗戦を始める：選んだ重みを同じ盤面で戦わせ、平均得点の表を出す（arena.js）
 async function goArena() {
@@ -45,8 +53,7 @@ async function goArena() {
   const n = +$('arenagames').value;
   const res = await runArena(ents, n, oppSpec(), trainer.par, (d, t) => { $('arenares').textContent = `対戦中… ${d} / ${t}`; });
   arenaBusy = false;
-  const mx = Math.max(1, ...res.map((r) => r.avg));
-  $('arenares').innerHTML = `<table class="arenatab"><tr><th>重み</th><th>平均得点</th><th>1位</th></tr>${[...res].sort((a, b) => b.avg - a.avg).map((r) => `<tr><td>${esc(r.name)}</td><td><i style="width:${Math.max(2, r.avg / mx * 100)}%"></i><b>${fmtN(r.avg)}</b></td><td>${r.wins}/${n}</td></tr>`).join('')}</table>`;
+  $('arenares').innerHTML = resultHtml(res, n);
   renderArena();
 }
 // 重みを1つ、選ぶ・外す（選べるのは MAX_ENTRIES 個まで）

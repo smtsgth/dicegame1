@@ -94,5 +94,9 @@ requestAnimationFrame(loop);
 window.__game = { renderer, scene, camera,
   get state() { return G.state; }, get cam() { return cam; }, get creatures() { return creatures; }, get human() { return G.human; },
   at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
-  settings, audio, aiStats, psStats, startTutorial, get pz() { return G.pz; }, startPuzzle, humanTrick, PUZZLES, pzSteps, pzUndo, get tut() { return G.tut; }, LESSONS, setState: (s) => { G.state = s; }, step: (dt) => update(dt), draw: (dt) => render(dt), seed: seedRandom, hold: (v) => { testHold = !!v; }, get elapsed() { return G.elapsed; }, get fill() { return G.fill; },
+  settings, audio, aiStats, psStats, humanTrick,
+  startTutorial, get tut() { return G.tut; }, LESSONS,
+  get pz() { return G.pz; }, startPuzzle, PUZZLES, pzSteps, pzUndo,
+  setState: (s) => { G.state = s; }, step: (dt) => update(dt), draw: (dt) => render(dt), seed: seedRandom, hold: (v) => { testHold = !!v; },
+  get elapsed() { return G.elapsed; }, get fill() { return G.fill; },
 };

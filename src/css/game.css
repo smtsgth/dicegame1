@@ -38,7 +38,6 @@ canvas { display: block; }
 #board.many .av img.low { margin-top: -4px; }
 #board .sc { font-weight: bold; color: #ffe27a; font-variant-numeric: tabular-nums; text-align: right; }
 #board .lv { font-size: 11px; color: #9fb3d9; text-align: right; margin-top: 2px; }
-.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); margin-right: 4px; vertical-align: -1px; }
 #minimap { position: absolute; top: 12px; right: 12px; width: 180px; height: 180px; border-radius: 10px;
   background: rgba(20,26,40,.72); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 /* 真ん中の上：左の名前・得点の窓（幅 290px）と右の地図（大 300px）に掛からない幅に */
@@ -134,8 +133,6 @@ h2 { margin: 0 0 12px; }
 .pickhead { font-size: 13px; color: #9fb3d9; }
 #preview { width: 160px; height: 160px; margin: 0 auto; }
 #pickname { font-weight: bold; margin-bottom: 2px; }
-#pickstats { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 0 8px; font-size: 12px; color: #ffd34d; margin-bottom: 6px; }
-#pickstats span { color: #9fb3d9; text-align: right; }
 #colors { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
 .sw { width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255,255,255,.3); cursor: pointer; }
 .sw.on { border-color: #ffe27a; transform: scale(1.15); }
@@ -170,8 +167,6 @@ h2 { margin: 0 0 12px; }
 #aipresets .custom { font-size: 13px; padding: 5px 9px; border-radius: 9px; border: 1px dashed rgba(255,255,255,.3); color: #9fb3d9; }
 #aipresets .custom.on { border-color: #ffcf4a; color: #ffcf4a; }
 #aisliders { text-align: left; }
-.settings label.chk { display: flex; align-items: center; gap: 8px; }
-.settings label.chk input { width: auto; margin: 0; }
 
 #aipanel .panel { max-width: 640px; }
 #pause { z-index: 21; } /* お題・チュートリアルのパネルより前に出す */

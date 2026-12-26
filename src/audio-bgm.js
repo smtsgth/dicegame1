@@ -22,10 +22,12 @@ export class Bgm {
   stop() {
     if (this.timer) clearInterval(this.timer); this.timer = null;
     // 先まで予約してある音は、曲ごとの音量を素早く絞って消す（曲の切り替えがすぐ聞こえるように）
-    if (this.ctx && this.songGain) { const t = this.ctx.currentTime; this.songGain.gain.setValueAtTime(this.songGain.gain.value, t); this.songGain.gain.linearRampToValueAtTime(0, t + 0.05); this._routeSong(); }
+    if (!this.ctx || !this.songGain) return;
+    const t = this.ctx.currentTime, g = this.songGain.gain;
+    g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.05);
+    this._routeSong();
   }
   // 曲ごとの音量のつまみを新しく作り、各声部をつなぎ直す（古いつまみは絞ったまま捨てる）
-  // 曲ごとの音の通り道（音量）を新しく作り、前の曲のものと入れ替える
   _routeSong() {
     const ctx = this.ctx, old = this.songGain;
     const g = (this.songGain = ctx.createGain()); g.connect(this.bgm);

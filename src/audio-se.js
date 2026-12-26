@@ -11,9 +11,8 @@ const matchBase = (face, chain) => MATCH.base + FACE_STEP[face] + Math.min(chain
 
 export class Sfx {
   _ok() { return this.ctx && !this.muted; }
-  // 効果音の間引き：同じ音が短い間に何度も鳴る時はまとめて1回にし、同時に鳴る数にも上限をつける
-  // （音の部品を作りすぎると音の処理が追いつかず、BGM が途切れるため）
-  // 同じ効果音が短い間に何度も鳴って濁らないよう、間隔を空ける（名前ごとの最小の間隔）
+  // 効果音の間引き：同じ音は間隔を空けて（名前ごとに SE_GAP 秒。濁らないように）、同時に鳴る数にも上限をつける
+  // （音の部品を作りすぎると音の処理が追いつかず、BGM が途切れるため）。鳴らしてよければ true
   _seGate(name, v) {
     const now = performance.now() / 1000;
     const gap = SE_GAP[name] ?? 0.03;

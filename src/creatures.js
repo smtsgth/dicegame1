@@ -4,8 +4,7 @@ import { SPECIES } from './data/species.js';
 import { mergeByMaterial } from './merge.js';
 export { SPECIES };
 
-// 速さの倍率（時間の倍率・小さいほど速い）は能力値から決める：10 → ×0.65 … 5 → ×1.025 … 1 → ×1.325
-// 能力値（1〜10）から、動きの時間の倍率にする（速いほど小さい）
+// 能力値（1〜10）から、動きの時間の倍率にする（小さいほど速い）：10 → ×0.65 … 5 → ×1.025 … 1 → ×1.325
 const abilityMul = (lv) => 0.65 + (10 - lv) * 0.075;
 // 種類の一覧（data/species.js）に、動きの時間の倍率 roll・walk・jump を足す
 for (const sp of SPECIES) [sp.roll, sp.walk, sp.jump] = sp.ab.map(abilityMul);

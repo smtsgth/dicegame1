@@ -78,7 +78,6 @@ export function scatterDice(density) {
   }
 }
 
-// 盤面を作り直す：大きさを決め、生き物とサイコロを置く
 // 盤面を作り直す：大きさ → 生き物 → サイコロ の順（サイコロは生き物の足元を避けて置く）
 export function setupBoard(size, density, setups) {
   resetBoard(size);

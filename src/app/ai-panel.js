@@ -12,8 +12,9 @@ import { toast } from './messages.js';
 import { renderAiSaves, initAiSaves } from './ai-saves.js';
 import { copySlot, isDefault, listOf, presetSlot, setDefault, setListed } from './ai-slot.js';
 import './ai-tip.js';
+import { abilityHtml, btnHtml, swatchHtml } from './html.js';
 import { cpuCount, setMinCpu, syncAiSummary } from './ai-summary.js';
-import { nnWeightsHtml } from './nn-slot-ui.js';
+import { nnSlotHtml } from './nn-slot-ui.js';
 import { initTrainUi } from './train-ui.js';
 import { trainer, setOpp } from './weights.js';
 import { syncSetSummary } from './settings-ui.js';
@@ -25,32 +26,35 @@ const curSlot = () => settings.aiSlots[aiTab];
 // ×1.0 に戻す釦を付ける項目（速さ・跳ぶ高さの見た目の倍率）
 const X1_KEYS = ['walkSpeed', 'rollSpeed', 'jumpSpeed', 'jumpArc', 'flipArc'];
 // ---- 項目 1 つぶんの行 ----
-const resetBtn = (slot, d) => (X1_KEYS.includes(d.key) ? '' : `<button type="button" class="rst" data-ai0="${d.key}" title="${d.label}を初期値に戻す" ${isDefault(slot, d.key) ? 'disabled' : ''}>初期値</button>`);
+const resetBtn = (slot, d) => (X1_KEYS.includes(d.key) ? '' : btnHtml('初期値', { cls: 'rst', data: { ai0: d.key }, title: `${d.label}を初期値に戻す`, disabled: isDefault(slot, d.key) }));
 const titleHtml = (d, val) => `<span class="ttl">${d.label} <span class="val" data-v="${d.key}">${val}</span></span>`;
 const rangeHtml = (d, v, disabled) => `<input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}" ${disabled ? 'disabled' : ''}/>`;
 // する・しないの項目
-const boolRow = (slot, d) => `<button type="button" class="tg chkb${slot[d.key] ? ' on' : ''}" data-tg="${d.key}" aria-pressed="${!!slot[d.key]}">${d.label}</button>`;
+const boolRow = (slot, d) => btnHtml(d.label, { cls: 'tg chkb', on: slot[d.key], data: { tg: d.key }, pressed: slot[d.key] });
 // 「無効」にできる項目
 function offRow(slot, d) {
   const off = listOf(slot.off).includes(d.key);
-  return `<div class="albl">${titleHtml(d, off ? '無効' : d.fmt(slot[d.key]))}${rangeHtml(d, slot[d.key], off)}<span class="abtns"><button type="button" class="tg offb${off ? ' on' : ''}" data-offb="${d.key}" aria-pressed="${off}" title="${d.label}を無効にする・戻す">無効</button> ${resetBtn(slot, d)}</span></div>`;
+  const offBtn = btnHtml('無効', { cls: 'tg offb', on: off, data: { offb: d.key }, pressed: off, title: `${d.label}を無効にする・戻す` });
+  return `<div class="albl">${titleHtml(d, off ? '無効' : d.fmt(slot[d.key]))}${rangeHtml(d, slot[d.key], off)}<span class="abtns">${offBtn} ${resetBtn(slot, d)}</span></div>`;
 }
 // ふつうの項目（eff：「自動」の値も計算した設定）
 function rangeRow(slot, d, eff) {
   const auto = listOf(slot.auto).includes(d.key), v = auto ? eff[d.key] : slot[d.key];
-  const x1 = X1_KEYS.includes(d.key) ? `<button type="button" class="x1" data-x1="${d.key}" title="${d.label}を ×1.0 に戻す" ${slot[d.key] === 1 ? 'disabled' : ''}>×1.0</button>` : '';
+  const x1 = X1_KEYS.includes(d.key) ? btnHtml('×1.0', { cls: 'x1', data: { x1: d.key }, title: `${d.label}を ×1.0 に戻す`, disabled: slot[d.key] === 1 }) : '';
   return `<label>${titleHtml(d, `${auto ? '自動・' : ''}${d.fmt(v)}`)}${rangeHtml(d, v, auto)}<span class="abtns">${resetBtn(slot, d)}${x1}</span></label>`;
 }
 // キャラクターと色を選ぶ所
 function charHtml(sp, col) {
   const def = SPECIES[sp];
   const name = def ? `${def.name}（${col >= 0 ? def.colorNames[col] : '色おまかせ'}）` : 'おまかせ';
-  const kinds = SPECIES.map((d, i) => `<button class="sp${i === sp ? ' on' : ''}" data-s="${i}">${spIcon(i, i === sp ? col : 0)}${d.name}</button>`).join('');
-  const colors = def && def.colors.map((c, i) => `<button class="sw${i === col ? ' on' : ''}" data-c="${i}" title="${def.colorNames[i]}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('');
+  const kind = (i, html) => btnHtml(html, { cls: 'sp', on: i === sp || (i < 0 && sp < 0), data: { s: i } });
+  const kinds = SPECIES.map((d, i) => kind(i, spIcon(i, i === sp ? col : 0) + d.name)).join('');
+  const colors = def && btnHtml('?', { cls: 'sw rnd', on: col < 0, data: { c: -1 }, title: 'おまかせ' }) + def.colors.map((c, i) => swatchHtml(c, def.colorNames[i], i === col, { c: i })).join('');
   return `
     <div class="aichead">キャラクター：<b>${name}</b></div>
-    <div class="aisp"><button class="sp${sp < 0 ? ' on' : ''}" data-s="-1"><span class="ic q">?</span>おまかせ</button>${kinds}</div>
-    ${def ? `<div class="aicol"><button class="sw rnd${col < 0 ? ' on' : ''}" data-c="-1" title="おまかせ">?</button>${colors}</div>` : ''}`;
+    ${def ? `<div class="abstats">${abilityHtml(def.ab)}</div>` : ''}
+    <div class="aisp">${kind(-1, '<span class="ic q">?</span>おまかせ')}${kinds}</div>
+    ${def ? `<div class="aicol">${colors}</div>` : ''}`;
 }
 // CPU 設定の窓を作る：CPU ごとのタブ、強さ・性格のつまみ、キャラクター・色、ニューラルの重み
 function renderAiPanel() {
@@ -64,10 +68,11 @@ function renderAiPanel() {
     return;
   }
   const slot = curSlot(), eff = resolveAuto(slot, settings);
-  $('aitabs').innerHTML = Array.from({ length: n }, (_, i) => `<button class="sp${i === aiTab ? ' on' : ''}" data-i="${i}">CPU${i + 1}<small>${settings.aiSlots[i].nn ? 'ニューラル' : AI_LEVEL_NAMES[settings.aiSlots[i].preset]}</small></button>`).join('');
-  $('aipresets').innerHTML = Object.keys(AI_LEVELS).map((k) => `<button class="sp${slot.preset === k ? ' on' : ''}" data-p="${k}">${AI_LEVEL_NAMES[k]}</button>`).join('') +
+  const levelOf = (s) => (s.nn ? 'ニューラル' : AI_LEVEL_NAMES[s.preset]);
+  $('aitabs').innerHTML = settings.aiSlots.slice(0, n).map((s, i) => btnHtml(`CPU${i + 1}<small>${levelOf(s)}</small>`, { cls: 'sp', on: i === aiTab, data: { i } })).join('');
+  $('aipresets').innerHTML = Object.keys(AI_LEVELS).map((p) => btnHtml(AI_LEVEL_NAMES[p], { cls: 'sp', on: slot.preset === p, data: { p } })).join('') +
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
-  $('ainn').innerHTML = `<button type="button" class="tg nnbtn${slot.nn ? ' on' : ''}" data-nn aria-pressed="${!!slot.nn}" title="このCPUの動きを、学習したニューラルネットワークにする（性格の設定は、下の「併用」がオンの時だけ使う。考える時間と動く速さはいつも使う）">ニューラルネットで動く</button>${nnWeightsHtml(slot)}`;
+  $('ainn').innerHTML = nnSlotHtml(slot);
   $('aisliders').innerHTML = AI_PARAM_DEFS.map((d) => (d.type === 'bool' ? boolRow(slot, d) : d.off ? offRow(slot, d) : rangeRow(slot, d, eff))).join('');
   const sp = slot.species ?? -1, col = slot.color ?? -1;
   $('aichar').innerHTML = charHtml(sp, col);
@@ -80,20 +85,32 @@ $('aichar').addEventListener('click', (e) => {
   if (b.dataset.c !== undefined) slot.color = Number(b.dataset.c);
   audio.sfx('ui'); renderAiPanel();
 });
+let before = null; // 窓を開いた時の設定と学習の相手（「戻る」で元に戻す）
 // 窓を開く。min：この番号の CPU までは必ず出す
-function openAiPanel(min = 0) { setMinCpu(min); audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); }
+function openAiPanel(min = 0, opp = trainer.opp) {
+  before = { slots: JSON.stringify(settings.aiSlots), opp: { ...opp } };
+  setMinCpu(min); audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden');
+}
+// 窓を閉じて、設定を端末に保存し、ほかの画面の表示を合わせる
+function closeAiPanel() {
+  if (trainer.onChange) trainer.onChange();
+  $('aipanel').classList.add('hidden');
+  saveSettings(); syncAiSummary(); syncSetSummary();
+}
 $('aibtn').addEventListener('click', () => { audio.init(); openAiPanel(); });
 $('pauseaibtn').addEventListener('click', () => openAiPanel()); // 一時停止中。閉じたら、いま遊んでいる CPU にすぐ反映する
 // 学習の窓の「細かく設定」：相手を「カスタム」にして、そのCPUの設定を開く（まだ「カスタム」でなければ CPU1）（閉じたら学習の窓の表示も新しくする）
 $('trainaibtn').addEventListener('click', () => {
-  if (trainer.opp.level !== 'custom') setOpp({ level: 'custom', slot: 0 }); // 細かく設定したCPUを相手にする
-  aiTab = trainer.opp.slot; openAiPanel(aiTab + 1);
+  const opp = trainer.opp;
+  if (opp.level !== 'custom') setOpp({ level: 'custom', slot: 0 }); // 細かく設定したCPUを相手にする
+  aiTab = trainer.opp.slot; openAiPanel(aiTab + 1, opp);
 });
-$('aiclose').addEventListener('click', () => {
-  if (trainer.onChange) trainer.onChange();
-  $('aipanel').classList.add('hidden');
-  saveSettings(); syncAiSummary(); syncSetSummary();
-  if (G.state === 'pause') applyAiToGame();
+$('aiclose').addEventListener('click', () => { closeAiPanel(); if (G.state === 'pause') applyAiToGame(); });
+// 戻る：開いてから変えた所（全員ぶん）を取り消して閉じる。保存枠に保存したものは残る
+$('aiback').addEventListener('click', () => {
+  settings.aiSlots = JSON.parse(before.slots);
+  setOpp(before.opp);
+  audio.sfx('ui'); closeAiPanel();
 });
 // いま遊んでいる CPU に、設定の変更をすぐ反映する（チュートリアル・お題では反映しない）
 function applyAiToGame() {

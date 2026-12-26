@@ -18,12 +18,10 @@ bgmSel.addEventListener('change', (e) => {
 // 設定の BGM：一時停止中と同じ見た目の曲名と、前・次・シャッフルのボタン。曲名の上のホイールでも曲を切り替える。
 // 前・次で選んだ曲はその曲に決まる（プルダウンも同じ曲になる）。シャッフルは押すたびにオン・オフ
 export function syncSetSong() {
-  const b = settings.bgm, on = b === 'shuffle', sb = $('setshufflebtn');
-  if (songIsOpen()) {
-    // おまかせ・シャッフルでも、いま流れている曲の名前を出す（まだ流れていなければ流れ方を出す）
-    const i = audio.song, mode = on ? '🔀 シャッフル' : '🔁 おまかせ（順番）';
-    $('setsong').innerHTML = i >= 0 ? `<small>${mode}　♪ ${i + 1} / ${SONGS.length}</small>${esc(SONGS[i].title)}` : `<small>${mode}</small>${on ? 'ばらばらの順に流れる' : '曲順どおりに流れる'}`;
-  } else { const i = Number(b); $('setsong').innerHTML = `<small>♪ ${i + 1} / ${SONGS.length}</small>${esc(SONGS[i].title)}`; }
+  const on = settings.bgm === 'shuffle', sb = $('setshufflebtn'), i = songIsOpen() ? audio.song : Number(settings.bgm);
+  // おまかせ・シャッフルでも、いま流れている曲の名前を出す（まだ流れていなければ流れ方を出す）
+  const mode = !songIsOpen() ? '' : on ? '🔀 シャッフル' : '🔁 おまかせ（順番）';
+  $('setsong').innerHTML = i >= 0 ? `<small>${mode && mode + '　'}♪ ${i + 1} / ${SONGS.length}</small>${esc(SONGS[i].title)}` : `<small>${mode}</small>${on ? 'ばらばらの順に流れる' : '曲順どおりに流れる'}`;
   sb.classList.toggle('on', on); sb.setAttribute('aria-pressed', String(on)); sb.title = `シャッフル：${on ? 'オン' : 'オフ'}`;
 }
 // 曲選びの前後の釦：いまの曲から d 曲ずらして選ぶ（おまかせ・シャッフルの時は、鳴っている曲から）

@@ -13,6 +13,7 @@ import { fmtTime } from './hud.js';
 import { setCamFix } from './camera.js';
 import { syncAiSummary } from './ai-summary.js';
 import { presetSlot } from './ai-slot.js';
+import { abilityHtml, btnHtml, swatchHtml } from './html.js';
 import { bindParts, partPic, partReset, partSlider, syncParts } from './part-volume.js';
 import { syncSetSong } from './set-song.js';
 import { setupTitleScene } from './title-scene.js';
@@ -46,7 +47,14 @@ const FOLLOW = {
 // 湧き上がる・消える速さの初期値（「初期値」釦）
 export const RST_DEFAULT = { riseTime: RISE_TIME, sinkTime: SINK_TIME };
 // 湧く速さの感じ：[この % 未満, 言葉]
-const SPAWN_WORDS = [[70, 'のんびり'], [131, 'ふつう'], [201, 'はやい'], [401, 'とてもはやい'], [701, 'すごくはやい'], [1501, 'あふれる！'], [Infinity, 'あっという間に埋まる！']];
+const SPAWN_WORDS = [
+  [70, 'のんびり'], [131, 'ふつう'], [201, 'はやい'], [401, 'とてもはやい'], [701, 'すごくはやい'], [1501, 'あふれる！'], [Infinity, 'あっという間に埋まる！'],
+];
+// 設定のまとめに出す項目：[見出し, 値を読む部品の id]
+const SUM_ROWS = [
+  ['フィールド', 'sizeval'], ['人数', 'playersval'], ['操作', 'control'], ['CPU', 'ailevel'],
+  ['制限時間', 'timeval'], ['サイコロの湧く速さ', 'spawnval'], ['連鎖倍率', 'chainval'], ['BGM', 'bgmsel'],
+];
 // 設定（settings）の値を、タイトル画面の部品（スライダー・選択・表示）に反映する。設定を変えた後はいつもこれを呼ぶ
 export function syncTitleUI() {
   for (const [id, key, out, fmt] of SLIDERS) { $(id).value = settings[key]; if (out) $(out).textContent = fmt(settings[key]); }
@@ -103,20 +111,20 @@ $('quality').addEventListener('change', (e) => {
 });
 $('shadows').addEventListener('change', (e) => { settings.shadows = e.target.value; saveSettings(); applyQuality(); });
 // BGMの声部ごとの音量（0〜200%）
-$('partvols').innerHTML = PARTS.map((k) => `<span class="row2 pv">${partPic(k)}<span class="pvn">${PART_NAMES[k]}</span>${partSlider('pv', k, ` aria-label="${PART_NAMES[k]}の音量" style="flex:1"`)}<b id="pvv_${k}">100%</b>${partReset(k)}</span>`).join('');
+$('partvols').innerHTML = PARTS.map((k) => {
+  const slider = partSlider('pv', k, ` aria-label="${PART_NAMES[k]}の音量" style="flex:1"`);
+  return `<span class="row2 pv">${partPic(k)}<span class="pvn">${PART_NAMES[k]}</span>${slider}<b id="pvv_${k}">100%</b>${partReset(k)}</span>`;
+}).join('');
 bindParts('partvols', 'pv', 'partresetall', syncTitleUI);
 $('partvols').addEventListener('change', () => saveSettings());
 
 // ---- 生き物選び（プレビューは preview.js） ----
 function renderPicker() {
-  $('species').innerHTML = SPECIES.map((s, i) => `<button class="sp${i === settings.species ? ' on' : ''}" data-i="${i}">${spIcon(i, i === settings.species ? settings.color : 0)}${s.name}</button>`).join('');
+  $('species').innerHTML = SPECIES.map((s, i) => btnHtml(spIcon(i, i === settings.species ? settings.color : 0) + s.name, { cls: 'sp', on: i === settings.species, data: { i } })).join('');
   const sp = SPECIES[settings.species];
-  $('colors').innerHTML = sp.colors.map((c, i) =>
-    `<button class="sw${i === settings.color ? ' on' : ''}" data-i="${i}" title="${sp.colorNames[i]}" style="background:#${c.toString(16).padStart(6, '0')}"></button>`).join('');
+  $('colors').innerHTML = sp.colors.map((c, i) => swatchHtml(c, sp.colorNames[i], i === settings.color, { i })).join('');
   $('pickname').textContent = `${sp.name}（${sp.colorNames[settings.color]}）`;
-  // 能力値（10段階）：10マスのバーと数字で
-  const bar = (n) => `<i class="ab">${'<b></b>'.repeat(n)}${'<u></u>'.repeat(10 - n)}</i><em>${n}</em>`;
-  $('pickstats').innerHTML = ['ころがし', 'あるき', 'ジャンプ'].map((t, k) => `<span>${t}</span>${bar(sp.ab[k])}`).join('');
+  $('pickstats').innerHTML = abilityHtml(sp.ab);
   pickerPreviewSet(settings.species, settings.color);
   $('picker').classList.toggle('dim', settings.control !== 'human');
 }
@@ -139,7 +147,6 @@ window.addEventListener('resize', () => {
 
 // ---- 設定の窓（ゲームの設定はすべてこの窓にまとめる）とタイトルの「いまの設定」 ----
 export function syncSetSummary() {
-  const SUM_ROWS = [['フィールド', 'sizeval'], ['人数', 'playersval'], ['操作', 'control'], ['CPU', 'ailevel'], ['制限時間', 'timeval'], ['サイコロの湧く速さ', 'spawnval'], ['連鎖倍率', 'chainval'], ['BGM', 'bgmsel']];
   const txt = (el) => (el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].textContent : '') : el.textContent);
   $('setsumlist').innerHTML = SUM_ROWS.map(([k, id]) => `<dt>${k}</dt><dd>${txt($(id)).replace(/[<>&]/g, '')}</dd>`).join('');
 }

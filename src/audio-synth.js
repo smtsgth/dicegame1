@@ -6,7 +6,6 @@ export class Synth {
   // ---- ベース（弦をはじく音） ----
   // エレキベース：はじいた瞬間は明るく、すぐ丸くなる（フィルタが閉じていく）。音量もはじいた後ゆっくり減る
   // upright：ウッドベース（ジャズのウォーキング）。こもった「ボン」という胴鳴りで、減りが早い
-  // ベース（録音があればそれ、無ければ合成。upright で ウッドベース風）
   _bass(B, f, t, dur, v, upright = false) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpNote(upright ? 'ubass' : 'ebass', B, f, t, dur, v)) return;
@@ -233,7 +232,6 @@ export class Synth {
 
   // ---- ドラム（生の楽器に近い音） ----
   // バスドラム：皮の胴鳴り（音程が下がりながら響く）＋ビーターの当たる「ドッ」
-  // キック（バスドラム）
   _kick(B, t, v) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpDrum('kick', B, t, v)) return;
@@ -288,7 +286,6 @@ export class Synth {
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
   // ハイハット：スティックの先が当たる「チッ」＋短い「ツ」（閉じた音）／長く鳴る「シャーン」（開いた音）
-  // ハイハット（open で開いた音）
   _hat(B, t, open, v) {
     // 実際の楽器の録音があればそれで鳴らす（無いときは下の合成の音）
     if (this._smpDrum(open ? 'ohat' : 'hat', B, t, v)) return;

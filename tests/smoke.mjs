@@ -88,6 +88,16 @@ try {
   const t0 = await ev(() => { const s = window.__game.settings.aiSlots[0]; return [s.preset, s.depth, s.radius, s.delay, s.trick, document.getElementById('ailevel').value]; });
   check('「たつじん」は先読み・範囲が最大で、考える時間なし・空中技なし', JSON.stringify(t0) === JSON.stringify(['tatsujin', 100, 240, 0, false, 'tatsujin']), JSON.stringify(t0));
   await setLevel('normal'); // あとのテストのために戻す
+  // 「戻る」：開いてから変えた所を取り消す／「？」：説明の吹き出し
+  await page.click('#aiclose');
+  const slots0 = await ev(() => JSON.stringify(window.__game.settings.aiSlots));
+  await page.click('#aibtn'); await page.click('#aipresets [data-p=oni]'); await page.click('#aichar [data-s="3"]');
+  check('CPU の窓に、選んだキャラクターの能力値が出る', (await ev(() => document.querySelectorAll('#aichar .abstats .ab').length)) === 3);
+  await page.click('[data-tip=depth]');
+  check('ニューラルの先読みの説明が吹き出しで出る', await ev(() => !document.getElementById('aitip').hidden && document.getElementById('aitip').textContent.includes('通常のCPU')));
+  await page.click('#aiback');
+  check('CPU の窓の「戻る」で、変えた所が元に戻る', !(await visible('aipanel')) && (await ev(() => JSON.stringify(window.__game.settings.aiSlots))) === slots0);
+  await page.click('#aibtn');
   await page.click('#ainn [data-nnm="0"]');
   await page.click('#ainn [data-nn]');
   await page.click('#aiclose');

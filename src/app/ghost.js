@@ -6,6 +6,11 @@ import { G } from './state.js';
 import { rep } from './replay.js';
 
 let gmesh = null, gtrack = null, gscore = null;
+// 半透明にした材質の写し
+function ghostMat(m) {
+  const c = m.clone(); c.transparent = true; c.opacity = 0.38; c.depthWrite = false;
+  return c;
+}
 // ゴースト（自分の過去の動きを半透明で見せる）を消す
 function ghostClear() { if (gmesh) { scene.remove(gmesh); gmesh = null; } gtrack = null; if (gscore) gscore.hidden = true; }
 rep.onStart = (seed) => {
@@ -13,7 +18,7 @@ rep.onStart = (seed) => {
   if (!seed || !rep.ghost) { rep.ghost = null; return; }
   gtrack = rep.ghost.track; rep.ghost = null;
   gmesh = buildCreature(settings.species, settings.color);
-  gmesh.traverse((o) => { if (o.material) { o.material = [].concat(o.material).map((m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.38; c.depthWrite = false; return c; }); if (o.material.length === 1) o.material = o.material[0]; } });
+  gmesh.traverse((o) => { if (o.material) o.material = Array.isArray(o.material) && o.material.length > 1 ? o.material.map(ghostMat) : ghostMat([].concat(o.material)[0]); });
   scene.add(gmesh);
   if (!gscore) { gscore = document.createElement('div'); gscore.id = 'ghostscore'; document.body.appendChild(gscore); }
   gscore.hidden = false;

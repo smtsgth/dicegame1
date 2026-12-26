@@ -93,7 +93,7 @@
       <div class="pickhead">あなたの生き物</div>
       <canvas id="preview" width="160" height="160"></canvas>
       <div id="pickname"></div>
-      <div id="pickstats"></div>
+      <div id="pickstats" class="abstats"></div>
       <div id="colors"></div>
       <div id="species"></div>
     </div>
@@ -225,7 +225,7 @@
 
 <!-- CPU設定の窓（CPU ごとのタブ・強さと性格のつまみ・ニューラルの重み・保存した設定） -->
 <div id="aipanel" class="overlay hidden"><div class="panel">
-  <h2>CPUの設定</h2>
+  <h2>CPU</h2>
   <p class="note">CPUごとにキャラクターと、強さ・性格を細かく決められます。強さはプリセットを選んでからスライダーで調整してください。</p>
   <div id="aitabs"></div>
   <div class="aiwrap">
@@ -238,7 +238,7 @@
   <div id="aisliders" class="settings"></div>
   <button id="aireset" class="big alt">このCPUを全項目 初期値に戻す</button>
   <button id="aicopy" class="big alt">この設定を全員にコピー</button>
-  <button id="aiclose" class="big">決定</button>
+  <div class="aiend"><button id="aiback" class="big alt" title="この窓で変えた所を取り消して、開く前に戻す">戻る<small>（変更を取り消す）</small></button><button id="aiclose" class="big">決定</button></div>
 </div></div>
 
 <!-- ニューラルネットCPUの学習の窓（学習のしかた・先読み・並列数・保存した重み・重み対抗戦・成績のグラフ） -->
@@ -248,8 +248,8 @@
   <div class="settings trainopp">
     <label>学習のしかた <select id="trainmode"><option value="self">自己対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
     <label>他のCPUの設定 <select id="trainlevel"></select><button id="trainaibtn" type="button" class="mini">細かく設定…</button><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
-    <label>強さを測る・重み対抗戦の先読み <select id="traindepth"><option value="0">なし</option><option value="1">1手</option><option value="2">2手</option><option value="3">3手</option><option value="4">4手</option><option value="5">5手</option><option value="6">6手</option><option value="8">8手</option><option value="10">10手</option></select><span class="note lvnote">ニューラルが数手先まで動かして、サイコロが消える動きを探します。学ぶ試合には使いません。</span></label>
-    <label>先読みの時間上限（1回の思考） <select id="trainbudget"><option value="0">なし</option><option value="5">5ミリ秒</option><option value="10">10ミリ秒</option><option value="20">20ミリ秒</option><option value="50">50ミリ秒</option></select></label>
+    <label>強さを測る・重み対抗戦での、ニューラルの先読み <select id="traindepth"><option value="0">なし</option><option value="1">1手</option><option value="2">2手</option><option value="3">3手</option><option value="4">4手</option><option value="5">5手</option><option value="6">6手</option><option value="8">8手</option><option value="10">10手</option></select><span class="note lvnote">ニューラルが数手先まで動かして、サイコロが消える動きを探します。学ぶ試合には使いません。</span></label>
+    <label>ニューラルの先読みの時間上限（1回の思考） <select id="trainbudget"><option value="0">なし</option><option value="5">5ミリ秒</option><option value="10">10ミリ秒</option><option value="20">20ミリ秒</option><option value="50">50ミリ秒</option></select></label>
     <label>並列数（同時に回す試合） <span id="trainparval"></span>
       <input id="trainpar" type="range" min="1" max="8" step="1" value="2" /></label>
     <label>1回の更新に使う試合数 <span id="traingamesval"></span>
@@ -308,7 +308,7 @@
     <label><b>湧き上がる</b><button type="button" class="pm" data-k="riseTime" data-d="-0.125" title="−1/8秒">−</button><input id="priseTime" type="range" min="0" max="60" step="0.125" value="0.875" /><button type="button" class="pm" data-k="riseTime" data-d="0.125" title="＋1/8秒">＋</button><span id="priseval">0.875秒</span><button type="button" class="rst" data-rst="riseTime" title="初期値（0.875秒）に戻す">初期値</button></label>
     <label><b>消える</b><button type="button" class="pm" data-k="sinkTime" data-d="-0.125" title="−1/8秒">−</button><input id="psinkTime" type="range" min="0.125" max="60" step="0.125" value="1" /><button type="button" class="pm" data-k="sinkTime" data-d="0.125" title="＋1/8秒">＋</button><span id="psinkval">1秒</span><button type="button" class="rst" data-rst="sinkTime" title="初期値（1秒）に戻す">初期値</button></label>
     <label><b>連鎖倍率</b><button type="button" class="pm" data-k="chainRate" data-d="-0.25" title="−0.25">−</button><input id="pchainrate" type="range" min="0" max="50" step="0.25" value="1" /><button type="button" class="pm" data-k="chainRate" data-d="0.25" title="＋0.25">＋</button><span id="pchainval">×1</span><i class="rstsp" aria-hidden="true"></i></label>
-    <small class="phint" id="pchainhint"></small>
+    <div class="phint"><small id="pchainhint"></small></div>
   </div>
   <div class="psegs">
     <div class="psegrow"><b>1の目が消える</b><select id="ponerange" data-seg><option value="link" data-s="繋がった1の目">消えるサイコロに繋がった1の目</option><option value="all" data-s="盤面すべて">盤面の1の目すべて</option></select></div>
