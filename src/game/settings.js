@@ -2,6 +2,7 @@
 // 初期値と、前の版の保存値からの移行・範囲のそろえ方は PureScript（purs/src/Settings.purs → src/ps.js）。ここでは読み書きとオブジェクトの書き換えだけ
 import * as PS from '../ps.js';
 import { MAX_PLAYERS, RISE_TIME, SINK_TIME } from './constants.js';
+import { loadJSON, saveJSON } from './storage.js';
 
 // PureScript の Maybe に渡すため、undefined も null にそろえる
 const num = (v) => (v == null ? null : v); // undefined も null として渡す
@@ -44,16 +45,14 @@ export function normalizeSettings(saved) {
 const AI_DELAY_MAX = 2; // CPU の「考える時間」の上限（秒）
 
 // 起動時に端末の保存値を読み、初期値に重ねて settings を作る（壊れていれば初期値）
-let saved = {};
-try { saved = JSON.parse(localStorage.getItem('korokoro-settings') || '{}'); } catch (e) { /* なし */ }
-export const settings = normalizeSettings(saved);
+export const settings = normalizeSettings(loadJSON('korokoro-settings', {}));
 
 // unit きざみにそろえて lo〜hi に収める（設定画面の値）
 export const snap = (v, unit, lo, hi) => PS.snap(Number(v))(unit)(lo)(hi);
 
 // 保存する。チュートリアル・お題の間は、遊ぶ前の設定（saved）の方を保存する
 export function saveSettingsWith(saved) {
-  try { localStorage.setItem('korokoro-settings', JSON.stringify(saved ? { ...settings, ...saved } : settings)); } catch (e) { /* なし */ }
+  saveJSON('korokoro-settings', saved ? { ...settings, ...saved } : settings);
 }
 // 終わる条件の埋まり具合（0〜1）。設定は % で持つ
 export const endFill = () => settings.endFill / 100; // 盤面がこれだけ埋まると終了

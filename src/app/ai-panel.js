@@ -13,6 +13,7 @@ import { syncPauseVol } from './flow.js';
 import { initTrainUi, nnWeightsHtml } from './train-ui.js';
 import { trainer, setOpp } from './weights.js';
 import { syncTitleUI, syncSetSummary } from './title.js';
+import { loadJSON, saveJSON } from '../game/storage.js';
 
 // ---- CPU の細かい設定 ----
 let aiTab = 0;
@@ -121,8 +122,8 @@ $('aipresets').addEventListener('click', (e) => {
 const AI_SAVE_KEY = 'korokoro-aisaves', AI_SAVE_N = 8;
 // 保存した CPU 設定（8組）を読む
 const loadAiSaves = () => {
-  try { const a = JSON.parse(localStorage.getItem(AI_SAVE_KEY)); if (Array.isArray(a)) return Array.from({ length: AI_SAVE_N }, (_, i) => a[i] || null); } catch { /* 壊れていたら空 */ }
-  return Array(AI_SAVE_N).fill(null);
+  const a = loadJSON(AI_SAVE_KEY); // 無い・壊れていたら空
+  return Array.isArray(a) ? Array.from({ length: AI_SAVE_N }, (_, i) => a[i] || null) : Array(AI_SAVE_N).fill(null);
 };
 let aiSaves = loadAiSaves(), aiSaveSel = 0, aiSaveFlash = -1;
 // 保存日時を「月/日 時:分」の文字に
@@ -132,7 +133,7 @@ export const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 // 保存枠の名前（無ければ「設定N」）
 const saveName = (v, i) => (v && v.name) || `設定${i + 1}`;
 // CPU 設定の保存枠を端末に保存する
-function storeAiSaves() { try { localStorage.setItem(AI_SAVE_KEY, JSON.stringify(aiSaves)); } catch { /* 保存できない環境 */ } }
+function storeAiSaves() { saveJSON(AI_SAVE_KEY, aiSaves); }
 // 保存枠の一覧（呼び出し・保存・名前・削除）を作る
 function renderAiSaves(n) {
   const el = $('aisaves');

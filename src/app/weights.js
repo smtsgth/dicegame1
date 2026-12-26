@@ -2,6 +2,7 @@
 // 学習の状態 trainer もここ（学習の流れそのものは train.js）
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
 import { settings } from '../game/settings.js';
+import { loadJSON, loadStr, saveJSON } from '../game/storage.js';
 import { Net, brain, nets, setBrain } from '../game/nn.js';
 import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../game/weights-io.js';
 
@@ -15,8 +16,8 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 // hist・evals・live・recent グラフ用の記録／depth 測る時の先読み／budget 先読みの時間上限／distillDepth 蒸留の先読み
 export const trainer = {
   distillDepth: 4, // 蒸留で先読みする手数（2・4 手を比べて強さは同程度。教えるのが正確な 4 手にした）
-  budget: Math.max(0, Number(localStorage.getItem('korokoro-nn-budget') ?? 0) | 0), // 先読みの時間上限（ミリ秒、0＝なし）
-  depth: Math.max(0, Math.min(10, Number(localStorage.getItem('korokoro-nn-depth') ?? 2) | 0)), // 強さを測る・対抗戦での先読みの手数
+  budget: Math.max(0, Number(loadStr('korokoro-nn-budget') ?? 0) | 0), // 先読みの時間上限（ミリ秒、0＝なし）
+  depth: Math.max(0, Math.min(10, Number(loadStr('korokoro-nn-depth') ?? 2) | 0)), // 強さを測る・対抗戦での先読みの手数
   running: false, games: 0, updates: 0, phase: 'imitate', // imitate：ふつうのCPUのまね／self：自己対戦
   live: [],   // 他のCPUと対戦中：更新ごとの直近60試合のニューラルの平均得点（グラフ用、保存しない）
   recent: [], // 他のCPUと対戦した直近の試合：{nn, opp, win}（保存しない）
@@ -29,7 +30,7 @@ export const loaded = { id: '' };   // 選んでいる保存済みの重み（�
 // ---- 重みの保存・読み込み ----
 // いまの重みと学習の記録を、端末（localStorage）に保存する
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ st: netToB64(brain.net), games: trainer.games, updates: trainer.updates, phase: trainer.phase, hist: trainer.hist.slice(-300), evals: trainer.evals.slice(-100) })); } catch (e) { /* 入りきらない */ }
+  if (brain.net) saveJSON(KEY, { st: netToB64(brain.net), games: trainer.games, updates: trainer.updates, phase: trainer.phase, hist: trainer.hist.slice(-300), evals: trainer.evals.slice(-100) });
 }
 // 保存した記録 o を「いまの重み」にして、学習の状態も復元する（読めない形なら false）
 function applySaved(o) {
@@ -41,17 +42,17 @@ function applySaved(o) {
 // 使う重みを用意する：保存したもの → 標準の重み（assets/nn/default.json）→ 乱数（学習前）
 // ---- いちばん強かった重み（強さの測定の、直近 3 回の平均がいちばん高い時の重みを覚えておく）----
 const BEST_KEY = 'korokoro-nn-best';
-export const bestInfo = () => { try { const o = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); return o && (o.st || o.net) ? { score: o.score, updates: o.updates, games: o.games } : null; } catch (e) { return null; } };
+export const bestInfo = () => { const o = loadJSON(BEST_KEY); return o && (o.st || o.net) ? { score: o.score, updates: o.updates, games: o.games } : null; };
 // 強さの測定が 3 回たまったら、その平均が過去最高ならこの重みをベストとして保存する（学習が悪い方へ行った時に戻れる）
 export function trackBest() {
   const ev = trainer.evals.slice(-3); if (ev.length < 3) return;
   const score = mean(ev.map((e) => e.nn)), old = bestInfo();
   if (old && old.score >= score) return;
-  try { localStorage.setItem(BEST_KEY, JSON.stringify({ score, updates: trainer.updates, games: trainer.games, st: netToB64(brain.net) })); } catch (e) { /* 入りきらない */ }
+  if (brain.net) saveJSON(BEST_KEY, { score, updates: trainer.updates, games: trainer.games, st: netToB64(brain.net) });
 }
 // ベストの重みを、学習に使う「いまの重み」にする
 export function loadBest() {
-  try { const o = JSON.parse(localStorage.getItem(BEST_KEY) || 'null'); if (!o || !applySaved({ st: o.st, net: o.net, games: o.games, updates: o.updates, phase: 'self' })) return false; } catch (e) { return false; }
+  try { const o = loadJSON(BEST_KEY); if (!o || !applySaved({ st: o.st, net: o.net, games: o.games, updates: o.updates, phase: 'self' })) return false; } catch (e) { return false; }
   save(); changed(); return true;
 }
 
@@ -69,22 +70,25 @@ let saves = null;
 function readSaves() {
   if (saves) return saves;
   try {
-    const a = JSON.parse(localStorage.getItem(SAVES_KEY) || '[]');
+    const a = loadJSON(SAVES_KEY, []);
     saves = Array.isArray(a) ? a.filter((o) => o && o.id && netOf(o)).slice(0, MAX_SAVES) : [];
     // 今の形と違う（古い版の）重みは使えないが、消さずに別の場所へ取っておく
     const old = Array.isArray(a) ? a.filter((o) => o && o.id && !netOf(o)) : [];
-    if (old.length) { const prev = JSON.parse(localStorage.getItem(OLD_KEY) || '[]'); localStorage.setItem(OLD_KEY, JSON.stringify([...prev, ...old].slice(-20))); localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); }
+    if (old.length) { // 古い枠を取っておけた時だけ、一覧から外して書き直す（取っておけなければ、何も書き換えない）
+      if (!saveJSON(OLD_KEY, [...loadJSON(OLD_KEY, []), ...old].slice(-20))) throw new Error('古い保存枠を残せません');
+      saveJSON(SAVES_KEY, saves);
+    }
   } catch (e) { saves = []; }
   nets.clear(); for (const o of saves) nets.set(o.id, netOf(o));
   // 前の版（JSON）で保存した枠は、safetensors に書き換える
   if (saves.some((o) => !o.st)) {
     for (const o of saves) if (!o.st) { o.st = netToB64(nets.get(o.id)); delete o.net; }
-    try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); } catch (e) { /* なし */ }
+    saveJSON(SAVES_KEY, saves);
   }
   return saves;
 }
 function writeSaves() {
-  try { localStorage.setItem(SAVES_KEY, JSON.stringify(saves)); } catch (e) { return false; }
+  if (!saveJSON(SAVES_KEY, saves)) return false;
   nets.clear(); for (const o of saves) nets.set(o.id, netOf(o));
   changed(); return true;
 }
@@ -132,7 +136,7 @@ export function deleteWeights(id) { readSaves(); saves = saves.filter((s) => s.i
 export async function loadBrain() {
   readSaves();
   if (brain.net) return;
-  try { const s = localStorage.getItem(KEY); if (s) { const o = JSON.parse(s); if (applySaved(o)) { if (!o.st) save(); return; } } } catch (e) { /* なし */ }   // 前の版（JSON）なら書き換える
+  try { const s = loadStr(KEY); if (s) { const o = JSON.parse(s); if (applySaved(o)) { if (!o.st) save(); return; } } } catch (e) { /* なし */ }   // 前の版（JSON）なら書き換える
   await loadDefault(true);
 }
 export async function loadDefault(quiet = false) {
@@ -155,7 +159,8 @@ export const changed = () => { if (trainer.onChange) trainer.onChange(); };
 // ---- 対戦相手（他の CPU）の選び方：強さの段階と、自己対戦か他の CPU との対戦か。端末に覚えておく ----
 const OPP_KEY = 'korokoro-nn-opp';
 trainer.opp = { mode: 'self', level: 'normal', slot: 0 };   // level：強さの段階か 'custom'（CPU設定の細かい設定で作った slot 番目のCPU）
-try { const o = JSON.parse(localStorage.getItem(OPP_KEY) || 'null'); if (o) trainer.opp = { mode: o.mode === 'cpu' ? 'cpu' : 'self', level: AI_LEVELS[o.level] || o.level === 'custom' ? o.level : 'normal', slot: Math.max(0, Math.min(7, o.slot | 0)) }; } catch (e) { /* なし */ }
+const savedOpp = loadJSON(OPP_KEY);
+if (savedOpp) trainer.opp = { mode: savedOpp.mode === 'cpu' ? 'cpu' : 'self', level: AI_LEVELS[savedOpp.level] || savedOpp.level === 'custom' ? savedOpp.level : 'normal', slot: Math.max(0, Math.min(7, savedOpp.slot | 0)) };
 export const oppLevel = () => (AI_LEVELS[trainer.opp.level] || trainer.opp.level === 'custom' ? trainer.opp.level : 'normal');
 export const levelName = (l = oppLevel()) => (l === 'custom' ? `カスタム（CPU${trainer.opp.slot + 1}）` : AI_LEVEL_NAMES[l]);
 // 試合の Worker へ渡す相手の指定：{ level, cfg }。カスタムのときは、CPU設定の細かい設定（slot 番目）をそのまま写して渡す
@@ -169,6 +174,6 @@ export function oppSpec() {
 }
 export function setOpp(o) {
   trainer.opp = { ...trainer.opp, ...o };
-  try { localStorage.setItem(OPP_KEY, JSON.stringify(trainer.opp)); } catch (e) { /* なし */ }
+  saveJSON(OPP_KEY, trainer.opp);
   changed();
 }

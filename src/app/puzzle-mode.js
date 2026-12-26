@@ -19,18 +19,18 @@ import { bigText, toast } from './hud.js';
 import { startGameMusic } from './music.js';
 import { toTitle } from './flow.js';
 import { ALL_QUATS, tutKey } from './tutorial-mode.js';
+import { loadJSON, saveJSON } from '../game/storage.js';
 
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 沈み始めたサイコロは、次にサイコロを動かす手のあいだだけ残り（チェインを繋げられる）、その手が終わると最後まで沈んで消える
 // 難易度は10段階。同じ難易度の問題は同じ広さの盤面なので、問題を切り替えても盤面は作り直さない
-let pzDone = {};
-try { pzDone = JSON.parse(localStorage.getItem(PZ_STORE) || '{}'); } catch (e) { pzDone = {}; }
+const pzDone = loadJSON(PZ_STORE, {});
 // 自動で作ったお題（端末に保存）。PUZZLES.cu に入れて、ほかの段階と同じように遊べる
 const CUSTOM_KEY = 'korokoro-pz-custom', MAX_CUSTOM = 100;
-try { const a = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]'); PUZZLES.cu = Array.isArray(a) ? a : []; } catch (e) { PUZZLES.cu = []; }
-PUZZLES.cu = PUZZLES.cu || [];
+const custom = loadJSON(CUSTOM_KEY, []);
+PUZZLES.cu = Array.isArray(custom) ? custom : [];
 // 自作のお題を端末に保存する
-const saveCustom = () => { try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(PUZZLES.cu)); } catch (e) { /* なし */ } };
+const saveCustom = () => saveJSON(CUSTOM_KEY, PUZZLES.cu);
 // お題 (lv, i) を解いたか
 const pzIsDone = (lv, i) => (pzDone[lv] || []).includes(i);
 // お題の目標（全部消す・Nチェイン・N個以上）を達成したか
@@ -154,7 +154,7 @@ function pzDemoStep(c, dt, still) {
 function pzSolved() {
   G.pz.solved = true;
   const L = pzDone[G.pz.lv] || (pzDone[G.pz.lv] = []);
-  if (!L.includes(G.pz.i)) { L.push(G.pz.i); try { localStorage.setItem(PZ_STORE, JSON.stringify(pzDone)); } catch (e) { /* なし */ } }
+  if (!L.includes(G.pz.i)) { L.push(G.pz.i); saveJSON(PZ_STORE, pzDone); }
   bigText('クリア！', 2.5, `${G.pz.moves}手`); audio.sfx('win', 0.8);
   fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
   // 解けたら空中技：お題の難易度が上がるほど複雑に（同じ難易度でも ±1 の幅で毎回変わる）
@@ -262,7 +262,7 @@ $('pzgenbtn').addEventListener('click', () => { audio.sfx('ui'); startGen(); });
 $('pzgenclear').addEventListener('click', () => {
   if (!PUZZLES.cu.length || !confirm('自動で作ったお題を全部消します。よろしいですか？')) return;
   stopGen(); PUZZLES.cu = []; pzDone.cu = []; saveCustom();
-  try { localStorage.setItem(PZ_STORE, JSON.stringify(pzDone)); } catch (e) { /* なし */ }
+  saveJSON(PZ_STORE, pzDone);
   genStatus('消しました。'); renderPzList();
 });
 // お題の一覧を開く
