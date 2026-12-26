@@ -83,42 +83,40 @@ function updateDice(dt) {
   }
 }
 
+// 生き物の動き（歩く・跳ぶ・サイコロに乗って運ばれる）を進める。終わったら c.anim を空にする
+function stepAnim(c, dt) {
+  const a = c.anim;
+  if (a.type === 'ride') { if (!a.die.anim) c.anim = null; return; }
+  if (a.type !== 'move') return;
+  a.t += dt / a.dur;
+  if (a.t < 1) return;
+  c.anim = null;
+  if (a.kind !== 'jump' && a.kind !== 'hop') return;
+  const p = new THREE.Vector3(worldX(c.x), surfaceY(c.x, c.z), worldZ(c.z)); // 着地
+  view.fx.dust(p, a.kind === 'jump' ? 8 : 5);
+  view.audio.sfx('land', volAt(p, c));
+}
+// 手の空いた CPU の番：待っている空中技があれば決め、無ければ考えて動く（nn なら nnThink、そうでなければ cpuThink）。空中技の最中は考えない
+function cpuTurn(c, dt) {
+  if (c.trickPending && !c.tricks && !c.held) {
+    // 消した後の空中技（大きな連鎖では2つ続ける）
+    const L = c.trickPending; c.trickPending = 0;
+    startTricks(c, L, L >= 7 && rand() < 0.5 ? 2 : 1);
+    return;
+  }
+  if (c.tricks || !thinkTick(c, dt)) return;
+  const mv = c.ai.nn ? nnThink(c) : cpuThink(c); if (!mv) return;
+  if (brain.watch && !c.ai.nn) brain.watch(c, mv);
+  act(c, mv.dir, mv.mode, mv.dist ?? 2);
+}
 // 生き物の動きを進め、手が空いたら CPU は考え、人は操作を受け付ける
-// 動きが終わった生き物は、CPU なら考えて動く（nn なら nnThink、そうでなければ cpuThink）、人なら入力を受け付ける。
-// 空中技の最中は考えない
 function updateCreatures(dt) {
   for (const c of creatures) {
-    const a = c.anim;
-    if (a) {
-      if (a.type === 'move') {
-        a.t += dt / a.dur;
-        if (a.t >= 1) {
-          c.anim = null;
-          if (a.kind === 'jump' || a.kind === 'hop') {
-            const p = new THREE.Vector3(worldX(c.x), surfaceY(c.x, c.z), worldZ(c.z));
-            view.fx.dust(p, a.kind === 'jump' ? 8 : 5);
-            view.audio.sfx('land', volAt(p, c));
-          }
-        }
-      } else if (a.type === 'ride' && !a.die.anim) c.anim = null;
-    }
-    if (c.anim) continue;
-    if (c.scripted) continue;
+    if (c.anim) stepAnim(c, dt);
+    if (c.anim || c.scripted) continue;
     tickTricks(c, dt);
-    if (c.isAI && c.trickPending && !c.tricks && !c.held) {
-      // 消した後の空中技（大きな連鎖では2つ続ける）。決め終わるまで考えない
-      const L = c.trickPending; c.trickPending = 0;
-      startTricks(c, L, L >= 7 && rand() < 0.5 ? 2 : 1);
-      continue;
-    }
-    if (c.isAI && c.tricks) continue;
-    if (c.isAI) {
-      if (thinkTick(c, dt)) {
-        const mv = c.ai.nn ? nnThink(c) : cpuThink(c);
-        if (brain.watch && mv && !c.ai.nn) brain.watch(c, mv);
-        if (mv) act(c, mv.dir, mv.mode, mv.dist ?? 2);
-      }
-    } else if (c === G.human) view.humanControl(c);
+    if (c.isAI) cpuTurn(c, dt);
+    else if (c === G.human) view.humanControl(c);
   }
 }
 

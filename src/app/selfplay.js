@@ -79,53 +79,67 @@ const SINK = { value: false, eval: false, imitate: false, dagger: false, distill
 // そのため、かき混ぜた値を状態にする（同じ種なら同じ展開になるのは変わらない）
 const mixSeed = (n) => { let z = Math.imul(n | 0, 0x9e3779b1); z ^= z >>> 16; z = Math.imul(z, 0x85ebca6b); z ^= z >>> 13; z = Math.imul(z, 0xc2b2ae35); return (z ^ (z >>> 16)) || 1; };
 
+// 学ぶ試合はばらつきを残し、測る・遊ぶ時は一番よい行動に寄せる（softmax の温度）
+const exploreOf = (kind) => (SINK[kind] ? 1 : kind === 'dagger' ? 0.8 : 0.4);
+// 先読みの手数：先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）。distill は先読みで選んだ動きを写し取る
+const depthOf = (kind, depth, ddepth) => (kind === 'distill' ? ddepth : ['eval', 'duel', 'value'].includes(kind) ? depth : 0);
+// 席の設定を作る。対抗戦（duel）では、重みに 'duel0'〜 の名前を付けて席ごとに使わせる
+function makeSeats({ kind, level, nnLevel, cfg, ws, mix }, dp) {
+  if (kind !== 'duel') return Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], (FLAGS[kind][i] && nnLevel) || level, '', cfg, dp, kind === 'eval' && mix));
+  ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
+  return ws.map((p, i) => slotOf(!!p, level, 'duel' + i, cfg, dp));
+}
+const NO_HOOKS = { record: null, watch: null, teach: null, pick: null, vrec: null };
+// 思考のたびに呼ばれる差し込み口（nn.js の brain）を、試合の種類に合わせて作る。log：記録を入れる所
+function makeHooks(kind, { trajs, shown, vtraj }) {
+  const scoreNow = (c) => c.score + SHAPE * phiNow();
+  const show = (x, m, a) => shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a });
+  if (SINK[kind]) return { ...NO_HOOKS, record: (c, x, mask, a) => { trajs[c.id].push({ x, mask, a, score: scoreNow(c) }); } };
+  switch (kind) {
+    case 'imitate': return { ...NO_HOOKS, watch: (c, mv) => { const a = actionIndex(mv); if (a < 0) return; const m = new Uint8Array(OUT), x = observe(c, undefined, m); if (m[a]) shown.push({ x, mask: m, a }); } };
+    // ニューラルが動いた局面で、ふつうのCPUならどうするかを正解にする
+    case 'dagger': return { ...NO_HOOKS, teach: (c, x, m) => { const mv = cpuThink(c); if (!mv) return; const a = actionIndex(mv); if (a >= 0 && m[a]) show(x, m, a); } };
+    // 先読みが選んだ動きを正解にする
+    case 'distill': return { ...NO_HOOKS, pick: (c, x, m, a) => { show(x, m, a); } };
+    // 価値関数の学習用。局面ごとの特徴を集める（画面の中だけで使う）
+    case 'value': return { ...NO_HOOKS, vrec: (c) => { vtraj[c.id].push({ f: Float32Array.from(features(simOf(c))), score: scoreNow(c) }); } };
+  }
+  return NO_HOOKS;
+}
+// value：局面ごとの特徴 vx と、そのあとの得点の増え方（割引合計）vy。finals：生き物ごとの最後の得点
+function valueSamples(vtraj, finals) {
+  const vx = [], vy = [];
+  vtraj.forEach((steps, i) => { if (!steps.length) return; const R = returns(steps, finals[i], GAMMA); steps.forEach((s, k) => { vx.push(s.f); vy.push(R[k]); }); });
+  return { vx, vy };
+}
+
 // 1試合を最後まで回して、記録を返す。
 //   seed：乱数の種（0なら固定しない）／depth：測る試合の先読みの手数／ddepth：distill の先読みの手数
 //   nnLevel：ニューラルの席だけ、考える時間などの設定をこの強さにする（無指定なら level と同じ。scripts/nn-eval.mjs が使う）
 //   mix：測る試合（eval）で、ニューラルの席を併用にする（scripts/nn-eval.mjs が使う）
-// duel：席ごとに重み（ws[i]）か、null（ふつうの CPU）を指定する対抗戦
+//   ws：対抗戦（duel）で、席ごとの重みか null（ふつうの CPU）
 export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, seed = 0, ws = null, depth = 0, ddepth = 2, mix = false }) {
-  const dp = kind === 'eval' || kind === 'duel' ? depth : kind === 'distill' ? ddepth : kind === 'value' ? depth : 0; // distill：先読み2手で選んだ（3手と強さがほぼ同じで4割速い）動きを写し取る // 先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）
   const saved = { ...settings, aiSlots: settings.aiSlots }; // 終わったら元の設定に戻す（画面のあるスレッドで回しても、遊んでいる設定を壊さない）
   Object.assign(settings, GAME);
-  if (kind === 'duel') {
-    ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
-    settings.aiSlots = ws.map((p, i) => slotOf(!!p, level, 'duel' + i, cfg, dp));
-  } else settings.aiSlots = Array.from({ length: GAME.players }, (_, i) => slotOf(FLAGS[kind][i], (FLAGS[kind][i] && nnLevel) || level, '', cfg, dp, kind === 'eval' && mix));
+  settings.aiSlots = makeSeats({ kind, level, nnLevel, cfg, ws, mix }, depthOf(kind, depth, ddepth));
   if (seed) seedRandom(mixSeed(seed));
   setupBoard(settings.size, settings.dens / 100, makeSetups());
   initSession(); G.state = 'play';
-  const trajs = board.creatures.map(() => []); // 生き物ごとの行動の記録（self・cpu で使う）
-  const shown = [];                            // 正解つきの局面（まね・dagger・distill で使う）
-  const explore0 = brain.explore; brain.explore = SINK[kind] ? 1 : kind === 'dagger' ? 0.8 : 0.4; // 学ぶ試合はばらつきを残し、測る・遊ぶ時は一番よい行動に寄せる
-  // ここから、思考のたびに呼ばれる差し込み口を、この試合の種類に合わせて付ける（試合の最後に全部外す）
-  brain.record = SINK[kind] ? (c, x, mask, a) => trajs[c.id].push({ x, mask, a, score: c.score + SHAPE * phiNow() }) : null;
-  brain.watch = kind === 'imitate' ? (c, mv) => { const a = actionIndex(mv); if (a < 0) return; const m = new Uint8Array(OUT), x = observe(c, undefined, m); if (m[a]) shown.push({ x, mask: m, a }); } : null;
-  // dagger：ニューラルが動いた局面で、ふつうのCPUならどうするかを正解にする。distill：先読みが選んだ動きを正解にする
-  brain.teach = kind === 'dagger' ? (c, x, m) => {
-    const mv = cpuThink(c); if (!mv) return;
-    const a = actionIndex(mv); if (a >= 0 && m[a]) shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a });
-  } : null;
-  brain.pick = kind === 'distill' ? (c, x, m, a) => { shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a }); } : null;
-  // value：価値関数の学習用。局面ごとの特徴と、そのあとの得点の増え方（割引合計）を集める（画面の中だけで使う）
-  const vtraj = board.creatures.map(() => []);
-  brain.vrec = kind === 'value' ? (c) => { vtraj[c.id].push({ f: Float32Array.from(features(simOf(c))), score: c.score + SHAPE * phiNow() }); } : null;
+  const perCreature = () => board.creatures.map(() => []);
+  // trajs：生き物ごとの行動の記録（self・cpu）／shown：正解つきの局面（まね・dagger・distill）／vtraj：局面の特徴（value）
+  const log = { trajs: perCreature(), shown: [], vtraj: perCreature() };
+  const explore0 = brain.explore;
+  Object.assign(brain, makeHooks(kind, log), { explore: exploreOf(kind) });
   // 試合を進める：1コマ＝1/30秒。時間切れ（over）まで、または上限まで
   for (let steps = 0; steps < MAX_STEPS; steps++) {
     tickNo++;
     update(1 / 30);
     if (G.state === 'over') break;
   }
-  brain.record = null; brain.watch = null; brain.vrec = null; brain.teach = null; brain.pick = null; brain.explore = explore0;
+  Object.assign(brain, NO_HOOKS, { explore: explore0 });
   if (kind === 'duel') for (let i = 0; i < ws.length; i++) nets.delete('duel' + i);
   const scores = board.creatures.map((c) => c.score);
-  const ph = SHAPE * phi(); // 最後の盤面の「そろいかけ」の分。最後の行動の価値に足す（shaped）
-  if (kind === 'value') {
-    const vx = [], vy = [];
-    vtraj.forEach((steps, i) => { if (!steps.length) return; const G = returns(steps, scores[i] + ph, GAMMA); steps.forEach((s, k) => { vx.push(s.f); vy.push(G[k]); }); });
-    Object.assign(settings, saved); settings.aiSlots = saved.aiSlots;
-    return { scores, vx, vy };
-  }
-  Object.assign(settings, saved); settings.aiSlots = saved.aiSlots;
-  return pack({ scores, shaped: scores.map((s) => s + ph), trajs, shown });
+  const ph = SHAPE * phi(), shaped = scores.map((s) => s + ph); // 最後の盤面の「そろいかけ」の分。最後の行動の価値に足す
+  Object.assign(settings, saved);
+  return kind === 'value' ? { scores, ...valueSamples(log.vtraj, shaped) } : pack({ scores, shaped, trajs: log.trajs, shown: log.shown });
 }

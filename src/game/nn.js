@@ -196,7 +196,6 @@ function senseActions(c, x, mask) {
   }
 }
 
-
 // ふつうのCPUの行動 { dir, mode, dist } に近い行動の番号（まねの学習の正解に使う）。対応が無ければ -1。push1（1マスだけ押す）は、サイコロごと1マス（flip 1）と同じ扱い
 export function actionIndex(mv) {
   const j = mv.mode === 'normal' ? 0 : mv.mode === 'special' ? 1 : mv.mode === 'jump' ? (mv.dist === 1 ? 2 : 3)
@@ -225,38 +224,43 @@ export const nets = new Map(); // 名前を付けて保存した重み（id → 
 // 思考のたびに作らない作業用の置き場（観測・できる印・確率）
 let bx = new Float32Array(XN), bm = new Uint8Array(OUT), bp = new Float32Array(OUT);
 
+// 選んだ行動を、学習用に記録する（観測・印は使い回すので写しを渡す）
+const note = (c, x, mask, a) => { if (brain.record) brain.record(c, Float32Array.from(x), Uint8Array.from(mask), a); };
+// 先読み：depth 手先までで消える・つながる動きが見つかったら、そのうちで重みがいちばん好む行動（番号）。無ければ -1
+function searchPick(c, depth, mask, p) {
+  const pl = plan(c, depth); let pick = -1;
+  if (pl) for (const [a, v] of pl.best) {
+    if (v < pl.vmax - searchCfg.band) continue; // 一番よい手と同じ価値（band 以内。標準 0＝同点）の手だけを候補にし、重みの好みで選ぶ
+    if (mask[a] && (pick < 0 || p[a] > p[pick])) pick = a;
+  }
+  return pick;
+}
+// 確率 p に従って行動を1つ引く（乱数 r を、できる行動の確率で順に引いていく）
+function sample(mask, p, r) {
+  let a = OUT - 1;
+  for (let k = 0; k < OUT; k++) { if (!mask[k]) continue; a = k; r -= p[k]; if (r <= 0) break; }
+  return a;
+}
 // c（CPU の生き物）の次の行動 { dir, mode, dist }（動けない・重みがない時は null）。学習中は brain.record があれば（観測・印・選んだ行動）を残す
 export function nnThink(c, rng = rand) {
-  const net = (c.ai && c.ai.nnw && nets.get(c.ai.nnw)) || brain.net; // CPU ごとに選んだ重み（c.ai.nnw）があればそれ、無ければ標準の重み
+  const net = nets.get(c.ai?.nnw) || brain.net; // CPU ごとに選んだ重み（c.ai.nnw）があればそれ、無ければ標準の重み
   if (!net) return null;
   const x = observe(c, bx, bm), mask = bm;
   if (!mask.some((v) => v)) return null;
   if (brain.teach) brain.teach(c, x, mask); // 学習用：この局面でふつうのCPUならどうするかを聞く
-  const { z } = net.forward(x);
-  const p = softmax(z, mask, bp, brain.explore);
-  // 先読み：数手先までで消える・つながる動きが見つかったら、そのうちで重みがいちばん好む行動にする
+  const p = softmax(net.forward(x).z, mask, bp, brain.explore);
   if (brain.vrec) brain.vrec(c); // 価値関数の学習用：この局面の特徴を記録する
   if (brain.probe) brain.probe(c);
-  const depth = c.ai && c.ai.nnDepth !== undefined ? c.ai.nnDepth | 0 : 2; // 決めていなければ 2 手先まで（幅 24 なら、以前の 4 手・幅 8 より速くて強い。3 手以上はさらに強いが、時間が増える）
+  const depth = c.ai?.nnDepth === undefined ? 2 : c.ai.nnDepth | 0; // 決めていなければ 2 手先まで（幅 24 なら、以前の 4 手・幅 8 より速くて強い。3 手以上はさらに強いが、時間が増える）
   if (depth > 0) {
-    const pl = plan(c, depth);
-    if (pl) {
-      let pick = -1;
-      for (const [first, v] of pl.best) {
-        if (v < pl.vmax - searchCfg.band) continue; // 一番よい手と同じ価値（band 以内。標準 0＝同点）の手だけを候補にし、重みの好みで選ぶ
-        const a = first;
-        if (mask[a] && (pick < 0 || p[a] > p[pick])) pick = a;
-      }
-      if (pick >= 0) { if (brain.pick) brain.pick(c, x, mask, pick); if (brain.record) brain.record(c, Float32Array.from(x), Uint8Array.from(mask), pick); return ACTIONS[pick]; }
-    }
+    const a = searchPick(c, depth, mask, p);
+    if (a >= 0) { if (brain.pick) brain.pick(c, x, mask, a); note(c, x, mask, a); return ACTIONS[a]; }
+    // 先読みで決まらなかった時（併用）：重みの代わりに、通常の CPU がこの席の強さ・性格の設定で考える（動かないと決めたら null のまま、次の思考まで待つ）。
+    // 先読みなし（depth 0）では使わない（いつも通常の CPU と同じ動きになってしまう）
+    if (c.ai?.nnMix) return cpuThink(c);
   }
-  // 先読みで決まらなかった時（併用）：重みの代わりに、通常の CPU がこの席の強さ・性格の設定で考える（動かないと決めたら null のまま、次の思考まで待つ）。
-  // 先読みなし（depth 0）では使わない（いつも通常の CPU と同じ動きになってしまう）
-  if (depth > 0 && c.ai?.nnMix) return cpuThink(c);
-  // 先読みで決まらなかった時：確率 p に従って行動を1つ引く（乱数 r を、できる行動の確率で順に引いていく）
-  let r = rng(), a = OUT - 1;
-  for (let k = 0; k < OUT; k++) { if (!mask[k]) continue; a = k; r -= p[k]; if (r <= 0) break; }
-  if (brain.record) brain.record(c, Float32Array.from(x), Uint8Array.from(mask), a);
+  const a = sample(mask, p, rng());
+  note(c, x, mask, a);
   return ACTIONS[a];
 }
 

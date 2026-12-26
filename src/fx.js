@@ -1,5 +1,6 @@
 // 演出効果：光の粒、紙吹雪、衝撃波リング、土ぼこり
 import * as THREE from '../vendor/three.module.min.js';
+import { beamTexture, glowTexture, starTexture } from './gfx/fx-textures.js';
 
 const MAX_SPARKS = 3000;
 const MAX_BITS = 700;
@@ -62,6 +63,29 @@ function sendRange(attr, len) {
 }
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); // 地面に寝かせる
 
+// 光の粒のシェーダー：近いほど大きい点に、丸い光と十字のきらめきを描く
+const SPARK_VERT = `
+  attribute vec3 pcolor; attribute float psize; attribute float palpha;
+  varying vec3 vC; varying float vA; uniform float uScale;
+  void main(){
+    vC = pcolor; vA = palpha;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = psize * uScale / -mv.z;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const SPARK_FRAG = `
+  varying vec3 vC; varying float vA;
+  void main(){
+    vec2 p = gl_PointCoord - 0.5;
+    float d = length(p);
+    float a = smoothstep(0.5, 0.0, d);
+    float star = max(0.0, 1.0 - abs(p.x * p.y) * 60.0) * smoothstep(0.5, 0.1, d);
+    float core = smoothstep(0.18, 0.0, d);
+    gl_FragColor = vec4(vC * (a * 0.8 + star * 0.6) + core * 0.7, (a + star * 0.5) * vA);
+  }`;
+// 足し算で重ねる光は、裏と表を描く順で結果が変わらないので、両面を1回で描く（three.js は半透明の両面を2回に分けて描く）
+const additive = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+
 // 演出の本体。種類ごとの呼び出し：
 //   spark／burst 光の粒（加算合成）  firework・_boom 花火  homing 得点の光が生き物へ飛ぶ  shards 消える時のかけら
 //   confetti 紙吹雪  ring 衝撃波の輪  glow・star・spread・beam 光の円・十字のきらめき・広がる光・光の柱  dust 土ぼこり  rise 上へ昇る粒
@@ -69,108 +93,51 @@ const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0),
 export class FX {
   constructor(scene, pixelRatio) {
     this.scene = scene;
-    // ---- 光の粒（加算合成のポイント） ----
-    const g = new THREE.BufferGeometry();
-    this.sPos = new Float32Array(MAX_SPARKS * 3);
-    this.sCol = new Float32Array(MAX_SPARKS * 3);
-    this.sSize = new Float32Array(MAX_SPARKS);
-    this.sAlpha = new Float32Array(MAX_SPARKS);
-    g.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('pcolor', new THREE.BufferAttribute(this.sCol, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('psize', new THREE.BufferAttribute(this.sSize, 1).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('palpha', new THREE.BufferAttribute(this.sAlpha, 1).setUsage(THREE.DynamicDrawUsage));
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uScale: { value: 300 * pixelRatio } },
-      vertexShader: `
-        attribute vec3 pcolor; attribute float psize; attribute float palpha;
-        varying vec3 vC; varying float vA; uniform float uScale;
-        void main(){
-          vC = pcolor; vA = palpha;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = psize * uScale / -mv.z;
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `
-        varying vec3 vC; varying float vA;
-        void main(){
-          vec2 p = gl_PointCoord - 0.5;
-          float d = length(p);
-          float a = smoothstep(0.5, 0.0, d);
-          float star = max(0.0, 1.0 - abs(p.x * p.y) * 60.0) * smoothstep(0.5, 0.1, d);
-          float core = smoothstep(0.18, 0.0, d);
-          gl_FragColor = vec4(vC * (a * 0.8 + star * 0.6) + core * 0.7, (a + star * 0.5) * vA);
-        }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    });
-    this.points = new THREE.Points(g, mat);
-    this.points.frustumCulled = false;
-    scene.add(this.points);
+    this._initSparks(pixelRatio);
+    this._initBits();
+    this._initPools();
+    // 計算用の置き場（使い回す）
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._c = new THREE.Color();
+    this._born = []; this._bornY = []; // 尾を引く粒とその高さを一時的に覚える
+    this._qz = new THREE.Quaternion(); this._z = new THREE.Vector3(0, 0, 1);
+  }
+  // 光の粒（加算合成のポイント）
+  _initSparks(pixelRatio) {
     this.sparks = [];
-
-    // ---- 紙吹雪・かけら（小さな立方体） ----
-    this.bitMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.1, 0.02),
-      new THREE.MeshStandardMaterial({ roughness: 0.4, side: THREE.DoubleSide }), MAX_BITS);
-    this.bitMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.bitMesh.setColorAt(0, new THREE.Color());
-    this.bitMesh.frustumCulled = false;
-    this.bitMesh.count = 0;
-    this.bitMesh.visible = false;
-    scene.add(this.bitMesh);
+    const g = new THREE.BufferGeometry();
+    const attr = (name, size) => { const a = new Float32Array(MAX_SPARKS * size); g.setAttribute(name, new THREE.BufferAttribute(a, size).setUsage(THREE.DynamicDrawUsage)); return a; };
+    this.sPos = attr('position', 3); this.sCol = attr('pcolor', 3); this.sSize = attr('psize', 1); this.sAlpha = attr('palpha', 1);
+    this.points = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 300 * pixelRatio } }, vertexShader: SPARK_VERT, fragmentShader: SPARK_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    this.points.frustumCulled = false;
+    this.scene.add(this.points);
+  }
+  // 紙吹雪・かけら（小さな立方体）
+  _initBits() {
     this.bits = [];
-
-    // ---- 衝撃波リング ----
-    this.rings = [];
-    this.ringGeo = new THREE.RingGeometry(0.85, 1, 64);
-    // 足し算で重ねる光は、裏と表を描く順で結果が変わらないので、両面を1回で描く（three.js は半透明の両面を2回に分けて描く）
-    const additive = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
-
-    // ---- 土ぼこり ----
-    this.dusts = [];
-    this.dustGeo = new THREE.SphereGeometry(0.12, 8, 6);
-    this.dustMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 1 });
+    const mesh = (this.bitMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.1, 0.02), new THREE.MeshStandardMaterial({ roughness: 0.4, side: THREE.DoubleSide }), MAX_BITS));
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.setColorAt(0, new THREE.Color());
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    mesh.visible = false;
+    this.scene.add(mesh);
+  }
+  // 衝撃波の輪・地面の光・きらめき・光の柱・土ぼこり
+  _initPools() {
+    this.rings = []; this.dusts = []; this.glows = [];
     this.dustCol = new THREE.Color(0xf2ead8);
-
-    // ---- 地面の光・光の柱・きらめく十字光 ----
-    const tex = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-    this.glowTex = tex((g) => {
-      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    });
-    this.beamTex = tex((g) => {
-      const gr = g.createLinearGradient(0, 128, 0, 0);
-      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-      // 縦の筋
-      for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + Math.random() * 0.25})`; g.fillRect(Math.random() * 128, 0, 2 + Math.random() * 4, 128); }
-    });
-    this.starTex = tex((g) => {
-      g.translate(64, 64);
-      const gr = g.createRadialGradient(0, 0, 0, 0, 0, 22);
-      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 22, 0, 7); g.fill();
-      for (const [w, l, a] of [[5, 62, 0], [5, 62, Math.PI / 2], [3, 36, Math.PI / 4], [3, 36, -Math.PI / 4]]) {
-        g.save(); g.rotate(a);
-        const lg = g.createLinearGradient(-l, 0, l, 0);
-        lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,1)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = lg; g.beginPath(); g.ellipse(0, 0, l, w, 0, 0, 7); g.fill(); g.restore();
-      }
-    });
-    this.planeGeo = new THREE.PlaneGeometry(1, 1);
-    this.beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, true).translate(0, 0.5, 0);
-    this.glows = [];
+    const plane = new THREE.PlaneGeometry(1, 1), glow = glowTexture(), beam = beamTexture(), star = starTexture();
     this.pools = {
-      ring: new Pool(scene, this.ringGeo, additive(null), 256),
-      ground: new Pool(scene, this.planeGeo, additive(this.glowTex), 256, { renderOrder: 2 }),
-      star: new Pool(scene, this.planeGeo, additive(this.starTex), 512, { renderOrder: 2 }),
-      beam: new Pool(scene, this.beamGeo, additive(this.beamTex), 256),
-      dust: new Pool(scene, this.dustGeo, this.dustMat, 512),
+      ring: new Pool(this.scene, new THREE.RingGeometry(0.85, 1, 64), additive(null), 256),
+      ground: new Pool(this.scene, plane, additive(glow), 256, { renderOrder: 2 }),
+      star: new Pool(this.scene, plane, additive(star), 512, { renderOrder: 2 }),
+      beam: new Pool(this.scene, new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, true).translate(0, 0.5, 0), additive(beam), 256),
+      dust: new Pool(this.scene, new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 1 }), 512),
     };
     this.poolList = Object.values(this.pools);
-
-    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._c = new THREE.Color();
-    this._born = []; this._bornY = []; // 尾を引く粒とその高さを一時的に覚える（使い回す）
-    this._qz = new THREE.Quaternion(); this._z = new THREE.Vector3(0, 0, 1);
   }
 
   // 光の粒を1つ足す（位置・速度・色・大きさ・寿命・重力）。上限を超えた分は次の update で古い方から捨てる
