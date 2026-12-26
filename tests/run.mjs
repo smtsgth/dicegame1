@@ -9,6 +9,7 @@ import { ROOT } from './lib.mjs';
 
 const RUNS = [
   ['画面の流れ', 'tests/smoke.mjs'],
+  ['得点の成績の決まり（Node だけで動く）', 'tests/records.mjs'],
   ['再現（乱数を固定した CPU どうしのゲーム）', 'tests/replay.mjs'],
   ['画面なし再現（Node だけで、ブラウザと同じ盤面になる）', 'tests/headless.mjs'],
   ['お題（答えどおりに解ける）', 'tests/puzzles.mjs'],

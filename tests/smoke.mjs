@@ -119,12 +119,26 @@ try {
   // CPU だけで見るゲーム → 時間切れで終わる
   await ev(() => { const g = window.__game; g.seed(11); Object.assign(g.settings, { players: 3, control: 'watch', size: 12, countdown: 0, time: 15 }); });
   await page.click('#startbtn');
-  await steps(17);
+  await ev(() => { for (let i = 0; i < 510; i++) window.__game.step(0.0333); }); // 実際の画面と同じく、1/10000 秒に丸めた時間で進める（記録と再生を同じにするため）
   check('時間切れでゲームが終わる', (await state()) === 'over' && await visible('over'), await state());
   check('順位表が出る（3人）', (await ev(() => document.querySelectorAll('#ranking tr').length)) === 4);
   await page.click('#titlebtn');
   await steps(0.2);
   check('終わりからタイトルへ戻る', await visible('title'));
+
+  // 成績：終わった試合が残り、そこからリプレイを最後まで見られる
+  await page.waitForFunction(() => (localStorage.getItem('korokoro-replays') || '').includes('"rows"'));
+  const scores = await ev(() => JSON.parse(localStorage.getItem('korokoro-replays'))[0].rows.map((r) => r.score));
+  await page.click('#replaybtn');
+  await page.click('#rectabs [data-tab="watch"]');
+  check('観戦の得点順に試合が出る', await ev(() => document.querySelectorAll('#replaylist .saveitem').length === 1));
+  await page.click('#replaylist [data-play]');
+  await page.waitForFunction(() => window.__game.state !== 'title');
+  await page.waitForFunction(() => window.__game.state === 'over', null, { timeout: 90000 }); // 再生は実際の時間で進む
+  const shown = await ev(() => [...document.querySelectorAll('#ranking td.sc')].map((e) => Number(e.textContent.replace(/,/g, ''))));
+  check('リプレイが記録と同じ結果で終わる', (await state()) === 'over' && JSON.stringify(shown) === JSON.stringify([...scores].sort((a, b) => b - a)) && !(await ev(() => document.getElementById('fdetail').textContent.includes('違う展開'))), JSON.stringify([shown, scores]));
+  await page.click('#titlebtn');
+  await steps(0.2);
 
   // 設定は（ゲームを始めると保存され）再読み込みしても残る
   await ev(() => { const e = document.getElementById('size'); e.value = '18'; e.dispatchEvent(new Event('input')); });

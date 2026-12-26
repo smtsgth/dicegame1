@@ -161,6 +161,10 @@ button.rst:disabled { opacity: .4; cursor: default; }
 .saveitem { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid #eef2f8; font-size: 13px; }
 .saveitem .sn { min-width:0; flex: 1 1 auto; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saveitem .si { color: #7a86a6; font-size: 12px; }
+.saveitem small.si { display: block; font-weight: normal; white-space: normal; }
+#rectabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+#replaylist .sn { text-align: left; white-space: normal; }
+#replaylist .sp { flex: none; max-width: none; }
 .saveitem .mini:disabled { opacity: .45; }
 .nnw { flex: 1 1 100%; }
 #ainn { flex-wrap: wrap; }

@@ -1,4 +1,4 @@
-// 試合の記録の保存・リプレイの画面・共有リンク・ゴースト（同じ盤面でもう一度）
+// 試合の成績とリプレイの保存・画面・共有リンク・ゴースト（同じ盤面でもう一度）
 import * as THREE from '../../vendor/three.module.min.js';
 import { buildCreature } from '../creatures.js';
 import { settings } from '../game/settings.js';
@@ -9,9 +9,11 @@ import { act } from './actions.js';
 import { humanTrick } from './render.js';
 import { startGame } from './flow.js';
 import { fromB64, rep, replayPrepare } from './replay.js';
+import { addStats, placeOf, prune, ranked, scoreOf, shrink } from './records.js';
+import { fmtTime } from './hud.js';
 
-// 保存先と上限：KEY 試合の記録／GKEY ゴースト（自己ベストの動き）
-const KEY = 'korokoro-replays', GKEY = 'korokoro-ghosts', MAX_REPLAYS = 8, MAX_GHOSTS = 12;
+// 保存先と上限：KEY 試合の成績とリプレイ／SKEY 通算の成績／GKEY ゴースト（自己ベストの動き）
+const KEY = 'korokoro-replays', SKEY = 'korokoro-record-stats', GKEY = 'korokoro-ghosts', MAX_GHOSTS = 12;
 // HTML に入れる文字を無害にする
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // 端末の保存場所（localStorage）から JSON を読む。無い・壊れていれば null
@@ -43,13 +45,13 @@ let last = null; // 直前の試合：{ rec, data }
 rep.onFinish = async (rec) => {
   last = { rec, data: null };
   $('overreplay').hidden = false; $('overrematch').hidden = rec.human < 0;
-  const { track, ...body } = rec;
+  const { track, rows, size, time, ...body } = rec;
   const data = await pack(body); last.data = data;
-  const list = read(KEY) || [];
-  const top = Math.max(...rec.scores), win = rec.names[rec.scores.indexOf(top)];
-  list.unshift({ id: Date.now().toString(36), t: Date.now(), title: `${new Date().toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}　${rec.scores.length}人　1位 ${win} ${top.toLocaleString()}`, data });
-  while (list.length > MAX_REPLAYS || (list.length > 1 && !write(KEY, list))) list.pop();
-  write(KEY, list);
+  const entry = { id: Date.now().toString(36), t: Date.now(), me: rec.human, size, time, rows, data };
+  write(SKEY, addStats(read(SKEY), entry));
+  let list = read(KEY) || [];
+  list.unshift(entry); list = prune(list);
+  while (!write(KEY, list) && shrink(list)); // 入りきらなければ、古いリプレイから外す
   // ゴースト：同じ盤面の中でいちばん得点が高かった自分の動き
   if (rec.human >= 0 && rec.track.length) {
     const g = read(GKEY) || {}, mine = rec.scores[rec.human];
@@ -112,10 +114,27 @@ export function ghostTick() {
 }
 
 // ---- 画面 ----
-// 保存した試合の一覧を画面に作る
+let tab = 'new'; // 一覧の並べ方：new 新しい順／mine 自分の得点順／watch CPUだけの試合の得点順
+const when = (t) => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+// 1件の見出し（得点と順位）と、その下の説明（日時・盤の広さ・長さ・1位）
+function itemText(r) {
+  if (!r.rows) return { head: r.title, sub: '' }; // 成績を付ける前の版で保存した件
+  const top = Math.max(...r.rows.map((x) => x.score)), win = r.rows.find((x) => x.score === top);
+  const head = r.me >= 0 ? `${scoreOf(r).toLocaleString()} 点　${placeOf(r)}位／${r.rows.length}人` : `観戦　1位 ${win.name} ${top.toLocaleString()} 点`;
+  const extra = r.me >= 0 ? `　最大 ${r.rows[r.me].maxChain} チェイン${placeOf(r) > 1 ? `　1位 ${win.name} ${top.toLocaleString()}` : ''}` : `　${r.rows.length}人`;
+  return { head, sub: `${when(r.t)}　${r.size}×${r.size}　${fmtTime(r.time)}${extra}` };
+}
+// 通算の成績と、試合の一覧を画面に作る
 function renderList() {
-  const list = read(KEY) || [];
-  $('replaylist').innerHTML = list.length ? list.map((r) => `<div class="saveitem"><span class="sn">${esc(r.title)}</span><button type="button" class="sp" data-play="${r.id}">見る</button><button type="button" class="mini" data-link="${r.id}">リンク</button><button type="button" class="mini" data-del="${r.id}">消す</button></div>`).join('') : '<p class="note">まだありません。試合が終わると自動で保存されます（新しい順に 8 つまで）。</p>';
+  const all = read(KEY) || [], s = read(SKEY);
+  $('recsum').textContent = s && s.games ? `自分の通算：${s.games} 試合　1位 ${s.wins} 回　最高 ${s.best.toLocaleString()} 点　平均 ${Math.round(s.total / s.games).toLocaleString()} 点　最大 ${s.bestChain} チェイン` : '';
+  for (const b of $('rectabs').children) b.classList.toggle('on', b.dataset.tab === tab);
+  const list = tab === 'new' ? all : ranked(all, tab === 'mine').slice(0, 20);
+  $('replaylist').innerHTML = list.length ? list.map((r, i) => {
+    const { head, sub } = itemText(r);
+    const btns = r.data ? `<button type="button" class="sp" data-play="${r.id}">見る</button><button type="button" class="mini" data-link="${r.id}">リンク</button>` : '<span class="si">リプレイなし</span>';
+    return `<div class="saveitem"><span class="sn">${tab === 'new' ? '' : `${i + 1}. `}${esc(head)}<small class="si">${esc(sub)}</small></span>${btns}<button type="button" class="mini" data-del="${r.id}">消す</button></div>`;
+  }).join('') : '<p class="note">まだありません。試合が終わると自動で保存されます（途中でやめた試合は残りません）。</p>';
 }
 // id の記録を取り出す
 const getEntry = (id) => (read(KEY) || []).find((r) => r.id === id);
@@ -126,13 +145,14 @@ async function copyLink(data) {
   try { await navigator.clipboard.writeText(url); alert('リンクをコピーしました。開くと、同じ試合が再生されます。'); } catch (e) { prompt('このリンクをコピーしてください', url); }
 }
 $('replaybtn').addEventListener('click', () => { audio.sfx('ui'); renderList(); $('replaypanel').classList.remove('hidden'); });
+$('rectabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; audio.sfx('ui'); tab = b.dataset.tab; renderList(); });
 $('replayclose').addEventListener('click', () => $('replaypanel').classList.add('hidden'));
 $('replaylist').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const id = b.dataset.play || b.dataset.link || b.dataset.del, r = getEntry(id); if (!r) return;
-  if (b.dataset.play) { audio.sfx('ui'); playReplay(await unpack(r.data)); }
+  if (b.dataset.play) { if (r.data) { audio.sfx('ui'); playReplay(await unpack(r.data)); } }
   else if (b.dataset.link) copyLink(r.data);
-  else if (confirm('このリプレイを消します。よろしいですか？')) { write(KEY, (read(KEY) || []).filter((x) => x.id !== id)); renderList(); }
+  else if (confirm('この成績とリプレイを消します（通算の成績は変わりません）。よろしいですか？')) { write(KEY, (read(KEY) || []).filter((x) => x.id !== id)); renderList(); }
 });
 $('overreplay').addEventListener('click', async () => {
   if (!last || !last.data) return;
