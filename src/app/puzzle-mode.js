@@ -8,11 +8,12 @@ import { N, createDie, creatures, dice, liftDie, resetBoard } from '../game/boar
 import { startTricks } from '../game/tricks.js';
 import { makeLabel } from '../gfx/label.js';
 import { PZ_LEVELS, PZ_SETTINGS } from '../data/puzzle-levels.js';
-import { pzGoalText, pzSteps } from '../game/puzzle-data.js';
+import { pzConds, pzGoalText, pzSteps } from '../game/puzzle-data.js';
 import { PUZZLES } from '../data/puzzles.js';
 import { SPECIES, buildCreature } from '../creatures.js';
 import { G } from './state.js';
 import { $, audio, fx, scene } from './core.js';
+import { listHtml } from './html.js';
 import { buildBoard } from './build.js';
 import { act, actRaw } from './actions.js';
 import { bigText, toast } from './messages.js';
@@ -26,16 +27,19 @@ import { blurActive, clearDice, enterSpecial, resetCam, resetClock } from './spe
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 沈み始めたサイコロは、次にサイコロを動かす手のあいだだけ残り（チェインを繋げられる）、その手が終わると最後まで沈んで消える
 // 難易度は10段階。同じ難易度の問題は同じ広さの盤面なので、問題を切り替えても盤面は作り直さない
-// お題の目標（全部消す・Nチェイン・N個以上）を達成したか
+// 盤面のサイコロが全部沈んだか
+const allSinking = () => { for (const d of dice) if (d.state !== 'sinking') return false; return true; };
+// お題の目標（全部消す・Nチェイン・N個以上）と、付いていれば条件（連鎖数・本数）を達成したか
 function pzGoalMet(P) {
-  if (P.g === 'all') { for (const d of dice) if (d.state !== 'sinking') return false; return true; }
+  if (pzConds(P, G.pz).some((c) => c.now < c.need)) return false;
+  if (P.g === 'all') return allSinking();
   if (P.g.startsWith('chain')) return G.pz.maxChain >= Number(P.g.slice(5));
   return G.pz.cleared >= Number(P.g.slice(5));
 }
 // 1手前に戻せるように、盤面（生き物・サイコロ・得点）の状態を丸ごと写し取る
 function pzSnapshot() {
   const c = creatures[0];
-  return { cx: c.x, cz: c.z, facing: c.facing, score: c.score, maxChain: c.maxChain, cleared: c.cleared, moves: G.pz.moves, dm: G.pz.dm, pc: G.pz.cleared, pm: G.pz.maxChain,
+  return { cx: c.x, cz: c.z, facing: c.facing, score: c.score, maxChain: c.maxChain, cleared: c.cleared, moves: G.pz.moves, dm: G.pz.dm, pc: G.pz.cleared, pm: G.pz.maxChain, pr: G.pz.runs,
     dice: [...dice].filter((d) => !d.vanish).map((d) => ({ x: d.x, z: d.z, lv: d.lv, q: d.q.clone(), state: d.state, chain: d.chain, h: d.h, owner: d.owner, sinkAt: d.sinkAt })) };
 }
 // 写し取った状態に盤面を戻す（元に戻す・やり直し）
@@ -47,7 +51,7 @@ function pzRestore(sn) {
   }
   const c = creatures[0];
   c.x = sn.cx; c.z = sn.cz; c.facing = sn.facing; c.anim = null; c.score = sn.score; c.maxChain = sn.maxChain; c.cleared = sn.cleared;
-  G.pz.moves = sn.moves; G.pz.dm = sn.dm; G.pz.cleared = sn.pc; G.pz.maxChain = sn.pm; G.pz.check = true; G.pz.solved = false;
+  G.pz.moves = sn.moves; G.pz.dm = sn.dm; G.pz.cleared = sn.pc; G.pz.maxChain = sn.pm; G.pz.runs = sn.pr; G.pz.check = true; G.pz.solved = false;
 }
 // お手本と自分を入れ替える（盤面は作り直さず、見た目と名前だけ替える）
 function pzSetCreature(c, who) {
@@ -67,7 +71,7 @@ function pzSetup(lv, i, phase = 'try') {
   const P = PUZZLES[lv][i];
   Object.assign(G.pz, {
     lv, i, P, phase, autoNext: 0, retryT: 0,
-    moves: 0, dm: 0, cleared: 0, maxChain: 0, solved: false, failed: false, check: false, history: [], // 解いている途中の様子
+    moves: 0, dm: 0, cleared: 0, maxChain: 0, runs: 0, solved: false, failed: false, check: false, history: [], // 解いている途中の様子
     step: 0, wait: 1.0, demoDone: false, // お手本の再生
   });
   fx.clear(); $('popups').innerHTML = '';
@@ -178,6 +182,8 @@ export function pzUpdate(dt) {
   if (G.pz.check && still) {
     G.pz.check = false;
     if (!G.pz.solved && pzGoalMet(G.pz.P)) pzSolved();
+    else if (!G.pz.solved && !G.pz.failed && allSinking()) { pzFail(c); return; } // 条件を満たす前に全部消えた
+    else pzUI(); // 条件の「いま」の数を出し直す
   }
   if (still) pzVanish(G.pz.solved);
   if (!G.pz.solved && !G.pz.failed && G.pz.moves >= G.pz.P.m && idle() && !G.pz.check) pzFail(c);
@@ -190,17 +196,22 @@ function pzMessage() {
   const pz = G.pz;
   if (pz.phase === 'demo') return pz.demoDone ? 'これで達成！自分でもやってみよう' : '';
   if (pz.solved) return `クリア！（${pz.moves}手）${pz.autoNext > 0 ? '　まもなく次の問題へ…' : ''}`;
-  if (pz.failed) return `回数を使い切った……${pz.retryT > 0 ? 'まもなくやり直し（「1手もどす」で続きから）' : '「1手もどす」か「やり直す」で'}`;
-  return '歩く・跳ぶ・飛び降りるは回数に入らない。沈んだサイコロは、次にサイコロを動かすと消える';
+  if (pz.failed) return `${pz.moves < pz.P.m ? '条件を満たす前に全部消えた' : '回数を使い切った'}……${pz.retryT > 0 ? 'まもなくやり直し（「1手もどす」で続きから）' : '「1手もどす」か「やり直す」で'}`;
+  return '';
 }
+const RULES = listHtml(['<b>回数に入る</b>　転がす・押す・サイコロごと跳ぶ', '<b>回数に入らない</b>　歩く・跳ぶ・飛び降りる', '沈んだサイコロは、次にサイコロを動かすと消える']);
+// 付いている条件と、いまの数
+const condHtml = (P) => pzConds(P, G.pz).map((c) => `<li${c.now >= c.need ? ' class="ok"' : ''}>${c.text}（いま ${c.now}${c.unit}）</li>`).join('');
 // お題の名前・目標・手数・手順の表示を更新する
 function pzUI() {
   const P = G.pz.P, [, name, sub] = PZ_LEVELS.find((l) => l[0] === G.pz.lv);
   $('pzname').textContent = `${name} ${sub} No.${G.pz.i + 1}\u00a0/\u00a0${PUZZLES[G.pz.lv].length}${pzIsDone(G.pz.lv, G.pz.i) ? ' ✔' : ''}`;
   $('pzgoal').textContent = pzGoalText(P);
+  $('pzcond').innerHTML = condHtml(P);
   $('pzmoves').innerHTML = G.pz.phase === 'demo' ? `👀 お手本（答え）を見せています` :
     `サイコロを動かせる回数　残り <b class="${P.m - G.pz.moves <= 0 ? 'zero' : ''}">${Math.max(0, P.m - G.pz.moves)}</b> / ${P.m} 回`;
-  $('pzmsg').textContent = pzMessage();
+  const msg = pzMessage();
+  if (msg || G.pz.phase === 'demo') $('pzmsg').textContent = msg; else $('pzmsg').innerHTML = RULES;
   $('pzmsg').className = G.pz.solved ? 'ok' : G.pz.failed ? 'ng' : '';
   $('pzundo').hidden = G.pz.phase !== 'try';
   $('pzundo').disabled = !G.pz.history.length;

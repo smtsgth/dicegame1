@@ -72,8 +72,9 @@
 <div id="pzpanel" class="hidden">
   <div class="tuthead"><span id="pzname"></span><span class="sp1"></span><button id="pzmenu" class="keybtn">一覧<kbd>I</kbd></button><button id="pzquit" class="keybtn">やめる<kbd>Y</kbd></button></div>
   <p id="pzgoal"></p>
+  <ul id="pzcond" class="pts"></ul>
   <p id="pzmoves"></p>
-  <p id="pzmsg"></p>
+  <div id="pzmsg"></div>
   <div class="tutbtns"><button id="pzundo" class="keybtn blue">1手もどす<kbd>U</kbd></button><button id="pzretry" class="keybtn gold"><span></span><kbd>T</kbd></button><button id="pzans" class="keybtn violet"><span></span><kbd>O</kbd></button></div>
   <div class="pznav"><button id="pzprev" class="keybtn green"><kbd>&lt;</kbd>◀ 前の問題</button><span class="sp1"></span><button id="pznext" class="keybtn green"><span></span><kbd>&gt;</kbd></button></div>
 </div>
@@ -210,14 +211,29 @@
 <!-- お題の一覧の窓（難易度のタブ・問題のボタン・自作のお題を自動で作る欄） -->
 <div id="pzlist" class="overlay hidden"><div class="panel">
   <h2>お題解き</h2>
-  <p class="note">決められた回数だけサイコロを動かして、盤面のサイコロを全部消そう。歩く・跳ぶ・飛び降りるは回数に入らない。沈み始めたサイコロは、次にサイコロを動かすまで残っている（そのあいだにチェインを繋げられる）。その手が終わると最後まで沈んで消える。</p>
+  <ul class="note pts">
+    <li><b>目標</b>　決められた回数の中で、盤面のサイコロを全部消す（自作には、ほかの目標もある）</li>
+    <li><b>回数に入る</b>　サイコロを転がす・押す・サイコロごと跳ぶ</li>
+    <li><b>回数に入らない</b>　歩く・跳ぶ・飛び降りる</li>
+    <li><b>消え方</b>　そろうと沈み始め、次にサイコロを動かし終わると消える</li>
+    <li><b>連鎖</b>　沈んでいるサイコロの隣に、同じ目をつなげると続く</li>
+  </ul>
   <div id="pztabs"></div>
   <div id="pzgen">
-    <div class="pickhead">お題の自動作成（専用ソルバーで、答えがあることを確かめた問題を作ります）</div>
+    <div class="pickhead">お題の自動作成（答えがあることを確かめた問題だけを作ります）</div>
     <div class="settings">
       <label>難しさ <span id="pzgenlvval">Lv.3</span><input id="pzgenlv" type="range" min="1" max="10" step="1" value="3" /></label>
       <label>問題数 <span id="pzgencntval">3</span><input id="pzgencnt" type="range" min="1" max="10" step="1" value="3" /></label>
+      <label>手数 <span id="pzgenmval">無効</span><input id="pzgenm" type="range" min="0" max="20" step="1" value="0" /></label>
+      <label>連鎖数 <span id="pzgencval">無効</span><input id="pzgenc" type="range" min="1" max="20" step="1" value="1" /></label>
+      <label>連鎖の本数 <span id="pzgenkval">無効</span><input id="pzgenk" type="range" min="0" max="20" step="1" value="0" /></label>
     </div>
+    <ul class="note pts">
+      <li><b>手数</b>　サイコロを動かせる回数</li>
+      <li><b>連鎖数</b>　1本の連鎖で出すチェインの数</li>
+      <li><b>連鎖の本数</b>　別々の連鎖の合計。消え始めてから続きが途切れるまでが1本（つながらずに終わっても1本）</li>
+      <li><b>無効</b>　その条件を付けず、難しさに合わせて決める</li>
+    </ul>
     <div class="seg"><button type="button" id="pzgenbtn" class="on">つくる</button><button type="button" id="pzgenclear">自作を全部消す</button></div>
     <p class="note" id="pzgenst"></p>
   </div>
