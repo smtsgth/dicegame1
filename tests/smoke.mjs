@@ -106,13 +106,13 @@ try {
   await page.click('#tutbtn');
   await steps(3);
   check('チュートリアルが始まる', await ev(() => !!window.__game.tut) && await visible('tutpanel'));
-  const fits = await ev(async () => { // 上の窓の高さが変わっても、盤面が収まる距離は同じ
+  const fits = await ev(async () => { // 説明が変わっても、上の窓の高さと、盤面が収まる距離は同じ
     const { G } = await import('/src/app/state.js'), { updateCamera } = await import('/src/app/camera.js');
     const dist = new Set(), heights = new Set();
     for (let k = 0; k < 150; k++) { window.__game.step(1 / 30); updateCamera(1 / 30); dist.add(G.fitD.toFixed(3)); heights.add(document.getElementById('tutpanel').offsetHeight); }
     return { dist: [...dist], heights: [...heights] };
   });
-  check('チュートリアルの窓の高さが変わっても、盤面の大きさは同じ', fits.dist.length === 1 && fits.heights.length > 1, JSON.stringify(fits));
+  check('チュートリアルの説明が変わっても、窓と盤面の大きさは同じ', fits.dist.length === 1 && fits.heights.length === 1, JSON.stringify(fits));
   await page.keyboard.press('Period');
   check('チュートリアルの > キーで次のレッスンへ進む', (await ev(() => window.__game.tut.i)) === 1);
   await page.keyboard.press('KeyY');

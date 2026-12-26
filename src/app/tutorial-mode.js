@@ -131,18 +131,19 @@ function capHtml(demo, mine) {
   const who = (c, text) => `<span class="who" style="background:${c.slotColor}">${text}</span>`;
   return `${who(creatures[0], '👀 お手本（左）')}${demo}<br>${who(creatures[1], '✋ あなた（右）')}${mine}`;
 }
-// 上の窓が一番大きくなる時の下の端（G.tut.bottom）を測る。視点はこれに合わせるので、窓の大きさが変わっても盤面の大きさ・位置は変わらない
+// 上の窓の高さを、全レッスンの中で一番高くなる時に固定する（説明の長さで窓や盤面の大きさが変わらないように）
 const viewKey = () => `${window.innerWidth}x${window.innerHeight} ${document.fonts?.status}`;
-function measurePanel() {
-  const cap = $('tutcap'), next = $('tutnext'), skip = $('tutskip');
+function fixPanel() {
+  const panel = $('tutpanel'), cap = $('tutcap'), next = $('tutnext'), skip = $('tutskip');
   G.tut.fitKey = viewKey();
   next.firstElementChild.textContent = NEXT_LABEL; next.hidden = false; skip.hidden = true; // 釦の並びが一番広い時
-  let bottom = 0;
+  panel.style.height = '';
+  let height = 0;
   for (const L of LESSONS) for (const demo of [FIRST_CAP, ...L.steps.map((s) => s.cap)]) {
     cap.innerHTML = capHtml(demo, L.task);
-    bottom = Math.max(bottom, $('tutpanel').getBoundingClientRect().bottom);
+    height = Math.max(height, panel.offsetHeight);
   }
-  G.tut.bottom = bottom;
+  panel.style.height = `${height}px`;
 }
 // レッスンの選択・説明・進み具合の表示を更新する
 function tutUI() {
@@ -150,7 +151,7 @@ function tutUI() {
   const L = LESSONS[G.tut.i];
   $('tutlesson').innerHTML = LESSONS.map((l, k) => `<option value="${k}"${k === G.tut.i ? ' selected' : ''}>${G.tut.done.has(k) ? '✔ ' : ''}${k + 1}. ${l.title}</option>`).join('');
   $('tutcap').innerHTML = capHtml(G.tut.cap, G.tut.cleared ? `<b class="ok">できた！ ${tutNextText()}</b>` : L.task);
-  if (G.tut.fitKey !== viewKey()) measurePanel(); // 画面の大きさが変わったら測り直す
+  if (G.tut.fitKey !== viewKey()) fixPanel(); // 画面の大きさが変わったら測り直す
   const last = G.tut.i + 1 >= LESSONS.length, next = $('tutnext');
   next.hidden = !G.tut.cleared && !G.tut.done.has(G.tut.i);
   next.firstElementChild.textContent = last ? 'おわる' : NEXT_LABEL;
