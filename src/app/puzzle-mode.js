@@ -1,39 +1,31 @@
-// お題解き：問題の盤面・手数・もどす・クリアの判定・問題の一覧
+// お題解き：問題の盤面・手数・もどす・クリアの判定・お手本（一覧と自動作成は puzzle-list.js、保存は puzzle-store.js）
 import * as THREE from '../../vendor/three.module.min.js';
 import { JUMP_TIME, ROLL_TIME, WALK_TIME } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { settings } from '../game/settings.js';
-import { faceToward, topValue } from '../game/orient.js';
+import { ALL_QUATS, faceToward, topValue } from '../game/orient.js';
 import { N, createDie, creatures, dice, liftDie, resetBoard } from '../game/board.js';
 import { startTricks } from '../game/tricks.js';
 import { makeLabel } from '../gfx/label.js';
-import { PZ_LEVELS, PZ_SETTINGS, PZ_STORE } from '../data/puzzle-levels.js';
+import { PZ_LEVELS, PZ_SETTINGS } from '../data/puzzle-levels.js';
 import { pzGoalText, pzSteps } from '../game/puzzle-data.js';
 import { PUZZLES } from '../data/puzzles.js';
 import { SPECIES, buildCreature } from '../creatures.js';
 import { G } from './state.js';
-import { $, audio, cam, fx, saveSettings, scene } from './core.js';
+import { $, audio, fx, scene } from './core.js';
 import { buildBoard } from './build.js';
 import { act, actRaw } from './actions.js';
-import { held } from './input-state.js';
 import { bigText, toast } from './messages.js';
 import { startGameMusic } from './music.js';
 import { toTitle } from './flow.js';
-import { ALL_QUATS, tutKey } from './tutorial-mode.js';
-import { loadJSON, saveJSON } from '../game/storage.js';
+import { tutKey } from './key-caps.js';
+import { openPzList } from './puzzle-list.js';
+import { pzIsDone, pzMarkDone } from './puzzle-store.js';
+import { blurActive, clearDice, enterSpecial, leaveSpecial, resetCam, resetClock } from './special-mode.js';
 
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 沈み始めたサイコロは、次にサイコロを動かす手のあいだだけ残り（チェインを繋げられる）、その手が終わると最後まで沈んで消える
 // 難易度は10段階。同じ難易度の問題は同じ広さの盤面なので、問題を切り替えても盤面は作り直さない
-const pzDone = loadJSON(PZ_STORE, {});
-// 自動で作ったお題（端末に保存）。PUZZLES.cu に入れて、ほかの段階と同じように遊べる
-const CUSTOM_KEY = 'korokoro-pz-custom', MAX_CUSTOM = 100;
-const custom = loadJSON(CUSTOM_KEY, []);
-PUZZLES.cu = Array.isArray(custom) ? custom : [];
-// 自作のお題を端末に保存する
-const saveCustom = () => saveJSON(CUSTOM_KEY, PUZZLES.cu);
-// お題 (lv, i) を解いたか
-const pzIsDone = (lv, i) => (pzDone[lv] || []).includes(i);
 // お題の目標（全部消す・Nチェイン・N個以上）を達成したか
 function pzGoalMet(P) {
   if (P.g === 'all') { for (const d of dice) if (d.state !== 'sinking') return false; return true; }
@@ -71,7 +63,7 @@ function pzSetCreature(c, who) {
 }
 // お題 (lv, i) を盤面に作る：設定・サイコロ・生き物の位置・状態の初期化。phase は try（解く）か、お手本の再生か
 function pzSetup(lv, i, phase = 'try') {
-  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  blurActive();
   const P = PUZZLES[lv][i];
   Object.assign(G.pz, { lv, i, P, phase, autoNext: 0, retryT: 0, moves: 0, dm: 0, cleared: 0, maxChain: 0, solved: false, failed: false, check: false, history: [], step: 0, wait: 1.0, demoDone: false });
   fx.clear(); $('popups').innerHTML = '';
@@ -82,9 +74,9 @@ function pzSetup(lv, i, phase = 'try') {
   if (!G.pz.built || N !== P.N || !creatures.length) {
     buildBoard(P.N, 0, [who]);
     G.pz.built = true;
-    cam.yaw = cam.yawTarget = 0; cam.dist = 0; cam.eff = 0; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
+    resetCam();
   } else pzSetCreature(creatures[0], who);
-  for (const d of [...dice]) { liftDie(d); dice.delete(d); }
+  clearDice();
   const c = creatures[0];
   [c.x, c.z] = P.s; c.facing = 2; c.anim = null; c.tricks = null; c.faint = null; c.score = 0; c.maxChain = 0; c.cleared = 0;
   c.label.visible = phase === 'demo';
@@ -95,8 +87,7 @@ function pzSetup(lv, i, phase = 'try') {
     d.top = topValue(d.q);
   }
   G.human = phase === 'try' ? c : null;
-  G.followIdx = 0; G.elapsed = 0; G.spawnTimer = 0; G.level = 1; G.fill = 0; G.shake = 0;
-  held.clear(); tutKey('');
+  resetClock(0); tutKey('');
   $('compass').classList.toggle('hidden', !G.human);
   G.state = 'play';
   pzUI();
@@ -135,8 +126,8 @@ export function pzAct(c, dir, mode, dist) {
   }
   return true;
 }
-const PZ_AUTO_NEXT = 3.2;
-const PZ_RETRY = 3.0; // 解けなかったとき、倒れてからやり直すまでの秒数 // クリアしてから次の問題へ進むまでの秒数
+const PZ_AUTO_NEXT = 3.2; // クリアしてから次の問題へ進むまでの秒数
+const PZ_RETRY = 3.0; // 解けなかったとき、倒れてからやり直すまでの秒数
 // お手本：一手ずつ動かして見せる
 function pzDemoStep(c, dt, still) {
   if (still) pzVanish(G.pz.demoDone);
@@ -154,14 +145,13 @@ function pzDemoStep(c, dt, still) {
 // 解けた：記録して祝い、空中技を決めて、次の問題へ進む用意をする
 function pzSolved() {
   G.pz.solved = true;
-  const L = pzDone[G.pz.lv] || (pzDone[G.pz.lv] = []);
-  if (!L.includes(G.pz.i)) { L.push(G.pz.i); saveJSON(PZ_STORE, pzDone); }
+  pzMarkDone(G.pz.lv, G.pz.i);
   bigText('クリア！', 2.5, `${G.pz.moves}手`); audio.sfx('win', 0.8);
   fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
   // 解けたら空中技：お題の難易度が上がるほど複雑に（同じ難易度でも ±1 の幅で毎回変わる）
   const lvN = PZ_LEVELS.findIndex((l) => l[0] === G.pz.lv) + 1;
   const tt = startTricks(creatures[0], lvN + Math.floor(rand() * 3) - 1);
-  G.pz.autoNext = pzNeighbor(1) ? Math.max(PZ_AUTO_NEXT, tt + 0.6) : 0; // 技を決め終えてから次へ // 少し喜んでから、次の問題へ自動で進む（最後の問題では進まない）
+  G.pz.autoNext = pzNeighbor(1) ? Math.max(PZ_AUTO_NEXT, tt + 0.6) : 0; // 技を決め終え、少し喜んでから次の問題へ自動で進む（最後の問題では進まない）
   pzUI();
 }
 // 毎フレーム：お手本の再生（demo）／目標の達成の判定／手数の上限で解けなければ、倒れて魂が抜け、少ししてから自動でやり直す／解けたら次のお題へ自動で進む
@@ -220,92 +210,25 @@ function pzNeighbor(dir) {
 function pzGo(dir) {
   audio.sfx('ui');
   const n = pzNeighbor(dir);
-  if (n) pzSetup(n[0], n[1], 'try'); else if (dir > 0) { pzTab = G.pz.lv; openPzList(); }
+  if (n) pzSetup(n[0], n[1], 'try'); else if (dir > 0) openPzList(G.pz.lv);
 }
 // 1手戻す（動いている最中は戻せない）
 export function pzUndo() {
   if (!G.pz || G.pz.phase !== 'try' || !G.pz.history.length || diceBusy() || creatures[0].anim) return;
   pzRestore(G.pz.history.pop()); G.pz.failed = false; G.pz.autoNext = 0; G.pz.retryT = 0; creatures[0].faint = null; audio.sfx('ui'); pzUI();
 }
-// お題の一覧：難易度のタブと、問題のボタン（解いたものに印）
-function renderPzList() {
-  const lv = pzTab;
-  $('pztabs').innerHTML = PZ_LEVELS.map(([k, n, sub]) => `<button class="sp${k === lv ? ' on' : ''}" data-l="${k}" title="${sub}">${n}<small>${sub}</small><small>${(pzDone[k] || []).length}/${PUZZLES[k].length}</small></button>`).join('');
-  $('pzgrid').innerHTML = PUZZLES[lv].map((P, i) => `<button class="pzb${pzIsDone(lv, i) ? ' done' : ''}" data-i="${i}" title="${pzGoalText(P)}（${P.m}回）">${i + 1}<small>${P.m}手</small></button>`).join('');
-}
-let pzTab = 'l1';
-// ---- お題の自動作成：Web Worker の専用ソルバーに作らせる ----
-let genW = null;
-// 自動作成の状態の文字を出す
-function genStatus(t) { $('pzgenst').textContent = t; }
-// 自動作成の Worker を止める
-function stopGen() { if (genW) { genW.terminate(); genW = null; } $('pzgenbtn').disabled = false; }
-// 自作のお題を自動作成する：専用の Worker で、選んだ難易度・数のお題を作って端末に保存する
-function startGen() {
-  if (genW) return;
-  const lv = 'l' + $('pzgenlv').value, count = +$('pzgencnt').value;
-  if (PUZZLES.cu.length >= MAX_CUSTOM) { genStatus(`自作は ${MAX_CUSTOM} 問までです。いらないものを消してください。`); return; }
-  try { genW = new Worker(new URL('./puzzle-gen-worker.js', import.meta.url), { type: 'module' }); } catch (e) { genStatus('この端末では自動作成を使えません。'); return; }
-  $('pzgenbtn').disabled = true; genStatus('作っています…');
-  genW.onmessage = (e) => {
-    const m = e.data;
-    if (m.puzzle) { PUZZLES.cu.push(m.puzzle); saveCustom(); pzTab = 'cu'; renderPzList(); genStatus(`作っています… ${m.made} / ${count}`); }
-    if (m.done) { genStatus(m.made >= count ? `${m.made} 問できました（自作のタブ）` : `${m.made} 問できました（時間内にここまで。もう一度つくると増えます）`); stopGen(); }
-  };
-  genW.onerror = () => { genStatus('作れませんでした。'); stopGen(); };
-  genW.postMessage({ id: 1, level: lv, count, seed: (Date.now() % 2147483646) + 1, all: false });
-}
-// 自動作成の難易度・数の表示を更新する
-const syncGenUI = () => { $('pzgenlvval').textContent = 'Lv.' + $('pzgenlv').value; $('pzgencntval').textContent = $('pzgencnt').value; };
-$('pzgenlv').addEventListener('input', syncGenUI);
-$('pzgencnt').addEventListener('input', syncGenUI);
-$('pzgenbtn').addEventListener('click', () => { audio.sfx('ui'); startGen(); });
-$('pzgenclear').addEventListener('click', () => {
-  if (!PUZZLES.cu.length || !confirm('自動で作ったお題を全部消します。よろしいですか？')) return;
-  stopGen(); PUZZLES.cu = []; pzDone.cu = []; saveCustom();
-  saveJSON(PZ_STORE, pzDone);
-  genStatus('消しました。'); renderPzList();
-});
-// お題の一覧を開く
-function openPzList() {
-  audio.init(); audio.sfx('ui');
-  renderPzList();
-  $('pzlist').classList.remove('hidden');
-}
 // お題 (lv, i) を始める（初めてなら遊ぶ前の設定を預かり、専用の設定にする）
 export function startPuzzle(lv, i) {
   $('pzlist').classList.add('hidden');
-  if (!G.pz) {
-    saveSettings();
-    const saved = {};
-    for (const k of Object.keys(PZ_SETTINGS)) saved[k] = settings[k];
-    Object.assign(settings, PZ_SETTINGS);
-    G.pz = { saved };
-    for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
-    $('hud').classList.remove('hidden');
-    document.body.classList.add('tutorial');
-    $('pzpanel').classList.remove('hidden');
-    startGameMusic();
-  }
+  if (!G.pz) { enterSpecial('pz', PZ_SETTINGS, 'pzpanel'); startGameMusic(); }
   pzSetup(lv, i, 'try');
 }
 // お題を終える：預かった設定を戻す
-export function endPuzzle() {
-  Object.assign(settings, G.pz.saved);
-  G.pz = null;
-  document.body.classList.remove('tutorial');
-  $('pzpanel').classList.add('hidden');
-  tutKey('');
-  saveSettings();
-}
-$('pzbtn').addEventListener('click', openPzList);
-$('pzlistclose').addEventListener('click', () => { audio.sfx('ui'); $('pzlist').classList.add('hidden'); if (G.pz) { /* お題の途中なら続ける */ } });
-$('pztabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pzTab = b.dataset.l; audio.sfx('ui'); renderPzList(); } });
-$('pzgrid').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.sfx('ui'); startPuzzle(pzTab, Number(b.dataset.i)); } });
+export const endPuzzle = () => leaveSpecial('pz', 'pzpanel');
 $('pzundo').addEventListener('click', pzUndo);
 $('pzretry').addEventListener('click', () => { audio.sfx('ui'); pzSetup(G.pz.lv, G.pz.i, 'try'); });
 $('pzans').addEventListener('click', () => { audio.sfx('ui'); pzSetup(G.pz.lv, G.pz.i, 'demo'); });
 $('pznext').addEventListener('click', () => pzGo(1));
 $('pzprev').addEventListener('click', () => pzGo(-1));
-$('pzmenu').addEventListener('click', () => { pzTab = G.pz.lv; openPzList(); });
+$('pzmenu').addEventListener('click', () => openPzList(G.pz.lv));
 $('pzquit').addEventListener('click', () => { audio.sfx('ui'); toTitle(); });

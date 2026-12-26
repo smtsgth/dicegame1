@@ -3,7 +3,7 @@ import { SONGS } from '../audio.js';
 import { settings } from '../game/settings.js';
 import { $, audio, saveSettings } from './core.js';
 import { toast } from './messages.js';
-import { bgmSel, syncSetSong } from './title.js';
+import { bgmSel, songIsOpen, syncSetSong } from './set-song.js';
 
 let songQueuePos = Math.floor(Math.random() * SONGS.length);
 // 聞いた曲の順番（前の曲へ戻るため。シャッフルでも聞いた順に戻る）
@@ -17,7 +17,7 @@ audio.onSongChange = (i, title) => {
   syncSetSong(); // 設定の窓の曲名も、おまかせ・シャッフルなら流れている曲にする
 };
 audio.onSongEnd = () => {
-  if (settings.bgm === 'auto' || settings.bgm === 'shuffle') nextSong();
+  if (songIsOpen()) nextSong();
   else audio.play(audio.song);
 };
 // 次の曲へ（シャッフルなら同じ曲が続かないようにランダム）
@@ -53,3 +53,5 @@ export function startGameMusic() {
   else if (settings.bgm === 'shuffle') audio.play(Math.floor(Math.random() * SONGS.length));
   else audio.play(Number(settings.bgm));
 }
+// 消音の切り替え
+export function toggleMute() { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }

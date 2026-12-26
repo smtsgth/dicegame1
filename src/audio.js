@@ -415,7 +415,7 @@ export class AudioSys {
 
   // 曲の1ステップ（16分音符）ぶんの音を予約する：メロディ・ピアノ・コード・ベース・ドラムの各声部
   _playStep(g, t0, sd) {
-    const def = this.def, gen = this.gen, spb = gen.spb, P = this.parts;
+    const def = this.def, gen = this.gen, spb = gen.spb;
     const secLen = spb * 4;
     const loopLen = secLen * gen.order.length;
     const loopNo = Math.floor(g / loopLen);
@@ -425,70 +425,65 @@ export class AudioSys {
     const sec = secName === 'B' ? (loopNo % 2 === 1 ? gen.C : gen.B) : gen.A;
     const quiet = secName === 'A2' && loopNo % 4 === 2;
     this.trans = this.loops >= 3 && loopNo === this.loops - 1 ? 2 : 0;
-    const local = g % secLen, bar = Math.floor(local / spb), s = local % spb;
-    const lastBarOfLoop = (g % loopLen) >= loopLen - spb;
+    const local = g % secLen, bar = Math.floor(local / spb), s = local % spb; // s：小節の中の何ステップ目か
     let t = t0;
     if (def.swing && s % 2 === 1) t += def.swing * sd * 2;
-    const chord = sec.chords[bar];
-    const triad = [chord, chord + 2, chord + 4];
-
-    // ドラム
-    const dp = quiet ? DRUMS.none : DRUMS[def.drums];
-    const fill = lastBarOfLoop && s >= spb - 4 && def.drums !== 'none';
-    const B = P.drums;
+    const chord = sec.chords[bar], triad = [chord, chord + 2, chord + 4];
+    this._drumStep(t, s, { quiet, fill: (g % loopLen) >= loopLen - spb && s >= spb - 4 && def.drums !== 'none', crash: g % loopLen === 0 && g > 0 });
+    this._bassStep(t, s, sd, triad);
+    if (s === 0) this._chordStep(t, sd * spb, triad);
+    if (def.arp && s % 2 === 0) this._arpStep(t, s, sd, triad);
+    const n = sec.mel.get(local);
+    if (n) this._melodyStep(t, sd * n.len * 0.95, n.deg, secName === 'A2' || loopNo % 2 === 1);
+  }
+  // ドラム。quiet：ドラム抜き／fill：周の終わりのおかず／crash：周の頭のシンバル
+  _drumStep(t, s, { quiet, fill, crash }) {
+    const B = this.parts.drums, { drums } = this.def, dp = quiet ? DRUMS.none : DRUMS[drums];
     // 人が叩くように：拍の頭を少し強く、毎回わずかに強さを揺らす
     const hum = () => 0.88 + Math.random() * 0.24;
     const acc = s % 4 === 0 ? 1 : 0.8;
     if (dp.k[s] === 'x') this._kick(B, t, hum() * (s === 0 ? 1 : 0.9));
     if (dp.s[s] === 'x' || fill) {
-      if (def.drums === 'bossa' && !fill) this._rim(B, t, hum());
+      if (drums === 'bossa' && !fill) this._rim(B, t, hum());
       else this._snare(B, t, hum() * (fill ? 0.7 + 0.3 * ((s % 4) / 3) : 1));
     }
-    if (dp.h[s] === 'x') this._hat(B, t, false, hum() * acc);
-    if (dp.h[s] === 'o') this._hat(B, t, true, hum() * acc);
-    if (g % loopLen === 0 && g > 0) this._crash(B, t, 1);
-
-    // ベース
-    const root = this._deg(chord) - 24, fifth = this._deg(chord + 4) - 24;
-    const bs = (m, len, v = 0.2) => this._bass(P.bass, mtof(m), t, sd * len, v * (0.92 + Math.random() * 0.16), def.bass === 'walk');
-    switch (def.bass) {
+    if (dp.h[s] === 'x' || dp.h[s] === 'o') this._hat(B, t, dp.h[s] === 'o', hum() * acc);
+    if (crash) this._crash(B, t, 1);
+  }
+  // ベース：曲ごとの弾き方（def.bass）
+  _bassStep(t, s, sd, triad) {
+    const { bass } = this.def, root = this._deg(triad[0]) - 24, fifth = this._deg(triad[2]) - 24;
+    const bs = (m, len, v = 0.2) => this._bass(this.parts.bass, mtof(m), t, sd * len, v * (0.92 + Math.random() * 0.16), bass === 'walk');
+    switch (bass) {
       case 'pop': if (s === 0) bs(root, 6); else if (s === 6) bs(root, 2); else if (s === 8) bs(fifth, 4); else if (s === 12) bs(root + 12, 3, 0.15); break;
       case 'march': if (s % 4 === 0) bs(s % 8 === 0 ? root : fifth, 3); break;
       case 'root8': if (s % 2 === 0) bs(s === 14 ? fifth : root, 1.6, 0.17); break;
       case 'walk': if (s % 4 === 0) bs(this._deg(triad[(s / 4) % 3] + (s === 12 ? 1 : 0)) - 24, 3.5); break;
-      case 'long': if (s === 0) bs(root, spb - 0.5, 0.18); break;
+      case 'long': if (s === 0) bs(root, this.gen.spb - 0.5, 0.18); break;
       case 'waltz': if (s === 0) bs(root, 4); else if (s === 4 || s === 8) bs(fifth + 12, 3, 0.1); break;
     }
-
-    // パッド
-    // 伴奏の和音：弦楽器を土台に、やわらかいオルガンとホルンを重ねる（和音のない曲も弦だけで支える）
-    if (s === 0) {
-      const len = sd * spb;
-      triad.forEach((d, i) => {
-        const f = mtof(this._deg(d) - 12);
-        this._strings(P.chords, f, t, len, def.pad ? 0.8 : 0.6, 0.3);
-        if (def.pad) {
-          this._organ(P.chords, f, t, len, 0.45, 'soft');
-          if (i !== 1) this._horn(P.chords, f, t, len, 0.22, 1); // ホルンは根音と5度だけ（重くならないように）
-        }
-      });
-    }
-    // アルペジオ
-    if (def.arp && s % 2 === 0) {
-      const seq = [triad[0], triad[1], triad[2], triad[0] + 7, triad[2], triad[1]];
-      const d = seq[(s / 2) % seq.length];
-      // ピアノの分散和音（次の音が鳴るまで少し響きを残す）
-      const f = mtof(this._deg(d) + 12);
-      this._piano(P.piano, f, t, Math.max(0.5, sd * 4), 0.85 + Math.random() * 0.15 + (s % 8 === 0 ? 0.1 : 0));
-    }
-
-    // メロディ
-    const n = sec.mel.get(local);
-    if (n) {
-      const m = this._deg(n.deg) + 12;
-      const dur = sd * n.len * 0.95;
-      this._lead(mtof(m), t, dur, 1);
-      if (secName === 'A2' || loopNo % 2 === 1) this._lead(mtof(this._deg(n.deg - 2) + 12), t, dur, 0.45, true);
-    }
+  }
+  // 伴奏の和音（小節の頭）：弦楽器を土台に、やわらかいオルガンとホルンを重ねる（和音のない曲も弦だけで支える）
+  _chordStep(t, len, triad) {
+    const B = this.parts.chords, { pad } = this.def;
+    triad.forEach((d, i) => {
+      const f = mtof(this._deg(d) - 12);
+      this._strings(B, f, t, len, pad ? 0.8 : 0.6, 0.3);
+      if (pad) {
+        this._organ(B, f, t, len, 0.45, 'soft');
+        if (i !== 1) this._horn(B, f, t, len, 0.22, 1); // ホルンは根音と5度だけ（重くならないように）
+      }
+    });
+  }
+  // ピアノの分散和音（次の音が鳴るまで少し響きを残す）
+  _arpStep(t, s, sd, triad) {
+    const seq = [triad[0], triad[1], triad[2], triad[0] + 7, triad[2], triad[1]];
+    const f = mtof(this._deg(seq[(s / 2) % seq.length]) + 12);
+    this._piano(this.parts.piano, f, t, Math.max(0.5, sd * 4), 0.85 + Math.random() * 0.15 + (s % 8 === 0 ? 0.1 : 0));
+  }
+  // メロディ。harmony：3度下のハモりを付ける
+  _melodyStep(t, dur, deg, harmony) {
+    this._lead(mtof(this._deg(deg) + 12), t, dur, 1);
+    if (harmony) this._lead(mtof(this._deg(deg - 2) + 12), t, dur, 0.45, true);
   }
 }

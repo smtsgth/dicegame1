@@ -4,10 +4,10 @@ import { G } from './state.js';
 import { $, audio, cam } from './core.js';
 import { act } from './actions.js';
 import { humanTrick } from './creature-pose.js';
-import { toast } from './messages.js';
 import { cycleMap } from './minimap.js';
-import { nextSong, prevSong, toggleShuffle } from './music.js';
-import { closeSub, partOpen, subOpen, toTitle, togglePart, togglePause } from './flow.js';
+import { nextSong, prevSong, toggleMute, toggleShuffle } from './music.js';
+import { toTitle, togglePause } from './flow.js';
+import { closeSub, partOpen, subOpen, togglePart } from './pause-panel.js';
 import { pzUndo } from './puzzle-mode.js';
 import { rotateCam, tiltCam, toggleCamFix, zoom } from './camera.js';
 import { clearOneShot, held, mods, screenToWorldDir } from './input-state.js';
@@ -32,58 +32,56 @@ export function humanAct(screenDir) {
   const ok = act(G.human, screenToWorldDir(screenDir), mode, short ? 1 : 2);
   if (ok) clearOneShot();
 }
+// ---- キーボード ----
 const KEYMAP = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
-window.addEventListener('keydown', (e) => {
-  audio.init();
-  if (G.state === 'title') return;
-  // 一時停止中のキー：P/Esc/Enter/Space 再開・N/→ 次の曲・B/← 前の曲・S シャッフル・T タイトルへ
-  if (G.state === 'pause') {
-    if (!$('aipanel').classList.contains('hidden')) { if (e.code === 'Escape') $('aiclose').click(); return; } // CPU設定を開いている間
-    if (subOpen()) { if (e.code === 'Escape') { e.preventDefault(); closeSub(); } return; } // サイコロの速さの窓を開いている間
-    if (e.code === 'Escape' && partOpen()) { e.preventDefault(); togglePart(); return; } // 声部ごとの音量の小窓は Esc でまず閉じる
-    if (document.activeElement && document.activeElement.type === 'range' && !['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) return; // 音量のつまみを動かしている間は矢印で曲を変えない
-    if (['KeyP', 'Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); togglePause(); }
-    else if (e.code === 'KeyC' && !G.tut && !G.pz) $('pauseaibtn').click();
-    else if (e.code === 'KeyV') togglePart();
-    else if (e.code === 'KeyD') $('pdicebtn').click();
-    else if (e.code === 'KeyN' || e.code === 'ArrowRight') nextSong();
-    else if (e.code === 'KeyB' || e.code === 'ArrowLeft') prevSong();
-    else if (e.code === 'KeyS') toggleShuffle();
-    else if (e.code === 'KeyT') toTitle();
-    else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
-    return;
-  }
+// 一時停止中のキー
+const PAUSE_KEYS = {
+  KeyC: () => { if (!G.tut && !G.pz) $('pauseaibtn').click(); }, KeyV: togglePart, KeyD: () => $('pdicebtn').click(),
+  KeyN: nextSong, ArrowRight: nextSong, KeyB: prevSong, ArrowLeft: prevSong, KeyS: toggleShuffle, KeyM: toggleMute, KeyT: toTitle,
+};
+const RESUME_KEYS = ['KeyP', 'Escape', 'Enter', 'Space'];
+// 遊んでいる間のキー（動きのキーは下の keydown で扱う）
+const undo = (e) => { if (G.pz) { e.preventDefault(); pzUndo(); } };
+const PLAY_KEYS = {
+  KeyQ: () => rotateCam(-1), KeyE: () => rotateCam(1), KeyR: () => tiltCam(0.12), KeyF: () => tiltCam(-0.12),
+  KeyZ: () => { cam.yawTarget += Math.PI / 12; }, KeyC: () => { cam.yawTarget -= Math.PI / 12; },
+  KeyV: () => { cam.pitchAdj = 0; cam.yawTarget = Math.round(cam.yawTarget / (Math.PI / 2)) * (Math.PI / 2); }, // 視点を正面にそろえる
+  KeyG: toggleCamFix, Tab: (e) => { e.preventDefault(); G.followIdx = (G.followIdx + 1) % creatures.length; },
+  KeyP: togglePause, Escape: togglePause, KeyU: undo, Backspace: undo,
+  KeyN: nextSong, KeyB: prevSong, KeyM: toggleMute, KeyL: () => cycleMap(), KeyH: () => toggleHelp(),
+  NumpadAdd: () => zoom(-2), NumpadSubtract: () => zoom(2),
+};
+const ZOOM_KEYS = { '+': -2, '=': -2, '-': 2 }; // 配列によって場所の違うキーは、出る文字で見分ける
+// 一時停止中：開いている窓があれば、Esc でその窓を閉じるのが先
+function pauseKey(e) {
+  if (!$('aipanel').classList.contains('hidden')) { if (e.code === 'Escape') $('aiclose').click(); return; } // CPU設定を開いている間
+  if (subOpen()) { if (e.code === 'Escape') { e.preventDefault(); closeSub(); } return; } // サイコロの速さの窓を開いている間
+  if (e.code === 'Escape' && partOpen()) { e.preventDefault(); togglePart(); return; } // 声部ごとの音量の小窓
+  if (RESUME_KEYS.includes(e.code)) { e.preventDefault(); togglePause(); return; }
+  if (document.activeElement?.type !== 'range') PAUSE_KEYS[e.code]?.(e); // 音量のつまみを動かしている間は矢印で曲を変えない
+}
+// 動きのキー：Shift・Space・X・K は押している間のやり方、J は空中技、方向キーで動く。動きのキーなら true
+function moveKey(e) {
   if (e.key === 'Shift') mods.shiftHeld = true;
-  if (e.code === 'Space') { e.preventDefault(); mods.spaceHeld = true; return; }
-  if (e.code === 'KeyX') { mods.flipHeld = true; return; }
+  if (e.code === 'Space') { e.preventDefault(); mods.spaceHeld = true; }
+  else if (e.code === 'KeyX') mods.flipHeld = true;
   // K：向いている方のサイコロを持ち上げる／持っていれば投げる（K を押しながら方向でその向きへ）
-  if (e.code === 'KeyK') { if (!e.repeat) { mods.grabHeld = true; mods.grabUsed = false; } return; }
+  else if (e.code === 'KeyK') { if (!e.repeat) { mods.grabHeld = true; mods.grabUsed = false; } }
   // J：その場で空中技（Shift+J：大技）
-  if (e.code === 'KeyJ') { if (!e.repeat) humanTrick(e.shiftKey || mods.shiftToggle); return; }
-  if (e.code in KEYMAP) {
+  else if (e.code === 'KeyJ') { if (!e.repeat) humanTrick(e.shiftKey || mods.shiftToggle); }
+  else if (e.code in KEYMAP) {
     e.preventDefault();
     const d = KEYMAP[e.code];
     if (!held.has(d)) { held.set(d, performance.now()); humanAct(d); }
-    return;
-  }
-  if (e.code === 'KeyQ') rotateCam(-1);
-  else if (e.code === 'KeyE') rotateCam(1);
-  else if (e.code === 'KeyR') tiltCam(0.12);
-  else if (e.code === 'KeyF') tiltCam(-0.12);
-  else if (e.code === 'KeyZ') cam.yawTarget += Math.PI / 12;
-  else if (e.code === 'KeyC') cam.yawTarget -= Math.PI / 12;
-  else if (e.code === 'KeyV') { cam.pitchAdj = 0; cam.yawTarget = Math.round(cam.yawTarget / (Math.PI / 2)) * (Math.PI / 2); }
-  else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
-  else if (e.code === 'Tab') { e.preventDefault(); G.followIdx = (G.followIdx + 1) % creatures.length; }
-  else if (e.code === 'KeyG') toggleCamFix();
-  else if (G.pz && (e.code === 'KeyU' || e.code === 'Backspace')) { e.preventDefault(); pzUndo(); }
-  else if (e.code === 'KeyN') nextSong();
-  else if (e.code === 'KeyB') prevSong();
-  else if (e.code === 'KeyL') cycleMap();
-  else if (e.code === 'KeyH') toggleHelp();
-  else if (e.code === 'KeyM') { audio.setMuted(!audio.muted); toast(audio.muted ? '🔇 消音' : '🔊 音あり'); }
-  else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') zoom(-2);
-  else if (e.key === '-' || e.code === 'NumpadSubtract') zoom(2);
+  } else return false;
+  return true;
+}
+window.addEventListener('keydown', (e) => {
+  audio.init();
+  if (G.state === 'title') return;
+  if (G.state === 'pause') { pauseKey(e); return; }
+  if (moveKey(e)) return;
+  if (PLAY_KEYS[e.code]) PLAY_KEYS[e.code](e); else if (e.key in ZOOM_KEYS) zoom(ZOOM_KEYS[e.key]);
 });
 window.addEventListener('keyup', (e) => {
   if (e.key === 'Shift') mods.shiftHeld = false;
@@ -102,16 +100,13 @@ document.querySelectorAll('#pad [data-dir]').forEach((b) => {
   b.addEventListener('pointerdown', down);
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, up);
 });
-$('shiftbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); mods.shiftToggle = !mods.shiftToggle; $('shiftbtn').classList.toggle('on', mods.shiftToggle); });
-$('jumpbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); mods.jumpToggle = !mods.jumpToggle; $('jumpbtn').classList.toggle('on', mods.jumpToggle); });
-$('grabbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.human) act(G.human, G.human.facing, 'grab'); });
-$('placebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (G.human) act(G.human, G.human.facing, 'place'); });
-$('trickbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); humanTrick(mods.shiftToggle); });
-$('flipbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); mods.flipToggle = !mods.flipToggle; $('flipbtn').classList.toggle('on', mods.flipToggle); });
-$('rotL').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(-1); });
-$('camfixbtn').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleCamFix(); });
-$('rotR').addEventListener('pointerdown', (e) => { e.preventDefault(); rotateCam(1); });
-$('pausebtn').addEventListener('pointerdown', (e) => { e.preventDefault(); togglePause(); });
+// 画面の釦：押した瞬間に動く
+const onPress = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); });
+for (const [id, key] of [['shiftbtn', 'shiftToggle'], ['jumpbtn', 'jumpToggle'], ['flipbtn', 'flipToggle']]) onPress(id, () => { mods[key] = !mods[key]; $(id).classList.toggle('on', mods[key]); });
+for (const [id, mode] of [['grabbtn', 'grab'], ['placebtn', 'place']]) onPress(id, () => { if (G.human) act(G.human, G.human.facing, mode); });
+onPress('trickbtn', () => humanTrick(mods.shiftToggle));
+onPress('rotL', () => rotateCam(-1)); onPress('rotR', () => rotateCam(1));
+onPress('camfixbtn', () => toggleCamFix()); onPress('pausebtn', () => togglePause());
 // 下の操作説明を出す／しまう（H キー・右下の釦）。どちらにしたかは覚えておく
 const HELP_KEY = 'korokoro-help';
 // 操作説明の表示・非表示

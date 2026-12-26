@@ -209,7 +209,7 @@ function outsidePoint(minD, maxD) {
 }
 // 空
 function addSky(S) {
-  const { renderer, group, uniforms, half, R, Q, outside } = S;
+  const { group } = S;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color(0x4f9be0) }, mid: { value: new THREE.Color(0xa9d6f5) }, bot: { value: new THREE.Color(0xe3f1ea) } },
@@ -225,7 +225,7 @@ function addSky(S) {
 }
 // 地面と遠くの丘
 function addGround(S) {
-  const { renderer, group, uniforms, half, R, Q, outside } = S;
+  const { renderer, group, R } = S;
   const gtex = groundTexture(renderer);
   gtex.repeat.set(R / 6, R / 6);
   const groundGeo = new THREE.CircleGeometry(170, 64);
@@ -248,7 +248,7 @@ function addGround(S) {
 }
 // 草（1本ずつの葉）。映る区画をまとめる関数を返す
 function addGrass(S) {
-  const { renderer, group, uniforms, half, R, Q, outside } = S;
+  const { group, uniforms, half, R, Q, outside } = S;
   const bladeGeo = new THREE.PlaneGeometry(0.06, 0.5, 1, 2);
   bladeGeo.translate(0, 0.25, 0);
   {
@@ -269,7 +269,7 @@ function addGrass(S) {
   const BLADES = Q.blades;
   const bladeItems = [];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
-  const up = new THREE.Vector3(0, 1, 0), tilt = new THREE.Euler();
+  const tilt = new THREE.Euler();
   for (let i = 0; i < BLADES; i++) {
     // 盤面の近くを密に
     // 見える盤面の近くに集中させる
@@ -291,7 +291,7 @@ function addGrass(S) {
 }
 // 花
 function addFlowers(S) {
-  const { renderer, group, uniforms, half, R, Q, outside } = S;
+  const { group, uniforms, half, R, Q, outside } = S;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), tilt = new THREE.Euler();
   const flowerGeo = new THREE.CircleGeometry(0.07, 6);
   flowerGeo.rotateX(-Math.PI / 2); flowerGeo.translate(0, 0.42, 0);
@@ -310,7 +310,7 @@ function addFlowers(S) {
 }
 // 岩
 function addRocks(S) {
-  const { renderer, group, uniforms, half, R, Q, outside } = S;
+  const { group, half, R, Q, outside } = S;
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d8a82, roughness: 0.95, flatShading: true });
   const rocks = new THREE.Group();
   for (let i = 0; i < Q.rocks; i++) {

@@ -10,9 +10,7 @@ import { fromB64, rep, replayPrepare } from './replay.js';
 import { placeOf, ranked, scoreOf } from './records.js';
 import { addRecord, getRecord, ghostFor, keepGhost, listRecords, pack, readStats, removeRecord, unpack } from './replay-store.js';
 import { fmtTime } from './hud.js';
-
-// HTML に入れる文字を無害にする
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+import { esc } from './html.js';
 
 // ---- 終わった試合の保存 ----
 let last = null; // 直前の試合：{ rec, data }

@@ -82,7 +82,6 @@ const topV = (S, i) => ORIENT[S.o[i]].t;
 const still = (S, i) => S.s[i] === 0;
 const copy = (S) => ({ ...S, cols: S.cols.slice(), o: S.o.slice(), s: S.s.slice(), ch: S.ch.slice(), r: S.r.slice() }); // sk は足す・減らす時に作り直す
 const mark = (S, k) => { if (!S.live.includes(k)) S.live = [...S.live, k]; };
-const setCol = (S, x, z, arr) => { S.cols[z * S.N + x] = arr; };
 
 // group：座標 (x0,z0) から、同じ目 v で上下左右につながった塊（床の1段目にあるサイコロだけ。沈んでいるものも含む）
 function group(S, v, x0, z0) {

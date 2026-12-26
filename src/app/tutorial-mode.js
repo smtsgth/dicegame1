@@ -1,43 +1,21 @@
 // チュートリアル：お手本の盤面と自分の盤面・課題の進み
-import * as THREE from '../../vendor/three.module.min.js';
 import { DIRS } from '../game/constants.js';
 import { settings } from '../game/settings.js';
-import { FACES, faceToward, snapQuat, topValue } from '../game/orient.js';
-import { createDie, creatures, dice, liftDie } from '../game/board.js';
+import { ALL_QUATS, faceToward, topValue } from '../game/orient.js';
+import { createDie, creatures, dice } from '../game/board.js';
 import { LESSONS, TUT_SETTINGS } from '../data/lessons.js';
 import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
-import { $, audio, cam, fx, saveSettings } from './core.js';
+import { $, audio, fx } from './core.js';
 import { buildBoard } from './build.js';
 import { act } from './actions.js';
 import { held } from './input-state.js';
+import { tutKey } from './key-caps.js';
 import { bigText } from './messages.js';
 import { startGameMusic } from './music.js';
 import { toTitle } from './flow.js';
+import { blurActive, clearDice, enterSpecial, leaveSpecial, resetCam, resetClock } from './special-mode.js';
 
-// 押すキーの表示：キーごとに明るい色のキーの形で出す（矢印は太い矢印、Shift・Space はアイコン付き）
-const KEY_ARROW = { '↑': 0, '→': 90, '↓': 180, '←': 270 };
-// キーの絵（assets/icons/ui.svg の中の key-〜）。deg：回す角度
-const keyIcon = (name, deg) => `<svg${deg === undefined ? '' : ` style="transform:rotate(${deg}deg)"`}><use href="#i-key-${name}"/></svg>`;
-// 「Shift ＋ Space ＋ ↑」のような文字から、キーの形を並べた HTML を作る
-function keyCapsHTML(text) {
-  return text.split('＋').map((k) => k.trim()).filter(Boolean).map((k) => {
-    if (k in KEY_ARROW) return `<span class="kc arrow">${keyIcon('arrow', KEY_ARROW[k])}</span>`;
-    if (k === 'Shift') return `<span class="kc shift">${keyIcon('shift')}<b>Shift</b></span>`;
-    if (k === 'Space') return `<span class="kc space">${keyIcon('space')}<b>Space</b></span>`;
-    return `<span class="kc letter"><b>${k}</b></span>`;
-  }).join('<span class="kplus">＋</span>');
-}
-
-// 上の目 top、方向 next[0] へ転がすと next[1] が上に来る向き
-export const ALL_QUATS = (() => {
-  const out = [], Y = new THREE.Vector3(0, 1, 0);
-  for (const f of FACES) for (let k = 0; k < 4; k++) {
-    const q = new THREE.Quaternion().setFromAxisAngle(Y, k * Math.PI / 2).multiply(new THREE.Quaternion().setFromUnitVectors(f.n, Y));
-    out.push(snapQuat(q));
-  }
-  return out;
-})();
 // 上の目 top（と、方向 next の面の目）に合う向きを探す（レッスンの盤面を決めた形に作るため）
 function quatFor(top, next) {
   return ALL_QUATS.find((q) => topValue(q) === top && (!next || faceToward(q, -DIRS[next[0]][0], -DIRS[next[0]][1]) === next[1])) || ALL_QUATS[0];
@@ -55,19 +33,6 @@ export function tutRecord(c) {
   if (a.type === 'move') tutEvent(c, { type: 'move', kind: a.kind });
   else if (a.type === 'ride') tutEvent(c, { type: a.die.anim?.type === 'flip' ? 'flip' : 'roll' });
   for (const d of dice) if (d.anim && d.anim.type === 'slide' && d.anim.t === 0 && d.owner === c.id) { tutEvent(c, { type: 'slide' }); break; }
-}
-let tutKeyText = '';
-// 画面の下の「いま押すキー」の案内を出す・消す
-export function tutKey(text) {
-  const el = $('tutkey');
-  if (!text) { el.classList.remove('show'); tutKeyText = ''; return; }
-  if (text !== tutKeyText) {
-    el.innerHTML = keyCapsHTML(text);
-  }
-  tutKeyText = text;
-  el.classList.add('show');
-  // キーを押したように小さく弾ませる
-  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
 }
 // レッスンの盤面：左半分でお手本の CPU が技を見せ続け、右半分で自分が同じ盤面を練習する
 // レッスンで使うマスの範囲（置くサイコロ・始めの位置・お手本の動き）から、左右の盤面をできるだけ近づけて並べる
@@ -97,7 +62,7 @@ const tutSide = (x) => (x > G.tut.lay.split ? 1 : 0);
 function tutPlace(side) {
   const L = LESSONS[G.tut.i], ox = G.tut.lay.ox[side], oz = G.tut.lay.oz;
   // その側のサイコロを片付けて置き直す
-  for (const d of [...dice]) if (tutSide(d.x) === side) { liftDie(d); dice.delete(d); }
+  clearDice((d) => tutSide(d.x) === side);
   for (const s of L.dice) {
     const d = createDie(s.x + ox, s.z + oz);
     d.q.copy(quatFor(s.top, s.next)); d.top = topValue(d.q);
@@ -109,17 +74,16 @@ function tutPlace(side) {
 // レッスン i を始める：盤・サイコロ・お手本の動きを用意する
 function tutSetup(i) {
   const L = LESSONS[i];
-  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // Space で押したボタンがまた押されないように
+  blurActive();
   G.tut.i = i; G.tut.step = 0; G.tut.wait = 1.2; G.tut.cleared = false; G.tut.shown = false; G.tut.left = 0; G.tut.cap = 'お手本を見てみよう';
   settings.sinkTime = L.sink ?? TUT_SETTINGS.sinkTime;
   fx.clear(); $('popups').innerHTML = '';
   G.tut.lay = tutLayout(L);
   // 盤面・景色・視点はそのまま。サイコロと生き物だけ置き直す
-  for (const d of [...dice]) { liftDie(d); dice.delete(d); }
+  clearDice();
   tutPlace(0); tutPlace(1);
   G.human = creatures[1];
-  G.followIdx = 1; G.elapsed = 0; G.spawnTimer = 0; G.level = 1; G.fill = 0; G.shake = 0;
-  held.clear();
+  resetClock(1);
   $('compass').classList.remove('hidden');
   G.state = 'play';
   tutKey('');
@@ -171,15 +135,7 @@ function tutUI() {
 // チュートリアルを始める：遊ぶ前の設定を預かり、専用の設定・盤で始める
 export function startTutorial(i = 0) {
   audio.init(); audio.sfx('ui');
-  saveSettings();
-  const saved = {};
-  for (const k of Object.keys(TUT_SETTINGS)) saved[k] = settings[k];
-  Object.assign(settings, TUT_SETTINGS);
-  G.tut = { saved, done: new Set(), i };
-  for (const id of ['title', 'over', 'pause']) $(id).classList.add('hidden');
-  $('hud').classList.remove('hidden');
-  document.body.classList.add('tutorial');
-  $('tutpanel').classList.remove('hidden');
+  enterSpecial('tut', TUT_SETTINGS, 'tutpanel', { done: new Set(), i });
   // 盤面はチュートリアルの最初に1回だけ作る
   buildBoard(TUT_BOARD, 0, [
     { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 },
@@ -188,21 +144,14 @@ export function startTutorial(i = 0) {
   const cpu = creatures[0];
   cpu.scripted = true; cpu.walkT *= 1.3; cpu.rollT *= 1.3; cpu.jumpT *= 1.3;
   for (const c of creatures) c.label.visible = true;
-  cam.yaw = cam.yawTarget = 0; cam.dist = 0; cam.eff = 0; cam.pitchAdj = 0; cam.target.set(0, 0, 0);
+  resetCam();
   tutSetup(i);
   startGameMusic();
 }
 // チュートリアルを終える：預かった設定を戻す
-export function endTutorial() {
-  Object.assign(settings, G.tut.saved);
-  G.tut = null;
-  document.body.classList.remove('tutorial');
-  $('tutpanel').classList.add('hidden');
-  tutKey('');
-  saveSettings();
-}
-$('tutdemo').addEventListener('click', () => { audio.sfx('ui'); tutReplay(); document.activeElement.blur(); });
-$('tuttry').addEventListener('click', () => { audio.sfx('ui'); tutRetry(); document.activeElement.blur(); });
+export const endTutorial = () => leaveSpecial('tut', 'tutpanel');
+$('tutdemo').addEventListener('click', () => { audio.sfx('ui'); tutReplay(); blurActive(); });
+$('tuttry').addEventListener('click', () => { audio.sfx('ui'); tutRetry(); blurActive(); });
 $('tutnext').addEventListener('click', () => { audio.sfx('ui'); if (G.tut.i + 1 < LESSONS.length) tutSetup(G.tut.i + 1); else toTitle(); });
 $('tutskip').addEventListener('click', () => { audio.sfx('ui'); tutSetup(G.tut.i + 1); });
 $('tutlesson').addEventListener('change', (e) => { audio.sfx('ui'); tutSetup(Number(e.target.value)); e.target.blur(); });

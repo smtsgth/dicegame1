@@ -44,3 +44,12 @@ export function randomQuat() {
   }
   return snapQuat(q);
 }
+// 24 通りの向き全部（盤面を決めた形に作る時に、目の合うものを探す）
+export const ALL_QUATS = (() => {
+  const out = [], Y = new THREE.Vector3(0, 1, 0);
+  for (const f of FACES) for (let k = 0; k < 4; k++) {
+    const q = new THREE.Quaternion().setFromAxisAngle(Y, k * Math.PI / 2).multiply(new THREE.Quaternion().setFromUnitVectors(f.n, Y));
+    out.push(snapQuat(q));
+  }
+  return out;
+})();

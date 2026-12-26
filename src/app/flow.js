@@ -1,11 +1,8 @@
 // 画面の流れ：生き物の並べ方・ゲームの開始と終わり・一時停止・タイトルへ戻る
-import * as THREE from '../../vendor/three.module.min.js';
-import { PARTS, PART_NAMES } from '../audio.js';
-import { partIcon } from './icons.js';
-import { settings, snap } from '../game/settings.js';
+import { settings } from '../game/settings.js';
 import { N, creatures } from '../game/board.js';
 import { G } from './state.js';
-import { $, audio, cam, camera, fx, renderer, saveSettings, scene } from './core.js';
+import { $, audio, cam, fx, saveSettings } from './core.js';
 import { buildBoard } from './build.js';
 import { initSession, makeSetups } from './session.js';
 import { fixDist } from './camera.js';
@@ -14,8 +11,10 @@ import { avatar, fmtTime } from './hud.js';
 import { bigText } from './messages.js';
 import { startGameMusic, syncShuffleBtn } from './music.js';
 import { endTutorial } from './tutorial-mode.js';
+import { closePart, closeSub, pauseShot, syncPauseVol } from './pause-panel.js';
 import { endPuzzle } from './puzzle-mode.js';
-import { setupTitleScene, syncTitleUI } from './title.js';
+import { songIsOpen } from './set-song.js';
+import { setupTitleScene } from './title.js';
 import { randomState, setRandomState } from '../game/rng.js';
 import { rep, recAbort, recBegin, recFinish } from './replay.js';
 
@@ -70,108 +69,15 @@ export function endGame(reason) {
   } else audio.sfx('over');
 }
 
-// 一時停止中の音量（タイトルの設定と同じ値）
-export function syncPauseVol() {
-  $('pbgmvol').value = settings.bgmVol; $('pbgmval').textContent = `${settings.bgmVol}%`;
-  $('psevol').value = settings.seVol; $('pseval').textContent = `${settings.seVol}%`;
-  for (const k of PARTS) { const v = settings.partVol[k] ?? 100; $('ppv_' + k).value = v; $('ppvv_' + k).textContent = `${v}%`; const b = $('ppv_' + k).parentElement.querySelector('.pv1'); if (b) b.disabled = v === 100; }
-  // サイコロの速さ（表示の書き方はタイトルの設定と同じものを写す）
-  $('pspawn').value = settings.spawn; $('pspawnval').textContent = $('spawnval').textContent;
-  $('priseTime').value = settings.riseTime; $('priseval').textContent = $('riseval').textContent;
-  $('psinkTime').value = settings.sinkTime; $('psinkval').textContent = $('sinkval').textContent;
-  $('pchainrate').value = settings.chainRate; $('pchainval').textContent = $('chainval').textContent; $('pchainhint').textContent = $('chainhint').textContent;
-  $('ponerange').value = settings.oneRange === 'all' ? 'all' : 'link';
-}
-// 一時停止から開く小窓：声部ごとの音量・サイコロの速さと画面（お題解き・チュートリアルではサイコロの速さは決まっているので画面の設定だけ出す）
-function openSub(id) { audio.sfx('ui'); syncPauseVol(); $(id).classList.remove('hidden'); }
-export function closeSub() { closePart(); $('dicepanel').classList.add('hidden'); saveSettings(); }
-// サイコロの速さの窓は一時停止の窓の前に重ねて出す（開いている間は一時停止の窓を触れない）
-export const subOpen = () => !$('dicepanel').classList.contains('hidden');
-// 声部ごとの音量の小窓は、BGM・効果音のつまみの右横に出す。一時停止の窓とどちらも同時に触れる
-export const partOpen = () => !$('partpanel').classList.contains('hidden');
-function placePart() {
-  const el = $('partpanel'); if (!partOpen()) return;
-  // V のつまみボタンのすぐ右から出して、一時停止の窓に重ねる（BGM・効果音のつまみは隠さない。狭い画面では画面の右端に寄せる）
-  const row = $('ppartbtn').getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, W = window.innerWidth, H = window.innerHeight;
-  const x = Math.max(8, Math.min(row.right + 10, W - w - 8));
-  const y = Math.max(8, Math.min(row.top + row.height / 2 - h / 2, H - h - 8));
-  el.style.left = `${x}px`; el.style.top = `${y}px`;
-}
-export function togglePart() {
-  audio.sfx('ui');
-  if (partOpen()) { closePart(); saveSettings(); return; }
-  syncPauseVol(); $('partpanel').classList.remove('hidden'); $('ppartbtn').classList.add('on'); placePart();
-}
-function closePart() { $('partpanel').classList.add('hidden'); $('ppartbtn').classList.remove('on'); }
-window.addEventListener('resize', placePart);
-$('ppartbtn').addEventListener('click', togglePart);
-$('pdicebtn').addEventListener('click', () => openSub('dicepanel'));
-$('partclose').addEventListener('click', togglePart);
-$('diceclose').addEventListener('click', () => { audio.sfx('ui'); $('dicepanel').classList.add('hidden'); saveSettings(); });
-// 一時停止中の声部ごとの音量（すぐに鳴っている曲へ反映）
-$('ppartvols').innerHTML = PARTS.map((k) => `<label><b><i class="pic" aria-hidden="true">${partIcon(k)}</i>${PART_NAMES[k]}</b><input id="ppv_${k}" type="range" min="0" max="200" step="5" value="100" /><span id="ppvv_${k}">100%</span><button type="button" class="pv1" data-k="${k}" title="${PART_NAMES[k]}を 100%（そのまま）に戻す" aria-label="${PART_NAMES[k]}を 100% に戻す">↺</button></label>`).join('');
-$('ppartvols').addEventListener('input', (e) => {
-  const k = e.target.id.replace('ppv_', ''); if (!PARTS.includes(k)) return;
-  settings.partVol[k] = Number(e.target.value); syncTitleUI(); syncPauseVol();
-});
-// 声部ごとに 100%（そのまま）に戻す
-$('ppartvols').addEventListener('click', (e) => {
-  const b = e.target.closest('.pv1'); if (!b) return;
-  e.preventDefault(); settings.partVol[b.dataset.k] = 100;
-  audio.sfx('ui'); syncTitleUI(); syncPauseVol(); saveSettings();
-});
-// すべての声部を 100%（そのまま）に戻す
-$('partreset').addEventListener('click', () => {
-  for (const k of PARTS) settings.partVol[k] = 100;
-  audio.sfx('ui'); syncTitleUI(); syncPauseVol(); saveSettings();
-});
-// 一時停止中のサイコロの湧く速さ・湧き上がる速さ・消える速さ（再開した瞬間から新しい速さで動く）
-for (const [id, key] of [['pspawn', 'spawn'], ['priseTime', 'riseTime'], ['psinkTime', 'sinkTime'], ['pchainrate', 'chainRate']]) {
-  $(id).addEventListener('input', (e) => { settings[key] = Number(e.target.value); syncTitleUI(); syncPauseVol(); });
-}
-$('pbgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.target.value); syncTitleUI(); syncPauseVol(); });
-$('psevol').addEventListener('input', (e) => { settings.seVol = Number(e.target.value); syncTitleUI(); syncPauseVol(); audio.sfx('ui'); });
-// −／＋ボタン：1目盛りずつ動かす（タイトルの設定と同じ刻み）
-const PM_EL = { spawn: 'pspawn', riseTime: 'priseTime', sinkTime: 'psinkTime', chainRate: 'pchainrate' };
-$('dicepanel').addEventListener('click', (e) => {
-  const b = e.target.closest('.pm'); if (!b) return;
-  const k = b.dataset.k, d = Number(b.dataset.d), el = $(PM_EL[k]);
-  settings[k] = snap(settings[k] + d, Math.abs(d), Number(el.min), Number(el.max));
-  audio.sfx('ui'); syncTitleUI(); syncPauseVol(); saveSettings();
-});
-$('ponerange').addEventListener('change', (e) => { settings.oneRange = e.target.value; syncTitleUI(); saveSettings(); e.target.blur(); });
-for (const id of ['pbgmvol', 'psevol', 'pspawn', 'priseTime', 'psinkTime', 'pchainrate']) $(id).addEventListener('change', (e) => { saveSettings(); e.target.blur(); });
-$('ppartvols').addEventListener('change', (e) => { saveSettings(); e.target.blur(); });
-// 再開ボタンの絵：止めた瞬間のゲームの1場面（自分の生き物のまわり）を小さく切り取る
-const shotCam = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
-let shotCv = null;
-// 再開ボタンの絵：止めた瞬間のゲームの1場面を小さく切り取る（名札は写さない。失敗したら絵なし）
-function pauseShot() {
-  const img = $('resumeshot');
-  try {
-    const c = G.human || creatures[0];
-    const t = c ? c.mesh.position : cam.target;
-    const yaw = cam.yaw + 0.5, el = 0.62, D = 6.2;
-    shotCam.position.set(t.x + Math.sin(yaw) * Math.cos(el) * D, t.y + Math.sin(el) * D, t.z + Math.cos(yaw) * Math.cos(el) * D);
-    shotCam.lookAt(t.x, t.y + 0.5, t.z);
-    const pr = renderer.getPixelRatio(), H = window.innerHeight, S = Math.min(180, H, window.innerWidth);
-    renderer.setViewport(0, 0, S, S); renderer.setScissor(0, 0, S, S); renderer.setScissorTest(true);
-    const tags = creatures.filter((x) => x.label && x.label.visible); // 名札は写さない
-    for (const x of tags) x.label.visible = false;
-    try { renderer.render(scene, shotCam); } finally { for (const x of tags) x.label.visible = true; }
-    renderer.setScissorTest(false); renderer.setViewport(0, 0, window.innerWidth, H);
-    if (!shotCv) shotCv = document.createElement('canvas');
-    const P = Math.round(S * pr); shotCv.width = shotCv.height = P;
-    shotCv.getContext('2d').drawImage(renderer.domElement, 0, Math.round((H - S) * pr), P, P, 0, 0, P, P);
-    img.src = shotCv.toDataURL('image/jpeg', 0.9);
-    renderer.render(scene, camera);
-    $('resumebtn').classList.add('shot');
-  } catch (e) { $('resumebtn').classList.remove('shot'); }
-}
 // 一時停止の切り替え（止める時は、その場面を再開ボタンの絵にする）
 export function togglePause() {
-  if (G.state === 'play') { pauseShot(); syncPauseVol(); syncShuffleBtn(); G.state = 'pause'; $('pause').classList.remove('hidden'); held.clear(); $('pauseaibtn').classList.toggle('hidden', !!(G.tut || G.pz || !creatures.some((c) => c.isAI))); $('pdicesec').classList.toggle('hidden', !!(G.tut || G.pz)); }
-  else if (G.state === 'pause') { closeSub(); G.state = 'play'; $('pause').classList.add('hidden'); }
+  if (G.state === 'play') {
+    pauseShot(); syncPauseVol(); syncShuffleBtn(); held.clear();
+    G.state = 'pause'; $('pause').classList.remove('hidden');
+    const special = !!(G.tut || G.pz); // チュートリアル・お題では、CPU とサイコロの速さは決まっている
+    $('pauseaibtn').classList.toggle('hidden', special || !creatures.some((c) => c.isAI));
+    $('pdicesec').classList.toggle('hidden', special);
+  } else if (G.state === 'pause') { closeSub(); G.state = 'play'; $('pause').classList.add('hidden'); }
 }
 // タイトルへ戻る：チュートリアル・お題・記録を終わらせて、画面を切り替える
 export function toTitle() {
@@ -182,5 +88,5 @@ export function toTitle() {
   for (const id of ['over', 'pause', 'hud', 'dicepanel']) $(id).classList.add('hidden'); closePart();
   $('title').classList.remove('hidden');
   setupTitleScene();
-  if (audio.ctx) audio.play(settings.bgm !== 'auto' && settings.bgm !== 'shuffle' ? Number(settings.bgm) : 0);
+  if (audio.ctx) audio.play(songIsOpen() ? 0 : Number(settings.bgm));
 }

@@ -1,12 +1,12 @@
 // タイトル画面：設定の UI・設定の窓・生き物選び（CPU の細かい設定は ai-panel.js、3D プレビューは preview.js）
-import { PARTS, PART_NAMES, SONGS } from '../audio.js';
-import { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT, nnFields } from '../ai.js';
+import { PARTS, PART_NAMES } from '../audio.js';
+import { AI_LEVELS, nnFields } from '../ai.js';
 import { settings, snap } from '../game/settings.js';
 import { creatures } from '../game/board.js';
 import { chainMul } from '../game/rules.js';
 import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
-import { partIcon, speciesIcon } from './icons.js';
+import { speciesIcon } from './icons.js';
 import { pickerPreviewSet, spIcon } from './preview.js';
 import { $, COUNT_STEP, applyQuality, audio, maxPR, cam, camera, dynRes, renderer, saveSettings } from './core.js';
 import { buildBoard } from './build.js';
@@ -16,94 +16,84 @@ import { nextSong, prevSong, toggleShuffle } from './music.js';
 import { startGame, toTitle, togglePause } from './flow.js';
 import { setCamFix } from './camera.js';
 import { RST_DEFAULT, syncAiSummary } from './ai-panel.js';
+import { presetSlot } from './ai-slot.js';
+import { bindParts, partPic, partReset, partSlider, syncParts } from './part-volume.js';
+import { onSongWheel, syncSetSong } from './set-song.js';
 
 // ---- タイトル画面の UI ----
-const sizeIn = $('size'), densIn = $('dens'), playersIn = $('players');
-export const bgmSel = $('bgmsel');
-bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><option value="shuffle">シャッフル</option>' +
-  SONGS.map((s, i) => `<option value="${i}">${i + 1}. ${s.title}</option>`).join('');
-
 const fmtSec = (t) => `${+t.toFixed(3)}秒`; // 1/8 秒きざみ（例 2.125秒）
+// つまみの一覧：[つまみの id, 設定の項目, 数字を出す所の id, 数字の書き方]。表示も、動かした時の書き込みもこの表で行う
+const SLIDERS = [
+  ['size', 'size', 'sizeval', (v) => `${v} × ${v}`],
+  ['dens', 'dens', 'densval', (v) => `${v}%`],
+  ['endfill', 'endFill', 'endfillval', (v) => `${v}%`],
+  ['players', 'players', 'playersval', (v) => `${v}人`],
+  ['timelimit', 'time', 'timeval', (v) => (v > 0 ? fmtTime(v) : 'なし')],
+  ['countdown', 'countdown', 'countdownval', (v) => (v ? `${v}カウント（${+(v * COUNT_STEP).toFixed(1)}秒）` : 'なし')],
+  ['maxstack', 'maxStack', 'maxstackval', (v) => (v === 1 ? '積めない' : `${v}段`)],
+  ['pushmax', 'pushMax', 'pushmaxval', (v) => `${v}段`],
+  ['climb', 'climb', 'climbval', (v) => `${v}段`],
+  ['jump1h', 'jump1H', 'jump1hval', (v) => `${v}段`],
+  ['throwmax', 'throwMax', 'throwmaxval', (v) => `${v}マス`],
+  ['chainrate', 'chainRate', 'chainval', (v) => (v === 0 ? 'なし' : `+${fmtMul(v)}ずつ`)],
+  ['spawn', 'spawn', 'spawnval', (v) => `${v}%`],
+  ['riseTime', 'riseTime', 'riseval', fmtSec],
+  ['sinkTime', 'sinkTime', 'sinkval', fmtSec],
+  ['bgmvol', 'bgmVol'], ['sevol', 'seVol'],
+];
+// 動かした時に、ほかの項目も合わせるつまみ：初期量は終わる量より少なくしておく
+const FOLLOW = {
+  dens: () => { if (settings.endFill < settings.dens + 5) settings.endFill = Math.min(95, settings.dens + 5); },
+  endFill: () => { if (settings.dens > settings.endFill - 5) settings.dens = Math.max(10, settings.endFill - 5); },
+};
+// 湧く速さの感じ：[この % 未満, 言葉]
+const SPAWN_WORDS = [[70, 'のんびり'], [131, 'ふつう'], [201, 'はやい'], [401, 'とてもはやい'], [701, 'すごくはやい'], [1501, 'あふれる！'], [Infinity, 'あっという間に埋まる！']];
 // 設定（settings）の値を、タイトル画面の部品（スライダー・選択・表示）に反映する。設定を変えた後はいつもこれを呼ぶ
 export function syncTitleUI() {
-  $('camfix').value = settings.camFix ? 'fix' : 'follow';
-  sizeIn.value = settings.size; densIn.value = settings.dens; playersIn.value = settings.players;
-  $('control').value = settings.control; $('timelimit').value = settings.time; $('timeval').textContent = settings.time > 0 ? fmtTime(settings.time) : 'なし'; $('quality').value = settings.quality; $('shadows').value = settings.shadows; syncAiSummary();
-  bgmSel.value = settings.bgm; syncSetSong(); $('bgmvol').value = settings.bgmVol; $('sevol').value = settings.seVol;
-  $('sizeval').textContent = `${settings.size} × ${settings.size}`;
-  $('densval').textContent = `${settings.dens}%`;
-  $('endfill').value = settings.endFill; $('endfillval').textContent = `${settings.endFill}%`;
+  for (const [id, key, out, fmt] of SLIDERS) { $(id).value = settings[key]; if (out) $(out).textContent = fmt(settings[key]); }
   $('endtxt').textContent = `${settings.endFill}%`;
-  $('playersval').textContent = `${settings.players}人`;
-  $('fxlevel').value = settings.fxLevel;
+  $('camfix').value = settings.camFix ? 'fix' : 'follow';
   $('onerange').value = settings.oneRange === 'all' ? 'all' : 'link';
-  $('maxstack').value = settings.maxStack; $('maxstackval').textContent = settings.maxStack === 1 ? '積めない' : `${settings.maxStack}段`;
-  $('pushmax').value = settings.pushMax; $('pushmaxval').textContent = `${settings.pushMax}段`;
-  $('countdown').value = settings.countdown; $('countdownval').textContent = settings.countdown ? `${settings.countdown}カウント（${+(settings.countdown * COUNT_STEP).toFixed(1)}秒）` : 'なし';
-  $('climb').value = settings.climb; $('climbval').textContent = `${settings.climb}段`;
-  $('jump1h').value = settings.jump1H; $('jump1hval').textContent = `${settings.jump1H}段`;
-  $('throwmax').value = settings.throwMax; $('throwmaxval').textContent = `${settings.throwMax}マス`;
+  for (const [id, key] of [['control', 'control'], ['quality', 'quality'], ['shadows', 'shadows'], ['fxlevel', 'fxLevel'], ['bgmsel', 'bgm']]) $(id).value = settings[key];
+  syncAiSummary(); syncSetSong();
   syncTempoUI();
   syncSoundUI();
   renderPicker();
   if ($('setsumlist')) syncSetSummary();
 }
-// 連鎖・湧き・湧き上がる/消える速さの表示
+// 連鎖・湧き・湧き上がる/消える速さの説明と「初期値」釦
 function syncTempoUI() {
-  $('chainrate').value = settings.chainRate; $('spawn').value = settings.spawn;
-  $('chainval').textContent = settings.chainRate === 0 ? 'なし' : `+${fmtMul(settings.chainRate)}ずつ`;
+  const { spawn, riseTime, sinkTime } = settings;
   $('chainhint').textContent = `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`;
-  $('spawnval').textContent = `${settings.spawn}%`;
-  $('riseTime').value = settings.riseTime; $('riseval').textContent = fmtSec(settings.riseTime);
-  $('risehint').textContent = settings.riseTime === 0 ? '一瞬で湧き上がる' : `${fmtSec(settings.riseTime)}かけて湧き上がる（初期0.875秒）`;
-  $('sinkTime').value = settings.sinkTime; $('sinkval').textContent = fmtSec(settings.sinkTime);
+  $('risehint').textContent = riseTime === 0 ? '一瞬で湧き上がる' : `${fmtSec(riseTime)}かけて湧き上がる（初期0.875秒）`;
+  $('sinkhint').textContent = `${fmtSec(sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期1秒）`;
+  $('spawnhint').textContent = spawn === 0 ? '新しいサイコロは出てきません' : SPAWN_WORDS.find(([lim]) => spawn < lim)[1];
   // 湧き上がる・消える速さの「初期値」釦：初期値のときは押せない
   for (const b of document.querySelectorAll('[data-rst]')) b.disabled = settings[b.dataset.rst] === RST_DEFAULT[b.dataset.rst];
-  $('sinkhint').textContent = `${fmtSec(settings.sinkTime)}かけて沈みきる・その間は上に乗って連鎖できる（初期1秒）`;
-  $('spawnhint').textContent = settings.spawn === 0 ? '新しいサイコロは出てきません' : settings.spawn < 70 ? 'のんびり' : settings.spawn <= 130 ? 'ふつう' : settings.spawn <= 200 ? 'はやい' : settings.spawn <= 400 ? 'とてもはやい' : settings.spawn <= 700 ? 'すごくはやい' : settings.spawn <= 1500 ? 'あふれる！' : 'あっという間に埋まる！';
 }
 // 音量を音の部品へ反映
 function syncSoundUI() {
   audio.bgmVol = settings.bgmVol / 100; audio.seVol = settings.seVol / 100;
-  for (const k of PARTS) { audio.partVol[k] = (settings.partVol[k] ?? 100) / 100; const el = $('pv_' + k); if (el) { el.value = settings.partVol[k] ?? 100; $('pvv_' + k).textContent = `${settings.partVol[k] ?? 100}%`; const b = el.parentElement.querySelector('.pv1'); if (b) b.disabled = (settings.partVol[k] ?? 100) === 100; } }
+  for (const k of PARTS) audio.partVol[k] = (settings.partVol[k] ?? 100) / 100;
+  syncParts('pv');
   audio.applyVolume();
 }
-sizeIn.addEventListener('input', () => { settings.size = Number(sizeIn.value); syncTitleUI(); });
-densIn.addEventListener('input', () => {
-  settings.dens = Number(densIn.value);
-  // 初期量は終わる量より少なくしておく
-  if (settings.endFill < settings.dens + 5) settings.endFill = Math.min(95, settings.dens + 5);
-  syncTitleUI();
-});
-$('endfill').addEventListener('input', (e) => {
-  settings.endFill = Number(e.target.value);
-  if (settings.dens > settings.endFill - 5) settings.dens = Math.max(10, settings.endFill - 5);
-  syncTitleUI();
-});
-playersIn.addEventListener('input', () => { settings.players = Number(playersIn.value); syncTitleUI(); });
-$('fxlevel').addEventListener('change', (e) => { settings.fxLevel = e.target.value; saveSettings(); });
-$('onerange').addEventListener('change', (e) => { settings.oneRange = e.target.value; saveSettings(); });
-$('maxstack').addEventListener('input', (e) => { settings.maxStack = Number(e.target.value); syncTitleUI(); });
-$('pushmax').addEventListener('input', (e) => { settings.pushMax = Number(e.target.value); syncTitleUI(); });
-$('countdown').addEventListener('input', (e) => { settings.countdown = Number(e.target.value); syncTitleUI(); });
-$('climb').addEventListener('input', (e) => { settings.climb = Number(e.target.value); syncTitleUI(); });
-$('jump1h').addEventListener('input', (e) => { settings.jump1H = Number(e.target.value); syncTitleUI(); });
-$('throwmax').addEventListener('input', (e) => { settings.throwMax = Number(e.target.value); syncTitleUI(); });
-$('chainrate').addEventListener('input', (e) => { settings.chainRate = Number(e.target.value); syncTitleUI(); });
-$('spawn').addEventListener('input', (e) => { settings.spawn = Number(e.target.value); syncTitleUI(); });
-$('riseTime').addEventListener('input', (e) => { settings.riseTime = Number(e.target.value); syncTitleUI(); });
-$('sinkTime').addEventListener('input', (e) => { settings.sinkTime = Number(e.target.value); syncTitleUI(); });
-for (const [id, key, el0, d] of [['riseminus', 'riseTime', 'riseTime', -0.125], ['riseplus', 'riseTime', 'riseTime', 0.125], ['sinkminus', 'sinkTime', 'sinkTime', -0.125], ['sinkplus', 'sinkTime', 'sinkTime', 0.125],
-  ['chainminus', 'chainRate', 'chainrate', -0.25], ['chainplus', 'chainRate', 'chainrate', 0.25]]) {
-  $(id).addEventListener('click', () => {
-    const el = $(el0); settings[key] = snap(settings[key] + d, Math.abs(d), Number(el.min), Number(el.max));
-    audio.sfx('ui'); syncTitleUI();
-  });
+for (const [id, key] of SLIDERS) {
+  $(id).addEventListener('input', (e) => { settings[key] = Number(e.target.value); FOLLOW[key]?.(); syncTitleUI(); if (key === 'seVol') audio.sfx('ui'); });
 }
+// −／＋ の釦：[id の頭, 設定の項目, つまみの id, 1 回で動く量]
+for (const [pre, key, slider, d] of [['rise', 'riseTime', 'riseTime', 0.125], ['sink', 'sinkTime', 'sinkTime', 0.125], ['chain', 'chainRate', 'chainrate', 0.25], ['time', 'time', 'timelimit', 15]]) {
+  const step = (v) => {
+    const el = $(slider); settings[key] = snap(settings[key] + v, d, Number(el.min), Number(el.max));
+    audio.sfx('ui'); syncTitleUI();
+  };
+  $(pre + 'minus').addEventListener('click', () => step(-d)); $(pre + 'plus').addEventListener('click', () => step(d));
+}
+for (const [id, key] of [['fxlevel', 'fxLevel'], ['onerange', 'oneRange']]) $(id).addEventListener('change', (e) => { settings[key] = e.target.value; saveSettings(); });
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
 $('ailevel').addEventListener('change', (e) => {
   const p = e.target.value;
-  if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ preset: p, ...AI_LEVELS[p], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: o.species ?? -1, color: o.color ?? -1, ...nnFields(o) }));
+  if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ ...presetSlot(p, o), ...nnFields(o) }));
   syncAiSummary();
 });
 
@@ -113,75 +103,12 @@ $('quality').addEventListener('change', (e) => {
   if (G.state === 'title') setupTitleScene();
 });
 $('shadows').addEventListener('change', (e) => { settings.shadows = e.target.value; saveSettings(); applyQuality(); });
-$('timelimit').addEventListener('input', (e) => { settings.time = Number(e.target.value); syncTitleUI(); });
-for (const [id, d] of [['timeminus', -15], ['timeplus', 15]]) {
-  $(id).addEventListener('click', () => { settings.time = Math.max(0, Math.min(Number($("timelimit").max), settings.time + d)); audio.sfx('ui'); syncTitleUI(); });
-}
-bgmSel.addEventListener('change', (e) => {
-  settings.bgm = e.target.value; audio.init();
-  if (settings.bgm !== 'auto' && settings.bgm !== 'shuffle') audio.play(Number(settings.bgm));
-  syncSetSong(); saveSettings();
-});
-// 設定の BGM：一時停止中と同じ見た目の曲名と、前・次・シャッフルのボタン。曲名の上のホイールでも曲を切り替える。
-// 前・次で選んだ曲はその曲に決まる（プルダウンも同じ曲になる）。シャッフルは押すたびにオン・オフ
-export function syncSetSong() {
-  const b = settings.bgm, on = b === 'shuffle', sb = $('setshufflebtn');
-  const esc = (x) => x.replace(/[<>&]/g, '');
-  if (b === 'auto' || on) {
-    // おまかせ・シャッフルでも、いま流れている曲の名前を出す（まだ流れていなければ流れ方を出す）
-    const i = audio.song, mode = on ? '🔀 シャッフル' : '🔁 おまかせ（順番）';
-    $('setsong').innerHTML = i >= 0 ? `<small>${mode}　♪ ${i + 1} / ${SONGS.length}</small>${esc(SONGS[i].title)}` : `<small>${mode}</small>${on ? 'ばらばらの順に流れる' : '曲順どおりに流れる'}`;
-  } else { const i = Number(b); $('setsong').innerHTML = `<small>♪ ${i + 1} / ${SONGS.length}</small>${esc(SONGS[i].title)}`; }
-  sb.classList.toggle('on', on); sb.setAttribute('aria-pressed', String(on)); sb.title = `シャッフル：${on ? 'オン' : 'オフ'}`;
-}
-// 曲選びの前後の釦：いまの曲から d 曲ずらして選ぶ（おまかせ・シャッフルの時は、鳴っている曲から）
-function stepSetSong(d) {
-  audio.init();
-  const cur = settings.bgm === 'auto' || settings.bgm === 'shuffle' ? (audio.song >= 0 ? audio.song : (d > 0 ? -1 : 0)) : Number(settings.bgm);
-  const i = (((cur + d) % SONGS.length) + SONGS.length) % SONGS.length;
-  settings.bgm = String(i); bgmSel.value = settings.bgm; audio.play(i);
-  syncSetSong(); saveSettings();
-}
-$('setprevbtn').addEventListener('click', () => stepSetSong(-1));
-$('setnextbtn').addEventListener('click', () => stepSetSong(1));
-$('setshufflebtn').addEventListener('click', () => {
-  settings.bgm = settings.bgm === 'shuffle' ? 'auto' : 'shuffle'; bgmSel.value = settings.bgm;
-  audio.sfx('ui'); syncSetSong(); saveSettings();
-});
-let setWheelT = 0;
-$('setsongwrap').addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const now = performance.now();
-  if (now - setWheelT < 250 || Math.abs(e.deltaY) < 1) return; // 1回の回転で何曲も飛ばないように
-  setWheelT = now;
-  stepSetSong(e.deltaY > 0 ? 1 : -1);
-}, { passive: false });
-$('bgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.target.value); syncTitleUI(); });
 // BGMの声部ごとの音量（0〜200%）
-$('partvols').innerHTML = PARTS.map((k) => `<span class="row2 pv"><i class="pic" aria-hidden="true">${partIcon(k)}</i><span class="pvn">${PART_NAMES[k]}</span><input id="pv_${k}" type="range" min="0" max="200" step="5" value="100" aria-label="${PART_NAMES[k]}の音量" style="flex:1" /><b id="pvv_${k}">100%</b><button type="button" class="pv1" data-k="${k}" title="${PART_NAMES[k]}を 100%（そのまま）に戻す" aria-label="${PART_NAMES[k]}を 100% に戻す">↺</button></span>`).join('');
-// 声部ごと・すべてを 100%（そのまま）に戻す
-$('partvols').addEventListener('click', (e) => { const b = e.target.closest('.pv1'); if (!b) return; settings.partVol[b.dataset.k] = 100; audio.sfx('ui'); syncTitleUI(); saveSettings(); });
-$('partresetall').addEventListener('click', () => { for (const k of PARTS) settings.partVol[k] = 100; audio.sfx('ui'); syncTitleUI(); saveSettings(); });
-$('partvols').addEventListener('input', (e) => { const k = e.target.id.replace('pv_', ''); if (!PARTS.includes(k)) return; settings.partVol[k] = Number(e.target.value); syncTitleUI(); });
+$('partvols').innerHTML = PARTS.map((k) => `<span class="row2 pv">${partPic(k)}<span class="pvn">${PART_NAMES[k]}</span>${partSlider('pv', k, ` aria-label="${PART_NAMES[k]}の音量" style="flex:1"`)}<b id="pvv_${k}">100%</b>${partReset(k)}</span>`).join('');
+bindParts('partvols', 'pv', 'partresetall', syncTitleUI);
 $('partvols').addEventListener('change', () => saveSettings());
-$('sevol').addEventListener('input', (e) => { settings.seVol = Number(e.target.value); syncTitleUI(); audio.sfx('ui'); });
-$('startbtn').addEventListener('click', startGame);
-$('retrybtn').addEventListener('click', startGame);
-$('titlebtn').addEventListener('click', toTitle);
-$('resumebtn').addEventListener('click', togglePause);
-$('quitbtn').addEventListener('click', toTitle);
-$('nextsongbtn').addEventListener('click', nextSong);
-$('shufflebtn').addEventListener('click', toggleShuffle);
-$('prevsongbtn').addEventListener('click', prevSong);
-// 曲名の上でホイールを回すと曲を切り替える（下へ = 次の曲・上へ = 前の曲）
-let songWheelT = 0;
-$('pausesong').addEventListener('wheel', (e) => {
-  e.preventDefault();
-  const now = performance.now();
-  if (now - songWheelT < 250 || Math.abs(e.deltaY) < 1) return; // 1回の回転で何曲も飛ばないように
-  songWheelT = now;
-  if (e.deltaY > 0) nextSong(); else prevSong();
-}, { passive: false });
+for (const [id, fn] of [['startbtn', startGame], ['retrybtn', startGame], ['titlebtn', toTitle], ['resumebtn', togglePause], ['quitbtn', toTitle], ['nextsongbtn', nextSong], ['prevsongbtn', prevSong], ['shufflebtn', toggleShuffle]]) $(id).addEventListener('click', fn);
+onSongWheel('pausesong', (d) => (d > 0 ? nextSong() : prevSong()));
 
 // ---- 生き物選び（プレビューは preview.js） ----
 function renderPicker() {
@@ -245,7 +172,6 @@ window.addEventListener('keydown', (e) => {
   if (G.state === 'title' && e.code === 'Escape' && creditOpen()) { e.preventDefault(); $('creditpanel').classList.add('hidden'); return; }
   if (G.state === 'title' && e.code === 'Escape' && setOpen() && $('aipanel').classList.contains('hidden')) { e.preventDefault(); closeSettings(); }
 });
-
 
 // タイトルの題名の左右に、生き物を並べて飾る（アイコンは描けた順に出す）
 function fillTitleChars() {
