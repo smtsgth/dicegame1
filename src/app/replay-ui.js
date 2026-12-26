@@ -35,7 +35,7 @@ function endReplay() {
 }
 rep.onEnd = endReplay;
 // 記録 p を再生する：設定と重みを記録のものに差し替えて、同じ乱数の種で試合を始める（タイトルから、再生中でない時だけ）
-export async function playReplay(p) {
+async function playReplay(p) {
   if (G.state !== 'title' || rep.play) return false;
   if (!p || p.v !== 1 || !p.dts) return false;
   keep = JSON.parse(JSON.stringify(settings));

@@ -14,7 +14,7 @@ import { tutKey } from './key-caps.js';
 import { bigText } from './messages.js';
 import { startGameMusic } from './music.js';
 import { toTitle } from './flow.js';
-import { blurActive, clearDice, enterSpecial, leaveSpecial, resetCam, resetClock } from './special-mode.js';
+import { blurActive, clearDice, enterSpecial, resetCam, resetClock } from './special-mode.js';
 
 // 上の目 top（と、方向 next の面の目）に合う向きを探す（レッスンの盤面を決めた形に作るため）
 function quatFor(top, next) {
@@ -148,8 +148,6 @@ export function startTutorial(i = 0) {
   tutSetup(i);
   startGameMusic();
 }
-// チュートリアルを終える：預かった設定を戻す
-export const endTutorial = () => leaveSpecial('tut', 'tutpanel');
 $('tutdemo').addEventListener('click', () => { audio.sfx('ui'); tutReplay(); blurActive(); });
 $('tuttry').addEventListener('click', () => { audio.sfx('ui'); tutRetry(); blurActive(); });
 $('tutnext').addEventListener('click', () => { audio.sfx('ui'); if (G.tut.i + 1 < LESSONS.length) tutSetup(G.tut.i + 1); else toTitle(); });

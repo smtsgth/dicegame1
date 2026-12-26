@@ -52,10 +52,10 @@ function boardDist() {
   return dist;
 }
 // ---- 全体が収まる視点（チュートリアル・お題） ----
-export const fitMode = () => !!(G.tut || G.pz) && G.state !== 'title';
+const fitMode = () => !!(G.tut || G.pz) && G.state !== 'title';
 const _fp = [], _UP = new THREE.Vector3(0, 1, 0), _fb = new THREE.Vector3(), _fr = new THREE.Vector3(), _fu = new THREE.Vector3(), _fc = new THREE.Vector3();
 // 盤面の四隅・サイコロ・生き物の点が全部、画面（上のパネルと下の説明を除いた所）に入る中心と距離
-export function fitView(yaw, pitch) {
+function fitView(yaw, pitch) {
   _fp.length = 0;
   const h = N / 2 + 0.3;
   for (const [x, z] of [[-h, -h], [h, -h], [-h, h], [h, h]]) _fp.push([x, 0, z]);

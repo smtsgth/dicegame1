@@ -68,59 +68,55 @@ export function actRaw(c, dir, mode = 'normal', dist = 2) {
 
 // ---- サイコロを持ち上げる・投げる ----
 export { HOLD_Y };
-// 隣のサイコロを持ち上げる（頭の上へ）。下のサイコロは顔を出すので、そろい判定をする
-function grabDie(c, dir) {
-  const [dx, dz] = DIRS[dir], nx = c.x + dx, nz = c.z + dz;
+// サイコロ d のいる所（中心の位置）
+const diePos = (d) => new THREE.Vector3(worldX(d.x), d.lv + 0.5, worldZ(d.z));
+// 転がる向き dir の回転の軸
+const rollAxis = ([dx, dz]) => new THREE.Vector3(dz, 0, -dx);
+// 手の動作の始まり：dir を向く。できない時（ok でない）はぶつかる音だけ鳴らして false。戻り値は音の大きさ
+function reach(c, dir, ok) {
   const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
   c.facing = dir;
-  const d = grabbable(c, dir);
-  if (!d) { view.audio.sfx('bump', vol * 0.6); return false; }
+  if (!ok) { view.audio.sfx('bump', vol * 0.6); return false; }
+  return { vol };
+}
+// 持っているサイコロを離して (tx,tz) の列の上へ移し、そこへ動く動きの元（始まりと終わりの位置・向き・軸）を作る
+function release(c, tx, tz, dir) {
+  const d = c.held, p0 = new THREE.Vector3();
+  diePose(d, p0, new THREE.Quaternion());
+  c.held = null;
+  placeDie(d, tx, tz); d.owner = c.id;
+  return { type: 'flip', t: 0, p0, p1: diePos(d), q0: d.q.clone(), axis: rollAxis(DIRS[dir]) };
+}
+// 隣のサイコロを持ち上げる（頭の上へ）。下のサイコロは顔を出すので、そろい判定をする
+function grabDie(c, dir) {
+  const d = grabbable(c, dir), r = reach(c, dir, d); if (!r) return false;
+  const p0 = diePos(d), { x, z } = d;
   liftDie(d);
-  const p0 = new THREE.Vector3(worldX(nx), d.lv + 0.5, worldZ(nz));
   d.anim = { type: 'held', t: 0, dur: 0.22, p0, by: c };
   d.owner = c.id; c.held = d;
-  const below = at(nx, nz); if (below && G.state === 'play') checkMatch(below); // 下のサイコロが顔を出す
-  view.audio.sfx('climb', vol);
+  const below = at(x, z); if (below && G.state === 'play') checkMatch(below); // 下のサイコロが顔を出す
+  view.audio.sfx('climb', r.vol);
   return true;
 }
 // 持っているサイコロを隣のマスへそっと置く（向きはそのまま＝上の目は変わらない）。サイコロがあればその上に積む
 function placeHeld(c, dir) {
   const d = c.held; if (!d) return false;
-  const [dx, dz] = DIRS[dir], tx = c.x + dx, tz = c.z + dz;
-  const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
-  c.facing = dir;
-  if (!placeTarget(c, dir)) { view.audio.sfx('bump', vol * 0.6); return false; }
-  const p0 = new THREE.Vector3(), q = new THREE.Quaternion();
-  diePose(d, p0, q);
-  c.held = null;
-  placeDie(d, tx, tz);
-  const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
-  d.anim = { type: 'flip', t: 0, dur: 0.28, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: 0, arc: 0.25, soft: true };
-  d.owner = c.id;
-  view.audio.sfx('hop', vol);
+  const r = reach(c, dir, placeTarget(c, dir)); if (!r) return false;
+  const [dx, dz] = DIRS[dir];
+  d.anim = { ...release(c, c.x + dx, c.z + dz, dir), dur: 0.28, angle: 0, arc: 0.25, soft: true };
+  view.audio.sfx('hop', r.vol);
   return true;
 }
 // 持っているサイコロを投げる。落ちる所は throwTarget（遠くまで空いていれば遠く）。出る目は回る数とひねりでランダム（nn-sim.js の先読みは、この6通りの平均で読む）
 function throwDie(c, dir) {
   const d = c.held; if (!d) return false;
-  const [dx, dz] = DIRS[dir];
-  const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
-  c.facing = dir;
-  const T = throwTarget(c, dir);
-  if (!T) { view.audio.sfx('bump', vol * 0.6); return false; }
-  const tx = T.x, tz = T.z, top = T.top;
-  const p0 = new THREE.Vector3(), q = new THREE.Quaternion();
-  diePose(d, p0, q);
-  c.held = null;
-  placeDie(d, tx, tz);
-  const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
-  const k = Math.abs(tx - c.x) + Math.abs(tz - c.z);
+  const T = throwTarget(c, dir), r = reach(c, dir, T); if (!r) return false;
+  const [dx, dz] = DIRS[dir], k = Math.abs(T.x - c.x) + Math.abs(T.z - c.z), a = release(c, T.x, T.z, dir);
   // 間の列や生き物の上を越える高さの弧。くるくる回って落ち、出る目は回った数で変わる
-  const arc = Math.max(0.8 + 0.12 * k, top + 0.9 - Math.min(p0.y, p1.y)); // 遠くへ投げるほど高く
-  d.anim = { type: 'flip', t: 0, dur: 0.3 + 0.07 * k, p0, p1, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), angle: (2 + Math.floor(rand() * 4)) * Math.PI / 2, arc,
-    twAxis: new THREE.Vector3(dx, 0, dz), twist: Math.floor(rand() * 4) * Math.PI / 2 }; // 横向きのひねりも入れて、6つの目のどれも出るように
-  d.owner = c.id;
-  view.audio.sfx('jump', vol);
+  const arc = Math.max(0.8 + 0.12 * k, T.top + 0.9 - Math.min(a.p0.y, a.p1.y)); // 遠くへ投げるほど高く
+  const quarter = () => Math.floor(rand() * 4), angle = (2 + quarter()) * Math.PI / 2;
+  d.anim = { ...a, dur: 0.3 + 0.07 * k, angle, arc, twAxis: new THREE.Vector3(dx, 0, dz), twist: quarter() * Math.PI / 2 }; // 横向きのひねりも入れて、6つの目のどれも出るように
+  view.audio.sfx('jump', r.vol);
   return true;
 }
 
@@ -150,11 +146,11 @@ export function startMove(c, nx, nz, kind, dur = c.walkT ?? WALK_TIME) {
 function startRoll(c, d, dir) {
   const [dx, dz] = DIRS[dir];
   const fx0 = d.x, fz0 = d.z, fromLv = d.lv;
+  const c0 = diePos(d);
   liftDie(d);
   placeDie(d, fx0 + dx, fz0 + dz);
-  const c0 = new THREE.Vector3(worldX(fx0), fromLv + 0.5, worldZ(fz0));
   const pivot = c0.clone().add(new THREE.Vector3(dx * 0.5, -0.5, dz * 0.5));
-  d.anim = { type: 'roll', t: 0, dur: c.rollT ?? ROLL_TIME, q0: d.q.clone(), axis: new THREE.Vector3(dz, 0, -dx), pivot, off: c0.clone().sub(pivot), fromLv };
+  d.anim = { type: 'roll', t: 0, dur: c.rollT ?? ROLL_TIME, q0: d.q.clone(), axis: rollAxis(DIRS[dir]), pivot, off: c0.clone().sub(pivot), fromLv };
   d.owner = c.id;
   c.x = d.x; c.z = d.z;
   c.anim = { type: 'ride', die: d };
@@ -164,10 +160,10 @@ function startRoll(c, d, dir) {
 function startFlip(c, d, dir, tx, tz, rolls) {
   const [dx, dz] = DIRS[dir];
   const far = Math.abs(tx - d.x) + Math.abs(tz - d.z) >= 2, mx = d.x + dx, mz = d.z + dz;
-  const p0 = new THREE.Vector3(worldX(d.x), d.lv + 0.5, worldZ(d.z));
+  const p0 = diePos(d);
   liftDie(d);
   placeDie(d, tx, tz);
-  const p1 = new THREE.Vector3(worldX(tx), d.lv + 0.5, worldZ(tz));
+  const p1 = diePos(d);
   let arc = (1.3 + Math.max(0, p1.y - p0.y) * 0.6) * (c.flipArc || 1), dur = FLIP_TIME * (SPECIES[c.species]?.jump ?? 1) / (c.jumpSpd || 1);
   if (far) {
     // 2マス先へ跳ぶときは、間のマスに積んだサイコロや生き物をすり抜けないよう、その上を飛び越える高さにする
@@ -178,7 +174,7 @@ function startFlip(c, d, dir, tx, tz, rolls) {
   }
   d.anim = {
     type: 'flip', t: 0, dur, p0, p1, q0: d.q.clone(),
-    axis: new THREE.Vector3(dz, 0, -dx), angle: rolls * Math.PI / 2, arc,
+    axis: rollAxis(DIRS[dir]), angle: rolls * Math.PI / 2, arc,
   };
   d.owner = c.id;
   c.x = tx; c.z = tz;

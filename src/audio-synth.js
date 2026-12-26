@@ -1,9 +1,9 @@
 // 楽器と太鼓の合成（AudioSys に差し込む部品）。ベース・ホルン・ピアノ・録音の楽器・ドラム・弦・オルガン・フルート・マリンバ・メロディ
 import { AudioSys } from './audio.js';
-import { CHORDS_TRIM, DRUM_GAIN, INST_PLAY, LEAD_HI_DB, LEAD_HI_FROM, LEAD_HI_TO, PIANO_GAIN, PIANO_ONSET, PIANO_SMP } from './data/sounds.js';
+import { CHORDS_TRIM, DRUM_GAIN, INST_PLAY, LEAD_HI_DB, LEAD_HI_FROM, LEAD_HI_TO, PIANO_GAIN, PIANO_ONSET } from './data/sounds.js';
+import { canLoad, loadInstruments, loadPianoList, nearest } from './audio-samples.js';
 
 class Synth {
-
   // ---- ベース（弦をはじく音） ----
   // エレキベース：はじいた瞬間は明るく、すぐ丸くなる（フィルタが閉じていく）。音量もはじいた後ゆっくり減る
   // upright：ウッドベース（ジャズのウォーキング）。こもった「ボン」という胴鳴りで、減りが早い
@@ -85,9 +85,7 @@ class Synth {
     if (!S) return false;
     const midi = 69 + 12 * Math.log2(f / 440);
     if (midi < S.lo - 3 || midi > S.hi + 4) return false;
-    let best = S.list[0];
-    for (const x of S.list) if (Math.abs(x.midi - midi) < Math.abs(best.midi - midi)) best = x;
-    const ctx = this.ctx, P = INST_PLAY[inst];
+    const best = nearest(S.list, midi), ctx = this.ctx, P = INST_PLAY[inst];
     const src = ctx.createBufferSource(); src.buffer = best.buf;
     src.playbackRate.value = Math.pow(2, (midi - best.midi) / 12); if (det) src.detune.value = det;
     // 伴奏の和音（低めの長い音を3つ重ねる）は、録音だと合成より響きが厚く大きくなるので、その分だけ下げる（曲を書き出して測った値）
@@ -115,47 +113,10 @@ class Synth {
     src.connect(g).connect(B); src.start(t);
     return true;
   }
-  // 録音の読み込み：一覧（manifest.json）を読み、楽器ごとに録音を音にする。録音ごとの大きさのばらつきはならす
-  // 楽器・ドラム・効果音の録音（assets）を読み込んで、使える状態にする（読み込めるまでは合成音で代用）
+  // 楽器・太鼓・効果音の録音を読み込んで、使える状態にする（読み込めるまで・読み込めない時は合成の音）
   _loadInst(ctx) {
-    const S = (this.instSmp = { ready: false, inst: {}, drums: {}, se: {} });
-    if (typeof fetch !== 'function' || !ctx.decodeAudioData) return;
-    // BGM の楽器（assets/inst/）と効果音（assets/se/）。一覧を読み、載っている録音を全部取ってくる
-    const get = (dir) => {
-      const base = new URL(`../assets/${dir}/`, import.meta.url);
-      return fetch(new URL('manifest.json', base)).then((r) => r.json()).then((man) => {
-        const names = [...Object.values(man.inst).flat(), ...Object.values(man.drums || {}), ...Object.values(man.se || {})].map((x) => x.file);
-        return Promise.all(names.map((n) => fetch(new URL(n, base)).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })))
-          .then((bufs) => ({ man, files: Object.fromEntries(names.map((n, i) => [n, bufs[i]])) }));
-      });
-    };
-    if (!AudioSys._instFiles) {
-      AudioSys._instFiles = Promise.all([get('inst'), get('se')]);
-      AudioSys._instFiles.catch(() => { AudioSys._instFiles = null; });
-    }
-    const dec = (b) => new Promise((ok, ng) => { const p = ctx.decodeAudioData(b.slice(0), ok, ng); if (p && p.catch) p.catch(ng); });
-    AudioSys._instFiles.then(async ([I, E]) => {
-      const inst = {}, drums = {}, se = {};
-      for (const { man, files } of [I, E]) {
-        for (const [k, rows] of Object.entries(man.inst)) {
-          // 高さと大きさ（対数）の直線に合わせて、録音ごとのばらつきだけを消す
-          const xs = rows.map((r) => r.midi), ys = rows.map((r) => Math.log(r.rms)), n = rows.length;
-          const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
-          const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0), b = sxx ? xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / sxx : 0;
-          const list = await Promise.all(rows.map(async (r) => ({ midi: r.midi, buf: await dec(files[r.file]), gain: Math.exp(my + b * (r.midi - mx)) / r.rms / Math.exp(my) })));
-          inst[k] = { list, lo: xs[0], hi: xs[n - 1] };
-        }
-      }
-      const groups = { kick: ['kick1', 'kick2'], snare: ['snare1', 'snare2'], rim: ['rim'], hat: ['hat1', 'hat2', 'hat3'], ohat: ['ohat'], crash: ['crash'] };
-      for (const [k, ids] of Object.entries(groups)) {
-        const ref = I.man.drums[ids[0]].rms;
-        drums[k] = await Promise.all(ids.map(async (id) => ({ buf: await dec(I.files[I.man.drums[id].file]), gain: ref / I.man.drums[id].rms })));
-      }
-      // 効果音の録音は、どれも同じくらいの大きさ（2乗平均 0.1）になる倍率をつけておく
-      for (const [k, x] of Object.entries(E.man.se)) se[k] = { buf: await dec(E.files[x.file]), gain: 0.1 / x.rms };
-      if (this.instSmp !== S) return;
-      S.inst = inst; S.drums = drums; S.se = se; S.ready = true;
-    }).catch(() => { /* 読み込めないときは合成の音のまま */ });
+    const S = (this.instSmp = { ready: false, inst: {}, drums: {}, se: {} }); if (!canLoad(ctx)) return;
+    loadInstruments(ctx).then((r) => { if (this.instSmp === S) Object.assign(S, r, { ready: true }); }).catch(() => {}); // 読み込み中に作り直されていたら捨てる
   }
 
   // ---- ピアノ（実際のグランドピアノの録音） ----
@@ -168,9 +129,7 @@ class Synth {
     const midi = 69 + 12 * Math.log2(f / 440);
     // 録音が無い高さ（C4 より 3 半音以上低い・A7 より 3 半音以上高い）は合成のピアノで鳴らす（ゲームの BGM では使わない高さ）
     if (!S || !S.ready || midi < 57 || midi > 108) return this._pianoSynth(B, f, t, dur, v);
-    const ctx = this.ctx, end = t + dur;
-    let best = S.list[0];
-    for (const x of S.list) if (Math.abs(x.midi - midi) < Math.abs(best.midi - midi)) best = x;
+    const ctx = this.ctx, end = t + dur, best = nearest(S.list, midi);
     const src = ctx.createBufferSource(); src.buffer = best.buf; src.playbackRate.value = Math.pow(2, (midi - best.midi) / 12);
     // 強く弾くほど大きく明るく（録音は1つの強さなので、音量と高い音の量で強弱をつける）
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = Math.min(18000, 7000 * Math.pow(2, (v - 0.85) * 3));
@@ -181,24 +140,10 @@ class Synth {
     src.connect(lp).connect(g).connect(B);
     src.start(t, PIANO_ONSET); src.stop(end + 0.5);
   }
-  // 録音を読み込む（ファイルは1回だけ取りに行き、音の道を作り直すたびにその ctx で音にする）
   // ピアノの録音を読み込む
   _loadPiano(ctx) {
-    const S = (this.pianoSmp = { ready: false, list: [] });
-    if (typeof fetch !== 'function' || !ctx.decodeAudioData) return;
-    if (!AudioSys._pianoFiles) {
-      const base = new URL('../assets/piano/', import.meta.url);
-      AudioSys._pianoFiles = Promise.all(PIANO_SMP.map(([name]) => fetch(new URL(name + '.mp3', base)).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); })));
-      AudioSys._pianoFiles.catch(() => { AudioSys._pianoFiles = null; });
-    }
-    AudioSys._pianoFiles
-      .then((bufs) => Promise.all(bufs.map((b) => new Promise((ok, ng) => { const p = ctx.decodeAudioData(b.slice(0), ok, ng); if (p && p.catch) p.catch(ng); }))))
-      .then((decoded) => {
-        if (this.pianoSmp !== S) return; // 読み込み中に作り直された
-        S.list = decoded.map((buf, i) => ({ buf, midi: PIANO_SMP[i][1], gain: PIANO_SMP[i][2] }));
-        S.ready = true;
-      })
-      .catch(() => { /* 読み込めないときは合成のピアノのまま */ });
+    const S = (this.pianoSmp = { ready: false, list: [] }); if (!canLoad(ctx)) return;
+    loadPianoList(ctx).then((list) => { if (this.pianoSmp === S) Object.assign(S, { list, ready: true }); }).catch(() => {});
   }
 
   // ---- ピアノ（ハンマーが弦を叩く音） ----
@@ -365,8 +310,6 @@ class Synth {
     this.noise(B, t, 1.2, { vol: 0.03 * v, type: 'bandpass', f: 4500, q: 0.8 });
     this._metal(B, t, 1.4, 0.015 * v, 5000);
   }
-
-
 
   // ---- 弦楽器（ストリングス合奏） ----
   // 弓でこする弦の倍音（のこぎり波に近い並び）を、2人ぶん少しずらして重ねる。

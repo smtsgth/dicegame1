@@ -18,14 +18,16 @@ export function enterSpecial(name, data, panel, state = {}) {
   document.body.classList.add('tutorial');
   $(panel).classList.remove('hidden');
 }
-// 終える：預かった設定を戻す
-export function leaveSpecial(name, panel) {
-  Object.assign(settings, G[name].saved);
-  G[name] = null;
-  document.body.classList.remove('tutorial');
-  $(panel).classList.add('hidden');
-  tutKey('');
-  saveSettings();
+// 終える：チュートリアルかお題の途中なら、預かった設定を戻して窓を閉じる
+export function leaveSpecial() {
+  for (const [name, panel] of [['tut', 'tutpanel'], ['pz', 'pzpanel']]) if (G[name]) {
+    Object.assign(settings, G[name].saved);
+    G[name] = null;
+    document.body.classList.remove('tutorial');
+    $(panel).classList.add('hidden');
+    tutKey('');
+    saveSettings();
+  }
 }
 // 視点を、盤面全体が正面から見える始めの向きに戻す
 export function resetCam() {

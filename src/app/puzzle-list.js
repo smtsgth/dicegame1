@@ -3,10 +3,11 @@ import { PZ_LEVELS } from '../data/puzzle-levels.js';
 import { PUZZLES } from '../data/puzzles.js';
 import { pzGoalText } from '../game/puzzle-data.js';
 import { $, audio } from './core.js';
-import { startPuzzle } from './puzzle-mode.js';
 import { MAX_CUSTOM, addCustom, clearCustom, pzDoneCount, pzIsDone } from './puzzle-store.js';
 
 let pzTab = 'l1'; // 開いている段階のタブ
+let onPick; // 問題を選んだ時に呼ぶ関数（puzzle-mode.js から受け取る）
+export function initPzList(pick) { onPick = pick; }
 // お題の一覧：難易度のタブと、問題のボタン（解いたものに印）
 function renderPzList() {
   const lv = pzTab;
@@ -54,4 +55,4 @@ export function openPzList(lv = pzTab) {
 $('pzbtn').addEventListener('click', () => openPzList());
 $('pzlistclose').addEventListener('click', () => { audio.sfx('ui'); $('pzlist').classList.add('hidden'); }); // お題の途中なら、そのまま続けられる
 $('pztabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pzTab = b.dataset.l; audio.sfx('ui'); renderPzList(); } });
-$('pzgrid').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.sfx('ui'); startPuzzle(pzTab, Number(b.dataset.i)); } });
+$('pzgrid').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { audio.sfx('ui'); onPick(pzTab, Number(b.dataset.i)); } });

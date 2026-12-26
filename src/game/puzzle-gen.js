@@ -118,103 +118,88 @@ function goalsOf(S) {
 const reached = (found, depth, L) => depth >= L.depth[0] && Object.entries(found).some(([g, f]) => f.depth === depth && L.ok(g));
 // 動かす手の文字（方向とやり方。サイコロが動いた印の * を付ける）
 const moveText = (dir, mode, dist) => DIRCH[dir] + MODECH[mode + ',' + dist] + '* ';
-// 探索：歩き回れる難易度（hop 以上）用。局面＝サイコロの並びだけなので、動かせるサイコロ（diceActs）を1つずつ幅優先で試す
-function solveFree(B, L) {
-  const S0 = makeState(B.N, B.start, B.dice);
-  const seen = new Set([diceKey(S0)]);
-  let frontier = [S0]; S0.acts = [];
-  const found = {};
-  const record = (g, d, T) => { if (!found[g]) found[g] = { depth: d, state: T }; };
-  let nodes = 0;
+// 幅優先の探索：局面（{ S：盤面, … }）の集まりを1手ずつ進め、お題ごとに、初めて達成できた手数と局面を集める。
+// expand(node, last)：node から1手で行ける局面の一覧（もう調べた局面なら null。last：いちばん深い手＝その先は探さない）
+// 戻り値は { found：お題 → { depth, node }, overflow：調べる数の上限を超えたか }
+function search(root, L, expand) {
+  const found = {}; let frontier = [root], nodes = 0;
   for (let depth = 1; depth <= L.depth[1] && frontier.length; depth++) {
     const next = [], last = depth === L.depth[1];
-    for (const S of frontier) {
-      for (const a of diceActs(S, L)) {
-        const T = actAt(S, a[0], a[1], a[2], a[3], a[4]);
-        if (!T || !T.moved) continue;
-        // いちばん深い手では、この先を探さないので重なりを調べない（速くするため）
-        if (last) {
-          if (T.sunk > S.sunk) { T.acts = [...S.acts, a]; } else continue;
-        } else {
-          const k = diceKey(T);
-          if (seen.has(k)) continue;
-          T.acts = [...S.acts, a];
-          seen.add(k);
-        }
-        if (T.sunk > S.sunk) for (const g of goalsOf(T)) record(g, depth, T);
-        if (!last && !allSunk(T)) next.push(T);
+    for (const node of frontier) {
+      const kids = expand(node, last); if (!kids) continue;
+      for (const kid of kids) {
+        if (kid.S.sunk > node.S.sunk) for (const g of goalsOf(kid.S)) found[g] ??= { depth, node: kid };
+        if (!last && !allSunk(kid.S)) next.push(kid);
       }
-      if (++nodes > L.maxNodes) return { found: {}, overflow: true };
+      if (++nodes > L.maxNodes) return { found, overflow: true };
     }
     frontier = next;
     if (reached(found, depth, L)) break;
-  }
-  // 答えの手順（歩く道も含める）を作る
-  for (const f of Object.values(found)) {
-    const acts = f.state.acts;
-    let S = S0, path = '';
-    for (const a of acts) {
-      const W = walkable(S, MOVESETS[L.moves]);
-      const w = W.find(([P]) => P.cx === a[0] && P.cz === a[1]);
-      if (!w) throw new Error('walk path not found');
-      const T = act(w[0], a[2], a[3], a[4]);
-      path += w[1] + moveText(a[2], a[3], a[4]);
-      S = T;
-    }
-    f.path = path; delete f.state;
   }
   return { found, overflow: false };
 }
+// 歩き回れる難易度（hop 以上）：局面＝サイコロの並びだけなので、動かせるサイコロ（diceActs）を1つずつ試す。局面の acts は、ここまでの手の一覧
+function freeExpander(S0, L) {
+  const seen = new Set([diceKey(S0)]);
+  return ({ S, acts }, last) => {
+    const kids = [];
+    for (const a of diceActs(S, L)) {
+      const T = actAt(S, a[0], a[1], a[2], a[3], a[4]);
+      if (!T || !T.moved) continue;
+      // いちばん深い手では、この先を探さないので重なりを調べない（速くするため）
+      if (last) { if (T.sunk <= S.sunk) continue; } else { const k = diceKey(T); if (seen.has(k)) continue; seen.add(k); }
+      kids.push({ S: T, acts: [...acts, a] });
+    }
+    return kids;
+  };
+}
+// basic：歩く道（walkable）と、そこからサイコロを動かす手の組み合わせを試す。局面の path は、ここまでの手の文字
+function basicExpander(S0, L) {
+  const moves = MOVESETS[L.moves], seen = new Set([diceKey(S0) + S0.cx + ',' + S0.cz]), expanded = new Set();
+  return ({ S, path }) => {
+    const W = walkable(S, moves);
+    // サイコロの並びと行ける所が同じなら、同じ局面
+    const ek = diceKey(S) + W.map(([P]) => P.cz * S.size + P.cx).sort((a, b) => a - b).join(',');
+    if (expanded.has(ek)) return null;
+    expanded.add(ek);
+    const kids = [];
+    eachMove(W, moves, (T, text) => { const k = diceKey(T) + T.cx + ',' + T.cz; if (!seen.has(k)) { seen.add(k); kids.push({ S: T, path: path + text }); } });
+    return kids;
+  };
+}
+// 歩いて行ける所 W（[盤面, 歩く道]）から打てる「サイコロを動かす手」ごとに、f(打った後の盤面, 手の文字) を呼ぶ
+function eachMove(W, moves, f) {
+  for (const [P, wpath] of W) for (let dir = 0; dir < 4; dir++) for (const [mode, dist] of moves) {
+    const T = act(P, dir, mode, dist);
+    if (T && T.moved) f(T, wpath + moveText(dir, mode, dist));
+  }
+}
+// 手の一覧 acts を、歩く道も含めた答えの文字にする
+function pathOf(S0, acts, moves) {
+  let S = S0, path = '';
+  for (const [x, z, dir, mode, dist] of acts) {
+    const w = walkable(S, moves).find(([P]) => P.cx === x && P.cz === z);
+    if (!w) throw new Error('walk path not found');
+    path += w[1] + moveText(dir, mode, dist);
+    S = act(w[0], dir, mode, dist);
+  }
+  return path;
+}
 const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
-// 探索：basic 用。歩く道（walkable）と、そこからサイコロを動かす手の組み合わせを幅優先で試す。重なる局面は expanded/seen で省く
+// 盤面 B で達成できるお題と、その最短の手順を探す { found：お題 → { depth 手数, path 手の文字 }, overflow }
 function solve(B, L) {
-  if (L.moves !== 'basic') return solveFree(B, L);
-  const S0 = makeState(B.N, B.start, B.dice);
-  const moves = MOVESETS[L.moves];
-  const seen = new Set([diceKey(S0) + S0.cx + ',' + S0.cz]);
-  let frontier = [[S0, '']];
-  const found = {};
-  const record = (g, d, path) => { if (!found[g]) found[g] = { depth: d, path }; };
-  let nodes = 0;
-  const expanded = new Set();
-  for (let depth = 1; depth <= L.depth[1] && frontier.length; depth++) {
-    const next = [];
-    for (const [S, p] of frontier) {
-      const W = walkable(S, moves);
-      // サイコロの並びと行ける所が同じなら、同じ局面
-      const ek = diceKey(S) + W.map(([P]) => P.cz * S.size + P.cx).sort((a, b) => a - b).join(',');
-      if (expanded.has(ek)) continue;
-      expanded.add(ek);
-      for (const [P, wpath] of W) {
-        for (let dir = 0; dir < 4; dir++) for (const [mode, dist] of moves) {
-          const T = act(P, dir, mode, dist);
-          if (!T || !T.moved) continue;
-          const k = diceKey(T) + T.cx + ',' + T.cz;
-          if (seen.has(k)) continue;
-          seen.add(k);
-          const path = p + wpath + moveText(dir, mode, dist);
-          if (T.sunk > S.sunk) for (const g of goalsOf(T)) record(g, depth, path);
-          if (allSunk(T)) continue;
-          next.push([T, path]);
-        }
-      }
-      if (++nodes > L.maxNodes) return { found, overflow: true, depth };
-    }
-    frontier = next;
-    if (reached(found, depth, L)) break;
-  }
-  return { found, overflow: false };
+  const S0 = makeState(B.N, B.start, B.dice), basic = L.moves === 'basic';
+  const { found, overflow } = search(basic ? { S: S0, path: '' } : { S: S0, acts: [] }, L, (basic ? basicExpander : freeExpander)(S0, L));
+  if (!overflow) for (const f of Object.values(found)) { f.path = basic ? f.node.path : pathOf(S0, f.node.acts, MOVESETS[L.moves]); delete f.node; }
+  return { found, overflow };
 }
 
 // 盤面 S で、歩いて行ける所から打てる「サイコロを動かす手」を1つ選ぶ [打った後の盤面, 手の文字]。無ければ null
 // 半分くらいは、よく消える・つながる手を優先し、残りはでたらめに選ぶ
 function pickMove(S, moves) {
   const cands = [];
-  for (const [P, wpath] of walkable(S, moves)) for (let dir = 0; dir < 4; dir++) for (const [mode, dist] of moves) {
-    const T = act(P, dir, mode, dist);
-    if (T && T.moved) cands.push([T, wpath + moveText(dir, mode, dist)]);
-  }
+  eachMove(walkable(S, moves), moves, (T, text) => cands.push([T, text]));
   if (!cands.length) return null;
   if (rnd() >= 0.55) return cands[Math.floor(rnd() * cands.length)];
   let best = -1, pick;

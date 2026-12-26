@@ -19,9 +19,9 @@ import { bigText, toast } from './messages.js';
 import { startGameMusic } from './music.js';
 import { toTitle } from './flow.js';
 import { tutKey } from './key-caps.js';
-import { openPzList } from './puzzle-list.js';
+import { initPzList, openPzList } from './puzzle-list.js';
 import { pzIsDone, pzMarkDone } from './puzzle-store.js';
-import { blurActive, clearDice, enterSpecial, leaveSpecial, resetCam, resetClock } from './special-mode.js';
+import { blurActive, clearDice, enterSpecial, resetCam, resetClock } from './special-mode.js';
 
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 沈み始めたサイコロは、次にサイコロを動かす手のあいだだけ残り（チェインを繋げられる）、その手が終わると最後まで沈んで消える
@@ -223,8 +223,6 @@ export function startPuzzle(lv, i) {
   if (!G.pz) { enterSpecial('pz', PZ_SETTINGS, 'pzpanel'); startGameMusic(); }
   pzSetup(lv, i, 'try');
 }
-// お題を終える：預かった設定を戻す
-export const endPuzzle = () => leaveSpecial('pz', 'pzpanel');
 $('pzundo').addEventListener('click', pzUndo);
 $('pzretry').addEventListener('click', () => { audio.sfx('ui'); pzSetup(G.pz.lv, G.pz.i, 'try'); });
 $('pzans').addEventListener('click', () => { audio.sfx('ui'); pzSetup(G.pz.lv, G.pz.i, 'demo'); });
@@ -232,3 +230,4 @@ $('pznext').addEventListener('click', () => pzGo(1));
 $('pzprev').addEventListener('click', () => pzGo(-1));
 $('pzmenu').addEventListener('click', () => openPzList(G.pz.lv));
 $('pzquit').addEventListener('click', () => { audio.sfx('ui'); toTitle(); });
+initPzList(startPuzzle); // 一覧で問題を選んだら始める
