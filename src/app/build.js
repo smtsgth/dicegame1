@@ -6,7 +6,7 @@ import { buildScenery } from '../scenery.js';
 import { G } from './state.js';
 import { camera, qcfg, renderer, scene } from './core.js';
 import { placeCreatures, scatterDice } from './setup.js';
-import { makeDiceMesh } from './render.js';
+import { makeDiceMesh } from './dice-mesh.js';
 
 // 床・台・盤面の外の景色を作って G.boardGroup に載せる
 function buildGround() {

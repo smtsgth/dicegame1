@@ -4,7 +4,7 @@ import { Net, nets } from '../game/nn.js';
 import { $, audio, saveSettings } from './core.js';
 import { G } from './state.js';
 import { act } from './actions.js';
-import { humanTrick } from './render.js';
+import { humanTrick } from './creature-pose.js';
 import { startGame } from './flow.js';
 import { fromB64, rep, replayPrepare } from './replay.js';
 import { placeOf, ranked, scoreOf } from './records.js';

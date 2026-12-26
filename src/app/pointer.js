@@ -1,0 +1,108 @@
+// マウス・タッチ：ドラッグで視点回転、クリックで移動、2本指で拡大縮小、指している先の目印
+import * as THREE from '../../vendor/three.module.min.js';
+import { DIRS } from '../game/constants.js';
+import { at, inBounds, surfaceY, worldX, worldZ } from '../game/board.js';
+import { G } from './state.js';
+import { cam, camera, renderer, scene } from './core.js';
+import { act } from './actions.js';
+import { tiltCam, zoom } from './camera.js';
+import { clearOneShot, mods } from './input-state.js';
+
+// ---- マウス / タッチ：ドラッグで視点回転、クリックで移動 ----
+const canvasEl = renderer.domElement;
+const activePtrs = new Set();
+export const ptr = { id: null, x0: 0, y0: 0, x: 0, y: 0, btn: 0, shift: false, dragging: false, t0: 0, moving: false };
+const hover = { x: -1, y: -1, on: false };
+const raycaster = new THREE.Raycaster();
+const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _hit = new THREE.Vector3();
+canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+canvasEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+
+// 画面上の点から、操作中の生き物に対する方向（ワールド）を求める
+function pointerDir(sx, sy) {
+  if (!G.human) return -1;
+  const ndc = new THREE.Vector2((sx / window.innerWidth) * 2 - 1, -(sy / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  _plane.constant = -G.human.mesh.position.y;
+  if (!raycaster.ray.intersectPlane(_plane, _hit)) return -1;
+  const dx = _hit.x - worldX(G.human.x), dz = _hit.z - worldZ(G.human.z);
+  if (Math.max(Math.abs(dx), Math.abs(dz)) < 0.5) return -1;
+  ptrDist = Math.max(Math.abs(dx), Math.abs(dz)) < 1.5 ? 1 : 2; // 隣のマスなら1マス、その先なら2マス
+  return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
+}
+let ptrDist = 2;
+// マウス・タッチの操作：指している方向へ動く。ボタンや修飾キーで やり方（押す・跳ぶ・サイコロごと）を決める。隣のマスなら1マス、その先なら2マス
+export function mouseAct() {
+  if (!G.human || G.state !== 'play') return;
+  const dir = pointerDir(ptr.x, ptr.y);
+  if (dir < 0) return;
+  let mode = 'normal';
+  if (ptr.btn === 1 || mods.flipHeld || mods.flipToggle) mode = 'flip';
+  else if (ptr.btn === 2 || mods.jumpToggle || mods.spaceHeld) mode = 'jump';
+  else if (ptr.shift || mods.shiftToggle || mods.shiftHeld) mode = 'special';
+  const short = (mode === 'jump' || mode === 'flip') && (ptrDist === 1 || mods.shiftHeld || mods.shiftToggle);
+  if (act(G.human, dir, mode, short ? 1 : 2)) clearOneShot();
+}
+canvasEl.addEventListener('pointerdown', (e) => {
+  activePtrs.add(e.pointerId);
+  if (activePtrs.size > 1) { ptr.id = null; return; } // 2本指はピンチズーム
+  Object.assign(ptr, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, btn: e.button,
+    shift: e.shiftKey, dragging: false, t0: performance.now(), moving: false });
+  canvasEl.setPointerCapture(e.pointerId);
+});
+canvasEl.addEventListener('pointermove', (e) => {
+  hover.x = e.clientX; hover.y = e.clientY; hover.on = e.pointerType === 'mouse';
+  if (e.pointerId !== ptr.id) return;
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+  ptr.x = e.clientX; ptr.y = e.clientY;
+  // 中ボタン・Ctrl+ドラッグ、または左ドラッグ（移動を始める前）で視点を回す
+  if (!ptr.dragging && !ptr.moving && Math.hypot(ptr.x - ptr.x0, ptr.y - ptr.y0) > 8) ptr.dragging = true;
+  if (ptr.dragging && G.state !== 'title') {
+    cam.yawTarget -= dx * 0.008; cam.yaw = cam.yawTarget;
+    tiltCam(dy * 0.006);
+  }
+});
+// 指を離した・取り消された時：ドラッグでなければ、その場で1回動く
+const ptrEnd = (e) => {
+  activePtrs.delete(e.pointerId);
+  if (e.pointerId !== ptr.id) return;
+  if (!ptr.dragging && !ptr.moving && e.type === 'pointerup') mouseAct();
+  ptr.id = null;
+};
+canvasEl.addEventListener('pointerup', ptrEnd);
+canvasEl.addEventListener('pointercancel', ptrEnd);
+canvasEl.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hover.on = false; });
+
+// マウスの指す方向に出す目印
+const marker = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
+marker.rotation.x = -Math.PI / 2; marker.renderOrder = 5; marker.visible = false;
+scene.add(marker);
+// マウスが指している方向のマスに出す目印（移動の先）を、毎フレーム更新する
+export function updateMarker() {
+  marker.visible = false;
+  if (!G.human || G.state !== 'play' || !hover.on || ptr.dragging) return;
+  const dir = pointerDir(hover.x, hover.y);
+  if (dir < 0) return;
+  const flip = mods.flipHeld || mods.flipToggle;
+  const jump = flip || mods.spaceHeld || mods.jumpToggle;
+  const short = ptrDist === 1 || mods.shiftHeld || mods.shiftToggle;
+  const k = jump && !short && at(G.human.x, G.human.z) ? 2 : 1;
+  const tx = G.human.x + DIRS[dir][0] * k, tz = G.human.z + DIRS[dir][1] * k;
+  if (!inBounds(tx, tz)) return;
+  marker.position.set(worldX(tx), surfaceY(tx, tz) + 0.02, worldZ(tz));
+  marker.material.color.set(flip ? 0xff8fd0 : jump ? 0x7fd4ff : (mods.shiftHeld || mods.shiftToggle) ? 0xffb35a : 0xffffff);
+  marker.visible = true;
+}
+
+let pinch = null;
+renderer.domElement.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+}, { passive: true });
+renderer.domElement.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && pinch) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    zoom((pinch - d) * 0.05); pinch = d;
+  }
+}, { passive: true });

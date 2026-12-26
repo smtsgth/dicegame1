@@ -14,8 +14,8 @@ import { fmtMul } from './match.js';
 import { fmtTime } from './hud.js';
 import { nextSong, prevSong, toggleShuffle } from './music.js';
 import { startGame, toTitle, togglePause } from './flow.js';
-import { setCamFix } from './input.js';
-import { RST_DEFAULT, esc, syncAiSummary } from './ai-panel.js';
+import { setCamFix } from './camera.js';
+import { RST_DEFAULT, syncAiSummary } from './ai-panel.js';
 
 // ---- タイトル画面の UI ----
 const sizeIn = $('size'), densIn = $('dens'), playersIn = $('players');

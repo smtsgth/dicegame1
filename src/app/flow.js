@@ -1,19 +1,17 @@
 // 画面の流れ：生き物の並べ方・ゲームの開始と終わり・一時停止・タイトルへ戻る
 import * as THREE from '../../vendor/three.module.min.js';
-import { AI_LEVEL_NAMES, resolveAuto } from '../ai.js';
 import { PARTS, PART_NAMES } from '../audio.js';
 import { PART_ICONS } from './icons.js';
-import { MAX_PLAYERS } from '../game/constants.js';
-import { rand } from '../game/rng.js';
 import { settings, snap } from '../game/settings.js';
 import { N, creatures } from '../game/board.js';
-import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
 import { $, audio, cam, camera, fx, renderer, saveSettings, scene } from './core.js';
 import { buildBoard } from './build.js';
 import { initSession, makeSetups } from './session.js';
-import { fixDist, held } from './input.js';
-import { avatar, bigText, fmtTime } from './hud.js';
+import { fixDist } from './camera.js';
+import { held } from './input-state.js';
+import { avatar, fmtTime } from './hud.js';
+import { bigText } from './messages.js';
 import { startGameMusic, syncShuffleBtn } from './music.js';
 import { endTutorial } from './tutorial-mode.js';
 import { endPuzzle } from './puzzle-mode.js';
