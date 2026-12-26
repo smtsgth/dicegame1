@@ -19,6 +19,36 @@ function impulse(ctx, secs, decay) {
 // そろった音の一番低い音（MIDI）：目 face と連鎖の数 chain が大きいほど高い
 const matchBase = (face, chain) => MATCH.base + FACE_STEP[face] + Math.min(chain - 1, MATCH.chainMax) * MATCH.chainStep;
 
+// フィルタの設定値を動かすとき、1サンプルごとではなく128サンプルごとに計算する（音は変わらず、処理がとても軽くなる）
+function lightFilters(ctx) {
+  if (ctx._kRate) return;
+  const mk = ctx.createBiquadFilter.bind(ctx);
+  ctx.createBiquadFilter = () => {
+    const f = mk();
+    for (const prm of [f.frequency, f.Q, f.gain, f.detune]) { try { prm.automationRate = 'k-rate'; } catch (e) { /* 古いブラウザ */ } }
+    return f;
+  };
+  ctx._kRate = true;
+}
+// 圧縮器を作る（set：設定値）
+function compressor(ctx, set) {
+  const c = ctx.createDynamicsCompressor();
+  for (const k in set) c[k].value = set[k];
+  return c;
+}
+// 波形を曲げる部品：入力 −1〜1 を n 点に分け、f の値に写す
+function shaper(ctx, n, f) {
+  const node = ctx.createWaveShaper(), half = (n - 1) / 2;
+  node.curve = Float32Array.from({ length: n }, (_, i) => f(i / half - 1));
+  return node;
+}
+// 1 秒ぶんの雑音（打楽器や風の音のもと）
+function noiseBuffer(ctx) {
+  const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), nd = nb.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  return nb;
+}
+
 export class AudioSys {
   // 音の仕組み（AudioSys）の状態：音量・ミュート・曲・楽器の音色サンプル。音は init で初めて作る
   constructor() {
@@ -41,41 +71,39 @@ export class AudioSys {
     this._build((this.ctx = ctx));
   }
 
-  // 音の通り道を作る（テストではオフラインの ctx にも作って、曲を書き出して音量を測る）
   // 音の通り道を組む：効果音とBGMのバス、リバーブ、圧縮器、マスター音量。楽器の音色サンプルの読み込みも始める
+  // （テストではオフラインの ctx にも作って、曲を書き出して音量を測る）
   _build(ctx) {
     this.ctx = ctx;
-    // フィルタの設定値を動かすとき、1サンプルごとではなく128サンプルごとに計算する（音は変わらず、処理がとても軽くなる）
-    if (!ctx._kRate) {
-      const mk = ctx.createBiquadFilter.bind(ctx);
-      ctx.createBiquadFilter = () => {
-        const f = mk();
-        for (const prm of [f.frequency, f.Q, f.gain, f.detune]) { try { prm.automationRate = 'k-rate'; } catch (e) { /* 古いブラウザ */ } }
-        return f;
-      };
-      ctx._kRate = true;
-    }
+    lightFilters(ctx);
+    this._buildOut(ctx);
+    this._buildSends(ctx);
+    this._buildParts(ctx);
+    this.noiseBuf = noiseBuffer(ctx);
+    this._loadPiano(ctx);
+    this._loadInst(ctx);
+    this.applyVolume();
+  }
+  // 出口：BGM・効果音それぞれの圧縮器 → 合わせたリミッター → スピーカー
+  _buildOut(ctx) {
     this.master = ctx.createGain();
     // BGM と効果音は別々に音量をならしてから混ぜる（効果音が鳴っても BGM が押し下げられないように）
-    const comp = (this.bgmComp = ctx.createDynamicsCompressor());
-    comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.2;
-    const seComp = (this.seComp = ctx.createDynamicsCompressor());
-    seComp.threshold.value = -14; seComp.ratio.value = 4; seComp.attack.value = 0.003; seComp.release.value = 0.15;
+    const comp = (this.bgmComp = compressor(ctx, { threshold: -16, ratio: 4, attack: 0.005, release: 0.2 }));
+    const seComp = (this.seComp = compressor(ctx, { threshold: -14, ratio: 4, attack: 0.003, release: 0.15 }));
     // 音割れ防止：最後にリミッター（合わせた音が上限近くになった時だけ抑える）と、念のためのやわらかいクリップ
-    const lim = (this.lim = ctx.createDynamicsCompressor());
-    lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
-    const clip = ctx.createWaveShaper(); const cv = new Float32Array(1025);
-    for (let i = 0; i < cv.length; i++) { const x = (i / 512) - 1; cv[i] = Math.tanh(x * 1.2) / Math.tanh(1.2); }
-    clip.curve = cv;
+    const lim = (this.lim = compressor(ctx, { threshold: -2, knee: 0, ratio: 20, attack: 0.002, release: 0.15 }));
+    const clip = shaper(ctx, 1025, (x) => Math.tanh(x * 1.2) / Math.tanh(1.2));
     this.master.connect(lim).connect(clip).connect(ctx.destination);
     this.bgmIn = ctx.createGain(); this.bgmIn.gain.value = 1.2; this.bgmIn.connect(comp).connect(this.master);
     // 効果音だけの天井：効果音がいくら重なっても、ここで頭打ちにして BGM 側のリミッターを動かさない
     // （圧縮器は自動で音を持ち上げてしまうので、波形の形で天井を作る：小さい音はそのまま、大きい音だけ丸める）
-    const seLim = (this.seLim = ctx.createWaveShaper()); const sc = new Float32Array(2049), CEIL = 0.32, KNEE = 0.2;
-    for (let i = 0; i < sc.length; i++) { const x = (i / 1024) - 1, ax = Math.abs(x); sc[i] = Math.sign(x) * (ax <= KNEE ? ax : KNEE + (CEIL - KNEE) * Math.tanh((ax - KNEE) / (CEIL - KNEE))); }
-    seLim.curve = sc;
+    const CEIL = 0.32, KNEE = 0.2;
+    const seLim = (this.seLim = shaper(ctx, 2049, (x) => { const ax = Math.abs(x); return Math.sign(x) * (ax <= KNEE ? ax : KNEE + (CEIL - KNEE) * Math.tanh((ax - KNEE) / (CEIL - KNEE))); }));
     this.seIn = ctx.createGain(); this.seIn.gain.value = 0.7; this.seIn.connect(seComp).connect(seLim).connect(this.master);
 
+  }
+  // 響きと遅れ：効果音・BGM からリバーブへ、リードからディレイへ
+  _buildSends(ctx) {
     this.rev = ctx.createConvolver(); this.rev.buffer = impulse(ctx, 2.4, 2.6);
     const revOut = ctx.createGain(); revOut.gain.value = 0.5;
     this.rev.connect(revOut).connect(this.master);
@@ -95,7 +123,9 @@ export class AudioSys {
     this.dly.connect(fb).connect(this.dly);
     this.dly.connect(wet).connect(this.bgm);
     this.leadBus = ctx.createGain();
-    // 声部ごとの音量（曲ごとのつり合い × 設定の音量）
+  }
+  // 声部ごとの音量（曲ごとのつり合い × 設定の音量）と、楽器の音で共有する部品
+  _buildParts(ctx) {
     // 倍音を1つの発振器にまとめる波形の置き場（音を軽くする）、オルガン全体で共有する回転スピーカーの揺れ
     this.waves = {};
     this.rotary = ctx.createOscillator(); this.rotary.frequency.value = 6; this.rotaryAmt = ctx.createGain(); this.rotaryAmt.gain.value = 0.1;
@@ -106,14 +136,6 @@ export class AudioSys {
     this.parts = { melody: this.leadBus };
     for (const k of ['drums', 'bass', 'chords', 'piano']) { const g = ctx.createGain(); this.parts[k] = g; }
     this.songGain = null; this._routeSong();
-
-    const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const nd = nb.getChannelData(0);
-    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    this.noiseBuf = nb;
-    this._loadPiano(ctx);
-    this._loadInst(ctx);
-    this.applyVolume();
   }
 
   // 設定の音量（BGM・効果音）とミュートを、音の通り道に反映する

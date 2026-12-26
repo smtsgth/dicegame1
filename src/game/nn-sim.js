@@ -156,56 +156,72 @@ const moveTo = (S0, x, z, took) => { const S = S0.sk.length ? copy(S0) : { ...S0
 function put(S, id, x, z, o) { const k = z * S.N + x; S.o[id] = o; S.cols[k] = [...S.cols[k], id]; mark(S, k); expire(S, S.land); checkMatch(S, id, x, z); }
 // (x,z) の列のいちばん上を取り上げて、その番号を返す
 function lift(S, x, z) { const k = z * S.N + x, c = S.cols[k]; S.cols[k] = c.slice(0, -1); return c[c.length - 1]; }
-// 戻り値は新しい盤面。top は投げる時だけ使う（1〜6 ＝ 着いたサイコロの上の目。0 なら向きはそのまま）
-// 打てるかは元の盤面 S0 で確かめ、打てると決まってから写しを作る（打てない手が多いので、その分速い）
+// 打てるかは元の盤面 S0 で確かめ、打てると決まってから写しを作る（打てない手が多いので、その分速い）。
+// それぞれの手は、ゲーム本体（Act.purs）と同じ条件で打てない時は null を返す
+// サイコロを受け止められるか：積める高さで、いちばん上が沈んでいない（t：そのマスのいちばん上。無ければ -1）
+const canStack = (S, x, z, t) => h(S, x, z) < S.cfg.maxStack && (t < 0 || still(S, t));
+// 手の届く高さか：足元との高さの差が1段まで
+const inReach = (S, x, z) => Math.abs(h(S, x, z) - h(S, S.cx, S.cz)) <= 1.01;
+
+// 投げる：着いたサイコロの上の面はランダム。top（1〜6）で出た目を指定する（0なら向きそのまま）
+function throwDie(S0, dir, top) {
+  const { cx, cz } = S0, dx = DX[dir], dz = DZ[dir]; let best = 0; // 届く範囲で、いちばん遠い置ける所
+  for (let k = 1; k <= S0.cfg.throwMax; k++) { const x = cx + dx * k, z = cz + dz * k; if (!inB(S0, x, z)) break; if (free(S0, x, z) && canStack(S0, x, z, topId(S0, x, z))) best = k; }
+  if (!best) return null;
+  const S = copy(S0); timing(S, S.tm.hand, S.tm.fly(best));
+  put(S, S.held, cx + dx * best, cz + dz * best, top ? TOPO[top] : S.o[S.held]); S.held = -1;
+  return finish(S);
+}
+// 持つ：隣の列のいちばん上を取り上げる
+function pickUp(S0, dir) {
+  const nx = S0.cx + DX[dir], nz = S0.cz + DZ[dir];
+  if (!free(S0, nx, nz)) return null; const t = topId(S0, nx, nz);
+  if (t < 0 || !still(S0, t) || !inReach(S0, nx, nz)) return null;
+  const S = copy(S0); S.held = lift(S, nx, nz); timing(S, S.tm.hand, 0);
+  const below = topId(S, nx, nz);
+  if (below >= 0) { // 下のサイコロが顔を出し、そろえば沈む。ただし得点はそのサイコロを最後に動かした生き物のものなので、数えない
+    const { sunk, pts, maxChain } = S; checkMatch(S, below, nx, nz); Object.assign(S, { sunk, pts, maxChain });
+  }
+  return finish(S);
+}
+// 置く：持っているサイコロを隣に置く
+function placeDie(S0, dir) {
+  const nx = S0.cx + DX[dir], nz = S0.cz + DZ[dir];
+  if (S0.held < 0 || !free(S0, nx, nz) || !canStack(S0, nx, nz, topId(S0, nx, nz)) || !inReach(S0, nx, nz)) return null;
+  const S = copy(S0); timing(S, S.tm.hand, S.tm.place); put(S, S.held, nx, nz, S.o[S.held]); S.held = -1;
+  return finish(S);
+}
+// サイコロごと跳ぶ：自分の足元のサイコロを転がしながら、dist マス先へ
+function flip(S0, dir, dist) {
+  if (S0.held >= 0) return null;
+  const { cx, cz } = S0, own = topId(S0, cx, cz);
+  if (own < 0) { // 床の上：隣が空なら歩くだけ、サイコロがあれば1マスだけ押す
+    const nx = cx + DX[dir], nz = cz + DZ[dir]; if (!free(S0, nx, nz)) return null;
+    return topId(S0, nx, nz) < 0 ? step(S0, dir, 'normal') : push(S0, dir, true);
+  }
+  if (!still(S0, own)) return null;
+  const tx = cx + DX[dir] * dist, tz = cz + DZ[dir] * dist; if (!free(S0, tx, tz)) return null;
+  const th = h(S0, tx, tz);
+  if (th > 0 && !(th <= h(S0, cx, cz) && canStack(S0, tx, tz, topId(S0, tx, tz)))) return null;
+  const S = copy(S0); timing(S, S.tm.flip); lift(S, cx, cz); put(S, own, tx, tz, rollN(S.o[own], dir, th > 0 ? 1 : dist)); S.cx = tx; S.cz = tz;
+  return finish(S);
+}
+// 跳ぶ：サイコロは動かさず、1マス（高さ制限がゆるい）または2マス先へ。床の上の2マスは、ふつうに進むのと同じ
+function jump(S0, dir, dist) {
+  const { cx, cz, cfg, tm } = S0;
+  if (dist === 2 && topId(S0, cx, cz) < 0) return step(S0, dir, 'normal');
+  const x = cx + DX[dir] * dist, z = cz + DZ[dir] * dist;
+  return !free(S0, x, z) || h(S0, x, z) - h(S0, cx, cz) > (dist === 1 ? cfg.jump1H : cfg.climbH) ? null : moveTo(S0, x, z, dist === 1 ? tm.jump1 : tm.jump);
+}
+// 手を打つ。戻り値は新しい盤面（打てなければ null）。top は投げる時だけ使う（1〜6 ＝ 着いたサイコロの上の目。0 なら向きはそのまま）
 export function act(S0, dir, j, top = 0) {
-  const [mode, dist] = MV[j], { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir];
-  const nx = cx + dx, nz = cz + dz, held = S0.held >= 0;
-  const own = topId(S0, cx, cz), sc = h(S0, cx, cz);
-  if (held && mode === 'special' && own < 0) return null; // 持っている間は、床の上で押し飛ばせない
-  // ここから、やり方ごとの処理。それぞれ、ゲーム本体（Act.purs）と同じ条件で打てない時は null を返す
-  if (mode === 'grab') { // 持つ（持っていれば投げる）
-    if (held) { // 投げる：着いたサイコロの上の面はランダム。top（1〜6）で出た目を指定する（0なら向きそのまま）
-      let best = 0;
-      for (let k = 1; k <= cfg.throwMax; k++) { const x = cx + dx * k, z = cz + dz * k; if (!inB(S0, x, z)) break; const t = topId(S0, x, z); if (free(S0, x, z) && h(S0, x, z) < cfg.maxStack && (t < 0 || still(S0, t))) best = k; }
-      if (!best) return null;
-      const S = copy(S0); timing(S, S.tm.hand, S.tm.fly(best));
-      put(S, S.held, cx + dx * best, cz + dz * best, top ? TOPO[top] : S.o[S.held]); S.held = -1;
-      return finish(S);
-    }
-    if (!free(S0, nx, nz)) return null; const t = topId(S0, nx, nz);
-    if (t < 0 || !still(S0, t) || Math.abs(h(S0, nx, nz) - sc) > 1.01) return null;
-    const S = copy(S0); S.held = lift(S, nx, nz); timing(S, S.tm.hand, 0);
-    const below = topId(S, nx, nz);
-    if (below >= 0) { // 下のサイコロが顔を出し、そろえば沈む。ただし得点はそのサイコロを最後に動かした生き物のものなので、数えない
-      const { sunk, pts, maxChain } = S; checkMatch(S, below, nx, nz); Object.assign(S, { sunk, pts, maxChain });
-    }
-    return finish(S);
-  }
-  if (mode === 'place') { // 置く：持っているサイコロを隣に置く（高さの差は1段まで）
-    if (!held || !free(S0, nx, nz)) return null; const t = topId(S0, nx, nz);
-    if (h(S0, nx, nz) >= cfg.maxStack || (t >= 0 && !still(S0, t)) || Math.abs(h(S0, nx, nz) - sc) > 1.01) return null;
-    const S = copy(S0); timing(S, S.tm.hand, S.tm.place); put(S, S.held, nx, nz, S.o[S.held]); S.held = -1;
-    return finish(S);
-  }
-  if (mode === 'flip') { // 乗っているサイコロごと動く：自分の足元のサイコロを転がしながら、1マス（または2マス）先へ
-    if (held) return null;
-    if (own < 0) { // 床の上：隣が空なら歩くだけ、サイコロがあれば1マスだけ押す
-      if (!free(S0, nx, nz)) return null;
-      return topId(S0, nx, nz) < 0 ? step(S0, dir, 'normal') : push(S0, dir, true);
-    }
-    if (!still(S0, own)) return null;
-    const tx = cx + dx * dist, tz = cz + dz * dist; if (!free(S0, tx, tz)) return null;
-    const th = h(S0, tx, tz);
-    if (th > 0 && !(th < cfg.maxStack && th <= sc && still(S0, topId(S0, tx, tz)))) return null;
-    const S = copy(S0); timing(S, S.tm.flip); lift(S, cx, cz); put(S, own, tx, tz, rollN(S.o[own], dir, th > 0 ? 1 : dist)); S.cx = tx; S.cz = tz;
-    return finish(S);
-  }
-  if (mode === 'jump') { // 跳ぶ：サイコロは動かさず、1マス（高さ制限がゆるい）または2マス先へ
-    if (dist === 1) return !free(S0, nx, nz) || h(S0, nx, nz) - sc > cfg.jump1H ? null : moveTo(S0, nx, nz, S0.tm.jump1);
-    if (own < 0) return step(S0, dir, 'normal');
-    const jx = cx + dx * 2, jz = cz + dz * 2;
-    return !free(S0, jx, jz) || h(S0, jx, jz) - sc > cfg.climbH ? null : moveTo(S0, jx, jz, S0.tm.jump);
+  const [mode, dist] = MV[j];
+  switch (mode) {
+    case 'grab': return S0.held >= 0 ? throwDie(S0, dir, top) : pickUp(S0, dir);
+    case 'place': return placeDie(S0, dir);
+    case 'flip': return flip(S0, dir, dist);
+    case 'jump': return jump(S0, dir, dist);
+    case 'special': if (S0.held >= 0 && topId(S0, S0.cx, S0.cz) < 0) return null; // 持っている間は、床の上で押し飛ばせない
   }
   return step(S0, dir, mode);
 }
@@ -280,7 +296,7 @@ export function rivalGain(S, w) {
 // 盤面の良さ（数が大きいほどよい）。先読みで、どの盤面を残すかを決める物差し：
 //   sunk  この先読みで沈めた数        chain  最大の連鎖
 //   phi   同じ目の塊ごとの「塊の大きさ÷目の数」の合計（そろいかけの進み具合。上限 1）
-//   pairs 同じ目で隣り合っている組の数（塊の大きさの代わりになる細かい手がかり）
+//   pairs 塊ごとの「大きさ−1」の合計（塊の大きさの代わりになる細かい手がかり）
 //   near  自分から一番近いサイコロまでの距離（近いほど少し得）      held  サイコロを持っていると少し得
 //   pts   この先読みで沈めた本当の得点（目×個数×連鎖倍率。÷10。1 の目のおまけは 2 倍）
 //   phi2  塊の進み具合の2乗の合計（そろいかけの塊を強く評価）   stack  積んだ列の数（多いと損）
@@ -297,33 +313,56 @@ export function rivalGain(S, w) {
 // 係数は w（先読みの手数で DEFAULT_W か DEEP_W を使い分ける）。沈んでいるサイコロは、塊にも距離にも数えない。
 // 作業用の置き場は使い回す（呼ぶ回数が多いので、毎回作ると遅い）：SEEN は調べ済みの印（STAMP と同じ値なら調べ済み。毎回配列を埋め直さずに済む）、QUE は塊をたどる時の積み木
 let SEEN = new Int32Array(1024), QUE = new Int32Array(1024), STAMP = 0; // 盤が大きければ作り直す
+// 塊を調べ始める（調べ済みの印を消す）
+export function startScan(S) {
+  const n = S.N * S.N; if (n > SEEN.length) { SEEN = new Int32Array(n); QUE = new Int32Array(n); STAMP = 0; }
+  STAMP++;
+}
+export const scanned = (i) => SEEN[i] === STAMP;
+export let clusterNear = 99; // 直前の cluster の塊で、自分からいちばん近いサイコロまでの距離（足元は除く。無ければ 99）
+// マス i から、同じ目 v で上下左右につながった、沈んでいないサイコロの塊の大きさ（積んだ列は、いちばん上の目で見る）
+export function cluster(S, i, v) {
+  const N = S.N, seen = SEEN, q = QUE; let size = 0, qn = 0, near = 99;
+  q[qn++] = i; seen[i] = STAMP;
+  while (qn) {
+    const j = q[--qn]; size++; const jx = j % N, jz = (j - jx) / N;
+    const dj = Math.abs(jx - S.cx) + Math.abs(jz - S.cz); if (dj && dj < near) near = dj;
+    for (let d = 0; d < 4; d++) {
+      const nx = jx + DX[d], nz = jz + DZ[d]; if (!inB(S, nx, nz)) continue;
+      const k = nz * N + nx; if (seen[k] === STAMP) continue;
+      const u = topId(S, nx, nz); if (u < 0 || S.s[u] !== 0 || topV(S, u) !== v) continue;
+      seen[k] = STAMP; q[qn++] = k;
+    }
+  }
+  clusterNear = near;
+  return size;
+}
+// 沈み中のサイコロの隣にある、同じ目の普通のサイコロの数（置くだけで連鎖がつながる）
+function countLinks(S) {
+  const N = S.N; let link = 0;
+  for (let li = 0; li < S.live.length; li++) {
+    const i = S.live[li], c = S.cols[i], t = c.length ? c[c.length - 1] : -1; if (t < 0 || S.s[t] !== 1) continue;
+    const x = i % N, z = (i / N) | 0, v = topV(S, t);
+    for (let d = 0; d < 4; d++) { const nx = x + DX[d], nz = z + DZ[d]; if (!inB(S, nx, nz)) continue; const u = topId(S, nx, nz); if (u >= 0 && S.s[u] === 0 && topV(S, u) === v) link++; }
+  }
+  return link;
+}
+const term = (k, x) => (k ? k * x : 0); // 係数 k が無い・0 の項目は使わない
 export function value(S, w) {
-  const N = S.N; if (N * N > SEEN.length) { SEEN = new Int32Array(N * N); QUE = new Int32Array(N * N); STAMP = 0; }
-  const seen = SEEN; STAMP++;
-  const heldV = S.held >= 0 ? topV(S, S.held) : 0;
+  startScan(S);
+  const N = S.N, heldV = S.held >= 0 ? topV(S, S.held) : 0;
   let phi = 0, phi2 = 0, near = 99, pairs = 0, d1 = 0, nd1 = 99, heldfit = 0, stack = 0;
   for (let li = 0; li < S.live.length; li++) {
     const i = S.live[li], col = S.cols[i]; if (col.length > 1) stack++;
     const t = col.length ? col[col.length - 1] : -1; if (t < 0 || S.s[t] !== 0) continue;
     const dd = Math.abs(i % N - S.cx) + Math.abs(((i / N) | 0) - S.cz); if (dd && dd < near) near = dd;
-    if (seen[i] === STAMP) continue;
-    const v = topV(S, t); let size = 0, qn = 0, ng = 99; const q = QUE; q[qn++] = i; seen[i] = STAMP;
-    while (qn) {
-      const j = q[--qn]; size++; const jx = j % N, jz = (j - jx) / N;
-      const dj = Math.abs(jx - S.cx) + Math.abs(jz - S.cz); if (dj && dj < ng) ng = dj;
-      for (let d = 0; d < 4; d++) { const nx = jx + DX[d], nz = jz + DZ[d]; if (!inB(S, nx, nz)) continue; const k = nz * N + nx; if (seen[k] === STAMP) continue; const u = topId(S, nx, nz); if (u < 0 || S.s[u] !== 0 || topV(S, u) !== v) continue; seen[k] = STAMP; q[qn++] = k; pairs++; }
-    }
+    if (scanned(i)) continue;
+    const v = topV(S, t), size = cluster(S, i, v); pairs += size - 1;
     const fr = Math.min(size, v) / v; phi += fr; phi2 += fr * fr;
-    if (v >= 2 && size === v - 1) { d1++; if (ng < nd1) nd1 = ng; } // あと1つでそろう塊
+    if (v >= 2 && size === v - 1) { d1++; if (clusterNear < nd1) nd1 = clusterNear; } // あと1つでそろう塊
     if (v === heldV) { const f = size + 1 >= v ? 1 : (size + 1) / v; if (f > heldfit) heldfit = f; } // 持っているサイコロを足すとそろう塊
   }
-  let link = 0; // 沈み中のサイコロの隣にある、同じ目の普通のサイコロ（置くだけで連鎖がつながる）
-  if (w.link) for (let li = 0; li < S.live.length; li++) {
-    const i = S.live[li], c = S.cols[i], t = c.length ? c[c.length - 1] : -1; if (t < 0 || S.s[t] !== 1) continue;
-    const x = i % N, z = (i / N) | 0, v = topV(S, t);
-    for (let d = 0; d < 4; d++) { const nx = x + DX[d], nz = z + DZ[d]; if (!inB(S, nx, nz)) continue; const u = topId(S, nx, nz); if (u >= 0 && S.s[u] === 0 && topV(S, u) === v) link++; }
-  }
   return w.sunk * S.sunk + w.chain * S.maxChain + w.phi * phi + w.pairs * pairs - w.near * (near === 99 ? 0 : near) + (S.held >= 0 ? w.held : 0)
-    + (w.pts ? w.pts * S.pts : 0) + (w.phi2 ? w.phi2 * phi2 : 0) + (w.d1 ? w.d1 * d1 : 0) - (w.nd1 && nd1 < 99 ? w.nd1 * nd1 : 0)
-    + (w.heldfit ? w.heldfit * heldfit : 0) + (w.link ? w.link * link : 0) - (w.stack ? w.stack * stack : 0);
+    + term(w.pts, S.pts) + term(w.phi2, phi2) + term(w.d1, d1) - (nd1 < 99 ? term(w.nd1, nd1) : 0)
+    + term(w.heldfit, heldfit) + (w.link ? w.link * countLinks(S) : 0) - term(w.stack, stack);
 }

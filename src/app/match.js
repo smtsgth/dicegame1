@@ -85,37 +85,43 @@ function celebrateGround({ list, chain, owner, topY, center, col, near, calm, sp
   if (owner && owner.isAI && !owner.scripted && !calm && !G.pz && !G.tut && owner.ai?.trick !== false && rand() < (owner.ai?.trickRate ?? 0.5)) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length));
 }
 
-// 得点・連鎖の表示と音、紙吹雪・花火
-function celebrateScore({ list, v, chain, owner, baseY, center, col, vol, near, calm, spread }, pts, isOne) {
-  const who = owner && creatures.length > 1 ? `${owner.name} ` : '';
-  const mul = chainMul(chain);
-  if (chain > 1) {
-    // 名前・連鎖数・倍率と点の3行。CPU の名前は 1P〜 に割り当てた色
-    view.popup(center, `${chain} CHAIN!\n×${fmtMul(mul)} +${pts}`, `chain${calm ? ' calm' : ''}${owner?.isAI ? ' cpu' : ''}`, owner?.slotColor, who.trim());
-    view.audio.sfx('match', vol, v, chain);
-    view.audio.sfx('chain', Math.max(vol, owner === G.human ? 1 : 0.4), chain);
-    if (owner === G.human || vol > 0.5) {
-      view.bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${fmtMul(mul)}`, calm ? 0.5 : 0.72, calm); // 連鎖の表示は少し小さめ（控えめの時はさらに小さく短く）
-      if (!calm) view.flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
-    }
-    if (chain >= 3 && !calm) view.fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
-    // 3連鎖以上は花火を打ち上げる（連鎖が増えるほど多く）
-    if (chain >= 3 && near && !calm) {
-      const n = Math.min(6, chain - 1), cols = [col.getHex(), 0xffe27a, 0xff7aa8, 0x7ad8ff, 0xb68cff, 0x8cff9e];
-      for (let k = 0; k < n; k++) {
-        setTimeout(() => {
-          if (G.state !== 'play') return;
-          const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * (spread + 2);
-          view.fx.firework(new THREE.Vector3(center.x + Math.cos(a) * r, baseY, center.z + Math.sin(a) * r), cols[k % cols.length], 4 + chain * 0.5);
-          view.audio.sfx('jump', vol * 0.5);
-        }, k * 180);
-      }
-    }
-  } else {
-    view.popup(center, isOne ? `${who}⚀ Bonus +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
-    view.audio.sfx(isOne ? 'one' : 'match', vol, v, 1);
-    if (list.length >= 6 && !calm) { view.fx.confetti(center, 30); G.shake = Math.max(G.shake, 0.1 * vol); }
+// 花火を打ち上げる（連鎖が増えるほど多く）
+function launchFireworks({ chain, baseY, center, col, vol, spread }) {
+  const n = Math.min(6, chain - 1), cols = [col.getHex(), 0xffe27a, 0xff7aa8, 0x7ad8ff, 0xb68cff, 0x8cff9e];
+  for (let k = 0; k < n; k++) {
+    setTimeout(() => {
+      if (G.state !== 'play') return;
+      const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * (spread + 2);
+      view.fx.firework(new THREE.Vector3(center.x + Math.cos(a) * r, baseY, center.z + Math.sin(a) * r), cols[k % cols.length], 4 + chain * 0.5);
+      view.audio.sfx('jump', vol * 0.5);
+    }, k * 180);
   }
+}
+// 連鎖した時の表示と音
+function celebrateChain(ctx, pts, who) {
+  const { v, chain, owner, center, vol, near, calm } = ctx, mul = fmtMul(chainMul(chain)), mine = owner === G.human;
+  // 名前・連鎖数・倍率と点の3行。CPU の名前は 1P〜 に割り当てた色
+  view.popup(center, `${chain} CHAIN!\n×${mul} +${pts}`, `chain${calm ? ' calm' : ''}${owner?.isAI ? ' cpu' : ''}`, owner?.slotColor, who.trim());
+  view.audio.sfx('match', vol, v, chain);
+  view.audio.sfx('chain', Math.max(vol, mine ? 1 : 0.4), chain);
+  if (mine || vol > 0.5) {
+    view.bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${mul}`, calm ? 0.5 : 0.72, calm); // 連鎖の表示は少し小さめ（控えめの時はさらに小さく短く）
+    if (!calm) view.flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
+  }
+  if (chain < 3 || calm) return;
+  view.fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
+  if (near) launchFireworks(ctx);
+}
+// 連鎖でない時の表示と音
+function celebrateSingle({ list, v, owner, center, vol, calm }, pts, isOne, who) {
+  view.popup(center, isOne ? `${who}⚀ Bonus +${pts}` : `${who}+${pts}`, isOne ? 'one' : '', owner?.slotColor);
+  view.audio.sfx(isOne ? 'one' : 'match', vol, v, 1);
+  if (list.length >= 6 && !calm) { view.fx.confetti(center, 30); G.shake = Math.max(G.shake, 0.1 * vol); }
+}
+// 得点・連鎖の表示と音、紙吹雪・花火
+function celebrateScore(ctx, pts, isOne) {
+  const who = ctx.owner && creatures.length > 1 ? `${ctx.owner.name} ` : '';
+  if (ctx.chain > 1) celebrateChain(ctx, pts, who); else celebrateSingle(ctx, pts, isOne, who);
 }
 
 // 消えた組の演出の入口：サイコロごと → 足元 → 得点・音 の順

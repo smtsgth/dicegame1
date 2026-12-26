@@ -107,6 +107,17 @@ function diceActs(S, L) {
   }
   return out;
 }
+// 盤面 S で達成しているお題の一覧：全部消す・c 連鎖・m 個消す
+function goalsOf(S) {
+  const out = allSunk(S) ? ['all'] : [];
+  for (let c = 2; c <= S.maxChain; c++) out.push('chain' + c);
+  for (let m = 1; m <= S.sunk; m++) out.push('clear' + m);
+  return out;
+}
+// この手数 depth で初めて達成できるお題があるか（あれば探索を止める。それより深いお題は出さない）
+const reached = (found, depth, L) => depth >= L.depth[0] && Object.entries(found).some(([g, f]) => f.depth === depth && L.ok(g));
+// 動かす手の文字（方向とやり方。サイコロが動いた印の * を付ける）
+const moveText = (dir, mode, dist) => DIRCH[dir] + MODECH[mode + ',' + dist] + '* ';
 // 探索：歩き回れる難易度（hop 以上）用。局面＝サイコロの並びだけなので、動かせるサイコロ（diceActs）を1つずつ幅優先で試す
 function solveFree(B, L) {
   const S0 = makeState(B.N, B.start, B.dice);
@@ -130,17 +141,13 @@ function solveFree(B, L) {
           T.acts = [...S.acts, a];
           seen.add(k);
         }
-        if (T.sunk > S.sunk) {
-          if (allSunk(T)) record('all', depth, T);
-          for (let c = 2; c <= T.maxChain; c++) record('chain' + c, depth, T);
-          for (let m = 1; m <= T.sunk; m++) record('clear' + m, depth, T);
-        }
+        if (T.sunk > S.sunk) for (const g of goalsOf(T)) record(g, depth, T);
         if (!last && !allSunk(T)) next.push(T);
       }
       if (++nodes > L.maxNodes) return { found: {}, overflow: true };
     }
     frontier = next;
-    if (depth >= L.depth[0] && Object.entries(found).some(([g, f]) => f.depth === depth && L.ok(g))) break;
+    if (reached(found, depth, L)) break;
   }
   // 答えの手順（歩く道も含める）を作る
   for (const f of Object.values(found)) {
@@ -151,7 +158,7 @@ function solveFree(B, L) {
       const w = W.find(([P]) => P.cx === a[0] && P.cz === a[1]);
       if (!w) throw new Error('walk path not found');
       const T = act(w[0], a[2], a[3], a[4]);
-      path += w[1] + DIRCH[a[2]] + MODECH[a[3] + ',' + a[4]] + '* ';
+      path += w[1] + moveText(a[2], a[3], a[4]);
       S = T;
     }
     f.path = path; delete f.state;
@@ -186,12 +193,8 @@ function solve(B, L) {
           const k = diceKey(T) + T.cx + ',' + T.cz;
           if (seen.has(k)) continue;
           seen.add(k);
-          const path = p + wpath + DIRCH[dir] + MODECH[mode + ',' + dist] + '* ';
-          if (T.sunk > S.sunk) {
-            if (allSunk(T)) record('all', depth, path);
-            for (let c = 2; c <= T.maxChain; c++) record('chain' + c, depth, path);
-            for (let m = 1; m <= T.sunk; m++) record('clear' + m, depth, path);
-          }
+          const path = p + wpath + moveText(dir, mode, dist);
+          if (T.sunk > S.sunk) for (const g of goalsOf(T)) record(g, depth, path);
           if (allSunk(T)) continue;
           next.push([T, path]);
         }
@@ -199,46 +202,43 @@ function solve(B, L) {
       if (++nodes > L.maxNodes) return { found, overflow: true, depth };
     }
     frontier = next;
-    // この手数で初めて達成できるお題があれば、ここで探索を止める（それより深いお題は出さない）
-    if (depth >= L.depth[0] && Object.entries(found).some(([g, f]) => f.depth === depth && L.ok(g))) break;
+    if (reached(found, depth, L)) break;
   }
   return { found, overflow: false };
 }
 
+// 盤面 S で、歩いて行ける所から打てる「サイコロを動かす手」を1つ選ぶ [打った後の盤面, 手の文字]。無ければ null
+// 半分くらいは、よく消える・つながる手を優先し、残りはでたらめに選ぶ
+function pickMove(S, moves) {
+  const cands = [];
+  for (const [P, wpath] of walkable(S, moves)) for (let dir = 0; dir < 4; dir++) for (const [mode, dist] of moves) {
+    const T = act(P, dir, mode, dist);
+    if (T && T.moved) cands.push([T, wpath + moveText(dir, mode, dist)]);
+  }
+  if (!cands.length) return null;
+  if (rnd() >= 0.55) return cands[Math.floor(rnd() * cands.length)];
+  let best = -1, pick;
+  for (const c of cands) { const sc = (c[0].sunk - S.sunk) * 2 + (c[0].maxChain - S.maxChain) * 5 + rnd(); if (sc > best) { best = sc; pick = c; } }
+  return pick;
+}
 // 深いお題（いちばん上の難易度）：探索しきれないので、サイコロを動かす手をいくつか選んで進め（消える手を優先）、
 // 最後にできたお題を出す。ただし それより少ない手数（幅優先で確かめる）でできるものは出さない。手数の上限 = 見つけた手順の長さ
 function walkGen(B, L) {
-  const moves = MOVESETS[L.moves];
+  const moves = MOVESETS[L.moves], len = ri(L.depth[0], L.depth[1]), found = {};
   let S = makeState(B.N, B.start, B.dice), path = '';
-  const len = ri(L.depth[0], L.depth[1]);
-  const found = {};
-  for (let step = 1; step <= len; step++) {
-    const cands = [];
-    for (const [P, wpath] of walkable(S, moves)) for (let dir = 0; dir < 4; dir++) for (const [mode, dist] of moves) {
-      const T = act(P, dir, mode, dist);
-      if (T && T.moved) cands.push([T, wpath + DIRCH[dir] + MODECH[mode + ',' + dist] + '* ']);
-    }
-    if (!cands.length) return null;
-    let pick;
-    if (rnd() < 0.55) {
-      let best = -1;
-      for (const c of cands) { const sc = (c[0].sunk - S.sunk) * 2 + (c[0].maxChain - S.maxChain) * 5 + rnd(); if (sc > best) { best = sc; pick = c; } }
-    } else pick = cands[Math.floor(rnd() * cands.length)];
-    const prev = S;
-    [S] = pick; path += pick[1];
-    if (S.sunk > prev.sunk) {
-      if (allSunk(S)) found.all ??= { depth: step, path };
-      for (let c = 2; c <= S.maxChain; c++) found['chain' + c] ??= { depth: step, path };
-      for (let m = 1; m <= S.sunk; m++) found['clear' + m] ??= { depth: step, path };
-    }
-    if (allSunk(S)) break;
+  for (let step = 1; step <= len && !allSunk(S); step++) {
+    const mv = pickMove(S, moves); if (!mv) return null;
+    const [T, text] = mv; path += text;
+    if (T.sunk > S.sunk) for (const g of goalsOf(T)) found[g] ??= { depth: step, path };
+    S = T;
   }
-  for (const g of Object.keys(found)) if (!L.ok(g) || found[g].depth < L.depth[0]) delete found[g];
+  const drop = (bad) => { for (const g of Object.keys(found)) if (bad(g)) delete found[g]; };
+  drop((g) => !L.ok(g) || found[g].depth < L.depth[0]);
   if (!Object.keys(found).length) return null;
   // もっと少ない手数でできてしまうお題は外す
   const shallow = solve(B, { ...L, depth: [99, L.depth[0] - 1] });
   if (shallow.overflow) return null;
-  for (const g of Object.keys(found)) if (shallow.found[g] || found[g].depth < L.depth[0]) delete found[g];
+  drop((g) => shallow.found[g]);
   return found;
 }
 
@@ -263,7 +263,6 @@ function pickGoal(found, L, B) {
   for (const c of cand) { r -= c[2]; if (r <= 0) return c; }
   return cand[cand.length - 1];
 }
-
 
 // 1 問つくる（作れなければ null）。小さい盤面で解いてから 8×8 の中に置く
 export function generateOne(L) {
