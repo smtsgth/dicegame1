@@ -84,7 +84,7 @@ function fitView(yaw, pitch) {
   // 上のパネルと下の操作説明の分だけ使える高さを減らす
   const H = window.innerHeight;
   const pan = [$('tutpanel'), $('pzpanel')].find((e) => e && !e.classList.contains('hidden'));
-  const top = pan ? (G.tut?.bottom ?? pan.getBoundingClientRect().bottom) + 8 : 10; // チュートリアルは、一番大きい時の高さで決める（盤面の大きさを保つ）
+  const top = pan ? pan.getBoundingClientRect().bottom + 8 : 10;
   const help = $('help'), bot = help && help.offsetParent ? H - help.getBoundingClientRect().top + 8 : 10; // 画面下の操作説明（3行）の上まで
   const yMax = 1 - 2 * top / H, yMin = -(1 - 2 * bot / H), xm = 0.94;
   // 使える範囲の真ん中（yMid）に中心が来るよう、画面の描く範囲をずらす（render で setViewOffset）

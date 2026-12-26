@@ -18,7 +18,7 @@
 #title .settings select, #aipanel .settings select, #setpanel .settings select { background: #f4f7fc; border: 1px solid #dbe3ef; color: #2c3550; }
 #title input[type=range], #aipanel input[type=range], #setpanel input[type=range] { accent-color: #ff9a1f; }
 #title .mini, #aipanel .big.alt, #pzlist .big.alt, #setpanel .mini, #trainpanel .big.alt, #replaypanel .mini, #replaypanel .big.alt { background: #e3eaf5; color: #3a4566; }
-#trainpanel h2, #replaypanel h2 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; }
+#trainpanel h2 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; }
 #trainpanel .big:not(.alt) { background: #ffcf4a; color: #3a2a00; }
 #trainpanel .big:disabled { opacity: .45; }
 #title .note, #aipanel .note, #aipanel .aichead, #setpanel .note, #trainpanel .note, #replaypanel .note { color: #6a7696; }
@@ -47,9 +47,16 @@
 #tutpanel.hidden, #pzpanel.hidden { display: none; }
 .tuthead { display: flex; align-items: center; gap: 8px; }
 .tutbtns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-#tutphase { font-weight: 900; color: #ff8a00; white-space: nowrap; }
-#tutlesson { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 4px 6px; border-radius: 8px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; }
+#tutpanel { display: flex; flex-direction: column; box-sizing: border-box; } /* 高さは tutorial-mode.js で決める。釦はいつも一番下 */
+#tutpanel .tutbtns { margin-top: auto; }
+#tutphase { font-size: 18px; font-weight: bold; color: #2d6cc0; white-space: nowrap; } /* タイトルの「チュートリアル」の釦の文字と同じ */
+#tutlesson { flex: 1; min-width: 0; font: inherit; font-size: 17px; font-weight: bold; padding: 5px 8px; border-radius: 8px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; }
 #tutcap { margin: 8px 2px; font-size: 15px; font-weight: bold; line-height: 1.6; min-height: 3.2em; }
+#tutlesson option { font: inherit; }
+@media (max-width: 480px) { /* レッスン選びは2段目に、幅いっぱい */
+  #tutpanel .tuthead { flex-wrap: wrap; justify-content: space-between; }
+  #tutlesson { order: 1; flex: 1 1 100%; }
+}
 @keyframes tutglow { from { box-shadow: 0 0 0 rgba(255,154,31,.0); } to { box-shadow: 0 0 14px rgba(255,154,31,.9); } }
 /* 押すキーの表示（チュートリアル・お題の答え）：明るい台の上に、色分けしたキーの形を並べる */
 #tutkey { position: fixed; left: 50%; bottom: 104px; transform: translateX(-50%) scale(.8); opacity: 0; pointer-events: none; z-index: 19;
@@ -216,6 +223,12 @@ body.maplarge #songtoast { top: 324px; }
 #over #ranking .av { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #f1f5fb; box-shadow: 0 0 0 2px var(--c); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
 #over #ranking .av img { width: 30px; height: 30px; margin-top: 4px; }
 #over #ranking td.sc { font-weight: bold; color: #e08a00; font-size: 15px; font-variant-numeric: tabular-nums; }
+/* 成績・リプレイの窓：大きさは固定で、一覧だけを送る */
+#replaypanel .panel { display: flex; flex-direction: column; box-sizing: border-box; height: min(640px, 94vh); height: min(640px, 94dvh); overflow: hidden; }
+#replaypanel h2 { margin: 0 0 10px; font-size: 18px; font-weight: bold; color: #c23d72; } /* タイトルの釦の文字と同じ */
+#replaylist { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+#replayclose { flex: none; align-self: center; }
+
 /* 最初の画面のスタートなどの釦：白基調（色は縁と文字で見分ける） */
 #title #startbtn, #title #tutbtn, #title #pzbtn, #title #replaybtn, #title #trainbtn { background: #fff; border: 2px solid var(--bc); border-bottom-width: 4px; color: var(--tc);
   box-shadow: 0 3px 10px rgba(30,40,70,.12); }
