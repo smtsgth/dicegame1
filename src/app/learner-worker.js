@@ -1,5 +1,6 @@
 // 重みを学ぶ Web Worker：試合の記録の束を受け取り、1 回更新して、新しい重みを返す（画面を止めない）
-import { Learner, Net } from '../game/nn.js';
+import { Learner } from '../game/nn-learn.js';
+import { Net } from '../game/nn-net.js';
 import { isMimic, toSamples } from './packing.js';
 
 let L = null; // この Worker の学習器（重みと Adam の状態を持つ。更新のたびに使い回す）

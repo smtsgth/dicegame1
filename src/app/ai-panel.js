@@ -13,7 +13,8 @@ import { renderAiSaves, initAiSaves } from './ai-saves.js';
 import { copySlot, isDefault, listOf, presetSlot, setDefault, setListed } from './ai-slot.js';
 import './ai-tip.js';
 import { cpuCount, setMinCpu, syncAiSummary } from './ai-summary.js';
-import { initTrainUi, nnWeightsHtml } from './train-ui.js';
+import { nnWeightsHtml } from './nn-slot-ui.js';
+import { initTrainUi } from './train-ui.js';
 import { trainer, setOpp } from './weights.js';
 import { syncSetSummary } from './settings-ui.js';
 

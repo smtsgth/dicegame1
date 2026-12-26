@@ -1,9 +1,8 @@
-// 楽器と太鼓の合成（AudioSys に差し込む部品）。ベース・ホルン・ピアノ・録音の楽器・ドラム・弦・オルガン・フルート・マリンバ・メロディ
-import { AudioSys } from './audio.js';
+// 楽器と太鼓の合成（AudioSys に混ぜる部品）。ベース・ホルン・ピアノ・録音の楽器・ドラム・弦・オルガン・フルート・マリンバ・メロディ
 import { CHORDS_TRIM, DRUM_GAIN, INST_PLAY, LEAD_HI_DB, LEAD_HI_FROM, LEAD_HI_TO, PIANO_GAIN, PIANO_ONSET } from './data/sounds.js';
 import { canLoad, loadInstruments, loadPianoList, nearest } from './audio-samples.js';
 
-class Synth {
+export class Synth {
   // ---- ベース（弦をはじく音） ----
   // エレキベース：はじいた瞬間は明るく、すぐ丸くなる（フィルタが閉じていく）。音量もはじいた後ゆっくり減る
   // upright：ウッドベース（ジャズのウォーキング）。こもった「ボン」という胴鳴りで、減りが早い
@@ -437,5 +436,3 @@ class Synth {
     }
   }
 }
-
-for (const k of Object.getOwnPropertyNames(Synth.prototype)) if (k !== 'constructor') AudioSys.prototype[k] = Synth.prototype[k];

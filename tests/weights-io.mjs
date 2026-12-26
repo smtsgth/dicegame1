@@ -1,5 +1,5 @@
 // 重みの書き出し・読み込み（safetensors）：往復で値が変わらないこと・壊れたファイルを断ること・ヘッダが仕様どおりであることを確かめる
-import { Net } from '../src/game/nn.js';
+import { Net } from '../src/game/nn-net.js';
 import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../src/game/weights-io.js';
 
 let fails = 0;

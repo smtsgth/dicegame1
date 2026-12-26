@@ -1,7 +1,8 @@
 // ニューラル CPU の対戦学習：画面を描かず、ゲームの中身（update）だけを回して自己対戦し、方策勾配で重みを育てる
 // 4体すべてがニューラル CPU（同じ重みを共有）の自己対戦で学び、ときどき「ふつう」のCPUとも対戦して強さを測る
 // 試合は Web Worker の群れで並列に回し、重みの更新も専用の Worker で行う。重みの置き場・保存枠・ファイルは weights.js
-import { Learner, brain } from '../game/nn.js';
+import { brain } from '../game/nn.js';
+import { Learner } from '../game/nn-learn.js';
 import { G } from './state.js';
 import { audio, fx } from './core.js';
 import { toTitle } from './flow.js';

@@ -1,6 +1,6 @@
 // 一時停止の窓：音量・声部ごとの音量・サイコロの速さの小窓と、再開ボタンの絵
 import * as THREE from '../../vendor/three.module.min.js';
-import { PARTS, PART_NAMES } from '../audio.js';
+import { PARTS, PART_NAMES } from '../data/songs.js';
 import { settings, snap } from '../game/settings.js';
 import { creatures } from '../game/board.js';
 import { G } from './state.js';

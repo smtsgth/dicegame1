@@ -1,6 +1,7 @@
 // 試合が終わった時の保存、リプレイの再生、成績の画面と共有リンク
 import { settings } from '../game/settings.js';
-import { Net, nets } from '../game/nn.js';
+import { nets } from '../game/nn.js';
+import { Net } from '../game/nn-net.js';
 import { $, audio, saveSettings } from './core.js';
 import { G } from './state.js';
 import { act } from './actions.js';

@@ -1,5 +1,5 @@
 // BGM の声部ごとの音量のつまみ（設定の窓と一時停止の小窓で同じものを使う）
-import { PARTS, PART_NAMES } from '../audio.js';
+import { PARTS, PART_NAMES } from '../data/songs.js';
 import { settings } from '../game/settings.js';
 import { $, audio, saveSettings } from './core.js';
 import { partIcon } from './icons.js';

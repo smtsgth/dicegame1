@@ -1,5 +1,6 @@
 // 試合の記録を、Worker の間で受け渡す平らな配列にする／元に戻す／学習用の標本にする（ゲームの部品は読み込まない）
-import { XN as IN, OUT, returns } from '../game/nn.js';
+import { returns } from '../game/nn-learn.js';
+import { XN as IN, OUT } from '../game/nn-net.js';
 export const GAMMA = 0.97; // 割引率：先の得点ほど少し軽く見る（0.97 ＝ 1手先で 3% 減る）
 // 正解の行動を写し取って学ぶ試合の種類：imitate（ふつうのCPUの動きを見る）／dagger（ニューラルが動いた局面を、ふつうのCPUが直す）／distill（先読みが選んだ動きを写す）
 export const isMimic = (kind) => kind === 'imitate' || kind === 'dagger' || kind === 'distill';
