@@ -1,6 +1,6 @@
 // CPU の細かい設定の窓：キャラクター・強さ・性格のつまみ（保存枠は ai-saves.js、説明の吹き出しは ai-tip.js、設定の作り方は ai-slot.js）
 import { AI_LEVELS, AI_LEVEL_NAMES, AI_PARAM_DEFS, nnFields, resolveAuto } from '../ai.js';
-import { JUMP_TIME, ROLL_TIME, WALK_TIME } from '../game/constants.js';
+import { speedsOf } from './setup.js';
 import { settings } from '../game/settings.js';
 import { creatures } from '../game/board.js';
 import { makeLabel } from '../gfx/label.js';
@@ -106,9 +106,7 @@ function applyAiToGame() {
       c.species = sp; c.color = col;
       if (settings.control !== 'human') { c.name = SPECIES[sp].name; scene.remove(c.label); c.label = makeLabel(c.name, c.slotColor); scene.add(c.label); }
     }
-    const S = SPECIES[sp];
-    Object.assign(c, { ai, aiName: AI_LEVEL_NAMES[slot.preset], rollT: ROLL_TIME * S.roll / (ai.rollSpeed || 1), walkT: WALK_TIME * S.walk / (ai.walkSpeed || 1),
-      jumpT: JUMP_TIME * S.jump / (ai.jumpSpeed || 1), jumpSpd: ai.jumpSpeed || 1, jumpArc: ai.jumpArc || 1, flipArc: ai.flipArc || 1 });
+    Object.assign(c, { ai, aiName: AI_LEVEL_NAMES[slot.preset], ...speedsOf(sp, ai) });
     c.thinkT = Math.min(c.thinkT, 0.3);
   });
   toast('CPUの設定を反映しました');

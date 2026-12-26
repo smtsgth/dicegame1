@@ -23,42 +23,44 @@ function clearCreatures() {
   setCreatures([]);
 }
 
+// 動きの所要時間と見た目の倍率：種族の能力値と、CPU の速さの設定 ai（人は null）で決まる
+export function speedsOf(species, ai) {
+  const S = SPECIES[species], x = (k) => ai?.[k] || 1;
+  return { rollT: ROLL_TIME * S.roll / x('rollSpeed'), walkT: WALK_TIME * S.walk / x('walkSpeed'), jumpT: JUMP_TIME * S.jump / x('jumpSpeed'),
+    jumpSpd: x('jumpSpeed'), jumpArc: x('jumpArc'), flipArc: x('flipArc') };
+}
+// n 人のうち i 番目が立つマス：盤の真ん中のまわりの輪。人数が多いときは外側と内側の輪（17人以上は3つの輪）に並べる
+function ringSpot(i, n) {
+  if (n === 1) return [Math.floor(N / 2), Math.floor(N / 2)];
+  const ring = n > 16 ? [0.34, 0.22, 0.1][i % 3] : n > 8 && i % 2 ? 0.16 : 0.3;
+  const a = (i / n) * Math.PI * 2 + Math.PI / 2, r = N * ring, on = (v) => Math.max(0, Math.min(N - 1, Math.round(N / 2 - 0.5 + v * r)));
+  return [on(Math.cos(a)), on(Math.sin(a))];
+}
+// (x0,z0) からいちばん近い、他の生き物のいないマス
+function freeNear(x0, z0) {
+  for (let r = 0; r < N; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+    const x = x0 + dx, z = z0 + dz;
+    if (inBounds(x, z) && !creatures.some((c) => c.x === x && c.z === z)) return [x, z];
+  }
+  return [x0, z0];
+}
+
 // 生き物を輪の形に並べる（他と重ならない空きマスへ）。足元に何もなければサイコロを 1 つ置く
 // ここで作る生き物 c の項目：id 番号／x,z 位置／facing 向き／anim 今の動き／held 持っているサイコロ／score・maxChain・cleared 成績／
 // thinkT 次に考えるまでの時間／rollT・walkT・jumpT 動きの所要時間（種族と CPU の速さ設定で変わる）／ai CPU の設定
 export function placeCreatures(setups) {
   clearCreatures();
   const n = setups.length;
-  const taken = new Set();
-  // 他の生き物と重ならない近くの空きマス
-  const freeNear = (x0, z0) => {
-    for (let r = 0; r < N; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-      const x = x0 + dx, z = z0 + dz;
-      if (inBounds(x, z) && !taken.has(x + ',' + z)) return [x, z];
-    }
-    return [x0, z0];
-  };
   setups.forEach((s, i) => {
-    let x, z;
-    if (n === 1) { x = Math.floor(N / 2); z = Math.floor(N / 2); }
-    else {
-      // 人数が多いときは外側と内側の輪（17人以上は3つの輪）に並べる
-      const ring = n > 16 ? [0.34, 0.22, 0.1][i % 3] : n > 8 && i % 2 ? 0.16 : 0.3;
-      const a = (i / n) * Math.PI * 2 + Math.PI / 2, r = N * ring;
-      x = Math.round(N / 2 - 0.5 + Math.cos(a) * r); z = Math.round(N / 2 - 0.5 + Math.sin(a) * r);
-    }
-    [x, z] = freeNear(Math.max(0, Math.min(N - 1, x)), Math.max(0, Math.min(N - 1, z)));
-    taken.add(x + ',' + z);
+    const [x, z] = freeNear(...ringSpot(i, n));
     // 見た目（モデルと名札）は画面側が作る。画面のない所では空の入れ物
     const { mesh, label } = view.makeCreature(s, i, n > 1 || s.isAI);
     const c = {
       id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
       x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0, cheer: 0,
       thinkT: 0.5 + rand() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
-      rollT: ROLL_TIME * SPECIES[s.species].roll / (s.isAI ? (s.ai?.rollSpeed || 1) : 1), walkT: WALK_TIME * SPECIES[s.species].walk / (s.isAI ? (s.ai?.walkSpeed || 1) : 1), jumpT: JUMP_TIME * SPECIES[s.species].jump / (s.isAI ? (s.ai?.jumpSpeed || 1) : 1),
-      jumpSpd: s.isAI ? (s.ai?.jumpSpeed || 1) : 1,
-      jumpArc: s.isAI ? (s.ai?.jumpArc || 1) : 1, flipArc: s.isAI ? (s.ai?.flipArc || 1) : 1,
+      ...speedsOf(s.species, s.isAI ? s.ai : null),
     };
     creatures.push(c);
     if (!at(x, z)) createDie(x, z);

@@ -1,4 +1,5 @@
 // 効果音と BGM（WebAudio でその場で合成するオリジナル曲 20 曲）。曲のデータは data/songs.js、音の鳴らし方の表は data/sounds.js、曲の自動作成は songs.js
+import { nearest } from './audio-samples.js';
 import { DRUMS, MODES, PARTS, PART_NAMES, SONGS, SONG_MIX } from './data/songs.js';
 import { CHAIN, FACE_STEP, MATCH, ONE, OVER, SE_GAP, SE_LV, SE_MAX, SE_PRIO, SE_REC, SE_SYNTH, WIN } from './data/sounds.js';
 import { genSong, loopsFor, mtof } from './songs.js';
@@ -16,6 +17,9 @@ function impulse(ctx, secs, decay) {
 }
 
 // ---------------------------------------------------------------------------
+// 旋律のある効果音を鳴らす関数の名前（合成の音・録音の音）。引数は (時刻, 音量, 目か連鎖の数, 連鎖の数)
+const SYN_TUNE = { match: '_match', one: '_one', chain: '_chain', over: '_over', win: '_win' };
+const SMP_TUNE = { match: '_matchSmp', one: '_oneSmp', chain: '_chainSmp', over: '_overSmp', win: '_winSmp' };
 // そろった音の一番低い音（MIDI）：目 face と連鎖の数 chain が大きいほど高い
 const matchBase = (face, chain) => MATCH.base + FACE_STEP[face] + Math.min(chain - 1, MATCH.chainMax) * MATCH.chainStep;
 
@@ -151,6 +155,20 @@ export class AudioSys {
   setMuted(m) { this.muted = m; this.applyVolume(); }
 
   // ---- 合成の部品 ----
+  // 発振器 osc にやわらかいビブラートをかける（少し遅れてかかり始める）
+  _vibrato(osc, t, dur, vib) {
+    const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
+    lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(vib, t + Math.min(0.3, dur * 0.6));
+    lfo.connect(lg).connect(osc.detune); lfo.start(t); lfo.stop(t + dur + 0.05);
+  }
+  // 発振器 osc を低い音だけ通すフィルタにつなぎ、そのフィルタを返す。fenv：管楽器のように、吹き始めはこもっていて息が入ると明るく開く
+  _lowpass(osc, t, dur, { filt, q, fenv, fa }) {
+    const bq = this.ctx.createBiquadFilter(); bq.type = 'lowpass'; bq.Q.value = q;
+    if (fenv) { bq.frequency.setValueAtTime(fenv, t); bq.frequency.linearRampToValueAtTime(filt, t + Math.min(fa, dur * 0.6)); }
+    else bq.frequency.value = filt;
+    osc.connect(bq);
+    return bq;
+  }
   // 1つの音を鳴らす（発振器）。f 周波数・t 開始時刻・dur 長さ。o：波形・音量・立ち上がり・余韻・スライド・フィルタ・ビブラートなど
   tone(dest, f, t, dur, o = {}) {
     const ctx = this.ctx;
@@ -158,12 +176,7 @@ export class AudioSys {
     const osc = ctx.createOscillator();
     osc.type = type; osc.frequency.setValueAtTime(f, t);
     if (detune) osc.detune.value = detune;
-    if (vib && dur > 0.2) {
-      // やわらかいビブラート（少し遅れてかかり始める）
-      const lfo = ctx.createOscillator(), lg = ctx.createGain();
-      lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(vib, t + Math.min(0.3, dur * 0.6));
-      lfo.connect(lg).connect(osc.detune); lfo.start(t); lfo.stop(t + dur + 0.05);
-    }
+    if (vib && dur > 0.2) this._vibrato(osc, t, dur, vib);
     if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
     const g = ctx.createGain();
     const at = Math.min(a, dur * 0.5); // 短い音でも立ち上がりが音の長さを越えないように
@@ -175,16 +188,7 @@ export class AudioSys {
     } else {
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     }
-    let node = osc;
-    if (filt) {
-      const bq = ctx.createBiquadFilter(); bq.type = 'lowpass'; bq.Q.value = q;
-      if (fenv) {
-        // 管楽器のように、吹き始めはこもっていて息が入ると明るく開く
-        bq.frequency.setValueAtTime(fenv, t); bq.frequency.linearRampToValueAtTime(filt, t + Math.min(fa, dur * 0.6));
-      } else bq.frequency.value = filt;
-      osc.connect(bq); node = bq;
-    }
-    node.connect(g).connect(dest);
+    (filt ? this._lowpass(osc, t, dur, { filt, q, fenv, fa }) : osc).connect(g).connect(dest);
     osc.start(t); osc.stop(t + dur + 0.05);
   }
   // ノイズ（シャーッ・ザッ）を鳴らす。フィルタの種類・周波数・掃引を o で指定
@@ -225,17 +229,10 @@ export class AudioSys {
     if (!this._seGate(name, v)) return;
     const t = this.ctx.currentTime + 0.005, S = this.se;
     if (this._sfxSmp(name, t, v, arg1, arg2)) return;
-    switch (name) {
-      case 'match': this._match(t, v, arg1, arg2); break;
-      case 'one': this._one(t, v); break;
-      case 'chain': this._chain(t, v, arg1); break;
-      case 'over': this._over(t); break;
-      case 'win': this._win(t); break;
-      default:
-        for (const p of SE_SYNTH[name] || []) {
-          const tt = t + (p.at || 0), o = { ...p.o, vol: p.fixed ? p.o.vol : p.o.vol * v };
-          if (p.noise) this.noise(S, tt, p.dur, o); else this.tone(S, p.rand ? p.tone + Math.random() * p.rand : p.tone, tt, p.dur, o);
-        }
+    if (SYN_TUNE[name]) { this[SYN_TUNE[name]](t, v, arg1, arg2); return; }
+    for (const p of SE_SYNTH[name] || []) {
+      const tt = t + (p.at || 0), o = { ...p.o, vol: p.fixed ? p.o.vol : p.o.vol * v };
+      if (p.noise) this.noise(S, tt, p.dur, o); else this.tone(S, p.rand ? p.tone + Math.random() * p.rand : p.tone, tt, p.dur, o);
     }
   }
   // ---- 録音の効果音 ----
@@ -255,9 +252,7 @@ export class AudioSys {
     const S = this.instSmp.inst[inst];
     if (!S) return;
     // 録音の範囲から少し外れても、効果音では再生速度を変えて鳴らす
-    let best = S.list[0];
-    for (const x of S.list) if (Math.abs(x.midi - m) < Math.abs(best.midi - m)) best = x;
-    const src = this.ctx.createBufferSource(); src.buffer = best.buf;
+    const best = nearest(S.list, m), src = this.ctx.createBufferSource(); src.buffer = best.buf;
     src.playbackRate.value = Math.pow(2, (m - best.midi) / 12);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.1 * best.gain * vol, t + 0.006); // どの楽器も2乗平均 0.1 くらいにそろう
@@ -275,46 +270,38 @@ export class AudioSys {
       }
       return true;
     }
-    switch (name) {
-      case 'match': {
-        // 消した目と連鎖の数で高さが上がる分散和音（低い所はビブラフォン、高い所はグロッケン）と、ベルツリーのきらめき
-        const base = matchBase(a1, a2);
-        if (a2 >= 2) {
-          // 連鎖のとき：木琴・マリンバの音色で、短くはずむ分散和音
-          MATCH.arp.forEach((iv, i) => this._note('marimba', base - 12 + iv, t + i * 0.04, L * 1.1, 0.16)); // 低めの音域
-          this._hit('belltree', t + 0.1, L * 0.15);
-          break;
-        }
-        MATCH.arp.forEach((iv, i) => {
-          const m = base + iv;
-          this._note(m <= 88 ? 'vibes' : 'glock', m, t + i * 0.045, L * (m <= 88 ? 1 : 0.8));
-        });
-        this._hit('belltree', t + 0.12, L * 0.3);
-        break;
-      }
-      case 'one':
-        for (let i = 0; i < ONE.count; i++) this._note('glock', ONE.from + i * ONE.step, t + i * ONE.gap, L);
-        break;
-      case 'chain': {
-        // 連鎖：マリンバ（木琴）で短く「タラララン」。連鎖が増えるほど高く
-        const root = CHAIN.base + Math.min(a1, CHAIN.max); // 低めの音域
-        CHAIN.arp.forEach((iv, i) => this._note('marimba', root + iv, t + i * CHAIN.gap, L * (i === 3 ? 1.2 : 1), i === 3 ? 0.3 : 0.12));
-        break;
-      }
-      case 'over':
-        OVER.notes.forEach((m, i) => this._note('vibes', m, t + i * OVER.gap, L));
-        break;
-      case 'win':
-        // やわらかい金管（BGM のホルン）とビブラフォンのファンファーレ、最後にウィンドチャイム
-        WIN.forEach(([dt, m]) => {
-          this._note('horn', m, t + dt, L, dt < 0.9 ? 0.3 : 0.8);
-          this._note('vibes', m - 12, t + dt, L * 0.7);
-        });
-        this._hit('chimes', t + 0.96, L * 0.5);
-        break;
-      default: return false;
-    }
+    if (!SMP_TUNE[name]) return false;
+    this[SMP_TUNE[name]](t, L, a1, a2);
     return true;
+  }
+  // そろった（録音）：消した目と連鎖の数で高さが上がる分散和音（低い所はビブラフォン、高い所はグロッケン）と、ベルツリーのきらめき
+  _matchSmp(t, L, face, chain) {
+    const base = matchBase(face, chain);
+    if (chain >= 2) { // 連鎖のとき：木琴・マリンバの音色で、短くはずむ分散和音（低めの音域）
+      MATCH.arp.forEach((iv, i) => this._note('marimba', base - 12 + iv, t + i * 0.04, L * 1.1, 0.16));
+      this._hit('belltree', t + 0.1, L * 0.15);
+      return;
+    }
+    MATCH.arp.forEach((iv, i) => {
+      const m = base + iv;
+      this._note(m <= 88 ? 'vibes' : 'glock', m, t + i * 0.045, L * (m <= 88 ? 1 : 0.8));
+    });
+    this._hit('belltree', t + 0.12, L * 0.3);
+  }
+  _oneSmp(t, L) { for (let i = 0; i < ONE.count; i++) this._note('glock', ONE.from + i * ONE.step, t + i * ONE.gap, L); }
+  // 連鎖（録音）：マリンバ（木琴）で短く「タラララン」。連鎖が増えるほど高く
+  _chainSmp(t, L, chain) {
+    const root = CHAIN.base + Math.min(chain, CHAIN.max); // 低めの音域
+    CHAIN.arp.forEach((iv, i) => this._note('marimba', root + iv, t + i * CHAIN.gap, L * (i === 3 ? 1.2 : 1), i === 3 ? 0.3 : 0.12));
+  }
+  _overSmp(t, L) { OVER.notes.forEach((m, i) => this._note('vibes', m, t + i * OVER.gap, L)); }
+  // 勝ち（録音）：やわらかい金管（BGM のホルン）とビブラフォンのファンファーレ、最後にウィンドチャイム
+  _winSmp(t, L) {
+    WIN.forEach(([dt, m]) => {
+      this._note('horn', m, t + dt, L, dt < 0.9 ? 0.3 : 0.8);
+      this._note('vibes', m - 12, t + dt, L * 0.7);
+    });
+    this._hit('chimes', t + 0.96, L * 0.5);
   }
   // そろった時の音（合成）。目と連鎖で音の高さが上がる
   _match(t, v, face, chain) {

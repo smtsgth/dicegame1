@@ -50,6 +50,29 @@ setupTitleScene();
 
 let last = performance.now();
 let testHold = false; // テスト用：true の間は画面の更新ループがゲームを進めない（テストが step で進める）
+const aiPanelOpen = () => !$('aipanel').classList.contains('hidden');
+// CPU 設定の窓の、回る生き物
+function aiPreviewTick(dt) {
+  if (aiPvMesh) aiPvMesh.rotation.y += dt * 0.9;
+  aiPvRenderer.render(aiPvScene, pvCam);
+}
+// タイトルの生き物をのんびり歩かせる：止まっていたら、時々となりのサイコロの上へ
+function demoWalk(c, dt) {
+  if (c.anim && c.anim.type === 'move') { c.anim.t += dt / c.anim.dur; if (c.anim.t >= 1) c.anim = null; }
+  else if (!c.anim && Math.random() < dt * 0.8) {
+    const dir = Math.floor(Math.random() * 4), [dx, dz] = DIRS[dir];
+    c.facing = dir;
+    if (at(c.x + dx, c.z + dz) && !creatureAt(c.x + dx, c.z + dz, c)) startMove(c, c.x + dx, c.z + dz, 'walk');
+  }
+}
+// タイトル画面の毎フレーム：視点をゆっくり回し、背景の生き物と、選んでいる生き物の見本を動かす
+function titleTick(dt, now) {
+  cam.yawTarget += dt * 0.15;
+  for (const c of creatures) demoWalk(c, dt);
+  if (pvMesh) { pvMesh.rotation.y += dt * 0.9; pvMesh.userData.body.scale.y = 1 + Math.sin(now / 300) * 0.03; }
+  pvRenderer.render(pvScene, pvCam);
+  if (aiPanelOpen()) aiPreviewTick(dt);
+}
 // 毎フレームの本体：学習中・設定窓が開いている間は何もせず、そうでなければ ゲームを進める → 描く → HUD を更新、の順に動かす。タイトルでは、デモの生き物をのんびり歩かせる
 function loop(now) {
   const realDt = (now - last) / 1000;
@@ -57,25 +80,8 @@ function loop(now) {
   last = now;
   if (G.training || G.panelOpen) { requestAnimationFrame(loop); return; } // 学習中は描かず、ゲームも進めない（学習が自分で進める）
   autoResolution(realDt);
-  if (G.state === 'title') {
-    cam.yawTarget += dt * 0.15;
-    // デモの生き物たちをのんびり歩かせる
-    for (const c of creatures) {
-      if (c.anim && c.anim.type === 'move') { c.anim.t += dt / c.anim.dur; if (c.anim.t >= 1) c.anim = null; }
-      else if (!c.anim && Math.random() < dt * 0.8) {
-        const dir = Math.floor(Math.random() * 4), [dx, dz] = DIRS[dir];
-        c.facing = dir;
-        if (at(c.x + dx, c.z + dz) && !creatureAt(c.x + dx, c.z + dz, c)) startMove(c, c.x + dx, c.z + dz, 'walk');
-      }
-    }
-    if (pvMesh) { pvMesh.rotation.y += dt * 0.9; pvMesh.userData.body.scale.y = 1 + Math.sin(now / 300) * 0.03; }
-    pvRenderer.render(pvScene, pvCam);
-    if (!$('aipanel').classList.contains('hidden')) {
-      if (aiPvMesh) aiPvMesh.rotation.y += dt * 0.9;
-      aiPvRenderer.render(aiPvScene, pvCam);
-    }
-  }
-  else if (!$('aipanel').classList.contains('hidden') && aiPvMesh) { aiPvMesh.rotation.y += dt * 0.9; aiPvRenderer.render(aiPvScene, pvCam); } // 一時停止中のCPU設定
+  if (G.state === 'title') titleTick(dt, now);
+  else if (aiPanelOpen() && aiPvMesh) aiPreviewTick(dt); // 一時停止中のCPU設定
   if (rep.play) replayAdvance(realDt > 0.1 ? 0.1 : realDt, update);
   else if (!testHold) { rep.inUpd = true; update(dt); rep.inUpd = false; }
   ghostTick();

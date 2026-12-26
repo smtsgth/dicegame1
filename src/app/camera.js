@@ -30,22 +30,35 @@ export function zoom(d) {
   if (fitMode()) { cam.dist = THREE.MathUtils.clamp(Math.max(cam.dist, G.fitD) + d, G.fitD, G.fitD + 30); return; } // 全部収まる距離より近づかない
   cam.dist = THREE.MathUtils.clamp(cam.dist + d, 5, Math.max(5, boardDist()));
 }
+const _fp = [], _UP = new THREE.Vector3(0, 1, 0), _fb = new THREE.Vector3(), _fr = new THREE.Vector3(), _fu = new THREE.Vector3(), _fc = new THREE.Vector3(), _seen = new THREE.Vector3();
+// 盤面の四隅 [x, z]（縁のぶん少し外）
+const corners = () => { const h = N / 2 + 0.3; return [[-h, -h], [h, -h], [-h, h], [h, h]]; };
+// 視点の向きを決める：_fb 注視点からカメラへ／_fr 画面の右／_fu 画面の上
+function aim(yaw, pitch) {
+  const cp = Math.cos(pitch);
+  _fb.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
+  _fr.crossVectors(_UP, _fb).normalize(); _fu.crossVectors(_fb, _fr);
+}
+// 点 (x,y,z) を、注視点 t を原点に、画面の右・上・手前の向きで測った位置（使い回しの入れ物）
+function seenFrom(t, x, y, z) {
+  const rx = x - t.x, ry = y - t.y, rz = z - t.z;
+  return _seen.set(rx * _fr.x + ry * _fr.y + rz * _fr.z, rx * _fu.x + ry * _fu.y + rz * _fu.z, rx * _fb.x + ry * _fb.y + rz * _fb.z);
+}
+// 画面の半分の幅・高さの、奥行きに対する割合 [横, 縦]
+function viewTan() { const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); return [v * camera.aspect, v]; }
 // 盤面全体（四隅）がいまの注視点・向きで画面に入る距離（これより遠くへは引かない）
 const camPitchAt = (dist) => THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
 // （上の計算の続き）盤面の四隅が画面に収まる距離を、数回の繰り返しで求める
 function boardDist() {
-  const h = N / 2 + 0.3, t = settings.camFix ? _fc.set(0, 0, 0) : cam.target;
-  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * camera.aspect;
+  const t = settings.camFix ? _fc.set(0, 0, 0) : cam.target;
+  const [tanH, tanV] = viewTan();
   let dist = 30;
   for (let it = 0; it < 3; it++) { // 距離で傾きが変わるので数回くり返して合わせる
-    const pitch = camPitchAt(dist), cp = Math.cos(pitch);
-    _fb.set(Math.sin(cam.yaw) * cp, Math.sin(pitch), Math.cos(cam.yaw) * cp);
-    _fr.crossVectors(_UP, _fb).normalize(); _fu.crossVectors(_fb, _fr);
+    aim(cam.yaw, camPitchAt(dist));
     let need = 5;
-    for (const [x, z] of [[-h, -h], [h, -h], [-h, h], [h, h]]) {
-      const rx = x - t.x, ry = -t.y, rz = z - t.z;
-      const px = rx * _fr.x + ry * _fr.y + rz * _fr.z, py = rx * _fu.x + ry * _fu.y + rz * _fu.z, pz2 = rx * _fb.x + ry * _fb.y + rz * _fb.z;
-      need = Math.max(need, Math.abs(px) / (tanH * 0.96) + pz2, Math.abs(py) / (tanV * 0.9) + pz2);
+    for (const [x, z] of corners()) {
+      const p = seenFrom(t, x, 0, z);
+      need = Math.max(need, Math.abs(p.x) / (tanH * 0.96) + p.z, Math.abs(p.y) / (tanV * 0.9) + p.z);
     }
     dist = need;
   }
@@ -53,12 +66,10 @@ function boardDist() {
 }
 // ---- 全体が収まる視点（チュートリアル・お題） ----
 const fitMode = () => !!(G.tut || G.pz) && G.state !== 'title';
-const _fp = [], _UP = new THREE.Vector3(0, 1, 0), _fb = new THREE.Vector3(), _fr = new THREE.Vector3(), _fu = new THREE.Vector3(), _fc = new THREE.Vector3();
 // 盤面の四隅・サイコロ・生き物の点が全部、画面（上のパネルと下の説明を除いた所）に入る中心と距離
 function fitView(yaw, pitch) {
   _fp.length = 0;
-  const h = N / 2 + 0.3;
-  for (const [x, z] of [[-h, -h], [h, -h], [-h, h], [h, h]]) _fp.push([x, 0, z]);
+  for (const [x, z] of corners()) _fp.push([x, 0, z]);
   for (const d of dice) {
     const x = worldX(d.x), z = worldZ(d.z), top = d.lv + Math.max(0, d.h);
     for (const ox of [-0.5, 0.5]) for (const oz of [-0.5, 0.5]) { _fp.push([x + ox, top, z + oz]); }
@@ -67,10 +78,8 @@ function fitView(yaw, pitch) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, y, z] of _fp) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   _fc.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  const cp = Math.cos(pitch);
-  _fb.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp); // 中心からカメラへ
-  _fr.crossVectors(_UP, _fb).normalize(); _fu.crossVectors(_fb, _fr);
-  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), tanH = tanV * camera.aspect;
+  aim(yaw, pitch);
+  const [tanH, tanV] = viewTan();
   // 上のパネルと下の操作説明の分だけ使える高さを減らす
   const H = window.innerHeight;
   const pan = [$('tutpanel'), $('pzpanel')].find((e) => e && !e.classList.contains('hidden'));
@@ -81,11 +90,9 @@ function fitView(yaw, pitch) {
   const yMid = (yMax + yMin) / 2, yHalf = (yMax - yMin) / 2;
   let dist = 4;
   for (const [x, y, z] of _fp) {
-    const rx = x - _fc.x, ry = y - _fc.y, rz = z - _fc.z;
-    const px = rx * _fr.x + ry * _fr.y + rz * _fr.z, py = rx * _fu.x + ry * _fu.y + rz * _fu.z, pz2 = rx * _fb.x + ry * _fb.y + rz * _fb.z;
-    // カメラからの奥行き = dist - pz2。|px| <= tanH*xm*(dist-pz2), |py - yMid*tanV*(dist-pz2)| <= yHalf*tanV*(dist-pz2)
-    dist = Math.max(dist, Math.abs(px) / (tanH * xm) + pz2);
-    dist = Math.max(dist, Math.abs(py) / (tanV * yHalf) + pz2);
+    const p = seenFrom(_fc, x, y, z);
+    // カメラからの奥行き = dist - p.z。|p.x| <= tanH*xm*(dist-p.z), |p.y - yMid*tanV*(dist-p.z)| <= yHalf*tanV*(dist-p.z)
+    dist = Math.max(dist, Math.abs(p.x) / (tanH * xm) + p.z, Math.abs(p.y) / (tanV * yHalf) + p.z);
   }
   return { center: _fc, dist, yMid };
 }
@@ -114,7 +121,7 @@ export function updateCamera(dt) {
       if (settings.camFix) cam.target.lerp(_v.set(0, 0, 0), Math.min(1, dt * 6));
       else if (fc) cam.target.lerp(_v.copy(fc.mesh.position), Math.min(1, dt * 6));
     }
-    cam.pitch = THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(cam.dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
+    cam.pitch = camPitchAt(cam.dist);
   }
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   G.shake *= Math.exp(-6 * dt);

@@ -38,29 +38,32 @@ const seen = new Uint8Array(4096);
 // tickNo：コマの通し番号（コマが変わったら phi を数え直す）
 let tickNo = 0, phiTick = -1, phiVal = 0;
 function phiNow() { if (phiTick !== tickNo) { phiTick = tickNo; phiVal = phi(); } return phiVal; }
+// マス i のいちばん上の、止まっているサイコロ（無ければ null）
+function restingTop(i) {
+  const col = board.grid[i], d = col.length ? col[col.length - 1] : null;
+  return d && d.state === 'normal' && !d.anim ? d : null;
+}
+const stack = []; // 塊をたどる作業用の置き場
+// マス i から、上の目が top で隣どうしにつながる塊の大きさ。たどったマスには seen の印を付ける
+function groupFrom(i, top) {
+  const N = board.N; let size = 0;
+  seen[i] = 1; stack.push(i);
+  while (stack.length) {
+    const j = stack.pop(), x = j % N, z = (j - x) / N; size++;
+    for (const k of [x > 0 ? j - 1 : -1, x < N - 1 ? j + 1 : -1, z > 0 ? j - N : -1, z < N - 1 ? j + N : -1]) {
+      if (k >= 0 && !seen[k] && restingTop(k)?.top === top) { seen[k] = 1; stack.push(k); }
+    }
+  }
+  return size;
+}
 // 盤面全体の phi を数える：止まっているサイコロの、同じ目の塊ごとに min(数, 目)÷目 を足す
 function phi() {
-  const N = board.N, grid = board.grid, n = N * N; if (seen.length < n) return 0;
+  const n = board.N * board.N; if (seen.length < n) return 0;
   seen.fill(0, 0, n);
   let total = 0;
-  const stack = [];
   for (let i = 0; i < n; i++) {
-    if (seen[i]) continue;
-    const col = grid[i]; if (!col.length) continue;
-    const d0 = col[col.length - 1];
-    if (d0.state !== 'normal' || d0.anim) continue;
-    seen[i] = 1; stack.length = 0; stack.push(i); let size = 0;
-    while (stack.length) {
-      const j = stack.pop(); size++;
-      const x = j % N, z = (j - x) / N;
-      for (const k of [x > 0 ? j - 1 : -1, x < N - 1 ? j + 1 : -1, z > 0 ? j - N : -1, z < N - 1 ? j + N : -1]) {
-        if (k < 0 || seen[k]) continue;
-        const c2 = grid[k]; if (!c2.length) continue;
-        const d = c2[c2.length - 1];
-        if (d.state === 'normal' && !d.anim && d.top === d0.top) { seen[k] = 1; stack.push(k); }
-      }
-    }
-    total += Math.min(size, d0.top) / d0.top;
+    const d = seen[i] ? null : restingTop(i);
+    if (d) total += Math.min(groupFrom(i, d.top), d.top) / d.top;
   }
   return total;
 }

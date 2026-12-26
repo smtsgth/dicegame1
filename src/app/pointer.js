@@ -32,16 +32,20 @@ function pointerDir(sx, sy) {
   return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0);
 }
 let ptrDist = 2;
-// マウス・タッチの操作：指している方向へ動く。ボタンや修飾キーで やり方（押す・跳ぶ・サイコロごと）を決める。隣のマスなら1マス、その先なら2マス
+// 修飾キー（押している間）か画面の釦（切り替え）で、いま選ばれているやり方
+const wantFlip = () => mods.flipHeld || mods.flipToggle, wantJump = () => mods.spaceHeld || mods.jumpToggle, wantShift = () => mods.shiftHeld || mods.shiftToggle;
+// 押したボタンと修飾キーから、動きのやり方を決める：中ボタン サイコロごと／右ボタン 跳ぶ／Shift 押す・降りる
+function pointerMode() {
+  if (ptr.btn === 1 || wantFlip()) return 'flip';
+  if (ptr.btn === 2 || wantJump()) return 'jump';
+  return ptr.shift || wantShift() ? 'special' : 'normal';
+}
+// マウス・タッチの操作：指している方向へ動く。跳ぶ・サイコロごとは、隣のマスなら1マス、その先なら2マス
 export function mouseAct() {
   if (!G.human || G.state !== 'play') return;
   const dir = pointerDir(ptr.x, ptr.y);
   if (dir < 0) return;
-  let mode = 'normal';
-  if (ptr.btn === 1 || mods.flipHeld || mods.flipToggle) mode = 'flip';
-  else if (ptr.btn === 2 || mods.jumpToggle || mods.spaceHeld) mode = 'jump';
-  else if (ptr.shift || mods.shiftToggle || mods.shiftHeld) mode = 'special';
-  const short = (mode === 'jump' || mode === 'flip') && (ptrDist === 1 || mods.shiftHeld || mods.shiftToggle);
+  const mode = pointerMode(), short = (mode === 'jump' || mode === 'flip') && (ptrDist === 1 || wantShift());
   if (act(G.human, dir, mode, short ? 1 : 2)) clearOneShot();
 }
 canvasEl.addEventListener('pointerdown', (e) => {
@@ -85,24 +89,24 @@ export function updateMarker() {
   if (!G.human || G.state !== 'play' || !hover.on || ptr.dragging) return;
   const dir = pointerDir(hover.x, hover.y);
   if (dir < 0) return;
-  const flip = mods.flipHeld || mods.flipToggle;
-  const jump = flip || mods.spaceHeld || mods.jumpToggle;
-  const short = ptrDist === 1 || mods.shiftHeld || mods.shiftToggle;
+  const flip = wantFlip(), jump = flip || wantJump(), short = ptrDist === 1 || wantShift();
   const k = jump && !short && at(G.human.x, G.human.z) ? 2 : 1;
   const tx = G.human.x + DIRS[dir][0] * k, tz = G.human.z + DIRS[dir][1] * k;
   if (!inBounds(tx, tz)) return;
   marker.position.set(worldX(tx), surfaceY(tx, tz) + 0.02, worldZ(tz));
-  marker.material.color.set(flip ? 0xff8fd0 : jump ? 0x7fd4ff : (mods.shiftHeld || mods.shiftToggle) ? 0xffb35a : 0xffffff);
+  marker.material.color.set(flip ? 0xff8fd0 : jump ? 0x7fd4ff : wantShift() ? 0xffb35a : 0xffffff);
   marker.visible = true;
 }
 
+// 2本指の間の長さ
+const fingerGap = ([a, b]) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 let pinch = null;
 renderer.domElement.addEventListener('touchstart', (e) => {
-  if (e.touches.length === 2) pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  if (e.touches.length === 2) pinch = fingerGap(e.touches);
 }, { passive: true });
 renderer.domElement.addEventListener('touchmove', (e) => {
   if (e.touches.length === 2 && pinch) {
-    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const d = fingerGap(e.touches);
     zoom((pinch - d) * 0.05); pinch = d;
   }
 }, { passive: true });

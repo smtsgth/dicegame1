@@ -1,5 +1,6 @@
 // 重みを一般的な形式（safetensors）で書き出す・読み込む。PyTorch・NumPy などでもそのまま読める
 //   形式：8 バイトのヘッダ長（little endian）＋ JSON のヘッダ ＋ 生の float32。テンソルは w1[H,IN]・b1[H]・w2[OUT,H]・b2[OUT]・wf[OUT,NF]
+import { b64ToBytes, bytesToB64 } from './base64.js';
 import { H, IN, NF, Net, OUT } from './nn.js';
 
 // 保存するテンソルの名前と形。この順に、重み Net.p の並びがそのまま入る
@@ -45,13 +46,5 @@ export function fromSafetensors(bytes) {
 }
 
 // ブラウザの保存場所（localStorage）に入れる形：safetensors を base64 の文字列にしたもの
-export function netToB64(net) {
-  const u = toSafetensors(net); let s = '';
-  for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
-  return btoa(s);
-}
-export function netFromB64(str) {
-  const t = atob(str), u = new Uint8Array(t.length);
-  for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
-  return fromSafetensors(u).net;
-}
+export const netToB64 = (net) => bytesToB64(toSafetensors(net));
+export const netFromB64 = (str) => fromSafetensors(b64ToBytes(str)).net;

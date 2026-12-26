@@ -72,18 +72,19 @@ function celebrateDice({ list, chain, col, near, calm }) {
 
 // 足元に広がる光と衝撃波（二重）、得点の光、消した生き物の喜び、CPU の空中技
 function celebrateGround({ list, chain, owner, topY, center, col, near, calm, spread }) {
-  const ground = new THREE.Vector3(center.x, topY + 0.04, center.z);
-  if (calm) view.fx.ring(ground, col, spread * 0.6 + 0.9, 0.35, 0.5); // 控えめ：小さく・短く・薄く
-  if (!calm) view.fx.glow(ground, col, (spread + 1.2) * 1.8, 0.9);
-  if (!calm) view.fx.ring(ground, col, spread + 1.6 + chain * 0.35, 0.8);
-  if (!calm) view.fx.ring(new THREE.Vector3(ground.x, ground.y + 0.01, ground.z), 0xffffff, spread + 1.1 + chain * 0.25, 0.5);
-  if (chain >= 2 && !calm) view.fx.ring(new THREE.Vector3(center.x, topY + 0.08, center.z), 0xffe27a, spread * 0.7 + 1.6 + chain * 0.5, 1.1);
-  // 得点の光が消した生き物へ飛んでいく
-  if (owner && near && !calm) view.fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2));
-  if (owner && !calm) owner.cheer = 0.7;
-  // CPU は消したら空中技：強さと連鎖数で難しく（技は動きが止まってから決める）
-  if (owner && owner.isAI && !owner.scripted && !calm && !G.pz && !G.tut && owner.ai?.trick !== false && rand() < (owner.ai?.trickRate ?? 0.5)) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length));
+  const ground = (dy) => new THREE.Vector3(center.x, topY + dy, center.z);
+  if (calm) { view.fx.ring(ground(0.04), col, spread * 0.6 + 0.9, 0.35, 0.5); return; } // 控えめ：小さく・短く・薄く
+  view.fx.glow(ground(0.04), col, (spread + 1.2) * 1.8, 0.9);
+  view.fx.ring(ground(0.04), col, spread + 1.6 + chain * 0.35, 0.8);
+  view.fx.ring(ground(0.05), 0xffffff, spread + 1.1 + chain * 0.25, 0.5);
+  if (chain >= 2) view.fx.ring(ground(0.08), 0xffe27a, spread * 0.7 + 1.6 + chain * 0.5, 1.1);
+  if (!owner) return;
+  if (near) view.fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2)); // 得点の光が消した生き物へ飛んでいく
+  owner.cheer = 0.7;
+  if (wantsTrick(owner)) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length)); // 技は動きが止まってから決める
 }
+// CPU が消した後に空中技をするか（CPU の設定の頻度で決まる）
+const wantsTrick = (c) => c.isAI && !c.scripted && !G.pz && !G.tut && c.ai?.trick !== false && rand() < (c.ai?.trickRate ?? 0.5);
 
 // 花火を打ち上げる（連鎖が増えるほど多く）
 function launchFireworks({ chain, baseY, center, col, vol, spread }) {

@@ -24,20 +24,30 @@ export function act(c, dir, mode = 'normal', dist = 2) {
   if (ok && G.tut) view.tutRecord(c);
   return ok;
 }
+// 生き物だけが動く行動：動きの種類・所要時間（決めなければ歩く速さ）・音と大きさ
+const STEPS = {
+  walk: { kind: 'walk' },
+  step: { kind: 'walk', se: 'step', vol: 0.7 },
+  hop: { kind: 'hop', dur: (c) => HOP_TIME / (c.jumpSpd || 1), se: 'hop' },
+  climb: { kind: 'climb', dur: (c) => (c.walkT ?? WALK_TIME) * 1.2, se: 'climb' },
+  jump1: { kind: 'jump1', dur: (c) => c.jumpT * 0.8, se: 'jump' },
+};
 // 実際に動かす部分。何が起きるかは decideAct（PureScript）が決め、ここはその kind ごとに、生き物・サイコロのアニメーションと音を始める
 export function actRaw(c, dir, mode = 'normal', dist = 2) {
   if (G.state !== 'play' || c.anim || c.tricks || c.faint) return false; // 技を決めている間・倒れている間は動かない
   c.facing = dir;
-  const here = at(c.x, c.z);
-  const pos = { x: worldX(c.x), z: worldZ(c.z) };
-  const vol = volAt(pos, c);
-  const bump = () => { view.audio.sfx('bump', vol * 0.6); return false; };
+  const here = at(c.x, c.z), vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
 
   // できるか・何をするかは PureScript（src/game/rules.js の decideAct）。ここでは決まった行動を動かし、音を鳴らす
-  const a = decideAct(c, dir, mode, dist);
+  const a = decideAct(c, dir, mode, dist), step = STEPS[a.kind];
+  if (step) {
+    startMove(c, a.x, a.z, step.kind, step.dur?.(c));
+    if (step.se) view.audio.sfx(step.se, vol * (step.vol ?? 1));
+    return true;
+  }
   switch (a.kind) {
     case 'none': return false;
-    case 'bump': return bump();
+    case 'bump': view.audio.sfx('bump', vol * 0.6); return false;
     case 'grab': return grabDie(c, dir);
     case 'throw': return throwDie(c, dir);
     case 'place': return placeHeld(c, dir); // Shift+K：持っていればそっと置く
@@ -45,7 +55,6 @@ export function actRaw(c, dir, mode = 'normal', dist = 2) {
       startFlip(c, here, dir, a.x, a.z, a.rolls);
       view.audio.sfx('jump', vol); view.audio.sfx('roll', vol * 0.7);
       return true;
-    case 'jump1': startMove(c, a.x, a.z, 'jump1', c.jumpT * 0.8); view.audio.sfx('jump', vol); return true;
     case 'jump': {
       const arcMin = jumpArcMin(c, c.x, c.z, a.x, a.z);
       startMove(c, a.x, a.z, 'jump', c.jumpT * (arcMin > 1.1 ? Math.min(1.5, Math.sqrt(arcMin / 1.1)) : 1));
@@ -53,15 +62,11 @@ export function actRaw(c, dir, mode = 'normal', dist = 2) {
       view.audio.sfx('jump', vol);
       return true;
     }
-    case 'hop': startMove(c, a.x, a.z, 'hop', HOP_TIME / (c.jumpSpd || 1)); view.audio.sfx('hop', vol); return true;
-    case 'walk': startMove(c, a.x, a.z, 'walk'); return true;
-    case 'step': startMove(c, a.x, a.z, 'walk'); view.audio.sfx('step', vol * 0.7); return true;
     case 'roll': startRoll(c, here, dir); view.audio.sfx('roll', vol); return true;
     case 'push': // 押し飛ばし：列をまるごと dist マス滑らせる（下から順に動かすと同じ段に積まれる）
       for (const d of [...colAt(a.x, a.z)]) startSlide(c, d, dir, a.dist);
       startMove(c, a.x, a.z, 'walk', c.walkT); view.audio.sfx('push', vol);
       return true;
-    case 'climb': startMove(c, a.x, a.z, 'climb', (c.walkT ?? WALK_TIME) * 1.2); view.audio.sfx('climb', vol); return true;
   }
   return false;
 }

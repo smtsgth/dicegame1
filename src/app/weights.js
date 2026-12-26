@@ -79,7 +79,7 @@ function readSaves() {
       saveJSON(SAVES_KEY, saves);
     }
   } catch (e) { saves = []; }
-  nets.clear(); for (const o of saves) nets.set(o.id, netOf(o));
+  fillNets();
   // 前の版（JSON）で保存した枠は、safetensors に書き換える
   if (saves.some((o) => !o.st)) {
     for (const o of saves) if (!o.st) { o.st = netToB64(nets.get(o.id)); delete o.net; }
@@ -87,9 +87,11 @@ function readSaves() {
   }
   return saves;
 }
+// CPU が使えるように、保存枠の重みを nets に並べる
+function fillNets() { nets.clear(); for (const o of saves) nets.set(o.id, netOf(o)); }
 function writeSaves() {
   if (!saveJSON(SAVES_KEY, saves)) return false;
-  nets.clear(); for (const o of saves) nets.set(o.id, netOf(o));
+  fillNets();
   changed(); return true;
 }
 export const listSaves = () => readSaves().map(({ id, name, games, updates }) => ({ id, name, games, updates }));

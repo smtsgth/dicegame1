@@ -84,41 +84,44 @@ function poseSoul(c) {
   for (const m of soul.userData.mats) m.opacity = op;
 }
 
+// 歩く・跳ぶ動き a の途中の位置。hop：跳ねの大きさ（体の伸び縮みに使う）
+function moveSpot(c, a, body) {
+  const k = Math.min(a.t, 1), t = ease(k), y0 = visY(a.fx, a.fz), y1 = visY(a.tx, a.tz), hop = Math.sin(Math.PI * k);
+  let arc = a.kind === 'jump' ? 1.1 : a.kind === 'jump1' ? 0.8 + Math.max(0, y1 - y0) * 0.3 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
+  if (a.kind === 'jump' || a.kind === 'jump1' || a.kind === 'hop') arc *= c.jumpArc || 1; // CPU の「ジャンプの高さ（見た目）」
+  if (a.arcMin) arc = Math.max(arc, a.arcMin); // 間のマスの山や生き物を飛び越える
+  if (a.kind === 'jump') body.rotation.x = Math.sin(Math.PI * 2 * k) * 0.3;
+  const { lerp } = THREE.MathUtils;
+  return { px: lerp(worldX(a.fx), worldX(a.tx), t), py: lerp(y0, y1, t) + hop * arc, pz: lerp(worldZ(a.fz), worldZ(a.tz), t), hop };
+}
+// 動いているサイコロ die に乗っている時の位置
+function rideSpot(die) {
+  diePose(die, _pos, _quat);
+  const lift = die.anim && die.anim.type === 'flip' ? Math.sin(Math.PI * Math.min(die.anim.t, 1)) * 0.45 : 0;
+  return { px: _pos.x, py: _pos.y + 0.5 + lift, pz: _pos.z, hop: 0 };
+}
+// 止まっている時の位置。足元が下がったときは落ちるように追従する
+function restSpot(c, dt) {
+  const target = visY(c.x, c.z), cur = c.baseY ?? c.mesh.position.y; // 技で跳んだ分は含めない
+  return { px: worldX(c.x), py: target < cur - 0.01 ? Math.max(target, cur - dt * 6) : target, pz: worldZ(c.z), hop: 0 };
+}
 // 動き（歩く・跳ぶ・サイコロに乗る・止まる）と喜びの跳ねから、体の置き場所と跳ねの大きさを求める
 function creatureSpot(c, dt, a, body) {
-  let px, py, pz, hop = 0;
-  if (a && a.type === 'move') {
-    const k = Math.min(a.t, 1), t = ease(k);
-    px = THREE.MathUtils.lerp(worldX(a.fx), worldX(a.tx), t);
-    pz = THREE.MathUtils.lerp(worldZ(a.fz), worldZ(a.tz), t);
-    const y0 = visY(a.fx, a.fz), y1 = visY(a.tx, a.tz);
-    let arc = a.kind === 'jump' ? 1.1 : a.kind === 'jump1' ? 0.8 + Math.max(0, y1 - y0) * 0.3 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
-    if (a.kind === 'jump' || a.kind === 'jump1' || a.kind === 'hop') arc *= c.jumpArc || 1; // CPU の「ジャンプの高さ（見た目）」
-    if (a.arcMin) arc = Math.max(arc, a.arcMin); // 間のマスの山や生き物を飛び越える
-    py = THREE.MathUtils.lerp(y0, y1, t) + Math.sin(Math.PI * k) * arc;
-    hop = Math.sin(Math.PI * k);
-    if (a.kind === 'jump') body.rotation.x = Math.sin(Math.PI * 2 * k) * 0.3;
-  } else if (a && a.type === 'ride') {
-    diePose(a.die, _pos, _quat);
-    px = _pos.x; pz = _pos.z; py = _pos.y + 0.5;
-    if (a.die.anim && a.die.anim.type === 'flip') py += Math.sin(Math.PI * Math.min(a.die.anim.t, 1)) * 0.45;
-  } else {
-    px = worldX(c.x); pz = worldZ(c.z);
-    // 足元が下がったときは落ちるように追従
-    const target = visY(c.x, c.z), cur = c.baseY ?? c.mesh.position.y; // 技で跳んだ分は含めない
-    py = target < cur - 0.01 ? Math.max(target, cur - dt * 6) : target;
+  const spot = a?.type === 'move' ? moveSpot(c, a, body) : a?.type === 'ride' ? rideSpot(a.die) : restSpot(c, dt);
+  if (c.cheer > 0) { // 得点したときに小さく跳ねて喜ぶ
+    c.cheer = Math.max(0, c.cheer - dt);
+    const ph = 1 - c.cheer / 0.7;
+    if (!a) spot.py += Math.abs(Math.sin(ph * Math.PI * 2)) * 0.35 * (1 - ph * 0.6);
   }
-  // 得点したときに小さく跳ねて喜ぶ
-  if (c.cheer > 0) { c.cheer = Math.max(0, c.cheer - dt); if (!a) { const ph = 1 - c.cheer / 0.7; py += Math.abs(Math.sin(ph * Math.PI * 2)) * 0.35 * (1 - ph * 0.6); } }
-  return { px, py, pz, hop };
+  return spot;
 }
 
 // 生き物の位置・向き・弾み・空中技の回転・持っているサイコロを決めて、モデルに反映する
 // clockT：始まってからの秒数（呼吸の動きに使う）
 export function poseCreature(c, dt, clockT) {
   const a = c.anim, body = c.mesh.userData.body;
-  let px, py, pz, hop = 0;
-  ({ px, py, pz, hop } = creatureSpot(c, dt, a, body));
+  const { px, py, pz, hop } = creatureSpot(c, dt, a, body);
+  let squish = hop; // 体の伸び縮みの大きさ
   const [fdx, fdz] = DIRS[c.facing];
   if (c.yawS === undefined) c.yawS = c.mesh.rotation.y;
   let dy = Math.atan2(fdx, fdz) - c.yawS;
@@ -142,14 +145,14 @@ export function poseCreature(c, dt, clockT) {
     c.mesh.position.set(px, py + tr.y + TRICK_CENTER - _tc.y, pz);
     c.mesh.position.x -= _tc.x; c.mesh.position.z -= _tc.z;
     c.mesh.quaternion.copy(_tq);
-    if (tr.squash > 0) hop = Math.max(hop, tr.squash * 0.8);
+    if (tr.squash > 0) squish = Math.max(squish, tr.squash * 0.8);
   } else {
     c.mesh.position.set(px, py, pz);
     c.mesh.rotation.set(0, c.yawS, 0);
   }
   if (!c.faint && soul && soul.visible && c === creatures[0]) soul.visible = false;
   const breath = 1 + Math.sin(clockT * 3 + c.id) * 0.03;
-  body.scale.set(1 + hop * 0.08, breath * (1 - hop * 0.1), 1 + hop * 0.08);
+  body.scale.set(1 + squish * 0.08, breath * (1 - squish * 0.1), 1 + squish * 0.08);
   if (!(a && a.type === 'move' && a.kind === 'jump')) body.rotation.x = (a && a.type === 'ride') ? -0.25 : 0;
   c.label.position.set(px, c.mesh.position.y + 1.15, pz);
 }
