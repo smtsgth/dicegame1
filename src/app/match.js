@@ -27,6 +27,7 @@ function startSinking({ dice: list, chain, isOne, owner: ownerId, v, pts }) {
   if (G.tut && ownerId != null) view.tutEvent(creatures[ownerId], { type: 'clear', chain, isOne, n: list.length });
   if (G.pz) {
     G.pz.check = true; G.pz.cleared += list.length; G.pz.maxChain = Math.max(G.pz.maxChain, chain);
+    if (chain === 1 && !isOne) G.pz.runs++; // 新しい連鎖の始まり
     for (const d of list) d.sinkAt = G.pz.dm;
   }
   if (owner) {

@@ -139,6 +139,16 @@ try {
   // お題：一覧 → 1問目 → 答えを見る（お手本が最後まで動く）
   await page.click('#pzbtn');
   check('お題の一覧が開く', await visible('pzlist'));
+  // 自動作成の条件：手数が足りないと作れない。足りれば、条件つきの問題ができる
+  await page.click('#pztabs button[data-l="cu"]');
+  const setGen = (o) => ev((o) => { for (const [k, v] of Object.entries(o)) { const e = document.getElementById('pzgen' + k); e.value = v; e.dispatchEvent(new Event('input')); } }, o);
+  await setGen({ m: 5, c: 4, k: 3, cnt: 1 });
+  check('手数が足りない条件では作れない', await ev(() => document.getElementById('pzgenbtn').disabled && document.getElementById('pzgenst').textContent.includes('6手以上')));
+  await setGen({ m: 7 });
+  await page.click('#pzgenbtn');
+  await page.waitForFunction(() => window.__game.PUZZLES.cu.length && !document.getElementById('pzgenbtn').disabled, null, { timeout: 30000 });
+  check('条件どおりの問題ができる', await ev(() => { const P = window.__game.PUZZLES.cu[0]; return P.m === 7 && P.c === 4 && P.k === 3; }));
+  await page.click('#pztabs button[data-l="l1"]');
   await page.click('#pzgrid button');
   check('お題が始まる', await ev(() => !!window.__game.pz) && await visible('pzpanel'));
   await page.click('#pzans');

@@ -13,5 +13,7 @@ export const miniBtn = (label, data) => btnHtml(label, { cls: 'mini', data });
 // 生き物の能力値（10段階）：10マスのバーと数字。ab：[ころがし, あるき, ジャンプ]
 export const abilityHtml = (ab) => ['ころがし', 'あるき', 'ジャンプ'].map((t, k) =>
   `<span>${t}</span><i class="ab">${'<b></b>'.repeat(ab[k])}${'<u></u>'.repeat(10 - ab[k])}</i><em>${ab[k]}</em>`).join('');
+// 箇条書き（items は HTML）
+export const listHtml = (items) => `<ul class="pts">${items.map((t) => `<li>${t}</li>`).join('')}</ul>`;
 // 数を桁区切りの文字に
 export const fmtN = (v) => Math.round(v).toLocaleString();

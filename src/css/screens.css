@@ -21,7 +21,7 @@
 #trainpanel h2 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; }
 #trainpanel .big:not(.alt) { background: #ffcf4a; color: #3a2a00; }
 #trainpanel .big:disabled { opacity: .45; }
-#title .note, #aipanel .note, #aipanel .aichead, #setpanel .note, #trainpanel .note, #replaypanel .note { color: #6a7696; }
+#title .note, #pzlist .note, #aipanel .note, #aipanel .aichead, #setpanel .note, #trainpanel .note, #replaypanel .note { color: #6a7696; }
 #title .settings .hint, #setpanel .settings .hint { display: block; font-size: 11px; color: #8a94b0; margin-top: 2px; }
 
 /* 人数が多いときは順位表を詰める */
@@ -81,10 +81,20 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pzpanel .sp1 { flex: 1; }
 #pzname { font-weight: 900; font-size: 20px; color: #ff8a00; font-variant-numeric: tabular-nums; }
 #pzgoal { margin: 6px 2px 2px; font-size: 18px; font-weight: 900; }
+/* 箇条書きの説明 */
+.pts { list-style: none; padding: 0; text-align: left; }
+.pts li { position: relative; padding-left: 1.1em; line-height: 1.6; }
+.pts li::before { content: '・'; position: absolute; left: 0; }
+#pzlist .pts { width: fit-content; max-width: 100%; margin: 4px auto 10px; }
+#pzlist .pts b { color: #3a4566; }
+#pzmsg .pts { margin: 0; }
+#pzcond { margin: 0 2px 2px; font-size: 15px; font-weight: bold; }
+#pzcond:empty { display: none; }
+#pzcond li.ok { color: #1f9d55; }
 #pzmoves { margin: 2px; font-size: 14px; }
 #pzmoves b { color: #ff8a00; font-size: 20px; }
 #pzmoves b.zero { color: #e0405a; }
-#pzmsg { margin: 2px 2px 8px; font-size: 13px; color: #6b7590; min-height: 1.3em; }
+#pzmsg { margin: 2px 2px 8px; font-size: 13px; color: #6b7590; min-height: 63px; } /* 説明3行分。一言に替わっても窓の高さ（盤面の見える大きさ）を変えない */
 #pzmsg.ok { color: #1f9d55; font-weight: bold; font-size: 15px; }
 #pzmsg.ng { color: #e0405a; font-weight: bold; }
 #pzpanel .pznav { display: flex; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(58,69,102,.15); }

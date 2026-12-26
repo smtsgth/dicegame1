@@ -13,8 +13,8 @@ import { makeState, act, actAt, MOVESETS, diceKey, allSunk, ORIENT, orientOf } f
 // 乱数は自前の線形合同法（種を固定すれば、いつ作っても同じ問題になる）
 let seed = 20261209;
 export const setSeed = (n) => { seed = (n >>> 0) || 1; };
-const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+export const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+export const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 // ALL：お題を「盤面のサイコロを全部消す」だけにする
 let ALL = false;
 export const setAll = (v) => { ALL = !!v; for (const L of LEVELS) L.ok = ALL ? (g) => g === 'all' : L.ok0; };
@@ -29,7 +29,7 @@ for (const L of LEVELS) L.ok0 = L.ok;
 const DIRCH = 'urdl'; // ↑→↓←
 const MODECH = { 'normal,2': '', 'special,2': 's', 'jump,2': 'j', 'jump,1': 'J', 'flip,2': 'x', 'flip,1': 'X' };
 
-const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+export const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 // n 個のサイコロを重ならないマスに、乱数の向きで置く [[x, z, 向き番号]…]
 function scatter(N, n) {
   const cells = new Set(), dice = [];
@@ -57,7 +57,7 @@ function clearableTops(n) {
 // 上の目が top になる向き番号を1つ選ぶ
 function orientFor(top) { const os = ORIENT.map((o, k) => [o, k]).filter(([o]) => o.t === top); return os[ri(0, os.length - 1)][1]; }
 // 最初から消える形（同じ目が目の数以上つながっている所）があるか
-function alreadyMatched(dice) {
+export function alreadyMatched(dice) {
   const topAt = new Map(dice.map(([x, z, o]) => [x + ',' + z, ORIENT[o].t])), seen = new Set();
   return dice.some(([x, z, o]) => {
     const v = ORIENT[o].t; if (v === 1 || seen.has(x + ',' + z)) return false;
@@ -187,7 +187,7 @@ function eachMove(W, moves, f) {
   }
 }
 // 手の一覧 acts を、歩く道も含めた答えの文字にする
-function pathOf(S0, acts, moves) {
+export function pathOf(S0, acts, moves) {
   let S = S0, path = '';
   for (const [x, z, dir, mode, dist] of acts) {
     const w = walkable(S, moves).find(([P]) => P.cx === x && P.cz === z);
@@ -199,7 +199,7 @@ function pathOf(S0, acts, moves) {
 }
 
 // 盤面 B で達成できるお題と、その最短の手順を探す { found：お題 → { depth 手数, path 手の文字 }, overflow }
-function solve(B, L) {
+export function solve(B, L) {
   const S0 = makeState(B.N, B.start, B.dice), basic = L.moves === 'basic';
   const { found, overflow } = search(basic ? { S: S0, path: '' } : { S: S0, acts: [] }, L, (basic ? basicExpander : freeExpander)(S0, L));
   if (!overflow) for (const f of Object.values(found)) { f.path = basic ? f.node.path : pathOf(S0, f.node.acts, MOVESETS[L.moves]); delete f.node; }
@@ -274,18 +274,22 @@ export function generateOne(L) {
 export const MIN_N = 8; // お題の盤面の最低の広さ
 // KEY：答えの文字 → [やり方, 距離]／met：お題を達成したか／shift：問題の位置を (ox,oz) ずらす
 const KEY = { '': ['normal', 2], s: ['special', 2], j: ['jump', 2], J: ['jump', 1], x: ['flip', 2], X: ['flip', 1] };
-const met = (S, g) => g === 'all' ? S.s.every((v) => v) : g.startsWith('chain') ? S.maxChain >= +g.slice(5) : S.sunk >= +g.slice(5);
+// お題 P を達成したか（runs：始めた連鎖の本数。P.c 連鎖数・P.k 本数の条件は、自動作成で付けた時だけある）
+const met = (S, P, runs) => metGoal(S, P.g) && S.maxChain >= (P.c || 0) && runs >= (P.k || 0);
+const metGoal = (S, g) => g === 'all' ? S.s.every((v) => v) : g.startsWith('chain') ? S.maxChain >= +g.slice(5) : S.sunk >= +g.slice(5);
 const shift = (P, NN, ox, oz) => ({ ...P, N: NN, s: [P.s[0] + ox, P.s[1] + oz], d: P.d.split(' ').map((t) => `${+t[0] + ox}${+t[1] + oz}${t[2]}${t[3]}`).join(' ') });
 // 答えの手順どおりに動かして、お題を達成できるか確かめる
 function solves(P) {
-  let S = makeState(P.N, P.s, P.d.split(' ').map((t) => [+t[0], +t[1], orientOf(+t[2], +t[3])]));
+  let runs = 0, S = makeState(P.N, P.s, P.d.split(' ').map((t) => [+t[0], +t[1], orientOf(+t[2], +t[3])]));
   for (const t of P.a.split(' ').filter(Boolean)) {
     const [mode, dist] = KEY[t.slice(1).replace('*', '')];
     const T = act(S, 'urdl'.indexOf(t[0]), mode, dist);
     if (!T || !!T.moved !== t.endsWith('*')) return false;
+    // 1の目でないサイコロが1連鎖目として消えたら、新しい連鎖の始まり
+    if (T.sunk > S.sunk && T.s.some((v, i) => v && !S.s[i] && T.ch[i] === 1 && ORIENT[T.o[i]].t !== 1)) runs++;
     S = T;
   }
-  return met(S, P.g);
+  return met(S, P, runs);
 }
 // 小さい盤面を 8×8 の中に置く。置く位置は真ん中に近い順に試し、答えがそのまま通る最初の位置に決める。置けなければ null
 export function pad(P) {

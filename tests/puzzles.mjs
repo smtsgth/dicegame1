@@ -1,19 +1,23 @@
 // お題のテスト：お題の答え（puzzles.js の a）を自分のキャラクターで打って、クリアになるかを確かめる
 //   node tests/puzzles.mjs          全部（2,000問）
 //   node tests/puzzles.mjs --quick  各段階から20問ずつ（10問おき）
+// 自作（cu）には、条件つき（手数・連鎖数・本数）の問題をその場で作って入れる
 import { openGame } from './lib.mjs';
 
 const ALL = !process.argv.includes('--quick');
 const { page, errors, close } = await openGame();
 const t0 = Date.now();
-const res = await page.evaluate((ALL) => {
+const res = await page.evaluate(async (ALL) => {
   const g = window.__game;
   const out = { tried: 0, fails: [] };
   const busy = () => [...g.dice()].some((d) => d.anim) || !!g.creatures[0].anim;
   const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 30); };
+  const { LEVELS, setSeed } = await import('/src/game/puzzle-gen.js'), { generatePlanned } = await import('/src/game/puzzle-plan-gen.js');
+  setSeed(3); g.PUZZLES.cu = [];
+  for (const [m, c, k] of [[20, 0, 0], [0, 20, 0], [0, 0, 20], [20, 10, 11], [8, 3, 2]]) for (const n of [1, 6, 10]) g.PUZZLES.cu.push(generatePlanned(LEVELS[n - 1], { m, c, k }));
   for (const lv of Object.keys(g.PUZZLES)) {
     const list = g.PUZZLES[lv];
-    for (let i = 0; i < list.length; i += ALL ? 1 : 10) {
+    for (let i = 0; i < list.length; i += ALL || lv === 'cu' ? 1 : 10) {
       g.seed(1);
       g.startPuzzle(lv, i);
       run(5);

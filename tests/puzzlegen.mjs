@@ -1,6 +1,8 @@
 // お題の自動作成：Node だけで（ブラウザなしで）各段階の問題を作り、
 //   ① 8×8 の盤面に置いて答えが通る問題だけが出ること ② 同じ種なら同じ問題ができること ③ 難しさの手数の範囲に入ること を確かめる
+//   ④ 条件つき（手数・連鎖数・本数）は、決めた手数ちょうどで、条件も満たして解けること
 import { LEVELS, generateOne, pad, setAll, setSeed } from '../src/game/puzzle-gen.js';
+import { generatePlanned, planMin } from '../src/game/puzzle-plan-gen.js';
 
 const PER = 4, KEYS = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7'];   // 深い段階は時間がかかるので、速い段階だけ
 setAll(false);
@@ -19,5 +21,15 @@ for (const k of KEYS) {
   made += a.length; if (!ok) fails++;
   console.log(`${ok ? 'OK' : 'NG'}  ${k}  ${a.length}問${same ? '' : '　種が同じでも違う問題になった'}${inRange ? '' : '　手数・盤面が範囲外'}`);
 }
+// 条件 [手数, 連鎖数, 本数]（0 は無効）。solves（pad の中）が、答えで全部消えて連鎖数・本数も足りるかを見る
+for (const [m, c, k] of [[1, 0, 0], [20, 0, 0], [0, 20, 0], [0, 0, 20], [20, 20, 0], [20, 0, 20], [20, 10, 11], [8, 3, 2], [0, 10, 10]]) {
+  for (const L of [LEVELS[0], LEVELS[4], LEVELS[9]]) {
+    const gen = () => { setSeed(11); for (let t = 0; t < 60; t++) { const P = generatePlanned(L, { m, c, k }); if (P) return P; } return null; };
+    const P = gen(), ok = !!P && !!pad(P) && (m ? P.m === m : P.m >= planMin({ c, k })) && (P.c || 0) === c && (P.k || 0) === k && JSON.stringify(P) === JSON.stringify(gen());
+    if (P) made++; if (!ok) fails++;
+    console.log(`${ok ? 'OK' : 'NG'}  条件 手数${m}・連鎖数${c}・本数${k}  ${L.key}  ${P ? `${P.m}手・${P.N}×${P.N}` : '作れない'}`);
+  }
+}
+if (generatePlanned(LEVELS[4], { m: 5, c: 4, k: 3 })) { fails++; console.log('NG  手数が足りない条件で問題ができた'); }
 console.log(JSON.stringify({ test: 'puzzlegen', levels: KEYS.length, made, fails }));
 process.exit(fails ? 1 : 0);
