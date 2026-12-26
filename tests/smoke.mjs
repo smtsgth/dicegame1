@@ -119,6 +119,19 @@ try {
   check('チュートリアルの Y キーで確認の窓が出る', await visible('askquit') && await ev(() => document.getElementById('askquitmsg').textContent.startsWith('チュートリアル')));
   await page.keyboard.press('Escape');
   check('Esc でチュートリアルを続ける', !(await visible('askquit')) && await ev(() => !!window.__game.tut));
+  // 足元の目：転がした後の上面 ⇔ 展開図
+  const net = () => ev(async () => {
+    const { faces } = await import('/src/game/orient.js'), { at, creatures } = await import('/src/game/board.js'), { updateCompass } = await import('/src/app/compass.js');
+    updateCompass();
+    const c = creatures[1], f = faces(at(c.x, c.z));
+    const shown = ['up', 'right', 'down', 'left', 'top', 'bottom'].map((k) => document.querySelectorAll(`#cf-${k} i[style]`).length).join('');
+    return { shown, roll: [f.s, f.w, f.n, f.e, f.t, f.b].join(''), net: [f.n, f.e, f.s, f.w, f.t, f.b].join(''), bottom: document.getElementById('cf-bottom').offsetHeight > 0 };
+  });
+  const r1 = await net(); await page.keyboard.press('1'); const r2 = await net();
+  check('足元の目は、はじめは転がした後の上面', r1.shown === r1.roll && !r1.bottom, JSON.stringify(r1));
+  check('1 キーで展開図に切り替わり、6面の目が合う', r2.shown === r2.net && r2.bottom, JSON.stringify(r2));
+  await page.click('#compass');
+  check('クリックで転がした後の上面に戻る', (await net()).shown === r1.roll);
   await page.click('#tutquit');
   await steps(0.2);
   check('チュートリアルからタイトルへ戻る', await visible('title'));
