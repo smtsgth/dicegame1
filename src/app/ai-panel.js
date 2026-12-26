@@ -1,6 +1,6 @@
 // CPU の細かい設定の窓：キャラクター・強さ・性格のつまみ（保存枠は ai-saves.js、説明の吹き出しは ai-tip.js、設定の作り方は ai-slot.js）
 import { AI_LEVELS, AI_LEVEL_NAMES, AI_PARAM_DEFS, nnFields, resolveAuto } from '../ai.js';
-import { JUMP_TIME, RISE_TIME, ROLL_TIME, SINK_TIME, WALK_TIME } from '../game/constants.js';
+import { JUMP_TIME, ROLL_TIME, WALK_TIME } from '../game/constants.js';
 import { settings } from '../game/settings.js';
 import { creatures } from '../game/board.js';
 import { makeLabel } from '../gfx/label.js';
@@ -12,35 +12,15 @@ import { toast } from './messages.js';
 import { renderAiSaves, initAiSaves } from './ai-saves.js';
 import { copySlot, isDefault, listOf, presetSlot, setDefault, setListed } from './ai-slot.js';
 import './ai-tip.js';
-import { syncPauseVol } from './pause-panel.js';
+import { cpuCount, setMinCpu, syncAiSummary } from './ai-summary.js';
 import { initTrainUi, nnWeightsHtml } from './train-ui.js';
 import { trainer, setOpp } from './weights.js';
-import { syncTitleUI, syncSetSummary } from './title.js';
+import { syncSetSummary } from './settings-ui.js';
 
 // ---- CPU の細かい設定 ----
 let aiTab = 0;
-let aiMin = 0; // 学習の窓から開いたとき、選んだ CPU の番号までは必ず出す
 // いま選んでいる CPU の設定
 const curSlot = () => settings.aiSlots[aiTab];
-// CPU の数（人が遊ぶなら人数−1）。学習の窓から開いた時は、選んだ CPU の番号までは必ず出す
-const cpuCount = () => Math.max(aiMin, settings.control === 'human' ? settings.players - 1 : settings.players);
-// CPU 設定の要約（タイトル画面の釦の文字）を更新する
-export function syncAiSummary() {
-  const n = cpuCount();
-  const used = settings.aiSlots.slice(0, Math.max(1, n)).map((s) => s.preset);
-  const same = used.every((p) => p === used[0]);
-  const sel = $('ailevel');
-  sel.querySelector('option[value=mixed]').hidden = same;
-  sel.value = same ? (used[0] === 'custom' ? 'custom' : used[0]) : 'mixed';
-}
-// 湧き上がる・消える速さの初期値（「初期値」釦）
-export const RST_DEFAULT = { riseTime: RISE_TIME, sinkTime: SINK_TIME };
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-rst]'); if (!b || b.disabled) return;
-  e.preventDefault();
-  settings[b.dataset.rst] = RST_DEFAULT[b.dataset.rst];
-  audio.sfx('ui'); syncTitleUI(); saveSettings(); syncPauseVol();
-});
 // ×1.0 に戻す釦を付ける項目（速さ・跳ぶ高さの見た目の倍率）
 const X1_KEYS = ['walkSpeed', 'rollSpeed', 'jumpSpeed', 'jumpArc', 'flipArc'];
 // ---- 項目 1 つぶんの行 ----
@@ -100,7 +80,7 @@ $('aichar').addEventListener('click', (e) => {
   audio.sfx('ui'); renderAiPanel();
 });
 // 窓を開く。min：この番号の CPU までは必ず出す
-function openAiPanel(min = 0) { aiMin = min; audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); }
+function openAiPanel(min = 0) { setMinCpu(min); audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden'); }
 $('aibtn').addEventListener('click', () => { audio.init(); openAiPanel(); });
 $('pauseaibtn').addEventListener('click', () => openAiPanel()); // 一時停止中。閉じたら、いま遊んでいる CPU にすぐ反映する
 // 学習の窓の「細かく設定」：相手を「カスタム」にして、そのCPUの設定を開く（まだ「カスタム」でなければ CPU1）（閉じたら学習の窓の表示も新しくする）

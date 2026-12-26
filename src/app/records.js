@@ -5,7 +5,7 @@
 export const MAX_RECORDS = 100;    // 新しい順に残す件数
 export const KEEP_RECENT = 8;      // 新しい順にリプレイを残す件数
 export const KEEP_BEST = 10;       // 自分の得点が高い順にリプレイを残す件数
-export const KEEP_WATCH = 3;       // CPUだけの試合で、1位の得点が高い順にリプレイを残す件数
+const KEEP_WATCH = 3;       // CPUだけの試合で、1位の得点が高い順にリプレイを残す件数
 
 // 成績の得点：自分が遊んだ試合は自分の得点、CPUだけの試合は1位の得点
 export const scoreOf = (r) => (r.me >= 0 ? r.rows[r.me].score : Math.max(...r.rows.map((x) => x.score)));

@@ -68,6 +68,26 @@ function subtractRivals(best, roots, w) {
   return top;
 }
 
+// ビームに残す盤面の1件：S 盤面／v 良さ／u 割り引いた後の良さ／t ここまでの時間／fm この盤面へ行ける最初の一手の集まり（32 通りをビットで持つ）
+// fm の手すべてに、良さ u を届ける
+function credit(gain, fm, u) { for (let m = fm; m; m &= m - 1) { const a = 31 - Math.clz32(m & -m); if (u > gain[a]) gain[a] = u; } }
+// ビームの1件 nd から打てる手を全部試し、この手数の盤面（layer.at 指紋 → 1件、layer.next 出てきた順）に加える。roots：1手目の時だけ、打った直後の盤面を入れる
+function expand(nd, layer, roots) {
+  for (let a = 0; a < 32; a++) { // a：行動の番号（方向 × 8 ＋ やり方）。2手目以降は、最初の一手を引き継ぐ
+    const ch = child(nd.S, a >> 3, a & 7, layer.w); if (!ch || layer.seen.has(ch.key)) continue;
+    if (roots) roots[a] = ch.S;
+    merge(layer, ch, nd.t + ch.S.took, nd.fm || 1 << a);
+  }
+}
+// 手を打った後の盤面 ch（時間 t、最初の一手 fm）を加える。同じ盤面がもうあれば、1 件にまとめる
+function merge({ at, next, gain, w, v0, gd }, { S, v: known, key }, t, fm) {
+  const old = at.get(key);
+  if (!old) { const v = known ?? value(S, w), e = { S, v, u: gd === 1 ? v : v0 + (v - v0) * gd, t, fm }; at.set(key, e); next.push(e); } // 深い手ほど、開始時からの伸びを割り引く
+  else if (Math.abs(t - old.t) < 1e-6) old.fm |= fm; // 同じ盤面に同じ時間で着く：最初の一手を足す
+  else if (t < old.t) { credit(gain, old.fm, old.u); old.S = S; old.t = t; old.fm = fm; } // もっと速い手順：入れ替える（遅い方の最初の一手には、ここまでの良さだけ届ける）
+  else credit(gain, fm, old.u); // 遅い手順：良さだけ届けて、先は読まない
+}
+
 // 先読みの入口。c：考える生き物、depth：何手先まで、width：ビームの幅。
 // depth 手先まで、各手で上位 width 個の盤面だけを残して進める（ビームサーチ）。
 // 違う手順でも同じ盤面になることがとても多い（右→上と上→右、歩くのと跳ぶのなど。まとめないと、4 手目に残した 24 個のうち、
@@ -75,26 +95,16 @@ function subtractRivals(best, roots, w) {
 // 前の手数までに出てきた盤面へ戻る手も捨てる。まとめた分、速くなり、同じ幅でもずっと広く読める。
 // 戻り値は { best：最初の一手（行動の番号）→ その手から始まる道筋で見つかった一番よい盤面の良さ, vmax }。よくなる手が無ければ null
 export function plan(c, depth, width = searchCfg.width) {
-  const S0 = simOf(c), { gamma, minGain, rival } = searchCfg, w = depth >= DEEP_DEPTH ? searchCfg.deepW : searchCfg.w, v0 = value(S0, w);
-  const t0 = performance.now(), lim = searchCfg.budget; // 思考ごとの時間上限（ミリ秒、0＝なし）。超えたらそこまでの読みで決める
-  const inTime = () => !lim || performance.now() - t0 < lim;
+  const S0 = simOf(c), { gamma, minGain, rival, budget } = searchCfg, w = depth >= DEEP_DEPTH ? searchCfg.deepW : searchCfg.w, v0 = value(S0, w);
+  const until = budget ? performance.now() + budget : Infinity, inTime = () => until === Infinity || performance.now() < until; // 思考ごとの時間上限（ミリ秒、0＝なし）。超えたらそこまでの読みで決める
   const gain = new Float64Array(32).fill(-Infinity), roots = new Array(32); // 最初の一手ごとの：見つかった一番よい良さ／打った直後の盤面
-  // ビームに残す盤面の1件：S 盤面／v 良さ／u 割り引いた後の良さ／t ここまでの時間／fm この盤面へ行ける最初の一手の集まり（32 通りをビットで持つ）
-  const credit = (fm, u) => { for (let m = fm; m; m &= m - 1) { const a = 31 - Math.clz32(m & -m); if (u > gain[a]) gain[a] = u; } }; // fm の手すべてに、良さ u を届ける
   const seen = new Set([hashOf(S0)]); // これまでの手数で出てきた盤面の指紋
   let beam = [{ S: S0, t: 0, fm: 0 }];
   for (let d = 1, gd = 1; d <= depth; d++, gd *= gamma) { // gd：d 手目の割引（gamma の d−1 乗）
-    const at = new Map(), next = []; // at：この手数で出てきた盤面（指紋 → 1件）
-    for (const nd of beam) if (inTime()) for (let dir = 0; dir < 4; dir++) for (let j = 0; j < 8; j++) {
-      const ch = child(nd.S, dir, j, w); if (!ch || seen.has(ch.key)) continue;
-      const { S, key } = ch, a = dir * 8 + j, fm = nd.fm || 1 << a, t = nd.t + S.took, old = at.get(key); // a：行動の番号。2手目以降は、最初の一手を引き継ぐ
-      if (d === 1) roots[a] = S;
-      if (!old) { const v = ch.v ?? value(S, w), e = { S, v, u: gd === 1 ? v : v0 + (v - v0) * gd, t, fm }; at.set(key, e); next.push(e); } // 深い手ほど、開始時からの伸びを割り引く
-      else if (Math.abs(t - old.t) < 1e-6) old.fm |= fm; // 同じ盤面に同じ時間で着く：最初の一手を足す
-      else if (t < old.t) { credit(old.fm, old.u); old.S = S; old.t = t; old.fm = fm; } // もっと速い手順：入れ替える（遅い方の最初の一手には、ここまでの良さだけ届ける）
-      else credit(fm, old.u); // 遅い手順：良さだけ届けて、先は読まない
-    }
-    for (const e of next) credit(e.fm, e.u);
+    const layer = { at: new Map(), next: [], seen, gain, w, v0, gd };
+    for (const nd of beam) if (inTime()) expand(nd, layer, d === 1 ? roots : null);
+    const { at, next } = layer;
+    for (const e of next) credit(gain, e.fm, e.u);
     if (d === depth || !next.length || !inTime()) break;
     for (const k of at.keys()) seen.add(k);
     next.sort((a, b) => b.v - a.v); beam = next.slice(0, width); // 良い順に並べて、上位だけを次の手へ

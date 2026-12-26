@@ -6,7 +6,7 @@ import { creatures } from '../game/board.js';
 import { G } from './state.js';
 import { $, audio, cam, camera, renderer, saveSettings, scene } from './core.js';
 import { bindParts, partPic, partReset, partSlider, syncParts } from './part-volume.js';
-import { syncTitleUI } from './title.js';
+import { RST_DEFAULT, syncTitleUI } from './settings-ui.js';
 
 // 一時停止中の音量（タイトルの設定と同じ値）
 export function syncPauseVol() {
@@ -92,3 +92,10 @@ export function pauseShot() {
     $('resumebtn').classList.add('shot');
   } catch (e) { $('resumebtn').classList.remove('shot'); }
 }
+// 湧き上がる・消える速さの「初期値」釦（設定の窓とこの窓の両方）
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rst]'); if (!b || b.disabled) return;
+  e.preventDefault();
+  settings[b.dataset.rst] = RST_DEFAULT[b.dataset.rst];
+  audio.sfx('ui'); syncBoth(); saveSettings();
+});

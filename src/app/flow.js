@@ -10,11 +10,10 @@ import { held } from './input-state.js';
 import { avatar, fmtTime } from './hud.js';
 import { bigText } from './messages.js';
 import { startGameMusic, syncShuffleBtn } from './music.js';
-import { endTutorial } from './tutorial-mode.js';
+import { leaveSpecial } from './special-mode.js';
 import { closePart, closeSub, pauseShot, syncPauseVol } from './pause-panel.js';
-import { endPuzzle } from './puzzle-mode.js';
 import { songIsOpen } from './set-song.js';
-import { setupTitleScene } from './title.js';
+import { setupTitleScene } from './title-scene.js';
 import { randomState, setRandomState } from '../game/rng.js';
 import { rep, recAbort, recBegin, recFinish } from './replay.js';
 
@@ -82,8 +81,7 @@ export function togglePause() {
 // タイトルへ戻る：チュートリアル・お題・記録を終わらせて、画面を切り替える
 export function toTitle() {
   recAbort(); if (rep.play && rep.onEnd) rep.onEnd(); if (rep.onStart) rep.onStart(0);
-  if (G.tut) endTutorial();
-  if (G.pz) endPuzzle();
+  leaveSpecial();
   G.state = 'title';
   for (const id of ['over', 'pause', 'hud', 'dicepanel']) $(id).classList.add('hidden'); closePart();
   $('title').classList.remove('hidden');

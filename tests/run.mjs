@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
 
 const RUNS = [
+  ['読み込みが輪になっていないか（Node だけで動く）', 'tests/imports.mjs'],
   ['画面の流れ', 'tests/smoke.mjs'],
   ['得点の成績の決まり（Node だけで動く）', 'tests/records.mjs'],
   ['再現（乱数を固定した CPU どうしのゲーム）', 'tests/replay.mjs'],
