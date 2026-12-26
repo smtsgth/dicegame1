@@ -4,6 +4,7 @@ import { G } from './state.js';
 import { $, audio, cam } from './core.js';
 import { act } from './actions.js';
 import { humanTrick } from './creature-pose.js';
+import { toggleCompass } from './compass.js';
 import { cycleMap } from './minimap.js';
 import { nextSong, prevSong, toggleMute, toggleShuffle } from './music.js';
 import { toTitle, togglePause } from './flow.js';
@@ -48,7 +49,7 @@ const PLAY_KEYS = {
   KeyV: () => { cam.pitchAdj = 0; cam.yawTarget = Math.round(cam.yawTarget / (Math.PI / 2)) * (Math.PI / 2); }, // 視点を正面にそろえる
   KeyG: toggleCamFix, Tab: (e) => { e.preventDefault(); G.followIdx = (G.followIdx + 1) % creatures.length; },
   KeyP: togglePause, Escape: togglePause, KeyU: undo, Backspace: undo,
-  KeyN: nextSong, KeyB: prevSong, KeyM: toggleMute, KeyL: () => cycleMap(), KeyH: () => toggleHelp(),
+  KeyN: nextSong, KeyB: prevSong, KeyM: toggleMute, KeyL: () => cycleMap(), Digit1: toggleCompass, KeyH: () => toggleHelp(),
   NumpadAdd: () => zoom(-2), NumpadSubtract: () => zoom(2),
 };
 // お題解き・チュートリアルの間だけのキー：上の窓の釦を押したのと同じ

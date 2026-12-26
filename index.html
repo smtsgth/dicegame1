@@ -26,20 +26,21 @@
     <div id="filllabel">盤面のサイコロ <span id="fillpct">0%</span>（<span id="endtxt">80%</span>で終了）</div>
     <div id="fillbar"><div id="fill"></div></div>
   </div>
-  <div id="compass">
+  <div id="compass" title="クリック / 1 キーで 転がした後の上面・展開図 を切り替え">
     <div class="cface" id="cf-up"></div>
     <div class="cface" id="cf-left"></div>
     <div class="cface center" id="cf-top"></div>
     <div class="cface" id="cf-right"></div>
     <div class="cface" id="cf-down"></div>
-    <div id="compasslbl">転がした後の上面</div>
+    <div class="cface" id="cf-bottom"></div>
+    <div id="compasslbl"></div>
   </div>
   <div id="songtoast"></div>
   <div id="help">
     <div><b class="hg">移動</b> <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動・転がす</span> <span><kbd>Space</kbd><span class="pl">+</span>方向 2マス跳ぶ</span> <span><kbd>Shift</kbd><span class="pl">+</span>方向 飛び降りる / 押し飛ばす</span> <span><kbd>Shift</kbd><span class="pl">+</span><kbd>Space</kbd> / <kbd>Shift</kbd><span class="pl">+</span><kbd>X</kbd> 1マス</span></div>
     <div><b class="hg">サイコロ</b> <span><kbd>X</kbd><span class="pl">+</span>方向 サイコロごとジャンプ（床では1マス押し）</span> <span><kbd>K</kbd> 持ち上げる・投げる（<kbd>K</kbd><span class="pl">+</span>方向 その向きへ）</span> <span><kbd>Shift</kbd><span class="pl">+</span><kbd>K</kbd> 置く</span> <span><kbd>J</kbd> 空中技（<kbd>Shift</kbd><span class="pl">+</span><kbd>J</kbd> 大技）</span></div>
     <div><b class="hg">マウス</b> <span><i class="ms" aria-label="マウス"><svg><use href="#i-mouse-left"/></svg></i> 移動</span> <span><i class="ms" aria-label="マウス"><svg><use href="#i-mouse-right"/></svg></i> 跳ぶ</span> <span><i class="ms" aria-label="マウス"><svg><use href="#i-mouse-middle"/></svg></i> サイコロごと・隣なら1マス</span> <span><i class="ms" aria-label="マウス"><svg><use href="#i-mouse-left"/></svg></i>ドラッグ 視点</span> <span><i class="ms" aria-label="マウス"><svg><use href="#i-mouse-wheel"/></svg></i>ホイール ズーム</span></div>
-    <div><b class="hg">視点ほか</b> <span><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd><kbd>F</kbd> 視点</span> <span><kbd>Tab</kbd> 追う相手</span> <span><kbd>G</kbd> 視点固定</span> <span><kbd>L</kbd> 地図</span> <span><kbd>N</kbd>/<kbd>B</kbd> 次/前の曲</span> <span><kbd>M</kbd> 消音</span> <span><kbd>P</kbd> ポーズ</span> <span><kbd>H</kbd> 操作説明</span></div>
+    <div><b class="hg">視点ほか</b> <span><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd><kbd>F</kbd> 視点</span> <span><kbd>Tab</kbd> 追う相手</span> <span><kbd>G</kbd> 視点固定</span> <span><kbd>L</kbd> 地図</span> <span><kbd>1</kbd> 足元の目</span> <span><kbd>N</kbd>/<kbd>B</kbd> 次/前の曲</span> <span><kbd>M</kbd> 消音</span> <span><kbd>P</kbd> ポーズ</span> <span><kbd>H</kbd> 操作説明</span></div>
   </div>
   <button id="helpbtn" type="button" title="操作説明を出す・しまう（H キー）" aria-label="操作説明を出す・しまう">⌨ 操作説明</button>
   <div id="pad">
@@ -318,6 +319,7 @@
   <div class="psegs">
     <div class="psegrow"><b>視点</b><div data-for="camfix"></div></div>
     <div class="psegrow"><b>消える時の演出</b><div data-for="fxlevel"></div></div>
+    <div class="psegrow"><b>足元の目</b><select id="compassmode" data-seg><option value="roll">転がした後の上面</option><option value="net">展開図</option></select></div>
     <div class="psegrow"><b>画質</b><div data-for="quality"></div></div>
     <div class="psegrow"><b>影</b><div data-for="shadows"></div></div>
   </div>

@@ -1,43 +1,61 @@
-// 足元のサイコロの目（上と 4 方向）を表示する羅針盤
+// 足元のサイコロの目の表示（左下）。真ん中は上の目で、まわりは2通りから選べる：
+//   roll 転がした後の上面：その方向へ転がすと、上に来る目
+//   net 展開図：いまその方向を向いている面の目と、一番下に底の目
 import { PIP_CELLS } from '../data/display.js';
 import { DIRS, PIP_COLORS } from '../game/constants.js';
 import { faceToward } from '../game/orient.js';
 import { at, creatures } from '../game/board.js';
+import { loadStr, saveStr } from '../game/storage.js';
 import { G } from './state.js';
-import { $ } from './core.js';
+import { $, audio } from './core.js';
 import { screenToWorldDir } from './input-state.js';
 
-let lastCompass = '';
-const cmpMemo = [NaN, NaN, NaN, NaN, NaN, NaN]; // コンパスを前に計算したときの、サイコロの向き・上の目・カメラの向き
+const LABELS = { roll: '転がした後の上面', net: '展開図' };
+const MODE_KEY = 'korokoro-compass'; // 選んだ表示は端末に覚えておく
+const SIDES = ['cf-up', 'cf-right', 'cf-down', 'cf-left'];
+let mode = loadStr(MODE_KEY) === 'net' ? 'net' : 'roll';
+let last = ''; // いま出している目（サイコロの上にいなければ 'off'）
+const memo = [NaN, NaN, NaN, NaN, NaN, NaN]; // 前に計算した時の、サイコロの向き・上の目・カメラの向き
 // サイコロの目の絵（9マスの点）を作る
 function setPips(el, v) {
   el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i${PIP_CELLS[v]?.includes(i) ? ` style="background:${PIP_COLORS[v]}"` : ''}></i>`).join('');
   el.classList.toggle('one', v === 1);
 }
+// 表示の種類を m に合わせ、目を出し直す
+function applyMode(m) {
+  mode = m; last = ''; memo.fill(NaN);
+  $('compass').classList.toggle('net', m === 'net');
+  $('compasslbl').textContent = LABELS[m];
+  $('compassmode').value = m;
+}
+function setMode(m) { applyMode(m); saveStr(MODE_KEY, m); updateCompass(); }
+// 転がした後の上面 ⇔ 展開図（1 キー・表示をクリック）
+export function toggleCompass() { audio.sfx('ui'); setMode(mode === 'net' ? 'roll' : 'net'); }
+$('compass').addEventListener('click', toggleCompass);
+$('compassmode').addEventListener('change', (e) => setMode(e.target.value));
+applyMode(mode);
+
+// 前と同じ向きか。違えば覚え直す。目は「サイコロの向き・上の目・カメラの向き（4方向のどれか）」だけで決まる
+function unchanged(d, cam) {
+  const q = d.q;
+  if (q.x === memo[0] && q.y === memo[1] && q.z === memo[2] && q.w === memo[3] && d.top === memo[4] && cam === memo[5]) return true;
+  memo[0] = q.x; memo[1] = q.y; memo[2] = q.z; memo[3] = q.w; memo[4] = d.top; memo[5] = cam;
+  return false;
+}
 // 目の表示を、いまの足元のサイコロに合わせる
 export function updateCompass() {
-  const ids = ['cf-up', 'cf-right', 'cf-down', 'cf-left'];
-  const comp = $('compass');
-  const fc = G.human || creatures[G.followIdx];
-  const here = fc && at(fc.x, fc.z);
-  if (here && here.state === 'normal') {
-    // 転がっている最中は前の表示をそのまま残す（暗転させない）
-    // 目は「サイコロの向き・上の目・カメラの向き（4方向のどれか）」だけで決まるので、どれも前と同じなら何もしない
-    const q = here.q, s0 = screenToWorldDir(0);
-    if (!here.anim && (lastCompass === 'off' || q.x !== cmpMemo[0] || q.y !== cmpMemo[1] || q.z !== cmpMemo[2] || q.w !== cmpMemo[3] || here.top !== cmpMemo[4] || s0 !== cmpMemo[5])) {
-      cmpMemo[0] = q.x; cmpMemo[1] = q.y; cmpMemo[2] = q.z; cmpMemo[3] = q.w; cmpMemo[4] = here.top; cmpMemo[5] = s0;
-      comp.classList.remove('off');
-      const vals = [here.top];
-      for (let i = 0; i < 4; i++) { const [dx, dz] = DIRS[screenToWorldDir(i)]; vals.push(faceToward(here.q, -dx, -dz)); }
-      const key = vals.join('');
-      if (key !== lastCompass) {
-        lastCompass = key;
-        setPips($('cf-top'), vals[0]);
-        ids.forEach((id, i) => setPips($(id), vals[i + 1]));
-      }
-    }
-  } else if (lastCompass !== 'off') {
-    lastCompass = 'off';
-    comp.classList.add('off');
+  const c = G.human || creatures[G.followIdx], d = c && at(c.x, c.z);
+  if (!d || d.state !== 'normal') {
+    if (last !== 'off') { last = 'off'; memo.fill(NaN); $('compass').classList.add('off'); }
+    return;
   }
+  if (d.anim || unchanged(d, screenToWorldDir(0))) return; // 転がっている最中は、前の表示をそのまま残す（暗転させない）
+  $('compass').classList.remove('off');
+  const k = mode === 'net' ? 1 : -1; // 転がすと上に来るのは、進む向きの反対側の面
+  const sides = SIDES.map((_, i) => { const [dx, dz] = DIRS[screenToWorldDir(i)]; return faceToward(d.q, k * dx, k * dz); });
+  const key = d.top + sides.join('');
+  if (key === last) return;
+  last = key;
+  setPips($('cf-top'), d.top); setPips($('cf-bottom'), 7 - d.top);
+  SIDES.forEach((id, i) => setPips($(id), sides[i]));
 }

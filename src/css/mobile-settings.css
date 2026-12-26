@@ -34,6 +34,7 @@
 /* 横長（高さが低い）：転がした後の上面を小さく下へ */
 @media (max-height: 500px) {
   #compass { bottom: 8px; grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); gap: 3px; padding: 6px 6px 18px; }
+  #compass.net { grid-template-rows: repeat(4, 34px); }
   #compass .cface { width: 34px; height: 34px; padding: 4px; }
   #compasslbl { font-size: 9px; bottom: 3px; }
   #over #ranking td, #over #ranking th { padding: 2px 6px; }

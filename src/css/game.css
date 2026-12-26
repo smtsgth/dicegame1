@@ -49,7 +49,7 @@ canvas { display: block; }
 #fillbar { position: relative; height: 12px; border-radius: 6px; background: rgba(20,26,40,.75); overflow: hidden; }
 #fill { height: 100%; width: 0; background: linear-gradient(90deg, #5fd38a, #f2c84b, #ef5a5a); transition: width .2s; }
 
-#compass { position: absolute; left: 12px; bottom: 68px; display: grid; grid-template-columns: repeat(3, 46px);
+#compass { pointer-events: auto; cursor: pointer; position: absolute; left: 12px; bottom: 68px; display: grid; grid-template-columns: repeat(3, 46px);
   grid-template-rows: repeat(3, 46px); gap: 4px; background: rgba(20,26,40,.6); padding: 8px 8px 22px; border-radius: 12px; }
 .cface { width: 46px; height: 46px; border-radius: 9px; background: linear-gradient(145deg, #fffdf6, #e9e1d0);
   display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 6px; gap: 1px;
@@ -59,6 +59,8 @@ canvas { display: block; }
 .cface.center { outline: 3px solid #ffe27a; }
 #cf-up { grid-column: 2; grid-row: 1; } #cf-left { grid-column: 1; grid-row: 2; } #cf-top { grid-column: 2; grid-row: 2; }
 #cf-right { grid-column: 3; grid-row: 2; } #cf-down { grid-column: 2; grid-row: 3; }
+#cf-bottom { display: none; grid-column: 2; grid-row: 4; }
+#compass.net { grid-template-rows: repeat(4, 46px); } #compass.net #cf-bottom { display: grid; } /* 展開図：一番下に底の目 */
 #compass.off .cface { opacity: .35; }
 #compasslbl { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 11px; color: #9fb3d9; }
 /* 下の操作説明：画面の幅に収まるように、項目の切れ目で折り返す（右下の釦の分は空ける）。H キー・釦で出す／しまう */
