@@ -2,7 +2,7 @@
 import { SONGS } from '../audio.js';
 import { settings } from '../game/settings.js';
 import { $, audio, saveSettings } from './core.js';
-import { toast } from './hud.js';
+import { toast } from './messages.js';
 import { bgmSel, syncSetSong } from './title.js';
 
 let songQueuePos = Math.floor(Math.random() * SONGS.length);

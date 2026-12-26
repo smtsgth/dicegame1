@@ -8,7 +8,7 @@ import { SPECIES, buildCreature } from '../creatures.js';
 import { G } from './state.js';
 import { aiPreviewSet, spIcon } from './preview.js';
 import { $, audio, saveSettings, scene } from './core.js';
-import { toast } from './hud.js';
+import { toast } from './messages.js';
 import { syncPauseVol } from './flow.js';
 import { initTrainUi, nnWeightsHtml } from './train-ui.js';
 import { trainer, setOpp } from './weights.js';

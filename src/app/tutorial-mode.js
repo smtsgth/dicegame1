@@ -10,8 +10,8 @@ import { G } from './state.js';
 import { $, audio, cam, fx, saveSettings } from './core.js';
 import { buildBoard } from './build.js';
 import { act } from './actions.js';
-import { held } from './input.js';
-import { bigText } from './hud.js';
+import { held } from './input-state.js';
+import { bigText } from './messages.js';
 import { startGameMusic } from './music.js';
 import { toTitle } from './flow.js';
 
