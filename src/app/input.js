@@ -52,7 +52,17 @@ const PLAY_KEYS = {
   NumpadAdd: () => zoom(-2), NumpadSubtract: () => zoom(2),
 };
 // お題解きの間だけのキー：上の窓の釦を押したのと同じ
-const PZ_KEYS = { KeyT: 'pzretry', KeyO: 'pzans', KeyI: 'pzmenu', KeyY: 'pzquit', Comma: 'pzprev', Period: 'pznext' };
+const PZ_KEYS = { KeyT: 'pzretry', KeyO: 'pzans', KeyI: 'pzmenu', Comma: 'pzprev', Period: 'pznext' };
+// やめる（Y）は、押し間違いでやめてしまわないように確認の窓を出す。窓が出ている間は、もう一度 Y でやめ、Esc で続ける（ほかのキーは効かない）
+const askOpen = () => !$('pzask').classList.contains('hidden');
+function askQuit(open) { held.clear(); audio.sfx('ui'); $('pzask').classList.toggle('hidden', !open); }
+function askKey(e) {
+  e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyY') $('pzaskyes').click(); else if (e.code === 'Escape') $('pzaskno').click();
+}
+$('pzaskno').addEventListener('click', () => askQuit(false));
+$('pzaskyes').addEventListener('click', () => { $('pzask').classList.add('hidden'); $('pzquit').click(); });
 const ZOOM_KEYS = { '+': -2, '=': -2, '-': 2 }; // 配列によって場所の違うキーは、出る文字で見分ける
 // 一時停止中：開いている窓があれば、Esc でその窓を閉じるのが先
 function pauseKey(e) {
@@ -82,8 +92,13 @@ window.addEventListener('keydown', (e) => {
   audio.init();
   if (G.state === 'title') return;
   if (G.state === 'pause') { pauseKey(e); return; }
+  if (askOpen()) { askKey(e); return; }
   if (moveKey(e)) return;
-  if (G.pz && PZ_KEYS[e.code]) { if (!e.repeat && $('pzlist').classList.contains('hidden')) $(PZ_KEYS[e.code]).click(); return; }
+  if (G.pz && (e.code in PZ_KEYS || e.code === 'KeyY')) {
+    if (e.repeat || !$('pzlist').classList.contains('hidden')) return;
+    if (e.code === 'KeyY') askQuit(true); else $(PZ_KEYS[e.code]).click();
+    return;
+  }
   if (PLAY_KEYS[e.code]) PLAY_KEYS[e.code](e); else if (e.key in ZOOM_KEYS) zoom(ZOOM_KEYS[e.key]);
 });
 window.addEventListener('keyup', (e) => {

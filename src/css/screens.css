@@ -100,17 +100,21 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pzpanel button:disabled { opacity: .45; cursor: default; }
 #pzpanel .tutbtns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 /* 釦：タイトル画面の釦と同じ白基調（色は縁と文字で見分ける）。右の小さな枠は押すキー */
-#pzpanel .pzbtn { --bc: #c3cee0; --tc: #3a4566; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 12px; cursor: pointer; white-space: nowrap;
+:is(#pzpanel, #pzask) .pzbtn { --bc: #c3cee0; --tc: #3a4566; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 12px; cursor: pointer; white-space: nowrap;
   background: #fff; border: 2px solid var(--bc); border-bottom-width: 4px; color: var(--tc); box-shadow: 0 3px 10px rgba(30,40,70,.12); }
-#pzpanel .pzbtn.gold { --bc: #ffbf20; --tc: #b06a00; }
-#pzpanel .pzbtn.blue { --bc: #7fb6ff; --tc: #2d6cc0; }
-#pzpanel .pzbtn.green { --bc: #7fd6a2; --tc: #1f8a52; }
-#pzpanel .pzbtn.violet { --bc: #c3a6ff; --tc: #6a4bc0; }
-#pzpanel .pzbtn:hover:not(:disabled) { background: #fffaf0; }
-#pzpanel .pzbtn[hidden] { display: none; }
-#pzpanel .pzbtn kbd { min-width: 1.6em; padding: 0 5px; font: bold 12px/1.5 system-ui, sans-serif; text-align: center; border-radius: 5px; background: #f4f7fc; color: #3a4566; border: 1px solid #c3cee0; border-bottom-width: 2px; }
-@media (pointer: coarse) { #pzpanel .pzbtn kbd { display: none; } #pzpanel .pzbtn { padding: 6px 9px; font-size: 13px; } #pzname { font-size: 18px; } }
-@media (max-height: 500px) { #pzpanel .pzbtn { padding: 2px 9px; border-bottom-width: 3px; } } /* 横向きのスマートフォンでは、盤面が隠れないよう低くする */
+:is(#pzpanel, #pzask) .pzbtn.gold { --bc: #ffbf20; --tc: #b06a00; }
+:is(#pzpanel, #pzask) .pzbtn.blue { --bc: #7fb6ff; --tc: #2d6cc0; }
+:is(#pzpanel, #pzask) .pzbtn.green { --bc: #7fd6a2; --tc: #1f8a52; }
+:is(#pzpanel, #pzask) .pzbtn.violet { --bc: #c3a6ff; --tc: #6a4bc0; }
+:is(#pzpanel, #pzask) .pzbtn:hover:not(:disabled) { background: #fffaf0; }
+:is(#pzpanel, #pzask) .pzbtn[hidden] { display: none; }
+:is(#pzpanel, #pzask) .pzbtn kbd { min-width: 1.6em; padding: 0 5px; font: bold 12px/1.5 system-ui, sans-serif; text-align: center; border-radius: 5px; background: #f4f7fc; color: #3a4566; border: 1px solid #c3cee0; border-bottom-width: 2px; }
+@media (pointer: coarse) { :is(#pzpanel, #pzask) .pzbtn kbd { display: none; } :is(#pzpanel, #pzask) .pzbtn { padding: 6px 9px; font-size: 13px; } #pzname { font-size: 18px; } }
+@media (max-height: 500px) { :is(#pzpanel, #pzask) .pzbtn { padding: 2px 9px; border-bottom-width: 3px; } } /* 横向きのスマートフォンでは、盤面が隠れないよう低くする */
+#pzask .panel { max-width: 420px; text-align: center; }
+#pzaskmsg { margin: 4px 0 16px; font-size: 17px; font-weight: bold; }
+#pzask .askbtns { display: flex; gap: 12px; justify-content: center; }
+#pzask .askbtns .pzbtn { font-size: 15px; padding: 8px 18px; }
 #pzpanel button.pzbtn.glow { background: #ff9a1f; border-color: #e07d00; color: #fff; animation: tutglow 1s ease-in-out infinite alternate; }
 #pzpanel button:disabled { opacity: .4; }
 #pzlist .panel { width: min(760px, 96vw); }
