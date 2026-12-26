@@ -52,7 +52,8 @@ export function recAct(kind, dir, mode, dist) {
 export function recFinish() {
   const r = rep.rec; rep.rec = null; if (!r) return null;
   const cs = board.creatures;
-  return { v: 1, seed: r.seed, settings: r.snap, w: r.w, dts: r.dts, acts: r.acts, track: r.track, human: G.human ? G.human.id : -1, scores: cs.map((c) => c.score), names: cs.map((c) => c.name) };
+  return { v: 1, seed: r.seed, settings: r.snap, w: r.w, dts: r.dts, acts: r.acts, track: r.track, human: G.human ? G.human.id : -1, scores: cs.map((c) => c.score), names: cs.map((c) => c.name),
+    size: board.N, time: Math.round(G.elapsed), rows: cs.map((c) => ({ name: c.name, score: c.score, maxChain: c.maxChain, cleared: c.cleared })) };
 }
 
 // ---- 再生 ----

@@ -49,6 +49,7 @@ export function endGame(reason) {
   G.state = 'over';
   held.clear();
   if (G.training) return;
+  const want = rep.play?.p.scores; // 再生なら、記録した得点（ゲームの更新で、展開が変わることがある）
   if (rep.play && rep.onEnd) rep.onEnd(); // 再生が終わったら、設定を元に戻す
   const rec = recFinish(); if (rec && rep.onFinish) rep.onFinish(rec); // 学習中は結果の窓を出さない（train.js が盤面を読む）
   const sorted = [...creatures].sort((a, b) => b.score - a.score);
@@ -62,7 +63,8 @@ export function endGame(reason) {
     sorted.map((c, i) => `<tr class="${c === G.human ? 'me' : ''}"><td>${i + 1}</td>
       <td class="who"><span class="av" style="--c:${c.slotColor}">${avatar(c)}</span>${c.name}</td>
       <td class="num sc">${c.score.toLocaleString()}</td><td class="num">${c.maxChain}</td><td class="num">${c.cleared}</td></tr>`).join('');
-  $('fdetail').textContent = `${N}×${N}　${fmtTime(G.elapsed)}`;
+  const changed = want && want.some((s, i) => creatures[i]?.score !== s);
+  $('fdetail').textContent = `${N}×${N}　${fmtTime(G.elapsed)}${changed ? '　※ゲームの更新で、記録した時と違う展開になりました' : ''}`;
   $('over').classList.remove('hidden');
   if (win || (!G.human) || creatures.length === 1) {
     audio.sfx('win');
