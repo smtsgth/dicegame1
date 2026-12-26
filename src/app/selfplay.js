@@ -11,7 +11,7 @@
 //   value   先読みの価値関数の学習用に、局面の特徴とその後の得点を集める
 //   duel    席ごとに重みを指定する対抗戦（重み対抗戦・アリーナ）
 // ■ 画面の部品は使わず、乱数の種 seed を決めれば同じ展開になる（再現・評価の比較のため）
-import { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
+import { presetSlot } from './ai-slot.js';
 import { settings } from '../game/settings.js';
 import { seedRandom } from '../game/rng.js';
 import * as board from '../game/board.js'; // N・grid・creatures は盤面を作り直すたびに入れ替わるので、名前空間越しに読む
@@ -65,11 +65,10 @@ function phi() {
   return total;
 }
 
-
 // 席（AIの設定）を作る。nn：ニューラルか／level：通常CPUの強さ／nnw：使う重みの名前（対抗戦用）／nnDepth：先読みの手数／
 // nnMix：先読みで決まらない時に通常CPUの考え方を使うか（併用。重みを学ぶ・比べる試合では使わない）
 // cfg：カスタム（CPU設定の細かい設定）のとき、その設定そのもの
-const slotOf = (nn, level, nnw = '', cfg = null, nnDepth = 0, nnMix = false) => (cfg ? { ...cfg, preset: 'custom', species: -1, color: -1, nn, nnw, nnDepth, nnMix } : { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT], species: -1, color: -1, nn, nnw, nnDepth, nnMix });
+const slotOf = (nn, level, nnw = '', cfg = null, nnDepth = 0, nnMix = false) => (cfg ? { ...cfg, preset: 'custom', species: -1, color: -1, nn, nnw, nnDepth, nnMix } : { ...presetSlot(level), nn, nnw, nnDepth, nnMix });
 
 // 席ごとの「ニューラルか」。種類：eval（1 体だけニューラル・残りは CPU）／imitate（全員 CPU・その行動を写し取る）／self（全員ニューラル）／cpu（1 体だけニューラル・学ぶ）
 const FLAGS = { eval: [true, false, false, false], imitate: [false, false, false, false], dagger: [true, true, true, true], distill: [true, true, true, true], value: [true, true, true, true], self: [true, true, true, true], cpu: [true, false, false, false] };

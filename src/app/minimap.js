@@ -10,7 +10,6 @@ import { SPECIES } from '../creatures.js';
 import { toast } from './messages.js';
 
 const mm = $('minimap'), mmg = mm.getContext('2d');
-// 小 → 大 → 非表示 を切り替える（L キー・地図をクリック・非表示のときは地図ボタン）
 // 地図の大きさ・表示を settings.map に合わせる
 function applyMap() {
   const m = MAP_MODES[settings.map] ? settings.map : 'small';
@@ -19,7 +18,7 @@ function applyMap() {
   $('mapbtn').classList.toggle('hidden', m !== 'off');
   if (m !== 'off' && mm.width !== MAP_MODES[m][0]) { mm.width = mm.height = MAP_MODES[m][0]; mm.style.width = mm.style.height = MAP_MODES[m][0] + 'px'; }
 }
-// 地図を 小 → 大 → 非表示 の順で切り替える（to を渡すと、その表示にする）
+// 地図を 小 → 大 → 非表示 の順で切り替える（L キー・地図をクリック・非表示のときは地図ボタン。to を渡すと、その表示にする）
 export function cycleMap(to) {
   const order = ['small', 'large', 'off'];
   settings.map = to || order[(order.indexOf(settings.map) + 1) % order.length];
@@ -35,17 +34,13 @@ applyMap();
 const mmLayer = document.createElement('canvas'), mlg = mmLayer.getContext('2d');
 const MT = 8;
 let mmCodes = new Float64Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1, mmComposite = '';
-// 地図の地面：盤面と同じ2色の市松模様（x0..x1, z0..z1 のマス）
-
-// 地図の地面（市松）を、区画の範囲だけ描く
+// 地図の地面（盤面と同じ2色の市松模様）を、x0..x1, z0..z1 のマスだけ描く
 function drawMapGround(x0, z0, x1, z1, pad, cs) {
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
     mlg.fillStyle = GROUND[(x + z) & 1];
     mlg.fillRect(pad + x * cs, pad + z * cs, cs + 0.5, cs + 0.5); // 隣のマスと少し重ねて、すき間の線が出ないように
   }
 }
-// サイコロの目の位置（3×3 のどこか）
-
 // x0..x1, z0..z1 のマスを、全体を描くときと同じ順に描く。マスが大きければ白いサイコロに上の目を、小さければ目の色の四角
 function drawMapCells(x0, z0, x1, z1, pad, cs) {
   const pips = cs >= 5;

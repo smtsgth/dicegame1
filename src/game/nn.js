@@ -196,9 +196,6 @@ function senseActions(c, x, mask) {
   }
 }
 
-// できる行動の印だけがほしい時（decideAct が none/bump でないもの）
-export function legalMask(c, m = new Uint8Array(OUT)) { observe(c, scratchX, m); return m; }
-const scratchX = new Float32Array(XN);
 
 // ふつうのCPUの行動 { dir, mode, dist } に近い行動の番号（まねの学習の正解に使う）。対応が無ければ -1。push1（1マスだけ押す）は、サイコロごと1マス（flip 1）と同じ扱い
 export function actionIndex(mv) {

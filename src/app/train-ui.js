@@ -1,7 +1,8 @@
 // ニューラルネットCPUの切り替え釦と学習窓の UI
 import { G } from './state.js';
 import { $, audio, saveSettings } from './core.js';
-import { AI_LEVELS, AI_LEVEL_NAMES, AUTO_DEFAULT, OFF_DEFAULT } from '../ai.js';
+import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
+import { presetSlot } from './ai-slot.js';
 import { settings } from '../game/settings.js';
 import { startGame } from './flow.js';
 import { segify } from './seg.js';
@@ -9,6 +10,7 @@ import { runArena } from './arena.js';
 import { searchCfg } from '../game/nn-search.js';
 import { MAX_SAVES, levelName, oppSpec, exportWeights, importWeights, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, mimicKind, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
 import { saveStr } from '../game/storage.js';
+import { esc } from './html.js';
 
 let ui;
 
@@ -30,8 +32,6 @@ function drawChart() {
   line(sm(trainer.hist), '#ff8a00');                       // 自己対戦の平均得点
   line(trainer.opp.mode === 'cpu' && trainer.live.length > 1 ? sm(trainer.live, 4) : trainer.evals.map((e) => e.nn), '#2a7de1');         // ふつうのCPUと対戦した時のニューラルネットCPUの得点
 }
-// HTML に入れる文字を無害にする
-const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // CPU設定：ニューラルのCPUが使う重みを選ぶ釦（「学習中の重み」か、保存した重みのどれか）・先読みの手数・通常のCPUの考え方との併用
 // 併用は、先読みで良い手が見つからない時の動き方なので、先読みが「なし」の時は出さない
 export function nnWeightsHtml(slot) {
@@ -65,7 +65,7 @@ function watchArena() {
   settings.control = 'watch'; settings.players = 4;
   settings.aiSlots = Array.from({ length: 4 }, (_, i) => {
     const e = ents[i % ents.length], o = keep.aiSlots[i] || {};
-    return { ...(cfg ? { ...cfg, preset: 'custom' } : { preset: level, ...AI_LEVELS[level], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] }), species: o.species ?? -1, color: o.color ?? -1, nn: e.id !== 'cpu', nnDepth: trainer.depth, nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
+    return { ...(cfg ? { ...cfg, preset: 'custom', species: o.species ?? -1, color: o.color ?? -1 } : presetSlot(level, o)), nn: e.id !== 'cpu', nnDepth: trainer.depth, nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
   });
   $('trainpanel').classList.add('hidden'); G.panelOpen = false;
   startGame();
