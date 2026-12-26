@@ -41,6 +41,25 @@
   #over #fdetail { margin: 4px 0; }
 }
 
+/* 縦向きのスマートフォン：足元の目は、操作の釦と重ならないように十字の釦の真上へ。展開図は底の目を右に付けて、高さを変えない */
+@media (max-width: 560px) and (pointer: coarse) {
+  #compass, #compass.net { left: auto; right: 52px; bottom: 222px; grid-template: repeat(3, 26px) / repeat(3, 26px); gap: 3px; padding: 6px 6px 14px; }
+  #compass.net { right: 37px; grid-template-columns: repeat(4, 26px); }
+  #compass.net #cf-bottom { grid-area: 2 / 4; }
+  #compass .cface { width: 26px; height: 26px; padding: 3px; border-radius: 6px; }
+  #compass .cface.one i { margin: -2px; }
+  #compasslbl { font-size: 9px; bottom: 2px; white-space: nowrap; }
+}
+/* 幅がとても狭い時は、操作の釦が画面からはみ出さないように少し小さく */
+@media (max-width: 372px) and (pointer: coarse) {
+  #pad { right: 8px; width: 150px; height: 150px; }
+  #pad .pbtn { width: 48px; height: 48px; }
+  #pad .up, #pad .down { left: 51px; } #pad .left, #pad .right { top: 51px; }
+  #actpad { right: 166px; width: 146px; gap: 4px; }
+  #actpad .pbtn { width: 46px; height: 46px; }
+  #compass { right: 35px; bottom: 204px; } #compass.net { right: 20px; bottom: 204px; }
+}
+
 /* スマートフォン・タブレットと Firefox では、動き続ける 3D の上のぼかし（backdrop-filter）が毎コマ全画面で重くなるので、
    ぼかしを止めて少し濃い地にする */
 @media (pointer: coarse) {
