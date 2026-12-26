@@ -26,7 +26,8 @@ import { aiPvMesh, aiPvRenderer, aiPvScene, pvCam, pvMesh, pvRenderer, pvScene }
 import './app/wire.js';
 import { loadBrain } from './app/train.js';
 import { rep, quantize, replayAdvance } from './app/replay.js';
-import { ghostTick } from './app/replay-ui.js';
+import './app/replay-ui.js';
+import { ghostTick } from './app/ghost.js';
 loadBrain();
 
 // 初回の操作で音を鳴らし始める

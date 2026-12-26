@@ -8,6 +8,7 @@ import { toTitle } from './flow.js';
 import { playGame } from './selfplay.js';
 import { isMimic, toSamples, transferList } from './packing.js';
 import { changed, ctl, levelName, loadBrain, oppSpec, save, trackBest, trainer } from './weights.js';
+import { loadStr, saveStr } from '../game/storage.js';
 
 export * from './weights.js';
 // IMITATE_UPDATES：基礎の学習（まね・dagger・distill の 3 段）の更新回数。これを超えたら自己対戦／他CPU対戦へ進む
@@ -27,17 +28,17 @@ const IMITATE_UPDATES = 900, EVAL_EVERY = 5, EVAL_GAMES = 2;
 const PAR_KEY = 'korokoro-nn-par';
 const maxPar = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
 trainer.par = Math.min(maxPar(), /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 2 : maxPar());
-try { const n = +localStorage.getItem(PAR_KEY); if (n >= 1) trainer.par = Math.min(n, 8); } catch (e) { /* なし */ }
+const savedPar = +loadStr(PAR_KEY); if (savedPar >= 1) trainer.par = Math.min(savedPar, 8);
 trainer.gpu = 4;   // 1 回の更新に使う試合数（多いほど安定、少ないほど更新が速い）
-try { const n = +localStorage.getItem(PAR_KEY + '-games'); if (n >= 4) trainer.gpu = Math.min(n, 32); } catch (e) { /* なし */ }
+const savedGames = +loadStr(PAR_KEY + '-games'); if (savedGames >= 4) trainer.gpu = Math.min(savedGames, 32);
 export function setGames(n) {
   trainer.gpu = Math.max(4, Math.min(32, Math.round(n / 4) * 4 || 4));
-  try { localStorage.setItem(PAR_KEY + '-games', String(trainer.gpu)); } catch (e) { /* なし */ }
+  saveStr(PAR_KEY + '-games', String(trainer.gpu));
   changed();
 }
 export function setPar(n) {
   trainer.par = Math.max(1, Math.min(8, n | 0 || 1));
-  try { localStorage.setItem(PAR_KEY, String(trainer.par)); } catch (e) { /* なし */ }
+  saveStr(PAR_KEY, String(trainer.par));
   changed();
 }
 

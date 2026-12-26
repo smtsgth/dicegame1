@@ -8,6 +8,7 @@ import { segify } from './seg.js';
 import { runArena } from './arena.js';
 import { searchCfg } from '../game/nn-search.js';
 import { MAX_SAVES, levelName, oppSpec, exportWeights, importWeights, arenaEntries, bestInfo, loadBest, loaded, deleteWeights, listSaves, loadBrain, loadDefault, loadWeights, resetBrain, saveWeights, mimicKind, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
+import { saveStr } from '../game/storage.js';
 
 let ui;
 
@@ -192,8 +193,8 @@ export function initTrainUi(deps) {
   segify($('trainmode')); segify($('trainlevel'));
   $('traindepth').value = trainer.depth; segify($('traindepth'));
   $('trainbudget').value = trainer.budget; segify($('trainbudget')); searchCfg.budget = trainer.budget;
-  $('trainbudget').addEventListener('change', (e) => { trainer.budget = Number(e.target.value); searchCfg.budget = trainer.budget; try { localStorage.setItem('korokoro-nn-budget', trainer.budget); } catch (er) { /* なし */ } });
-  $('traindepth').addEventListener('change', (e) => { trainer.depth = Number(e.target.value); try { localStorage.setItem('korokoro-nn-depth', trainer.depth); } catch (er) { /* なし */ } });
+  $('trainbudget').addEventListener('change', (e) => { trainer.budget = Number(e.target.value); searchCfg.budget = trainer.budget; saveStr('korokoro-nn-budget', trainer.budget); });
+  $('traindepth').addEventListener('change', (e) => { trainer.depth = Number(e.target.value); saveStr('korokoro-nn-depth', trainer.depth); });
   $('ainn').addEventListener('click', (e) => {
     const b = e.target.closest('[data-nnw], [data-nnd], [data-nnm]'); if (!b) return;
     const slot = ui.slot(), { nnw, nnd, nnm } = b.dataset;

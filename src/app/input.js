@@ -11,6 +11,7 @@ import { cycleMap, toast } from './hud.js';
 import { nextSong, prevSong, toggleShuffle } from './music.js';
 import { closeSub, partOpen, subOpen, toTitle, togglePart, togglePause } from './flow.js';
 import { pzUndo } from './puzzle-mode.js';
+import { loadStr, saveStr } from '../game/storage.js';
 
 export const held = new Map();
 let grabHeld = false, grabUsed = false;
@@ -309,9 +310,9 @@ const HELP_KEY = 'korokoro-help';
 function setHelp(on) {
   document.body.classList.toggle('nohelp', !on);
   $('helpbtn').textContent = on ? '⌨ しまう' : '⌨ 操作説明';
-  try { localStorage.setItem(HELP_KEY, on ? '1' : '0'); } catch (e) { /* 保存できなくても表示は切り替える */ }
+  saveStr(HELP_KEY, on ? '1' : '0'); // 保存できなくても表示は切り替わる
 }
 // 操作説明の切り替え
 function toggleHelp() { setHelp(document.body.classList.contains('nohelp')); }
 $('helpbtn').addEventListener('click', (e) => { toggleHelp(); e.currentTarget.blur(); });
-setHelp((() => { try { return localStorage.getItem(HELP_KEY) !== '0'; } catch (e) { return true; } })());
+setHelp(loadStr(HELP_KEY) !== '0');
