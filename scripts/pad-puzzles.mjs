@@ -4,7 +4,7 @@
 import fs from 'fs';
 // ルールシミュレーターは PureScript（purs/src/PuzzleSim.purs。窓口は scripts/puzzle-sim.mjs）。先に cd purs && npm run build でビルドしておく
 import { MIN_N, pad } from '../src/game/puzzle-gen.js';
-import { PUZZLES } from '../src/puzzles.js';
+import { PUZZLES } from '../src/data/puzzles.js';
 
 const spare = {};
 for (const f of process.argv.slice(2)) for (const [k, l] of Object.entries(JSON.parse(fs.readFileSync(f, 'utf8')))) (spare[k] ||= []).push(...l);
@@ -26,5 +26,5 @@ const body = '// お題解きの問題（scripts/gen-puzzles.mjs で生成し sc
   '// N: 盤面の広さ / s: 始めの位置 [x,z] / d: サイコロ「x z 上の目 奥(↑)の目」/ g: お題（all 全部沈める・chainN Nチェイン・clearM M個沈める）/ m: サイコロを動かせる回数\n' +
   '// a: 答え（u↑ r→ d↓ l← ＋ s:Shift j:Space J:Shift+Space x:X X:Shift+X、* はサイコロが動く手）\n' +
   'export const PUZZLES = {\n' + Object.entries(out).map(([k, l]) => `  ${k}: [\n` + l.map((p) => '    ' + JSON.stringify(p) + ',').join('\n') + '\n  ],').join('\n') + '\n};\n';
-fs.writeFileSync(new URL('../src/puzzles.js', import.meta.url), body);
+fs.writeFileSync(new URL('../src/data/puzzles.js', import.meta.url), body);
 console.log(JSON.stringify(report));

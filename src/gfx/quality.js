@@ -1,15 +1,10 @@
 // 画質（自動のときはフレームの重さを見て解像度を上げ下げする）
 import * as THREE from '../../vendor/three.module.min.js';
+import { QUALITY } from '../data/display.js';
 import { settings } from '../game/settings.js';
 
 // 画質の設定（high・medium・low・自動）と、描画解像度・影・景色の細かさを切り替える関数を作る。自動はフレームの重さを見て解像度を上げ下げする
 export function createQuality(renderer, scene, sun) {
-  const QUALITY = {
-    high: { pr: 2, shadow: 2048, soft: true, scenery: 'high' },
-    medium: { pr: 1.25, shadow: 2048, soft: false, scenery: 'medium' },
-    low: { pr: 0.85, shadow: 1024, soft: false, scenery: 'low' },
-    auto: { pr: 2, shadow: 2048, soft: false, scenery: 'medium' },
-  };
   // スマートフォン・タブレット（指で触る画面）で「自動」のときは、景色（草・花・木）を減らし、影も粗くして始める
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const TOUCH_AUTO = { ...QUALITY.auto, shadow: 1024, scenery: 'low' };

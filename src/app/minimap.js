@@ -1,16 +1,16 @@
 // 右上の地図：盤面と生き物の顔を描く。大きさの切り替え（小・大・非表示）もここ
+import { GROUND, MAP_MODES, PIP_CELLS } from '../data/display.js';
 import { PIP_COLORS } from '../game/constants.js';
 import { settings } from '../game/settings.js';
 import { N, creatures, grid } from '../game/board.js';
 import { G } from './state.js';
 import { $, cam, saveSettings } from './core.js';
-import { speciesIcon } from './icons.js';
+import { iconImg, speciesIcon } from './icons.js';
 import { SPECIES } from '../creatures.js';
 import { toast } from './messages.js';
 
 const mm = $('minimap'), mmg = mm.getContext('2d');
-// 右上の地図：小 → 大 → 非表示 を切り替える（L キー・地図をクリック・非表示のときは地図ボタン）
-const MAP_MODES = { small: [180, '地図：小'], large: [300, '地図：大'], off: [0, '地図：非表示'] };
+// 小 → 大 → 非表示 を切り替える（L キー・地図をクリック・非表示のときは地図ボタン）
 // 地図の大きさ・表示を settings.map に合わせる
 function applyMap() {
   const m = MAP_MODES[settings.map] ? settings.map : 'small';
@@ -24,7 +24,7 @@ export function cycleMap(to) {
   const order = ['small', 'large', 'off'];
   settings.map = to || order[(order.indexOf(settings.map) + 1) % order.length];
   // 左のアイコンは地図の釦と同じ盤面の絵
-  applyMap(); saveSettings(); toast(MAP_MODES[settings.map][1], $('mapbtn').querySelector('svg').outerHTML.replace(/width="28" height="28"/, 'width="18" height="18"'));
+  applyMap(); saveSettings(); toast(MAP_MODES[settings.map][1], iconImg('map', 18));
 }
 mm.addEventListener('click', () => cycleMap());
 $('mapbtn').addEventListener('click', () => cycleMap('small'));
@@ -36,7 +36,7 @@ const mmLayer = document.createElement('canvas'), mlg = mmLayer.getContext('2d')
 const MT = 8;
 let mmCodes = new Float64Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1, mmComposite = '';
 // 地図の地面：盤面と同じ2色の市松模様（x0..x1, z0..z1 のマス）
-const GROUND = ['#7cc07a', '#6fb46e'];
+
 // 地図の地面（市松）を、区画の範囲だけ描く
 function drawMapGround(x0, z0, x1, z1, pad, cs) {
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
@@ -45,7 +45,7 @@ function drawMapGround(x0, z0, x1, z1, pad, cs) {
   }
 }
 // サイコロの目の位置（3×3 のどこか）
-const MAP_PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+
 // x0..x1, z0..z1 のマスを、全体を描くときと同じ順に描く。マスが大きければ白いサイコロに上の目を、小さければ目の色の四角
 function drawMapCells(x0, z0, x1, z1, pad, cs) {
   const pips = cs >= 5;
@@ -59,7 +59,7 @@ function drawMapCells(x0, z0, x1, z1, pad, cs) {
       mlg.fillRect(x0p + 0.5, z0p + 0.5, cs - 1, cs - 1);
       mlg.fillStyle = PIP_COLORS[d.top];
       const r = d.top === 1 ? cs * 0.17 : Math.max(0.6, cs * 0.1), g = (cs - 1) / 4;
-      for (const k of MAP_PIPS[d.top]) {
+      for (const k of PIP_CELLS[d.top]) {
         mlg.beginPath(); mlg.arc(x0p + 0.5 + g * (1 + (k % 3)), z0p + 0.5 + g * (1 + ((k / 3) | 0)), r, 0, Math.PI * 2); mlg.fill();
       }
     } else {

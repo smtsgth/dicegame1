@@ -1,6 +1,7 @@
 // お題の専用ソルバーと自動作成：ランダムな盤面を作り、幅優先探索（ルールシミュレーター = PureScript の PuzzleSim）で
 // 各お題（全部沈める / Nチェイン / M個沈める）の最短手数と答えを求め、難易度の範囲に入るものを問題にする。
 // ブラウザ（Web Worker）でも Node（scripts/gen-puzzles.mjs）でも同じものが動く。
+import { GEN_LEVELS } from '../data/puzzle-levels.js';
 import { makeState, act, actAt, MOVESETS, diceKey, allSunk, ORIENT, orientOf } from './puzzle-sim.js';
 
 // ■ 作り方の流れ（generateOne）
@@ -19,20 +20,9 @@ let ALL = false;
 export const setAll = (v) => { ALL = !!v; for (const L of LEVELS) L.ok = ALL ? (g) => g === 'all' : L.ok0; };
 
 // 難易度は10段階。同じ難易度の問題はみな同じ広さの盤面（N）にする（問題を切り替えても盤面を作り直さない）
-// 難易度の定義。N 盤の広さ／dice サイコロの数の範囲／moves 使える手（basic・hop・jump・all）／depth 答えの手数の範囲／
-// slack 手数に足す余裕／goals お題の種類ごとの出やすさ／maxNodes 探索の上限／ok この難易度に出してよいお題／walk true なら探索でなく乱数の道で作る
-export const LEVELS = [
-  { key: 'l1', N: 4, dice: [3, 4], moves: 'basic', depth: [1, 1], slack: 1, goals: { clear: 3, all: 2, chain: 1 }, maxNodes: 20000, ok: (g) => g === 'all' || /^clear([2-9])/.test(g) },
-  { key: 'l2', N: 4, dice: [4, 5], moves: 'basic', depth: [2, 2], slack: 1, goals: { clear: 3, all: 2, chain: 2 }, maxNodes: 20000, ok: (g) => g === 'all' || /^clear([2-9])/.test(g) || g === 'chain2' },
-  { key: 'l3', N: 5, dice: [4, 6], moves: 'basic', depth: [2, 2], slack: 0, goals: { clear: 2, all: 3, chain: 2 }, maxNodes: 30000, ok: (g) => g === 'all' || /^clear([3-9])/.test(g) || g.startsWith('chain') },
-  { key: 'l4', N: 5, dice: [5, 6], moves: 'hop', depth: [2, 2], slack: 0, goals: { clear: 2, all: 3, chain: 3 }, maxNodes: 40000, ok: (g) => g === 'all' || /^clear([3-9])/.test(g) || g.startsWith('chain') },
-  { key: 'l5', N: 5, dice: [5, 7], moves: 'hop', depth: [3, 3], slack: 0, goals: { clear: 2, all: 3, chain: 3 }, maxNodes: 40000, ok: (g) => g === 'all' || /^clear([3-9])/.test(g) || g.startsWith('chain') },
-  { key: 'l6', N: 5, dice: [6, 7], moves: 'jump', depth: [3, 3], slack: 0, goals: { clear: 1, all: 3, chain: 4 }, maxNodes: 40000, ok: (g) => g === 'all' || /^clear([4-9])/.test(g) || g.startsWith('chain') },
-  { key: 'l7', N: 6, dice: [6, 8], moves: 'jump', depth: [3, 4], slack: 0, goals: { clear: 1, all: 3, chain: 4 }, maxNodes: 40000, ok: (g) => g === 'all' || /^clear([4-9])/.test(g) || g.startsWith('chain') },
-  { key: 'l8', N: 6, dice: [6, 7], moves: 'all', depth: [4, 4], slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 60000, ok: (g) => g === 'all' || /^clear([5-9])/.test(g) || g.startsWith('chain') },
-  { key: 'l9', N: 6, dice: [8, 9], moves: 'all', depth: [4, 4], slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 60000, ok: (g) => g === 'all' || /^clear([6-9]|1\d)/.test(g) || (g.startsWith('chain') && Number(g.slice(5)) >= 3) },
-  { key: 'l10', N: 6, dice: [8, 10], moves: 'all', depth: [5, 5], walk: true, slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 100000, ok: (g) => g === 'all' || /^clear([7-9]|1\d)/.test(g) || (g.startsWith('chain') && Number(g.slice(5)) >= 3) },
-];
+// 難易度の定義は data/puzzle-levels.js。ok(g)：お題 g をこの難易度に出してよいか
+const inRange = (g, name, r) => !!r && g.startsWith(name) && Number(g.slice(name.length)) >= r[0] && Number(g.slice(name.length)) <= r[1];
+export const LEVELS = GEN_LEVELS.map((L) => ({ ...L, ok: (g) => g === 'all' || inRange(g, 'clear', L.ok.clear) || inRange(g, 'chain', L.ok.chain) }));
 for (const L of LEVELS) L.ok0 = L.ok;
 // GOAL=all：お題を「盤面のサイコロを全部消す」だけにする（サイコロの目は、全部消せる組み合わせになりやすいように選ぶ）
 // 手の文字：方向（DIRCH）とやり方（MODECH）

@@ -1,4 +1,5 @@
 // 足元のサイコロの目（上と 4 方向）を表示する羅針盤
+import { PIP_CELLS } from '../data/display.js';
 import { DIRS, PIP_COLORS } from '../game/constants.js';
 import { faceToward } from '../game/orient.js';
 import { at, creatures } from '../game/board.js';
@@ -8,10 +9,9 @@ import { screenToWorldDir } from './input-state.js';
 
 let lastCompass = '';
 const cmpMemo = [NaN, NaN, NaN, NaN, NaN, NaN]; // コンパスを前に計算したときの、サイコロの向き・上の目・カメラの向き
-const PIP_LAYOUT = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 // サイコロの目の絵（9マスの点）を作る
 function setPips(el, v) {
-  el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i${PIP_LAYOUT[v]?.includes(i) ? ` style="background:${PIP_COLORS[v]}"` : ''}></i>`).join('');
+  el.innerHTML = Array.from({ length: 9 }, (_, i) => `<i${PIP_CELLS[v]?.includes(i) ? ` style="background:${PIP_COLORS[v]}"` : ''}></i>`).join('');
   el.classList.toggle('one', v === 1);
 }
 // 目の表示を、いまの足元のサイコロに合わせる

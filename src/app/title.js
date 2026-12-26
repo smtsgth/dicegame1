@@ -6,7 +6,7 @@ import { creatures } from '../game/board.js';
 import { chainMul } from '../game/rules.js';
 import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
-import { PART_ICONS, speciesIcon } from './icons.js';
+import { partIcon, speciesIcon } from './icons.js';
 import { pickerPreviewSet, spIcon } from './preview.js';
 import { $, COUNT_STEP, applyQuality, audio, maxPR, cam, camera, dynRes, renderer, saveSettings } from './core.js';
 import { buildBoard } from './build.js';
@@ -158,7 +158,7 @@ $('setsongwrap').addEventListener('wheel', (e) => {
 }, { passive: false });
 $('bgmvol').addEventListener('input', (e) => { settings.bgmVol = Number(e.target.value); syncTitleUI(); });
 // BGMの声部ごとの音量（0〜200%）
-$('partvols').innerHTML = PARTS.map((k) => `<span class="row2 pv"><i class="pic" aria-hidden="true">${PART_ICONS[k]}</i><span class="pvn">${PART_NAMES[k]}</span><input id="pv_${k}" type="range" min="0" max="200" step="5" value="100" aria-label="${PART_NAMES[k]}の音量" style="flex:1" /><b id="pvv_${k}">100%</b><button type="button" class="pv1" data-k="${k}" title="${PART_NAMES[k]}を 100%（そのまま）に戻す" aria-label="${PART_NAMES[k]}を 100% に戻す">↺</button></span>`).join('');
+$('partvols').innerHTML = PARTS.map((k) => `<span class="row2 pv"><i class="pic" aria-hidden="true">${partIcon(k)}</i><span class="pvn">${PART_NAMES[k]}</span><input id="pv_${k}" type="range" min="0" max="200" step="5" value="100" aria-label="${PART_NAMES[k]}の音量" style="flex:1" /><b id="pvv_${k}">100%</b><button type="button" class="pv1" data-k="${k}" title="${PART_NAMES[k]}を 100%（そのまま）に戻す" aria-label="${PART_NAMES[k]}を 100% に戻す">↺</button></span>`).join('');
 // 声部ごと・すべてを 100%（そのまま）に戻す
 $('partvols').addEventListener('click', (e) => { const b = e.target.closest('.pv1'); if (!b) return; settings.partVol[b.dataset.k] = 100; audio.sfx('ui'); syncTitleUI(); saveSettings(); });
 $('partresetall').addEventListener('click', () => { for (const k of PARTS) settings.partVol[k] = 100; audio.sfx('ui'); syncTitleUI(); saveSettings(); });

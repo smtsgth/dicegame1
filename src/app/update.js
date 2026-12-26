@@ -9,7 +9,7 @@ import { startTricks, tickTricks } from '../game/tricks.js';
 import { cpuThink } from '../game/cpu.js';
 import { brain, nnThink } from '../game/nn.js';
 import { boardFill, countdown, endReason, riseStep, sinkStep, spawnSpot, thinkTick, tickClock } from '../game/progress.js';
-import { PZ_VANISH } from '../game/puzzle-data.js';
+import { PZ_VANISH } from '../data/puzzle-levels.js';
 import { G } from './state.js';
 import { removeDie } from './setup.js';
 import { checkMatch, volAt } from './match.js';

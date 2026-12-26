@@ -18,6 +18,7 @@
 // ■ ゲーム本体との一致は scripts/sim-diff.mjs で確かめられる（実際のゲームと同じ手を打って、位置・サイコロ・沈みを比べる）。
 //   投げた後の上の面だけはゲームでもランダムなので、act の引数 top で出た目を指定する。
 import { ACT_SPEED, FLIP_TIME, JUMP_TIME, ROLL_TIME, SINK_TIME, SLIDE_TIME, WALK_TIME } from './constants.js';
+export { DEEP_DEPTH, DEEP_W, DEFAULT_W } from '../data/nn-weights.js';
 import { settings } from './settings.js';
 
 const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
@@ -327,11 +328,3 @@ export function value(S, w) {
     + (w.pts ? w.pts * S.pts : 0) + (w.phi2 ? w.phi2 * phi2 : 0) + (w.d1 ? w.d1 * d1 : 0) - (w.nd1 && nd1 < 99 ? w.nd1 * nd1 : 0)
     + (w.heldfit ? w.heldfit * heldfit : 0) + (w.link ? w.link * link : 0) - (w.stack ? w.stack * stack : 0);
 }
-// 盤面の良さの重み（調整のしかたと測った強さは、上の value() の説明を参照）
-export const DEFAULT_W = { sunk: 5.014, chain: 4.806, phi: -0.4987, pairs: 2.593, near: 0.1388, held: 1.079, pts: 0.8255, phi2: 0.5772, d1: 1.843, nd1: 0.1445, heldfit: -0.1682, link: -0.285, stack: 0.6461 };
-// 先読みが DEEP_DEPTH 手以上の時の重み。同じ盤面をまとめる先読み・たつじん相手・4 手・併用で調整し直した（16 世代）。
-// 調整に使っていない種で DEFAULT_W と比べると、深さ 4 では併用オフで 1 位の割合が 65%→72%（400 試合）、併用オンはほぼ同じ（77%→79%、1200 試合）。
-// 深さ 6 でも NN の得点が上がった（400 試合ずつ：併用オフで +240 ±61、併用オンで +174 ±76。1 位の割合は 74%→78%、83%→84%）。
-// 深さ 2 では強くならず、ふつう相手では NN の得点が下がったので、浅い先読みには使わない
-export const DEEP_DEPTH = 4;
-export const DEEP_W = { sunk: 4.51, chain: 11.94, phi: -0.9882, pairs: 1.913, near: 0.0955, held: 1.136, pts: 0.5562, phi2: 0.5182, d1: 2.129, nd1: 0.1589, heldfit: 0.4656, link: -2.187, stack: 0.3257 };

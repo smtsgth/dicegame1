@@ -1,30 +1,8 @@
-// 効果音と BGM（WebAudio でその場で合成するオリジナル曲 20 曲）。曲のデータ・曲の自動作成は songs.js
-import { DRUMS, MODES, PARTS, PART_NAMES, SONGS, genSong, loopsFor, mtof } from './songs.js';
+// 効果音と BGM（WebAudio でその場で合成するオリジナル曲 20 曲）。曲のデータは data/songs.js、音の鳴らし方の表は data/sounds.js、曲の自動作成は songs.js
+import { DRUMS, MODES, PARTS, PART_NAMES, SONGS, SONG_MIX } from './data/songs.js';
+import { CHAIN, FACE_STEP, MATCH, ONE, OVER, SE_GAP, SE_LV, SE_MAX, SE_PRIO, SE_REC, SE_SYNTH, WIN } from './data/sounds.js';
+import { genSong, loopsFor, mtof } from './songs.js';
 export { PARTS, PART_NAMES, SONGS };
-// 曲ごとの声部のつり合い（実際に鳴らして測った音量から決めた倍率。1＝そのまま）
-// 目安：メロディが一番前、ベースとドラムがその下、伴奏の和音（弦・オルガン・ホルン）とピアノは後ろで支える（曲の始め14秒を書き出して測定）
-const SONG_MIX = [
-  {melody: 1.76, piano: 1.07, chords: 1.15, bass: 0.7, drums: 0.85}, // 0 はじまりの草原
-  {melody: 1.83, piano: 1.3, chords: 1.73, bass: 0.69, drums: 0.7}, // 1 コロコロ行進曲
-  {melody: 1.68, piano: 1.3, chords: 1.08, bass: 0.78, drums: 0.85}, // 2 モフのおさんぽ
-  {melody: 2.58, piano: 1, chords: 1.24, bass: 0.77, drums: 0.68}, // 3 サイコロ・ステップ
-  {melody: 2.37, piano: 1.19, chords: 1.11, bass: 0.94, drums: 0.65}, // 4 ひだまりの午後
-  {melody: 1.66, piano: 1.06, chords: 1.13, bass: 0.76, drums: 0.69}, // 5 よるのダイス工場
-  {melody: 1.7, piano: 1.3, chords: 1.24, bass: 0.89, drums: 1.02}, // 6 くもの上のワルツ
-  {melody: 2.75, piano: 1.02, chords: 1.79, bass: 0.77, drums: 0.46}, // 7 チェイン・ラッシュ
-  {melody: 1.66, piano: 1.07, chords: 1.12, bass: 0.68, drums: 0.77}, // 8 ころがる虹
-  {melody: 1.75, piano: 1.19, chords: 1.08, bass: 0.91, drums: 1.3}, // 9 しずかな湖
-  {melody: 1.72, piano: 1.07, chords: 1.73, bass: 0.69, drums: 0.7}, // 10 からくり時計
-  {melody: 1.72, piano: 1.3, chords: 1.76, bass: 0.76, drums: 0.61}, // 11 おまつりサイコロ
-  {melody: 1.63, piano: 1.17, chords: 1.1, bass: 0.87, drums: 1.08}, // 12 ほしふる平原
-  {melody: 1.63, piano: 1.3, chords: 1.81, bass: 0.78, drums: 0.44}, // 13 いそげ！モフ
-  {melody: 2.14, piano: 1.19, chords: 1.12, bass: 0.91, drums: 1.15}, // 14 ゆきのダイス
-  {melody: 1.7, piano: 1.3, chords: 1.16, bass: 0.74, drums: 0.6}, // 15 ジャングル・ロール
-  {melody: 2.57, piano: 1.02, chords: 1.24, bass: 0.76, drums: 0.69}, // 16 ネオン・キューブ
-  {melody: 2.56, piano: 1.3, chords: 1.12, bass: 0.7, drums: 0.89}, // 17 さばくの蜃気楼
-  {melody: 1.55, piano: 1.13, chords: 1.68, bass: 0.7, drums: 0.85}, // 18 ちいさな冒険
-  {melody: 2.82, piano: 1, chords: 1.23, bass: 0.69, drums: 0.65}, // 19 フィナーレ・ファンファーレ
-];
 
 // リバーブ用のインパルス応答（指数で減衰するノイズ）を作る。ctx：音の文脈、secs：長さ、decay：減衰の強さ
 function impulse(ctx, secs, decay) {
@@ -38,14 +16,8 @@ function impulse(ctx, secs, decay) {
 }
 
 // ---------------------------------------------------------------------------
-// 同じ効果音を続けて鳴らす最短の間（秒）、0.25 秒の間に鳴らす数の上限、上限を超えても鳴らす大事な音
-const SE_GAP = { step: 0.07, roll: 0.06, rollend: 0.05, land: 0.06, jump: 0.08, hop: 0.08, climb: 0.08, spawn: 0.1, push: 0.08, bump: 0.08, match: 0.08, chain: 0.12, one: 0.12 };
-const SE_MAX = 5;
-const SE_PRIO = { over: 1, win: 1, ui: 1, chain: 1, one: 1 };
-
-
-// 録音の効果音の大きさ（合成の効果音と同じ条件で鳴らして、同じくらいの大きさになるよう測った値）
-const SE_LV = { step: 0.064, roll: 0.185, rollend: 0.114, climb: 0.079, jump: 0.086, hop: 0.103, land: 0.240, push: 0.041, spawn: 0.281, bump: 0.040, match: 0.106, one: 0.093, chain: 0.17, over: 0.209, win: 0.095, ui: 0.074 };
+// そろった音の一番低い音（MIDI）：目 face と連鎖の数 chain が大きいほど高い
+const matchBase = (face, chain) => MATCH.base + FACE_STEP[face] + Math.min(chain - 1, MATCH.chainMax) * MATCH.chainStep;
 
 export class AudioSys {
   // 音の仕組み（AudioSys）の状態：音量・ミュート・曲・楽器の音色サンプル。音は init で初めて作る
@@ -232,50 +204,16 @@ export class AudioSys {
     const t = this.ctx.currentTime + 0.005, S = this.se;
     if (this._sfxSmp(name, t, v, arg1, arg2)) return;
     switch (name) {
-      case 'step':
-        this.tone(S, 520 + Math.random() * 60, t, 0.06, { type: 'sine', vol: 0.06 * v, slide: 700 });
-        break;
-      case 'roll':
-        this.noise(S, t, 0.07, { vol: 0.12 * v, type: 'bandpass', f: 700, q: 2 });
-        this.tone(S, 150 + Math.random() * 20, t, 0.1, { type: 'sine', vol: 0.18 * v, slide: 80 });
-        break;
-      case 'rollend':
-        this.tone(S, 260 + Math.random() * 30, t, 0.09, { type: 'sine', vol: 0.12 * v, slide: 170 });
-        this.noise(S, t, 0.04, { vol: 0.05 * v, type: 'bandpass', f: 900, q: 1.5 });
-        break;
-      case 'climb':
-        this.tone(S, 420, t, 0.12, { type: 'sine', vol: 0.08 * v, slide: 880 });
-        break;
-      case 'jump':
-        this.tone(S, 300, t, 0.2, { type: 'square', vol: 0.05 * v, slide: 1100, filt: 2400 });
-        this.noise(S, t, 0.2, { vol: 0.05 * v, type: 'bandpass', f: 800, sweep: 4000, q: 1.5 });
-        break;
-      case 'hop':
-        this.tone(S, 700, t, 0.14, { type: 'sine', vol: 0.07 * v, slide: 300 });
-        break;
-      case 'land':
-        this.tone(S, 140, t, 0.14, { type: 'sine', vol: 0.2 * v, slide: 55 });
-        this.noise(S, t, 0.1, { vol: 0.08 * v, type: 'lowpass', f: 900 });
-        break;
-      case 'push':
-        this.noise(S, t, 0.18, { vol: 0.1 * v, type: 'bandpass', f: 400, sweep: 250, q: 3 });
-        this.tone(S, 90, t, 0.16, { type: 'sawtooth', vol: 0.04 * v, filt: 400 });
-        break;
-      case 'spawn':
-        this.tone(S, 180, t, 0.25, { type: 'sine', vol: 0.05 * v, slide: 360 });
-        break;
-      case 'bump':
-        this.tone(S, 160, t, 0.07, { type: 'square', vol: 0.03 * v, filt: 600 });
-        break;
       case 'match': this._match(t, v, arg1, arg2); break;
       case 'one': this._one(t, v); break;
       case 'chain': this._chain(t, v, arg1); break;
       case 'over': this._over(t); break;
       case 'win': this._win(t); break;
-      case 'ui':
-        this.tone(S, 880, t, 0.06, { type: 'triangle', vol: 0.08 });
-        this.tone(S, 1320, t + 0.04, 0.08, { type: 'triangle', vol: 0.06 });
-        break;
+      default:
+        for (const p of SE_SYNTH[name] || []) {
+          const tt = t + (p.at || 0), o = { ...p.o, vol: p.fixed ? p.o.vol : p.o.vol * v };
+          if (p.noise) this.noise(S, tt, p.dur, o); else this.tone(S, p.rand ? p.tone + Math.random() * p.rand : p.tone, tt, p.dur, o);
+        }
     }
   }
   // ---- 録音の効果音 ----
@@ -309,32 +247,23 @@ export class AudioSys {
   _sfxSmp(name, t, v, a1, a2) {
     if (!this.instSmp || !this.instSmp.ready || !this.instSmp.se.handhi) return false;
     const L = v * SE_LV[name], r = () => 1 + (Math.random() - 0.5) * 0.08; // 毎回少しだけ高さを変えて、同じ音の繰り返しに聞こえないように
+    if (SE_REC[name]) {
+      for (const { hit, note, midi, at = 0, vol = 1, rate = 1 } of SE_REC[name]) {
+        if (hit) this._hit(hit, t + at, L * vol, rate * r()); else this._note(note, midi, t + at, L * vol);
+      }
+      return true;
+    }
     switch (name) {
-      case 'step': this._hit('handhi', t, L, 1.15 * r()); break; // 手でそっと叩く「ポン」
-      // サイコロを転がす：押し出す「ゴロッ」（低いスリットドラムと、かすかなシェイカー）と、次の面に倒れた「コトン」
-      case 'roll': this._hit('loglo', t, L, 0.9 * r()); this._hit('shaker', t + 0.02, L * 0.25, 0.8 * r()); break;
-      case 'rollend': this._hit('loghi', t, L, 0.85 * r()); break;
-      case 'climb': this._note('marimba', 74, t, L); this._note('marimba', 79, t + 0.05, L * 0.8); break;
-      case 'jump': this._note('marimba', 76, t, L); this._note('marimba', 83, t + 0.06, L * 0.8); break;
-      case 'hop': this._hit('bongo', t, L, r()); break;
-      case 'land': this._hit('frame', t, L, r()); break;
-      case 'push': this._hit('handlo', t, L, 0.9 * r()); break;
-      case 'spawn': this._hit('shaker', t, L, r()); break;
-      case 'bump': this._hit('framesoft', t, L, r()); break;
-      case 'ui':
-        this._note('glock', 93, t, L);
-        this._note('glock', 100, t + 0.04, L * 0.6);
-        break;
       case 'match': {
         // 消した目と連鎖の数で高さが上がる分散和音（低い所はビブラフォン、高い所はグロッケン）と、ベルツリーのきらめき
-        const base = 60 + [0, 0, 2, 4, 5, 7, 9][a1] + Math.min(a2 - 1, 8) * 2;
+        const base = matchBase(a1, a2);
         if (a2 >= 2) {
           // 連鎖のとき：木琴・マリンバの音色で、短くはずむ分散和音
-          [0, 4, 7, 12, 16, 19].forEach((iv, i) => this._note('marimba', base - 12 + iv, t + i * 0.04, L * 1.1, 0.16)); // 低めの音域
+          MATCH.arp.forEach((iv, i) => this._note('marimba', base - 12 + iv, t + i * 0.04, L * 1.1, 0.16)); // 低めの音域
           this._hit('belltree', t + 0.1, L * 0.15);
           break;
         }
-        [0, 4, 7, 12, 16, 19].forEach((iv, i) => {
+        MATCH.arp.forEach((iv, i) => {
           const m = base + iv;
           this._note(m <= 88 ? 'vibes' : 'glock', m, t + i * 0.045, L * (m <= 88 ? 1 : 0.8));
         });
@@ -342,20 +271,20 @@ export class AudioSys {
         break;
       }
       case 'one':
-        for (let i = 0; i < 6; i++) this._note('glock', 84 + i * 3, t + i * 0.035, L);
+        for (let i = 0; i < ONE.count; i++) this._note('glock', ONE.from + i * ONE.step, t + i * ONE.gap, L);
         break;
       case 'chain': {
         // 連鎖：マリンバ（木琴）で短く「タラララン」。連鎖が増えるほど高く
-        const root = 60 + Math.min(a1, 10); // 低めの音域
-        [0, 4, 7, 12].forEach((iv, i) => this._note('marimba', root + iv, t + i * 0.04, L * (i === 3 ? 1.2 : 1), i === 3 ? 0.3 : 0.12));
+        const root = CHAIN.base + Math.min(a1, CHAIN.max); // 低めの音域
+        CHAIN.arp.forEach((iv, i) => this._note('marimba', root + iv, t + i * CHAIN.gap, L * (i === 3 ? 1.2 : 1), i === 3 ? 0.3 : 0.12));
         break;
       }
       case 'over':
-        [67, 63, 60, 55, 48].forEach((m, i) => this._note('vibes', m, t + i * 0.16, L));
+        OVER.notes.forEach((m, i) => this._note('vibes', m, t + i * OVER.gap, L));
         break;
       case 'win':
         // やわらかい金管（BGM のホルン）とビブラフォンのファンファーレ、最後にウィンドチャイム
-        [[0, 60], [0.12, 64], [0.24, 67], [0.36, 72], [0.6, 72], [0.72, 76], [0.84, 79], [0.96, 84]].forEach(([dt, m]) => {
+        WIN.forEach(([dt, m]) => {
           this._note('horn', m, t + dt, L, dt < 0.9 ? 0.3 : 0.8);
           this._note('vibes', m - 12, t + dt, L * 0.7);
         });
@@ -368,8 +297,8 @@ export class AudioSys {
   // そろった時の音（合成）。目と連鎖で音の高さが上がる
   _match(t, v, face, chain) {
     const S = this.se;
-    const base = 60 + [0, 0, 2, 4, 5, 7, 9][face] + Math.min(chain - 1, 8) * 2;
-    const arp = [0, 4, 7, 12, 16, 19];
+    const base = matchBase(face, chain);
+    const { arp } = MATCH;
     if (chain >= 2) { arp.forEach((iv, i) => this._marimba(S, mtof(base - 12 + iv), t + i * 0.04, 1.6 * v)); return; } // 連鎖：木琴・マリンバ
     arp.forEach((iv, i) => {
       const f = mtof(base + iv);
@@ -383,25 +312,25 @@ export class AudioSys {
   }
   // 1の目のおまけの音（高い音のきらめき）
   _one(t, v) {
-    for (let i = 0; i < 6; i++) this.tone(this.se, mtof(84 + i * 3), t + i * 0.035, 0.2, { type: 'sine', vol: 0.06 * v });
+    for (let i = 0; i < ONE.count; i++) this.tone(this.se, mtof(ONE.from + i * ONE.step), t + i * ONE.gap, 0.2, { type: 'sine', vol: 0.06 * v });
   }
   // 連鎖の音（合成）。連鎖が増えるほど高く
   _chain(t, v, chain) {
     // 録音が読めていないときの連鎖：木琴らしい、すぐ減る丸い音で短く
-    const root = 60 + Math.min(chain, 10);
-    [0, 4, 7, 12].forEach((iv, i) => {
-      const f = mtof(root + iv), tt = t + i * 0.04;
+    const root = CHAIN.base + Math.min(chain, CHAIN.max);
+    CHAIN.arp.forEach((iv, i) => {
+      const f = mtof(root + iv), tt = t + i * CHAIN.gap;
       this.tone(this.se, f, tt, 0.18, { type: 'sine', vol: 0.12 * v });
       this.tone(this.se, f * 4, tt, 0.05, { type: 'sine', vol: 0.03 * v });
     });
   }
   // ゲームオーバーの音（下がる音）
   _over(t) {
-    [67, 63, 60, 55, 48].forEach((m, i) => this.tone(this.se, mtof(m), t + i * 0.16, 0.5, { type: 'triangle', vol: 0.12 }));
+    OVER.notes.forEach((m, i) => this.tone(this.se, mtof(m), t + i * OVER.gap, 0.5, { type: 'triangle', vol: 0.12 }));
   }
   // 勝った時の音（上がるファンファーレ）
   _win(t) {
-    [[0, 60], [0.12, 64], [0.24, 67], [0.36, 72], [0.6, 72], [0.72, 76], [0.84, 79], [0.96, 84]].forEach(([dt, m]) => {
+    WIN.forEach(([dt, m]) => {
       this.tone(this.se, mtof(m), t + dt, 0.4, { type: 'square', vol: 0.06, filt: 3000 });
       this.tone(this.se, mtof(m - 12), t + dt, 0.4, { type: 'triangle', vol: 0.08 });
     });

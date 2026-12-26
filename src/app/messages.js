@@ -2,7 +2,8 @@
 import { G } from './state.js';
 import { $, camera } from './core.js';
 
-const DIE1_SVG = '<svg viewBox="0 0 24 24" aria-label="サイコロの1の目"><rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#fffaf0" stroke="#c9b9a0" stroke-width="1.5"/><circle cx="12" cy="12" r="4" fill="#e23b3b"/></svg>';
+// 「さいころ1の目」の絵。はじめて出す時に遅れないよう、先に読んでおく
+const DIE1 = new Image(); DIE1.src = 'assets/icons/die1.svg'; DIE1.alt = 'サイコロの1の目';
 // 3D の位置 pos に、上へ浮かぶ得点の文字を出す（学習中は出さない）
 export function popup(pos, text, cls = '', color, name = '') {
   if (G.training) return;
@@ -13,7 +14,7 @@ export function popup(pos, text, cls = '', color, name = '') {
   // 「⚀」はサイコロの1の目のアイコンにする（さいころ1の目 Bonus）
   const parts = String(text).split('⚀');
   parts.forEach((t, i) => {
-    if (i) { const ic = document.createElement('span'); ic.className = 'die1'; ic.innerHTML = DIE1_SVG; el.append(ic); }
+    if (i) { const ic = document.createElement('span'); ic.className = 'die1'; ic.append(DIE1.cloneNode()); el.append(ic); }
     if (t) el.append(t);
   });
   // 名前の行（連鎖の表示）：CPU は名前だけを 1P〜 の色に
