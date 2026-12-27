@@ -5,7 +5,8 @@
 //   node tests/replay.mjs --update  記録を作り直す（わざとルールや CPU を変えた時だけ。変えた理由をコミットに書く）
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { openGame, replay, hash, ROOT } from './lib.mjs';
+import { openGame, replay, ROOT } from './lib.mjs';
+import { hash } from './hash.mjs';
 
 const FILE = join(ROOT, 'tests/golden/replay.json');
 const UPDATE = process.argv.includes('--update'); // 記録し直すか
@@ -21,9 +22,9 @@ for (const sc of SCENARIOS) {
   const r = await replay(page, { seed: sc.seed, level: sc.level, settings: sc.settings, frames: sc.sec * 30, every: 150 });
   // 5秒ごとの盤面の印を、記録と順に比べる
   const marks = [];
-  for (const m of r.marks) marks.push(await hash(JSON.stringify(m)));
+  for (const m of r.marks) marks.push(hash(JSON.stringify(m)));
   const summary = { state: r.state, t: r.end.t, fill: r.end.fill, dice: r.end.dice.length, scores: r.end.creatures.map((c) => c[2]), chains: r.end.creatures.map((c) => c[3]) };
-  out[sc.name] = { marks, end: await hash(JSON.stringify(r.end)), summary };
+  out[sc.name] = { marks, end: hash(JSON.stringify(r.end)), summary };
   const g = golden[sc.name];
   let msg = '記録なし';
   let ok = true;

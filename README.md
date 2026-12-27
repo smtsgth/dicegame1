@@ -258,6 +258,8 @@ npm test             # まとめて流す（2分ほど）
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
 - `tests/imports.mjs` `src/` のファイルの読み込みが輪になっていないか、読む先があるか
 - `tests/lib.mjs` テストの道具（ブラウザで開く・乱数を固定して進める）
+- `tests/snapshot.mjs`・`tests/hash.mjs` 盤面を比べるための形にする道具と、短い指紋（ブラウザのテストと画面なしのテストで共通）
+- `purs/test/tools.mjs` もとの JavaScript と PureScript の答えを比べるテストの共通の道具
 - `purs/output` がある時（`cd purs && npm install && npm run build`）は PureScript の部分のテスト（CPU の思考・お題のシミュレーター・設定データ）も流す
 
 ゲームの乱数は2つに分けています。ゲームの進み方に関わるもの（盤面・湧き上がる場所・サイコロの向き・CPU・技）は `main.js` の `rand()` で、種を決めると同じゲームになります（`window.__game.seed(n)`）。見た目や音だけのもの（花火・粒・揺れ・曲選び）は `Math.random` のままです。テストでは `window.__game.hold(true)` で画面の更新ループを止め、`step(1/30)` で1フレームずつ進めます。

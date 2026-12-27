@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { rand } from './rng.js';
 
 // サイコロの面：n は「サイコロ自身の座標での、その面の外向きの向き」、v はその面の目。向い合う面の目の和は 7
-export const FACES = [
+const FACES = [
   { n: new THREE.Vector3(1, 0, 0), v: 3 },
   { n: new THREE.Vector3(-1, 0, 0), v: 4 },
   { n: new THREE.Vector3(0, 1, 0), v: 1 },

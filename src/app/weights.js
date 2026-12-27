@@ -188,7 +188,7 @@ if (savedOpp) {
     slot: Math.max(0, Math.min(7, savedOpp.slot | 0)),
   };
 }
-export const oppLevel = () => (isLevel(trainer.opp.level) ? trainer.opp.level : 'normal'); // 他のCPUの段階（知らない名前なら「ふつう」）
+const oppLevel = () => (isLevel(trainer.opp.level) ? trainer.opp.level : 'normal'); // 他のCPUの段階（知らない名前なら「ふつう」）
 export const levelName = (l = oppLevel()) => (l === 'custom' ? `カスタム（CPU${trainer.opp.slot + 1}）` : AI_LEVEL_NAMES[l]); // 段階の名前
 // 試合の Worker へ渡す相手の指定：{ level, cfg }。カスタムのときは、CPU設定の細かい設定（slot 番目）をそのまま写して渡す
 export function oppSpec() {

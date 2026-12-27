@@ -1,5 +1,5 @@
 // BGM（AudioSys に混ぜる部品）：曲の始め・終わりと、少し先までの音の予約
-import { DRUMS, MODES, SONGS } from './data/songs.js';
+import { BASS, DRUMS, MODES, SONGS } from './data/songs.js';
 import { genSong, loopsFor, mtof } from './songs.js';
 
 export class Bgm {
@@ -117,18 +117,11 @@ export class Bgm {
     if (dp.h[s] === 'x' || dp.h[s] === 'o') this._hat(B, t, dp.h[s] === 'o', hum() * acc);
     if (crash) this._crash(B, t, 1);
   }
-  // ベース：曲ごとの弾き方（def.bass）
+  // ベース：曲ごとの弾き方（BASS の表）。毎回わずかに強さを揺らす
   _bassStep(t, s, sd, triad) {
-    const { bass } = this.def, root = this._deg(triad[0]) - 24, fifth = this._deg(triad[2]) - 24;
-    const bs = (m, len, v = 0.2) => this._bass(this.parts.bass, mtof(m), t, sd * len, v * (0.92 + Math.random() * 0.16), bass === 'walk');
-    switch (bass) {
-      case 'pop': if (s === 0) bs(root, 6); else if (s === 6) bs(root, 2); else if (s === 8) bs(fifth, 4); else if (s === 12) bs(root + 12, 3, 0.15); break;
-      case 'march': if (s % 4 === 0) bs(s % 8 === 0 ? root : fifth, 3); break;
-      case 'root8': if (s % 2 === 0) bs(s === 14 ? fifth : root, 1.6, 0.17); break;
-      case 'walk': if (s % 4 === 0) bs(this._deg(triad[(s / 4) % 3] + (s === 12 ? 1 : 0)) - 24, 3.5); break;
-      case 'long': if (s === 0) bs(root, this.gen.spb - 0.5, 0.18); break;
-      case 'waltz': if (s === 0) bs(root, 4); else if (s === 4 || s === 8) bs(fifth + 12, 3, 0.1); break;
-    }
+    const { bass } = this.def, note = BASS[bass]?.[s]; if (!note) return;
+    const [i, len, v = 0.2, up = 0, deg = 0] = note, m = this._deg(triad[i] + deg) - 24 + up;
+    this._bass(this.parts.bass, mtof(m), t, sd * (len || this.gen.spb - 0.5), v * (0.92 + Math.random() * 0.16), bass === 'walk');
   }
   // 伴奏の和音（小節の頭）：弦楽器を土台に、やわらかいオルガンとホルンを重ねる（和音のない曲も弦だけで支える）
   _chordStep(t, len, triad) {

@@ -19,25 +19,27 @@ export function observe(c, x = new Float32Array(XN), mask = scratchMask) {
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++, k += F) {
     const cx = c.x + dx, cz = c.z + dz;
     if (!inBounds(cx, cz)) continue;
-    const col = grid[cz * N + cx], n = col.length;
-    // k：盤の中か／k+1：高さ／k+2〜7：いちばん上の目／k+8：沈み・湧きの途中／k+9：ほかの生き物
-    x[k] = 1;
-    x[k + 1] = Math.min(n, 4) / 3;
-    if (n) {
-      const d = col[n - 1];
-      if (d.top >= 1 && d.top <= 6) x[k + 1 + d.top] = 1;
-      if (d.state === 'sinking' || d.state === 'rising') x[k + 8] = 1;
-    }
+    readCell(x, k, grid[cz * N + cx]);
     if ((dx || dz) && creatureAt(cx, cz, c)) x[k + 9] = 1;
   }
   // まわりの後に、足元の高さ・盤の埋まり具合・持っているサイコロの目
-  const own = grid[c.z * N + c.x];
-  x[W * W * F] = Math.min(own.length, 4) / 3;
+  k = W * W * F;
+  x[k] = height01(grid[c.z * N + c.x]);
   let filled = 0; for (let i = 0; i < grid.length; i++) if (grid[i].length) filled++;
-  x[W * W * F + 1] = filled / grid.length;
-  if (c.held) { x[W * W * F + 2] = 1; if (c.held.top >= 1 && c.held.top <= 6) x[W * W * F + 2 + c.held.top] = 1; }
+  x[k + 1] = filled / grid.length;
+  if (c.held) { x[k + 2] = 1; markTop(x, k + 2, c.held.top); }
   senseActions(c, x, mask);
   return x;
+}
+const height01 = (col) => Math.min(col.length, 4) / 3; // 列の高さ（4段で頭打ち）
+const markTop = (x, k, top) => { if (top >= 1 && top <= 6) x[k + top] = 1; }; // 上の目の所に印（x[k+1]〜x[k+6]）
+// マス1つ分（列 col）を x の k 番目から書く。k：盤の中か／k+1：高さ／k+2〜7：いちばん上の目／k+8：沈み・湧きの途中／（k+9：ほかの生き物は observe で）
+function readCell(x, k, col) {
+  x[k] = 1; x[k + 1] = height01(col);
+  if (!col.length) return;
+  const d = col[col.length - 1];
+  markTop(x, k + 1, d.top);
+  if (d.state === 'sinking' || d.state === 'rising') x[k + 8] = 1;
 }
 const scratchMask = new Uint8Array(OUT); // mask を渡されなかった時の置き場
 
