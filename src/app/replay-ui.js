@@ -27,11 +27,13 @@ rep.onFinish = async (rec) => {
 
 // ---- 再生 ----
 let keep = null;
+// 音量と画質は試合の中身ではないので、記録した時の値ではなく、今の設定のままにする（再生中に変えた分も、終わった後に残す）
+const screenOpts = () => { const { bgmVol, seVol, partVol, quality, shadows } = settings; return { bgmVol, seVol, partVol, quality, shadows }; };
 // 再生を終える：再生用に差し替えた設定と重みを元に戻す
 function endReplay() {
   if (!rep.play) return;
   rep.play = null; $('overreplay').hidden = $('overrematch').hidden = true;
-  if (keep) { for (const k of Object.keys(settings)) delete settings[k]; Object.assign(settings, keep); keep = null; }
+  if (keep) { Object.assign(keep, screenOpts()); for (const k of Object.keys(settings)) delete settings[k]; Object.assign(settings, keep); keep = null; }
   for (const k of [...nets.keys()]) if (k.startsWith('rp')) nets.delete(k);
   saveSettings();
 }
@@ -41,7 +43,7 @@ async function playReplay(p) {
   if (G.state !== 'title' || rep.play) return false;
   if (!p || p.v !== 1 || !p.dts) return false;
   keep = JSON.parse(JSON.stringify(settings));
-  Object.assign(settings, p.settings);
+  Object.assign(settings, p.settings, screenOpts());
   for (const [id, b] of Object.entries(p.w || {})) nets.set(id, new Net(fromB64(b)));
   replayPrepare(p);
   rep.play.act = act; rep.play.trick = humanTrick;

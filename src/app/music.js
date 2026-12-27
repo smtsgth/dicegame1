@@ -1,9 +1,9 @@
 // BGM：曲の順番・シャッフル・ゲーム開始時の曲選び
 import { SONGS } from '../data/songs.js';
 import { settings } from '../game/settings.js';
-import { $, audio, saveSettings } from './core.js';
+import { $, audio } from './core.js';
 import { toast } from './messages.js';
-import { bgmSel, songIsOpen, syncSetSong } from './set-song.js';
+import { bindShuffle, flipShuffle, playing, songIsOpen } from './set-song.js';
 
 let songQueuePos = Math.floor(Math.random() * SONGS.length); // 「おまかせ」で次に流す曲（始まりは毎回ちがう）
 // 聞いた曲の順番（前の曲へ戻るため。シャッフルでも聞いた順に戻る）
@@ -14,7 +14,7 @@ audio.onSongChange = (i, title) => {
   songBack = false;
   toast(`♪ ${i + 1}. ${title}`);
   $('pausesong').innerHTML = `<small>♪ ${i + 1} / ${SONGS.length}</small>${title}`;
-  syncSetSong(); // 設定の窓の曲名も、おまかせ・シャッフルなら流れている曲にする
+  playing.set(i); // 設定の窓の曲名も、おまかせ・シャッフルなら流れている曲になる
 };
 audio.onSongEnd = () => {
   if (songIsOpen()) nextSong();
@@ -34,16 +34,10 @@ export function prevSong() {
   if (settings.bgm === 'shuffle' && songHist.length > 1) { songHist.pop(); songBack = true; audio.play(songHist[songHist.length - 1]); }
   else { songBack = settings.bgm === 'shuffle'; audio.play(audio.song - 1); }
 }
-// シャッフルの切り替え（切ると曲順どおり＝おまかせに）
-export function syncShuffleBtn() {
-  const on = settings.bgm === 'shuffle', b = $('shufflebtn');
-  b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.title = `シャッフル：${on ? 'オン' : 'オフ'}（S）`;
-}
+bindShuffle($('shufflebtn'), '（S）'); // 一時停止の窓のシャッフルの釦
 // シャッフルの切り替え
 export function toggleShuffle() {
-  settings.bgm = settings.bgm === 'shuffle' ? 'auto' : 'shuffle';
-  bgmSel.value = settings.bgm;
-  saveSettings(); syncShuffleBtn(); audio.sfx('ui');
+  flipShuffle(); audio.sfx('ui');
   toast(settings.bgm === 'shuffle' ? '🔀 シャッフル：オン' : '🔁 シャッフル：オフ（曲順どおり）');
 }
 // ゲーム開始時の曲選び（設定が自動・シャッフルなら曲を選び、番号指定ならその曲）

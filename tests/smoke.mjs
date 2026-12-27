@@ -61,6 +61,16 @@ try {
   await page.click('#setbtn');
   check('設定の窓が開く', await visible('setpanel'));
   check('設定の項目が並ぶ', (await ev(() => document.querySelectorAll('#setpanel input, #setpanel select').length)) > 20);
+  // 設定を変えると、使っている表示（設定の窓・まとめ・一時停止の窓）と保存が追従する
+  const follow = await ev(() => {
+    const $ = (id) => document.getElementById(id), g = window.__game, old = g.settings.spawn;
+    const put = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); };
+    put('pspawn', 300);
+    const r = [$('spawn').value, $('spawnval').textContent, $('pspawnval').textContent, $('setsumlist').textContent.includes('300%'), JSON.parse(localStorage.getItem('korokoro-settings')).spawn];
+    put('spawn', old);
+    return { r, back: $('pspawn').value === String(old) };
+  });
+  check('設定を変えると、ほかの窓の表示・まとめ・保存が追従する', JSON.stringify(follow.r) === JSON.stringify(['300', '300%', '300%', true, 300]) && follow.back, JSON.stringify(follow));
   // CPU の設定画面
   await page.click('#aibtn');
   check('CPU の設定画面が開く', await visible('aipanel'));
@@ -175,13 +185,22 @@ try {
   await page.click('#replaybtn');
   await page.click('#rectabs [data-tab="watch"]');
   check('観戦の得点順に試合が出る', await ev(() => document.querySelectorAll('#replaylist .saveitem').length === 1));
+  const setSe = (id, v) => ev(([id, v]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input')); }, [id, v]); // 効果音の大きさのつまみを動かす
+  await setSe('sevol', 40); // 記録した時とは違う音量にしておく
   await page.click('#replaylist [data-play]');
   await page.waitForFunction(() => window.__game.state !== 'title');
+  await page.waitForFunction(() => window.__game.state === 'play');
+  await page.keyboard.press('Escape');
+  check('リプレイを止めても、音量は今の設定のまま', await ev(() => window.__game.audio.seVol === 0.4 && document.getElementById('psevol').value === '40'));
+  await setSe('psevol', 60);
+  await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.__game.state === 'over', null, { timeout: 90000 }); // 再生は実際の時間で進む
   const shown = await ev(() => [...document.querySelectorAll('#ranking td.sc')].map((e) => Number(e.textContent.replace(/,/g, ''))));
   check('リプレイが記録と同じ結果で終わる', (await state()) === 'over' && JSON.stringify(shown) === JSON.stringify([...scores].sort((a, b) => b - a)) && !(await ev(() => document.getElementById('fdetail').textContent.includes('違う展開'))), JSON.stringify([shown, scores]));
   await page.click('#titlebtn');
   await steps(0.2);
+
+  check('リプレイ中に変えた音量は、終わった後も残る', await ev(() => window.__game.settings.seVol === 60 && document.getElementById('sevol').value === '60' && window.__game.settings.players === 3));
 
   // 設定は（ゲームを始めると保存され）再読み込みしても残る
   await ev(() => { const e = document.getElementById('size'); e.value = '18'; e.dispatchEvent(new Event('input')); });

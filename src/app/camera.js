@@ -3,8 +3,9 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { settings } from '../game/settings.js';
 import { N, creatures, dice, worldX, worldZ } from '../game/board.js';
 import { G } from './state.js';
-import { $, cam, camera, saveSettings } from './core.js';
+import { $, cam, camera } from './core.js';
 import { toast } from './messages.js';
+import { change } from './options.js';
 
 const _v = new THREE.Vector3(); // 使い回す計算用の入れ物
 
@@ -12,11 +13,10 @@ const _v = new THREE.Vector3(); // 使い回す計算用の入れ物
 export const fixDist = () => Math.min(Math.max(45, N * 1.5), N * 1.15 + 6);
 // 視点固定の切り替え（ゲーム中の 📌・G キー・設定のボタンから）
 export function setCamFix(v, quiet = false) {
-  settings.camFix = !!v; saveSettings();
+  change({ camFix: !!v });
   if (G.state !== 'title') cam.dist = settings.camFix ? fixDist() : 13;
   $('camfixbtn').classList.toggle('on', settings.camFix);
   if (!quiet) toast(settings.camFix ? '📌 視点固定' : '🎥 視点：生き物を追う');
-  if ($('camfix')) $('camfix').value = settings.camFix ? 'fix' : 'follow';
 }
 // 視点固定／生き物を追う、の切り替え
 export function toggleCamFix() { setCamFix(!settings.camFix); }

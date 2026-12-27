@@ -13,7 +13,7 @@ import { PUZZLES } from './data/puzzles.js';
 import { G } from './app/state.js';
 import './app/icon-sprite.js';
 import './app/seg.js';
-import { $, applyQuality, audio, autoResolution, cam, camera, renderer, scene } from './app/core.js';
+import { $, audio, autoResolution, cam, camera, renderer, scene } from './app/core.js';
 import { removeDie } from './app/setup.js';
 import { checkMatch } from './app/match.js';
 import { act, startMove } from './app/actions.js';
@@ -23,7 +23,7 @@ import { render } from './app/render.js';
 import { startGame } from './app/flow.js';
 import { startTutorial } from './app/tutorial-mode.js';
 import { pzUndo, startPuzzle } from './app/puzzle-mode.js';
-import { syncTitleUI } from './app/settings-ui.js';
+import './app/settings-ui.js';
 import { setupTitleScene } from './app/title-scene.js';
 import './app/title.js';
 import './app/ai-panel.js';
@@ -44,8 +44,6 @@ window.addEventListener('pointerdown', () => {
   }
 });
 
-syncTitleUI();
-applyQuality();
 setupTitleScene();
 
 let last = performance.now(); // 前のコマの時刻
