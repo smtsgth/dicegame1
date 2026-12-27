@@ -22,6 +22,7 @@ const RUNS = [
   ['ニューラルCPUの先読み用シミュレーターの決まり（Node だけで動く）', 'tests/nn-sim.mjs'],
 ];
 const hasPurs = existsSync(join(ROOT, 'purs/output/AI/index.js')); // PureScript のテストは、ビルドしたもの（purs/output）がある時だけ
+// PureScript の答えを、記録や JavaScript の実装と比べるもの
 if (hasPurs) {
   RUNS.push(['そろい判定・連鎖・得点のルール（PureScript）', 'purs/test/check-rules.mjs']);
   RUNS.push(['行動のルール（PureScript）', 'purs/test/check-act.mjs']);
@@ -31,13 +32,15 @@ if (hasPurs) {
   RUNS.push(['お題のシミュレーター（PureScript）', 'purs/test/compare.mjs', '3000']);
   RUNS.push(['CPU の設定データ（PureScript）', 'purs/test/compare-aiconfig.mjs']);
 }
-const rows = [];
-let ng = 0;
+const rows = []; // 結果の表の行
+let ng = 0; // 失敗した数
 for (const [name, file, ...args] of RUNS) {
   const t0 = Date.now();
+  // 1つずつ別の Node で動かす（前のテストの状態を持ち越さない）
   const r = spawnSync(process.execPath, [join(ROOT, file), ...args], { cwd: ROOT, encoding: 'utf8' });
   const ok = r.status === 0;
   if (!ok) { ng++; console.log(`---- ${name} ----\n${(r.stdout || '').split('\n').filter((l) => l.startsWith('NG')).slice(0, 10).join('\n')}\n${r.stderr || ''}`); }
+  // 最後の行が、そのテストのまとめ
   const last = (r.stdout || '').trim().split('\n').pop();
   rows.push(`| ${name} | ${ok ? 'OK' : 'NG'} | ${last.length < 160 ? last : last.slice(0, 157) + '…'} | ${((Date.now() - t0) / 1000).toFixed(1)}秒 |`);
 }

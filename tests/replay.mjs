@@ -7,15 +7,15 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { openGame, replay, ROOT } from './lib.mjs';
 import { hash } from './hash.mjs';
+import { SCENARIOS } from './scenarios.mjs';
 
+// 記録の置き場
 const FILE = join(ROOT, 'tests/golden/replay.json');
 const UPDATE = process.argv.includes('--update'); // 記録し直すか
 
-import { SCENARIOS } from './scenarios.mjs';
-
 const golden = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}; // 記録してある正解
-const out = {};
-let fails = 0;
+const out = {}; // 今回の結果（--update なら、これが新しい記録になる）
+let fails = 0; // 違った場面の数
 const { page, errors, close } = await openGame();
 for (const sc of SCENARIOS) {
   const t0 = Date.now();
@@ -25,6 +25,7 @@ for (const sc of SCENARIOS) {
   for (const m of r.marks) marks.push(hash(JSON.stringify(m)));
   const summary = { state: r.state, t: r.end.t, fill: r.end.fill, dice: r.end.dice.length, scores: r.end.creatures.map((c) => c[2]), chains: r.end.creatures.map((c) => c[3]) };
   out[sc.name] = { marks, end: hash(JSON.stringify(r.end)), summary };
+  // 記録と比べた結果の文（msg）と、合っているか（ok）
   const g = golden[sc.name];
   let msg = '記録なし';
   let ok = true;
@@ -40,6 +41,7 @@ for (const sc of SCENARIOS) {
   if (!ok) fails++;
   console.log(`${ok ? 'OK' : 'NG'}  ${sc.name}  点数 ${summary.scores.join(',')}  ${msg}  (${((Date.now() - t0) / 1000).toFixed(1)}秒)`);
 }
+// ページのエラーも失敗に数える
 if (errors.length) { fails++; console.log('NG  ページのエラー', errors.slice(0, 3)); }
 await close();
 if (UPDATE) { writeFileSync(FILE, JSON.stringify(out, null, 1) + '\n'); console.log('記録を書きました:', FILE); }

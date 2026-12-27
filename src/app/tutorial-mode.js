@@ -4,6 +4,7 @@ import { settings } from '../game/settings.js';
 import { ALL_QUATS, faceToward, topValue } from '../game/orient.js';
 import { createDie, creatures, dice } from '../game/board.js';
 import { LESSONS, TUT_SETTINGS } from '../data/lessons.js';
+import { TUT_FIRST, TUT_NEXT } from '../data/texts.js';
 import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
 import { $, audio, fx } from './core.js';
@@ -78,7 +79,7 @@ function tutPlace(side) {
 function tutSetup(i) {
   const L = LESSONS[i];
   blurActive();
-  G.tut.i = i; G.tut.step = 0; G.tut.wait = 1.2; G.tut.cleared = false; G.tut.shown = false; G.tut.left = 0; G.tut.cap = FIRST_CAP;
+  G.tut.i = i; G.tut.step = 0; G.tut.wait = 1.2; G.tut.cleared = false; G.tut.shown = false; G.tut.left = 0; G.tut.cap = TUT_FIRST;
   settings.sinkTime = L.sink ?? TUT_SETTINGS.sinkTime;
   fx.clear(); $('popups').innerHTML = '';
   G.tut.lay = tutLayout(L);
@@ -93,10 +94,9 @@ function tutSetup(i) {
   tutUI();
 }
 // お手本をもう一度（左半分だけ置き直す）
-function tutReplay() { tutPlace(0); G.tut.step = 0; G.tut.wait = 1.0; G.tut.cap = FIRST_CAP; tutKey(''); tutUI(); }
+function tutReplay() { tutPlace(0); G.tut.step = 0; G.tut.wait = 1.0; G.tut.cap = TUT_FIRST; tutKey(''); tutUI(); }
 // 自分の側をやり直す（右半分だけ置き直す）
 function tutRetry() { tutPlace(1); G.tut.cleared = false; held.clear(); tutUI(); }
-const FIRST_CAP = 'お手本を見てみよう', NEXT_LABEL = '次のレッスン ▶'; // はじめの説明・次へ進む釦の文字
 const TUT_NEXT_DELAY = 3.2; // できてから次のレッスンへ進むまで（秒）
 // できた後：「できた！」を出し、秒を数えて次のレッスンへ。次へ移ったら true
 function tutDone(dt) {
@@ -142,10 +142,10 @@ const viewKey = () => `${window.innerWidth}x${window.innerHeight} ${document.fon
 function fixPanel() {
   const panel = $('tutpanel'), cap = $('tutcap'), next = $('tutnext'), skip = $('tutskip');
   G.tut.fitKey = viewKey();
-  next.firstElementChild.textContent = NEXT_LABEL; next.hidden = false; skip.hidden = true; // 釦の並びが一番広い時
+  next.firstElementChild.textContent = TUT_NEXT; next.hidden = false; skip.hidden = true; // 釦の並びが一番広い時
   panel.style.height = '';
   let height = 0;
-  for (const L of LESSONS) for (const demo of [FIRST_CAP, ...L.steps.map((s) => s.cap)]) {
+  for (const L of LESSONS) for (const demo of [TUT_FIRST, ...L.steps.map((s) => s.cap)]) {
     cap.innerHTML = capHtml(demo, L.task);
     height = Math.max(height, panel.offsetHeight);
   }
@@ -160,7 +160,7 @@ function tutUI() {
   if (G.tut.fitKey !== viewKey()) fixPanel(); // 画面の大きさが変わったら測り直す
   const last = G.tut.i + 1 >= LESSONS.length, next = $('tutnext');
   next.hidden = !G.tut.cleared && !G.tut.done.has(G.tut.i);
-  next.firstElementChild.textContent = last ? 'おわる' : NEXT_LABEL;
+  next.firstElementChild.textContent = last ? 'おわる' : TUT_NEXT;
   next.classList.toggle('glow', G.tut.cleared);
   $('tutskip').hidden = last || !next.hidden; // 「次のレッスン」が出ている間は、同じ動きなので出さない
 }

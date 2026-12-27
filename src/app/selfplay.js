@@ -78,9 +78,9 @@ function slotOf(nn, level, nnw = '', cfg = null, nnDepth = 0, nnMix = false) {
 
 // 席ごとの「ニューラルか」。種類：eval（1 体だけニューラル・残りは CPU）／imitate（全員 CPU・その行動を写し取る）／self（全員ニューラル）／cpu（1 体だけニューラル・学ぶ）
 const ALL = [true, true, true, true], FIRST = [true, false, false, false], NONE = [false, false, false, false];
-const FLAGS = { eval: FIRST, imitate: NONE, dagger: ALL, distill: ALL, value: ALL, self: ALL, cpu: FIRST }; // 試合の種類ごとの、ニューラルが動かす席（最初の1匹・全員・なし）
+const FLAGS = { eval: FIRST, imitate: NONE, dagger: ALL, distill: ALL, self: ALL, cpu: FIRST }; // 試合の種類ごとの、ニューラルが動かす席（最初の1匹・全員・なし）
 // SINK：学ぶために行動の記録（観測・選んだ手・得点）を残す種類（true）。まね系は記録でなく shown（正解つき）を残す
-const SINK = { value: false, eval: false, imitate: false, dagger: false, distill: false, self: true, cpu: true, duel: false };
+const SINK = { eval: false, imitate: false, dagger: false, distill: false, self: true, cpu: true, duel: false };
 
 // 種をそのまま乱数（xorshift32）の状態にすると、連番の種では最初に引く値が似て、生き物の種類（動く速さが変わる）が偏る。
 // そのため、かき混ぜた値を状態にする（同じ種なら同じ展開になるのは変わらない）

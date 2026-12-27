@@ -1,5 +1,6 @@
 // 入口：画面の部品（src/app/）を読み込み、タイトル画面を出して、毎フレーム ゲームを進めて描く
 // 部品の分け方は README の「ファイル構成」を参照
+// ---- ゲームの決まり（画面に触れない部分） ----
 import { aiStats } from './ai.js';
 import { DIRS } from './game/constants.js';
 import { seedRandom } from './game/rng.js';
@@ -10,7 +11,9 @@ import { psStats } from './game/cpu.js';
 import { pzSteps } from './game/puzzle-data.js';
 import { LESSONS } from './data/lessons.js';
 import { PUZZLES } from './data/puzzles.js';
+// ---- 画面とゲームの進行 ----
 import { G } from './app/state.js';
+// 変数を受け取らない読み込みは、読むだけで画面の部品が動き始めるもの（釦や窓に動きを付ける）
 import './app/icon-sprite.js';
 import './app/seg.js';
 import { $, audio, autoResolution, cam, camera, renderer, scene } from './app/core.js';
@@ -28,7 +31,7 @@ import { setupTitleScene } from './app/title-scene.js';
 import './app/title.js';
 import './app/ai-panel.js';
 import { aiPvMesh, aiPvRenderer, aiPvScene, pvCam, pvMesh, pvRenderer, pvScene } from './app/preview.js';
-import './app/wire.js';
+import './app/wire.js'; // 盤面を進める部分に、画面と音をつなぐ
 import { loadBrain } from './app/train.js';
 import { rep, quantize, replayAdvance } from './app/replay.js';
 import './app/replay-ui.js';
@@ -48,6 +51,7 @@ setupTitleScene();
 
 let last = performance.now(); // 前のコマの時刻
 let testHold = false; // テスト用：true の間は画面の更新ループがゲームを進めない（テストが step で進める）
+// CPU 設定の窓が開いているか
 const aiPanelOpen = () => !$('aipanel').classList.contains('hidden');
 // CPU 設定の窓の、回る生き物
 function aiPreviewTick(dt) {
@@ -80,6 +84,7 @@ function loop(now) {
   autoResolution(realDt);
   if (G.state === 'title') titleTick(dt, now);
   else if (aiPanelOpen() && aiPvMesh) aiPreviewTick(dt); // 一時停止中のCPU設定
+  // リプレイ中は記録のとおりに、ふだんは dt 秒だけ進める
   if (rep.play) replayAdvance(realDt > 0.1 ? 0.1 : realDt, update);
   else if (!testHold) { rep.inUpd = true; update(dt); rep.inUpd = false; }
   ghostTick();
@@ -88,13 +93,15 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
-// テスト用
+// テスト用の出口：tests/ が、ここからゲームの中を見て、決めた秒数ずつ進める（ふだんの遊びでは使わない）
 window.__game = { renderer, scene, camera,
   get state() { return G.state; }, get cam() { return cam; }, get creatures() { return creatures; }, get human() { return G.human; },
   at, get N() { return N; }, dice: () => dice, act, startGame, createDie, removeDie, checkMatch, topValue, faceToward,
   settings, audio, aiStats, psStats, humanTrick,
+  // チュートリアルとお題解き
   startTutorial, get tut() { return G.tut; }, LESSONS,
   get pz() { return G.pz; }, startPuzzle, PUZZLES, pzSteps, pzUndo,
+  // 場面を切り替える／dt 秒進める／1コマ描く／乱数の種を決める／画面の更新ループにはゲームを進めさせない
   setState: (s) => { G.state = s; }, step: (dt) => update(dt), draw: (dt) => render(dt), seed: seedRandom, hold: (v) => { testHold = !!v; },
   get elapsed() { return G.elapsed; }, get fill() { return G.fill; },
 };

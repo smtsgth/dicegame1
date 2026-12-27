@@ -15,6 +15,7 @@ export const memoMaybeImpl = (just, nothing, src) => {
   if (mcGen.length < src.length || mcNext > 2000000000) { mcGen = new Int32Array(Math.max(src.length, mcGen.length)); mcVal = new Array(mcGen.length).fill(null); mcNext = 0; }
   return { src, gen: ++mcNext, just, nothing };
 };
+// i 番目を Maybe にして返す（2回目からは覚えておいたものを使う）
 export const memoIxImpl = (m, i) => {
   if (mcGen[i] === m.gen) return mcVal[i]; // もう覚えていればそれを返す
   const s = m.src[i];

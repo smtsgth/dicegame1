@@ -1,6 +1,8 @@
 // 学習の窓：成績のグラフと文、学習のしかたの設定、始める・止める釦（保存した重みは saves-ui.js、対抗戦は arena-ui.js）
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
 import { searchCfg } from '../game/nn-search.js';
+import { KEYS } from '../data/storage-keys.js';
+import { MIMIC_NAMES } from '../data/texts.js';
 import { saveStr } from '../game/storage.js';
 import { bindArena, renderArena } from './arena-ui.js';
 import { $, audio } from './core.js';
@@ -30,7 +32,6 @@ function drawChart() {
   const useLive = trainer.opp.mode === 'cpu' && trainer.live.length > 1;
   line(useLive ? sm(trainer.live, 4) : trainer.evals.map((e) => e.nn), '#2a7de1');
 }
-const MIMIC_NAMES = { imitate: 'まね（ふつうのCPU）', dagger: 'まね（自分の局面を直してもらう）', distill: 'まね（先読みの動き）' }; // まねの段階の名前
 // ニューラルと相手の平均得点。k：記録の中の、相手の得点の名前
 const scorePair = (list, k) => {
   const avg = (key) => fmtN(list.reduce((a, b) => a + b[key], 0) / list.length); // 一覧の中の値 key の平均
@@ -87,8 +88,8 @@ function bindOptions() {
   $('trainslot').addEventListener('change', (e) => setOpp({ slot: +e.target.value }));
   $('trainpar').addEventListener('input', (e) => setPar(+e.target.value));
   $('traingames').addEventListener('input', (e) => setGames(+e.target.value));
-  $('trainbudget').addEventListener('change', (e) => { trainer.budget = Number(e.target.value); searchCfg.budget = trainer.budget; saveStr('korokoro-nn-budget', trainer.budget); });
-  $('traindepth').addEventListener('change', (e) => { trainer.depth = Number(e.target.value); saveStr('korokoro-nn-depth', trainer.depth); });
+  $('trainbudget').addEventListener('change', (e) => { trainer.budget = Number(e.target.value); searchCfg.budget = trainer.budget; saveStr(KEYS.nnBudget, trainer.budget); });
+  $('traindepth').addEventListener('change', (e) => { trainer.depth = Number(e.target.value); saveStr(KEYS.nnDepth, trainer.depth); });
 }
 // 窓を開く・閉じる、学習の開始/停止、重みを戻す釦の動きをつなぐ
 function bindTraining() {

@@ -5,7 +5,7 @@ import { settings } from '../game/settings.js';
 
 // スマートフォン・タブレット（指で触る画面）で「自動」のときは、景色（草・花・木）を減らし、影も粗くして始める
 const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const TOUCH_AUTO = { ...QUALITY.auto, shadow: 1024, scenery: 'low' };
+const TOUCH_AUTO = { ...QUALITY.auto, shadow: 1024, scenery: 'low' }; // 指で触る端末の「自動」の表
 // 今の設定での画質の表
 const qcfg = () => (settings.quality === 'auto' && touch ? TOUCH_AUTO : QUALITY[settings.quality] || QUALITY.auto);
 // 自動のときは、画面が広いほど細かさを下げて描く点の数を抑える（大きな画面・全画面で重くならないように）
@@ -43,6 +43,7 @@ export function createQuality(renderer, scene, sun) {
   // 自動で解像度を変えるための状態：pr 今の倍率、frames・time 数えた枚数と時間、cool 変えた後に待つ回数、slow 遅かった回数
   const dynRes = { pr: 0, frames: 0, time: 0, cool: 0, slow: 0 };
   const shadow = createShadow(renderer, scene, sun);
+  // 描く細かさを画面の pr 倍にする
   const setRes = (pr) => { renderer.setPixelRatio(pr); renderer.setSize(window.innerWidth, window.innerHeight); };
   // 設定のとおりに当て直す。影は、設定で「なし」なら消し、「あり」なら（自動で消していても）付け直す
   function applyQuality() {

@@ -6,6 +6,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 
 const quiet = () => new Proxy({}, { get: () => () => {} }); // どんなメソッドを呼んでも何もしない
 
+// 出口の一覧。引数は、差し込む本物の側（wire.js）の関数と同じ
 export const view = {
   fx: quiet(),                       // 光・かけら・紙吹雪などの演出
   audio: quiet(),                    // 効果音
@@ -17,5 +18,5 @@ export const view = {
   endGame() { G.state = 'over'; },   // ゲームの終わり（結果の窓など）
   // 生き物の見た目（モデルと名札）を作って盤面に置く／外す。何もなければ空の入れ物
   makeCreature() { return { mesh: new THREE.Object3D(), label: new THREE.Object3D() }; },
-  removeCreature() {},
+  removeCreature() {}, // 生き物の見た目を盤から外す
 };

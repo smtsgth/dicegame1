@@ -6,6 +6,7 @@ import { $ } from './core.js';
 
 // 生き物を選ぶ欄の、回して見せる小さな画面
 const pvCanvas = $('preview');
+// 描く道具。背景は透明にして、窓の色を見せる
 export const pvRenderer = new THREE.WebGLRenderer({ canvas: pvCanvas, antialias: true, alpha: true });
 pvRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 pvRenderer.setSize(160, 160, false);
@@ -14,8 +15,10 @@ export const pvScene = new THREE.Scene();
 // 空からの光と、斜め前からの光
 pvScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.8));
 const pvLight = new THREE.DirectionalLight(0xffffff, 1.6); pvLight.position.set(2, 3, 3); pvScene.add(pvLight);
+// 少し上から見下ろす
 export const pvCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
 pvCam.position.set(0, 1.0, 2.6); pvCam.lookAt(0, 0.42, 0);
+// いま見せている生き物
 export let pvMesh = null;
 // 足元の丸い台
 const pvPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.08, 40), new THREE.MeshStandardMaterial({ color: 0xffe9a8 }));
@@ -32,6 +35,7 @@ aiPvRenderer.outputColorSpace = THREE.SRGBColorSpace;
 // CPU設定の生き物の画面（描く道具は上と同じものを使い回す）
 export const aiPvScene = new THREE.Scene();
 aiPvScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.8));
+// 上の画面と同じ光
 const aiPvLight = new THREE.DirectionalLight(0xffffff, 1.6); aiPvLight.position.set(2, 3, 3); aiPvScene.add(aiPvLight);
 export let aiPvMesh = null, aiPvQ = null; // 今見せている生き物・「おまかせ」の ? の札
 // CPU 設定のプレビューに、種族 sp・色 col の生き物を出す（前のものは外す）

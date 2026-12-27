@@ -372,6 +372,7 @@ function countLinks(S) {
   return link;
 }
 const term = (k, x) => (k ? k * x : 0); // 係数 k が無い・0 の項目は使わない
+// 盤面 S の良さを、係数 w（data/nn-weights.js）で点数にする。先読みの中で最も多く呼ばれるので、速さを優先して1つにまとめてある
 export function value(S, w) {
   startScan(S);
   // 盤面の良さの部品：phi そろい具合、phi2 その二乗、near 近さ、pairs 隣り合う数、d1・nd1 あと1個の組とその近さ、heldfit 持っている目が合うか、stack 積み

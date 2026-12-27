@@ -54,6 +54,7 @@ async function playReplay(p) {
 
 // ---- 画面 ----
 let tab = 'new'; // 一覧の並べ方：new 新しい順／mine 自分の得点順／watch CPUだけの試合の得点順
+// 日時 t →「12/27 14:05」のような短い書き方
 const when = (t) => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 // 1件の見出し（得点と順位）と、その下の説明（日時・盤の広さ・長さ・1位）
 function itemText(r) {

@@ -1,13 +1,13 @@
 // 演出効果：光の粒、紙吹雪、衝撃波リング、土ぼこり
 import * as THREE from '../vendor/three.module.min.js';
+import { CONFETTI_COLORS, DUST_COLOR, FIREWORK, HOMING, MAX_BITS, MAX_SPARKS, POOL_CAP, SHARD_COLORS } from './data/effects.js';
 import { beamTexture, glowTexture, starTexture } from './gfx/fx-textures.js';
-
-const MAX_SPARKS = 3000; // 光の粒の上限
-const MAX_BITS = 700; // 紙吹雪の上限
+import { SPARK_FRAG, SPARK_VERT, addInstanceAlpha } from './gfx/shaders.js';
 
 // 同じ形・同じ材質の演出をまとめて1回で描く入れ物（インスタンスメッシュ）。毎フレーム begin → put → end
 // 色と不透明度はインスタンスごとに持つ（不透明度はシェーダーに足す）
 class Pool {
+  // geo 形・mat 材質・cap 入る数・renderOrder 重ねる順番
   constructor(scene, geo, mat, cap, { renderOrder = 0 } = {}) {
     this.cap = cap;
     this.mesh = new THREE.InstancedMesh(geo, mat, cap);
@@ -18,11 +18,7 @@ class Pool {
     this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
     this.mesh.geometry = geo.clone();
     this.mesh.geometry.setAttribute('iAlpha', this.alpha);
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = 'attribute float iAlpha;\nvarying float vIAlpha;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvIAlpha = iAlpha;');
-      // 材質の opacity と同じく、色を出す前の不透明度に掛ける
-      sh.fragmentShader = 'varying float vIAlpha;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vIAlpha;');
-    };
+    mat.onBeforeCompile = addInstanceAlpha;
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = renderOrder;
     this.mesh.count = 0;
@@ -65,28 +61,6 @@ function sendRange(attr, len) {
 }
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); // 地面に寝かせる
 
-// 光の粒のシェーダー：近いほど大きい点に、丸い光と十字のきらめきを描く
-// 光の粒：奥にあるほど小さくする
-const SPARK_VERT = `
-  attribute vec3 pcolor; attribute float psize; attribute float palpha;
-  varying vec3 vC; varying float vA; uniform float uScale;
-  void main(){
-    vC = pcolor; vA = palpha;
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = psize * uScale / -mv.z;
-    gl_Position = projectionMatrix * mv;
-  }`;
-// 光の粒の色：ぼんやりした丸（a）＋十字の光（star）＋白い芯（core）
-const SPARK_FRAG = `
-  varying vec3 vC; varying float vA;
-  void main(){
-    vec2 p = gl_PointCoord - 0.5;
-    float d = length(p);
-    float a = smoothstep(0.5, 0.0, d);
-    float star = max(0.0, 1.0 - abs(p.x * p.y) * 60.0) * smoothstep(0.5, 0.1, d);
-    float core = smoothstep(0.18, 0.0, d);
-    gl_FragColor = vec4(vC * (a * 0.8 + star * 0.6) + core * 0.7, (a + star * 0.5) * vA);
-  }`;
 // 足し算で重ねる光は、裏と表を描く順で結果が変わらないので、両面を1回で描く（three.js は半透明の両面を2回に分けて描く）
 const additive = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 
@@ -95,6 +69,7 @@ const additive = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, 
 //   confetti 紙吹雪  ring 衝撃波の輪  glow・star・spread・beam 光の円・十字のきらめき・広がる光・光の柱  dust 土ぼこり  rise 上へ昇る粒
 //  毎フレーム update(dt) で全部を進めて、インスタンス描画（Pool）にまとめて書き込む
 export class FX {
+  // 光の粒・紙吹雪・まとめ描きの入れ物を、初めに全部作っておく（遊んでいる間に作ると一瞬止まる）
   constructor(scene, pixelRatio) {
     this.scene = scene;
     this._initSparks(pixelRatio);
@@ -133,14 +108,14 @@ export class FX {
   // 数の多い効果は種類ごとに「まとめて描く入れ物」へ入れて、描く回数を減らす
   _initPools() {
     this.rings = []; this.dusts = []; this.glows = [];
-    this.dustCol = new THREE.Color(0xf2ead8);
+    this.dustCol = new THREE.Color(DUST_COLOR);
     const plane = new THREE.PlaneGeometry(1, 1), glow = glowTexture(), beam = beamTexture(), star = starTexture();
     this.pools = {
-      ring: new Pool(this.scene, new THREE.RingGeometry(0.85, 1, 64), additive(null), 256),
-      ground: new Pool(this.scene, plane, additive(glow), 256, { renderOrder: 2 }),
-      star: new Pool(this.scene, plane, additive(star), 512, { renderOrder: 2 }),
-      beam: new Pool(this.scene, new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, true).translate(0, 0.5, 0), additive(beam), 256),
-      dust: new Pool(this.scene, new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 1 }), 512),
+      ring: new Pool(this.scene, new THREE.RingGeometry(0.85, 1, 64), additive(null), POOL_CAP.ring),
+      ground: new Pool(this.scene, plane, additive(glow), POOL_CAP.ground, { renderOrder: 2 }),
+      star: new Pool(this.scene, plane, additive(star), POOL_CAP.star, { renderOrder: 2 }),
+      beam: new Pool(this.scene, new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, true).translate(0, 0.5, 0), additive(beam), POOL_CAP.beam),
+      dust: new Pool(this.scene, new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 1 }), POOL_CAP.dust),
     };
     this.poolList = Object.values(this.pools);
   }
@@ -157,7 +132,6 @@ export class FX {
     return s;
   }
 
-  // 平たい加算合成の板（地面の光・十字のきらめき）
   // 地面に寝かせた光の板（glow・star・spread の共通部分）を足す
   _quad(pos, color, size, life, kind) {
     this.glows.push({ p: pos.clone(), c: new THREE.Color(color), life, max: life, size, kind, spin: (Math.random() - 0.5) * 3 });
@@ -167,33 +141,30 @@ export class FX {
   // 中心から広がる光の円（中心が明るく外へ薄くなるグラデーション）。湧き上がるサイコロの足元に
   spread(pos, color, size = 1.3, life = 0.3) { this._quad(pos, color, size, life, 'spread'); }
 
-  // 足元から立ちのぼる光の柱
-  // 光の柱（下から上へ伸びて消える）
+  // 足元の光の柱（下から上へ伸びて消える）
   beam(pos, color, height = 4, life = 1, radius = 0.55) {
     this.glows.push({ p: pos.clone(), c: new THREE.Color(color), life, max: life, kind: 'beam', height, radius });
   }
 
-  // 打ち上げ花火：尾を引いて上がり、頂点ではじける
-  // 花火を打ち上げる：上がって、頂点で _boom（広がる粒）
+  // 花火を打ち上げる：尾を引いて上がり、頂点ではじける（_boom）
   firework(pos, color, height = 5) {
     const c = new THREE.Color(color);
-    this.spark(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 1.2, height * 1.5, (Math.random() - 0.5) * 1.2, 0xfff2c0, 0.4,
+    this.spark(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 1.2, height * 1.5, (Math.random() - 0.5) * 1.2, FIREWORK.rocket, FIREWORK.rocketSize,
       0.55 + Math.random() * 0.15, -height * 1.2, { trail: c, boom: c });
   }
   // 花火の爆発：球状に広がる粒と、あとから降る光
   _boom(s) {
-    const c = s.boom, n = 70, p = new THREE.Vector3(s.x, s.y, s.z);
+    const c = s.boom, { n, speed, size, whiteEvery, tailEvery, flash } = FIREWORK, p = new THREE.Vector3(s.x, s.y, s.z);
     for (let i = 0; i < n; i++) {
       // 球面上に均等に散らす
       const yy = 1 - (i / (n - 1)) * 2, rr = Math.sqrt(1 - yy * yy), th = i * 2.39996;
-      const sp = 3.2 + Math.random() * 0.6;
+      const sp = speed[0] + Math.random() * speed[1];
       this.spark(s.x, s.y, s.z, Math.cos(th) * rr * sp, yy * sp, Math.sin(th) * rr * sp,
-        i % 5 === 0 ? 0xffffff : c, 0.3, 1.1 + Math.random() * 0.5, -1.2, i % 3 === 0 ? { trail: c, tiny: true } : null);
+        i % whiteEvery === 0 ? 0xffffff : c, size, 1.1 + Math.random() * 0.5, -1.2, i % tailEvery === 0 ? { trail: c, tiny: true } : null);
     }
-    this.star(p, c, 3.2, 0.45);
+    this.star(p, c, ...flash);
   }
 
-  // スコアの光が持ち主へ飛んでいく
   // 光の粒が、動く target（生き物）へ向かって飛ぶ（得点の光が消した生き物へ入る）
   homing(pos, color, target, n = 8) {
     for (let i = 0; i < n; i++) {
@@ -206,7 +177,7 @@ export class FX {
   // サイコロが消える時のかけら（目の色と白）
   shards(pos, color, n = 10) {
     const hex = new THREE.Color(color).getHex();
-    this.confetti(pos, n, 0.7, [0xffffff, 0xfff6e0, hex]);
+    this.confetti(pos, n, 0.7, [...SHARD_COLORS, hex]);
   }
 
   // 四方へ飛び散る光の粒
@@ -219,15 +190,14 @@ export class FX {
     }
   }
 
-  // 沈むサイコロから立ちのぼる光
-  // ゆっくり昇る光の粒
+  // 沈むサイコロから、ゆっくり昇る光の粒
   rise(pos, color) {
     this.spark(pos.x + (Math.random() - 0.5) * 0.9, pos.y, pos.z + (Math.random() - 0.5) * 0.9,
       (Math.random() - 0.5) * 0.2, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 0.2, color, 0.22 + Math.random() * 0.2, 1.0, 0.5);
   }
 
   // 紙吹雪（ひらひら落ちる色つきの小片）
-  confetti(pos, n = 60, spread = 1, colors = [0xff5e7a, 0xffd34d, 0x5ed67a, 0x4fb3ff, 0xb07cff, 0xff9a3d]) {
+  confetti(pos, n = 60, spread = 1, colors = CONFETTI_COLORS) {
     for (let i = 0; i < n; i++) {
       // 上限なら古いものから捨てる
       if (this.bits.length >= MAX_BITS) this.bits.shift();
@@ -283,9 +253,8 @@ export class FX {
   // 持ち主（s.home）へ飛んでいく粒：少し漂ってから加速し、着いたら光って消える。e3・e4：速さの減り方
   _steer(s, dt, e3, e4) {
     if (s.delay > 0) { s.delay -= dt; s.vx *= e3; s.vy *= e3; s.vz *= e3; return; }
-    const t = s.home.position, dx = t.x - s.x, dy = t.y + 0.6 - s.y, dz = t.z - s.z, d = Math.hypot(dx, dy, dz);
-    if (d < 0.35) { s.life = 0; this.star(new THREE.Vector3(t.x, t.y + 0.6, t.z), new THREE.Color(s.r, s.g, s.b), 1.1, 0.3); }
-    const acc = 40;
+    const { acc, reach, flash } = HOMING, t = s.home.position, dx = t.x - s.x, dy = t.y + HOMING.y - s.y, dz = t.z - s.z, d = Math.hypot(dx, dy, dz);
+    if (d < reach) { s.life = 0; this.star(new THREE.Vector3(t.x, t.y + HOMING.y, t.z), new THREE.Color(s.r, s.g, s.b), ...flash); }
     s.vx += (dx / d) * acc * dt; s.vy += (dy / d) * acc * dt; s.vz += (dz / d) * acc * dt;
     s.vx *= e4; s.vy *= e4; s.vz *= e4;
   }
@@ -353,14 +322,17 @@ export class FX {
       const b = bits[i];
       b.life -= dt;
       if (b.life <= 0) continue;
+      // 重さで落ち、空気で遅くなる（eBit：1コマぶんの減り方）
       b.v.y -= 6 * dt;
       b.v.multiplyScalar(eBit);
       if (b.v.y < -1.6) b.v.y = -1.6; // ひらひら落ちる
       b.p.addScaledVector(b.v, dt);
+      // 左右にゆれながら落ち、床に着いたら止まる
       b.p.x += Math.sin(b.life * 5 + b.ang) * dt * 0.6;
       if (b.p.y < 0.02) { b.p.y = 0.02; b.v.set(0, 0, 0); }
       b.ang += b.spin * dt;
       this._q.setFromAxisAngle(b.axis, b.ang);
+      // 消える前の半秒で小さくなる
       const sc = b.scale * Math.min(1, b.life * 2);
       this._s.set(sc, sc, sc);
       this._m.compose(b.p, this._q, this._s);

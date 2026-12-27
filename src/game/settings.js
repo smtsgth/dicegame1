@@ -2,6 +2,7 @@
 // 初期値と、前の版の保存値からの移行・範囲のそろえ方は PureScript（purs/src/Settings.purs → src/ps.js）。ここでは読み書きとオブジェクトの書き換えだけ
 import * as PS from '../ps.js';
 import { MAX_PLAYERS, RISE_TIME, SINK_TIME } from './constants.js';
+import { KEYS } from '../data/storage-keys.js';
 import { loadJSON, saveJSON } from './storage.js';
 
 // PureScript の Maybe に渡すため、undefined も null にそろえる
@@ -9,6 +10,7 @@ const num = (v) => (v == null ? null : v); // undefined も null として渡す
 const AI_DELAY_MAX = 2; // CPU の「考える時間」の上限（秒）
 // CPU の枠：人数の上限まで（足りない分は最後の枠の写し、1つも無ければ設定の強さのプリセット）
 function fixSlots(s) {
+  // PureScript の返す席の形を、ゲームの使う形に開く
   const slotOf = (o) => ({ preset: o.preset, ...o.level, auto: [...o.auto], off: [...o.off] });
   const slots = Array.isArray(s.aiSlots) ? s.aiSlots.map((sl) => ({ ...sl })) : [];
   while (slots.length < MAX_PLAYERS) slots.push(slots.length ? { ...slots[slots.length - 1] } : slotOf(PS.defaultSlot(String(s.ai))));
@@ -32,6 +34,7 @@ export function normalizeSettings(saved) {
   const s = { ...def, partVol: { ...def.partVol }, ...saved };
   // CPUの思考ルーチンの選択（JavaScript 版／PureScript 版）はなくなった
   delete s.aiEngine; delete s.aiEnginePicked;
+  // 古い版の値を今の形に直す（決まりは purs/src/Settings.purs）
   const m = PS.migrate({
     riseSpeed: num(s.riseSpeed), sinkSpeed: num(s.sinkSpeed), riseTime: num(s.riseTime), sinkTime: num(s.sinkTime), chainRate: num(s.chainRate),
     maxStack: num(s.maxStack), climb: num(s.climb), pushMax: num(s.pushMax), jump1H: num(s.jump1H), throwMax: num(s.throwMax),
@@ -39,23 +42,25 @@ export function normalizeSettings(saved) {
   });
   if (s.riseSpeed) delete s.riseSpeed;
   if (s.sinkSpeed) delete s.sinkSpeed;
+  // 声部の音量：保存に無い声部は初期値で補う
   s.partVol = { ...def.partVol, ...(s.partVol || {}) };
   s.defV2 = true;
   Object.assign(s, m);
   s.aiSlots = fixSlots(s);
+  // 移行が済んだ印（次に読む時、同じ直しをくり返さない）
   s.aiAutoOff = true; s.aiOffV1 = true;
   return s;
 }
 
 // 起動時に端末の保存値を読み、初期値に重ねて settings を作る（壊れていれば初期値）
-export const settings = normalizeSettings(loadJSON('korokoro-settings', {}));
+export const settings = normalizeSettings(loadJSON(KEYS.settings, {}));
 
 // unit きざみにそろえて lo〜hi に収める（設定画面の値）
 export const snap = (v, unit, lo, hi) => PS.snap(Number(v))(unit)(lo)(hi);
 
 // 保存する。チュートリアル・お題の間は、遊ぶ前の設定（saved）の方を保存する
 export function saveSettingsWith(saved) {
-  saveJSON('korokoro-settings', saved ? { ...settings, ...saved } : settings);
+  saveJSON(KEYS.settings, saved ? { ...settings, ...saved } : settings);
 }
 // 終わる条件の埋まり具合（0〜1）。設定は % で持つ
 export const endFill = () => settings.endFill / 100; // 盤面がこれだけ埋まると終了

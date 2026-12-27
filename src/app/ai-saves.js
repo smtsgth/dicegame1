@@ -1,18 +1,19 @@
 // CPU 設定の保存枠：強さ・性格の設定を 8 組まで保存して呼び出す（キャラクターは保存しない）
 import { AI_LEVEL_NAMES, AI_PARAM_DEFS } from '../ai.js';
+import { KEYS } from '../data/storage-keys.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
 import { $, audio } from './core.js';
 import { toast } from './messages.js';
 import { btnHtml, esc } from './html.js';
 
+const AI_SAVE_N = 8; // 保存できる数
 // CPU 設定の窓（ai-panel.js）から受け取る：tab() 選んでいる CPU の番号・slot() その設定・setSlot(s) 入れ替え・count() CPU の数・render() 窓を描き直す
 let ui;
 export function initAiSaves(o) { ui = o; } // CPU設定の窓から、今の札と設定の読み書きを受け取る
 
-const AI_SAVE_KEY = 'korokoro-aisaves', AI_SAVE_N = 8; // 保存の名前・保存できる数
 // 保存した CPU 設定（8組）を読む
 const loadAiSaves = () => {
-  const a = loadJSON(AI_SAVE_KEY); // 無い・壊れていたら空
+  const a = loadJSON(KEYS.aiSaves); // 無い・壊れていたら空
   return Array.isArray(a) ? Array.from({ length: AI_SAVE_N }, (_, i) => a[i] || null) : Array(AI_SAVE_N).fill(null);
 };
 let aiSaves = loadAiSaves(), aiSaveSel = 0, aiSaveFlash = -1; // 保存した組・選んでいる枠・光らせる枠
@@ -21,7 +22,7 @@ const saveDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d
 // 保存枠の名前（無ければ「設定N」）
 const saveName = (v, i) => (v && v.name) || `設定${i + 1}`;
 // CPU 設定の保存枠を端末に保存する
-function storeAiSaves() { saveJSON(AI_SAVE_KEY, aiSaves); }
+function storeAiSaves() { saveJSON(KEYS.aiSaves, aiSaves); }
 // 保存枠の一覧（呼び出し・保存・名前・削除）を作る
 export function renderAiSaves(n) {
   const el = $('aisaves');

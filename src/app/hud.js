@@ -11,6 +11,7 @@ import { updateMinimap } from './minimap.js';
 let hudTick = 0; // コマの数（重い表示は間を空けて直す）
 // 1時間を超えたら 1:02:03 のように時間も出す
 const two = (n) => String(n).padStart(2, '0');
+// 秒 s →「分:秒」（1時間からは「時:分:秒」）
 export function fmtTime(s) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = two(Math.floor(s % 60));
   return h > 0 ? `${h}:${two(m)}:${ss}` : `${m}:${ss}`;

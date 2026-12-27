@@ -10,6 +10,7 @@ module Bundle
   , module PuzzleSim
   ) where
 
+-- CPU の思考・ルール・CPU の設定・行動の判定・ゲームの進行・空中技・設定の移行・お題のシミュレーターの順
 import AI (emptyMind, emptyStats, modesJs, thinkJs)
 import Rules (chainMul, checkMatch, points)
 import AIConfig (paramDefsJs, levelsJs, levelNamesJs, tipTextJs, offDefault, autoDefault, autoEnabled, resolveAuto)

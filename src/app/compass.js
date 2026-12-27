@@ -5,15 +5,16 @@ import { PIP_CELLS } from '../data/display.js';
 import { DIRS, PIP_COLORS } from '../game/constants.js';
 import { faceToward } from '../game/orient.js';
 import { at, creatures } from '../game/board.js';
+import { KEYS } from '../data/storage-keys.js';
 import { loadStr, saveStr } from '../game/storage.js';
 import { G } from './state.js';
 import { $, audio } from './core.js';
 import { screenToWorldDir } from './input-state.js';
 
 const LABELS = { roll: '転がした後の上面', net: '展開図' }; // 2つの見せ方の名前
-const MODE_KEY = 'korokoro-compass'; // 選んだ表示は端末に覚えておく
+// 表示の4つの場所。並びは方向の番号（0 奥・1 右・2 手前・3 左）と同じ
 const SIDES = ['cf-up', 'cf-right', 'cf-down', 'cf-left'];
-let mode = loadStr(MODE_KEY) === 'net' ? 'net' : 'roll'; // 今の見せ方（端末に残す）
+let mode = loadStr(KEYS.compass) === 'net' ? 'net' : 'roll'; // 今の見せ方（端末に残す）
 let last = ''; // いま出している目（サイコロの上にいなければ 'off'）
 const memo = [NaN, NaN, NaN, NaN, NaN, NaN]; // 前に計算した時の、サイコロの向き・上の目・カメラの向き
 // サイコロの目の絵（9マスの点）を作る
@@ -28,7 +29,7 @@ function applyMode(m) {
   $('compasslbl').textContent = LABELS[m];
   $('compassmode').value = m;
 }
-function setMode(m) { applyMode(m); saveStr(MODE_KEY, m); updateCompass(); } // 見せ方を切り替えて、残して、描き直す
+function setMode(m) { applyMode(m); saveStr(KEYS.compass, m); updateCompass(); } // 見せ方を切り替えて、残して、描き直す
 // 転がした後の上面 ⇔ 展開図（1 キー・表示をクリック）
 export function toggleCompass() { audio.sfx('ui'); setMode(mode === 'net' ? 'roll' : 'net'); }
 $('compass').addEventListener('click', toggleCompass);

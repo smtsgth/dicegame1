@@ -21,6 +21,7 @@ let psGen = 0; // 考えるたびに1つ増やす。サイコロごとの写し�
 function psWorld(c) {
   // 1回考えるたびに番号を進め、前の回の写しを使わないようにする
   const gen = ++psGen;
+  // サイコロ d を PureScript 用の形に直す（この回にもう直していれば、それを使う）
   const cv = (d) => {
     if (!d) return null;
     const o = d._ps || (d._ps = new PsDie(d));

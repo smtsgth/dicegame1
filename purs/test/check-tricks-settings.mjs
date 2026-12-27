@@ -12,6 +12,7 @@ resetTestRandom();
 // ---- 空中技：もとの JavaScript ----
 // もとの JavaScript の書き方のまま（この下も）。PureScript の答えと比べる見本
 const TAU = Math.PI * 2;
+// 種類ごとの得意な回り方（axes）と、ひねりの多さ（tw）
 const TRICK_STYLE = {
   mofu: { axes: ['front', 'side', 'spin'], tw: 0.5 }, pyon: { axes: ['back', 'front', 'spin'], tw: 0.6 }, nyamo: { axes: ['back', 'front', 'side'], tw: 0.9 },
   penta: { axes: ['spin', 'side', 'cart'], tw: 0.3 }, piyo: { axes: ['front', 'side', 'spin'], tw: 0.3 }, kero: { axes: ['back', 'front'], tw: 0.4 },
@@ -24,14 +25,17 @@ const pick = (a) => a[Math.floor(rand() * a.length)];
 const times = (n) => (n > 1 ? `${n}回` : '');
 // 見本：技を1つ作る（もとの JavaScript）
 function makeTrick(style, L) {
+  // 回る向きを選ぶ。側転はやさしい技なので、難しい時は選び直す
   let axis = pick(style.axes);
   if (axis === 'cart' && L > 3) axis = pick(style.axes.filter((x) => x !== 'cart')) || 'front';
+  // R：難しさ L から決める、回る回数の目安
   const R = 0.8 + (L - 1) * 0.45 + rand() * 0.8;
   let flips = 0, tw = 0, name, low = false;
   if (axis === 'cart') { flips = 1; name = '側転'; low = true; }
   else if (axis === 'spin') { tw = Math.max(1, Math.min(5, Math.round(R))); name = `${tw}回転ジャンプ`; }
   else if (axis === 'barrel') { flips = Math.max(1, Math.min(3, Math.round(R / 2))); tw = flips; name = `${times(flips)}きりもみ`; }
   else {
+    // ひねりに回す割合を決めて、残りを宙返りの回数にする
     const share = L >= 3 ? style.tw * (0.2 + rand() * 0.5) : 0;
     flips = Math.max(1, Math.min(4, Math.round(R * (1 - share))));
     tw = Math.max(0, Math.min(3, Math.round(R - flips)));
@@ -41,6 +45,7 @@ function makeTrick(style, L) {
     else if (flips === 1 && tw === 1) name = axis === 'back' ? 'コークスクリュー' : axis === 'front' ? 'ひねり前宙' : 'ひねり側宙';
     else name = `${dir}${times(flips)}宙返り${tw ? `${times(tw)}ひねり` : ''}`;
   }
+  // 回る角度・かかる秒・跳ぶ高さ
   const sx = axis === 'back' ? -1 : 1;
   const tr = { name, rx: 0, ry: 0, rz: 0 };
   if (axis === 'front' || axis === 'back') tr.rx = sx * flips * TAU;

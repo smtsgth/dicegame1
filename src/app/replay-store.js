@@ -1,10 +1,10 @@
 // 成績とリプレイの置き場（画面に依存しない部分）：端末への保存と読み出し、共有リンク用の圧縮
 import { b64ToBytes, bytesToB64 } from '../game/base64.js';
+import { KEYS } from '../data/storage-keys.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
 import { addStats, prune, shrink } from './records.js';
 
-// 保存先と上限：KEY 試合の成績とリプレイ／SKEY 通算の成績／GKEY ゴースト（自己ベストの動き）
-const KEY = 'korokoro-replays', SKEY = 'korokoro-record-stats', GKEY = 'korokoro-ghosts', MAX_GHOSTS = 12;
+const MAX_GHOSTS = 12; // 残すゴースト（自己ベストの動き）の数
 
 // ---- 圧縮（gzip）と、URL に載せられる文字列（base64url）----
 // gzip の圧縮・展開の共通部分（バイト列 → バイト列）
@@ -27,26 +27,26 @@ export async function unpack(str) {
 
 // ---- 成績 ----
 // 保存した件（新しい順）／id の件／通算の成績
-export const listRecords = () => loadJSON(KEY, []);
+export const listRecords = () => loadJSON(KEYS.replays, []);
 export const getRecord = (id) => listRecords().find((r) => r.id === id); // 成績1件
-export const readStats = () => loadJSON(SKEY); // 通算の成績
+export const readStats = () => loadJSON(KEYS.recordStats); // 通算の成績
 // 終わった試合の件を足し、通算に加える。入りきらなければ、古いリプレイから外す
 export function addRecord(entry) {
-  saveJSON(SKEY, addStats(readStats(), entry));
+  saveJSON(KEYS.recordStats, addStats(readStats(), entry));
   // 新しい順。残す分だけにする
   const list = prune([entry, ...listRecords()]);
-  while (!saveJSON(KEY, list) && shrink(list));
+  while (!saveJSON(KEYS.replays, list) && shrink(list));
 }
-export function removeRecord(id) { saveJSON(KEY, listRecords().filter((x) => x.id !== id)); } // 1件を消す
+export function removeRecord(id) { saveJSON(KEYS.replays, listRecords().filter((x) => x.id !== id)); } // 1件を消す
 
 // ---- ゴースト ----
 // 盤面（乱数の種）seed の自己ベストの記録。無ければ null
-export const ghostFor = (seed) => loadJSON(GKEY, {})[seed] || null;
+export const ghostFor = (seed) => loadJSON(KEYS.ghosts, {})[seed] || null;
 // 同じ盤面の中でいちばん得点が高かった自分の動きを残す（新しい順に MAX_GHOSTS 件まで）
 export function keepGhost(seed, score, track) {
-  const g = loadJSON(GKEY, {});
+  const g = loadJSON(KEYS.ghosts, {});
   if (g[seed] && g[seed].score >= score) return;
   g[seed] = { score, t: Date.now(), track };
   for (const k of Object.keys(g).sort((a, b) => g[b].t - g[a].t).slice(MAX_GHOSTS)) delete g[k];
-  saveJSON(GKEY, g);
+  saveJSON(KEYS.ghosts, g);
 }

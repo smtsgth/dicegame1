@@ -9,6 +9,7 @@ import { byMoves, puzzleFile, puzzleKey } from './puzzle-file.mjs';
 
 const spare = {}; // 予備の問題（引数の JSON から）
 for (const f of process.argv.slice(2)) for (const [k, l] of Object.entries(JSON.parse(fs.readFileSync(f, 'utf8')))) (spare[k] ||= []).push(...l);
+// 広げた問題と、段階ごとの数・入れ替えた数
 const out = {}, report = {};
 for (const [k, list] of Object.entries(PUZZLES)) {
   const res = [], keys = new Set(list.map(puzzleKey));
@@ -26,6 +27,7 @@ for (const [k, list] of Object.entries(PUZZLES)) {
   res.sort(byMoves);
   out[k] = res; report[k] = { count: res.length, replaced };
 }
+// puzzles.js の頭に書く、作り方の説明
 const how = 'scripts/gen-puzzles.mjs で生成し scripts/merge-puzzles.mjs でまとめ、scripts/pad-puzzles.mjs で 8×8 に広げたもの';
 fs.writeFileSync(new URL('../src/data/puzzles.js', import.meta.url), puzzleFile(out, how, '盤面はすべて 8×8'));
 console.log(JSON.stringify(report));

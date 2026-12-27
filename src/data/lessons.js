@@ -48,6 +48,7 @@ export const LESSONS = [
     goal: (e) => e.type === 'clear' && e.isOne,
   },
   {
+    // 1マス空けて置いたサイコロへ跳ぶ
     title: '2 マス跳ぶ',
     start: [1, 3],
     dice: [{ x: 1, z: 3, top: 2 }, { x: 3, z: 3, top: 6 }],
@@ -59,6 +60,7 @@ export const LESSONS = [
     goal: (e) => e.type === 'move' && e.kind === 'jump',
   },
   {
+    // 床から、2段に積んだサイコロの上へ
     title: '1 マスジャンプ',
     start: [2, 3],
     dice: [{ x: 3, z: 3, top: 4 }, { x: 3, z: 3, top: 5 }],
@@ -70,6 +72,7 @@ export const LESSONS = [
     goal: (e) => e.type === 'move' && e.kind === 'jump1',
   },
   {
+    // 転がさずに床へ降りる
     title: '飛び降りる',
     start: [2, 3],
     dice: [{ x: 2, z: 3, top: 3 }, { x: 2, z: 2, top: 6 }],
@@ -81,6 +84,7 @@ export const LESSONS = [
     goal: (e) => e.type === 'move' && e.kind === 'hop',
   },
   {
+    // 乗っているサイコロを、2マス先のサイコロに積む
     title: 'サイコロごとジャンプ',
     start: [2, 3],
     dice: [{ x: 2, z: 3, top: 2 }, { x: 4, z: 3, top: 6 }],

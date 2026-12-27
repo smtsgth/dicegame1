@@ -1,7 +1,8 @@
-// 景色の木と茂み（広葉樹・白樺・針葉樹）
+// 景色の木と茂み（広葉樹・白樺・針葉樹）。高さ・枝の数・葉の枚数は data/scenery.js の TREES
 import * as THREE from '../../vendor/three.module.min.js';
 import { addWind, chunked } from './scenery-mesh.js';
-import { GROUND_Y, barkTexture, leafTexture, rand } from './scenery-tex.js';
+import { GROUND_Y, TREES } from '../data/scenery.js';
+import { barkTexture, leafTexture, rand } from './scenery-tex.js';
 
 // 木の部品：幹と枝（種類ごとに 1 つのインスタンスメッシュにまとめて描く）・葉のカード・それを足す道具
 function treeKit() {
@@ -38,44 +39,40 @@ function treeKit() {
 }
 // 広葉樹を立てる（幹・枝・葉のかたまり）。s は大きさの倍率
 function broadTree(kit, x, z, s) {
-  // 広葉樹：幹のてっぺんに大きな葉のかたまり、途中から出た 4〜6 本の枝の先にも
-  const { addLimb, cluster } = kit;
+  const { addLimb, cluster } = kit, { height, lean, trunk, crown, branches: br } = TREES.broad;
   const base = new THREE.Vector3(x, GROUND_Y, z);
-  const h = rand(2.6, 3.6) * s;
-  const top = addLimb('broad', base, new THREE.Vector3(rand(-0.1, 0.1), 1, rand(-0.1, 0.1)), h, 0.22 * s);
-  cluster('broad', top.clone().add(new THREE.Vector3(0, 0.6 * s, 0)), 1.5 * s, 70, 1.0 * s);
-  const nb = 4 + Math.floor(Math.random() * 3);
+  const h = rand(...height) * s;
+  const top = addLimb('broad', base, new THREE.Vector3(rand(...lean), 1, rand(...lean)), h, trunk * s);
+  cluster('broad', top.clone().add(new THREE.Vector3(0, crown.up * s, 0)), crown.r * s, crown.n, crown.size * s);
+  const nb = br.min + Math.floor(Math.random() * br.extra);
   for (let i = 0; i < nb; i++) {
-    const a = (i / nb) * Math.PI * 2 + rand(-0.3, 0.3);
-    const from = base.clone().add(new THREE.Vector3(0, h * rand(0.5, 0.85), 0));
+    const a = (i / nb) * Math.PI * 2 + rand(...br.turn);
+    const from = base.clone().add(new THREE.Vector3(0, h * rand(...br.from), 0));
     // 枝はぐるりと等間隔に、斜め上へ
-    const end = addLimb('broad', from, new THREE.Vector3(Math.cos(a), rand(0.5, 1.1), Math.sin(a)), rand(1.2, 1.9) * s, 0.09 * s);
-    cluster('broad', end, rand(1.0, 1.4) * s, 45, 0.9 * s);
+    const end = addLimb('broad', from, new THREE.Vector3(Math.cos(a), rand(...br.rise), Math.sin(a)), rand(...br.len) * s, br.thick * s);
+    cluster('broad', end, rand(...br.leaf.r) * s, br.leaf.n, br.leaf.size * s);
   }
 }
 // 白樺を立てる
 function birchTree(kit, x, z, s) {
-  // 白樺：少し傾いた細い幹に沿って、小さな葉のかたまりを 7 つと、てっぺんに1つ
-  const { addLimb, cluster } = kit;
+  const { addLimb, cluster } = kit, { height, lean: ln, trunk, clumps: cl, crown } = TREES.birch;
   const base = new THREE.Vector3(x, GROUND_Y, z);
-  const h = rand(4, 5.5) * s;
-  const lean = new THREE.Vector3(rand(-0.15, 0.15), 1, rand(-0.15, 0.15));
-  const top = addLimb('birch', base, lean, h, 0.13 * s);
-  for (let i = 0; i < 7; i++) {
-    const t = rand(0.4, 0.95);
-    const c = base.clone().addScaledVector(lean.clone().normalize(), h * t).add(new THREE.Vector3(rand(-0.6, 0.6), 0, rand(-0.6, 0.6)).multiplyScalar(s));
-    cluster('birch', c, rand(0.75, 1.05) * s, 44, 0.75 * s);
+  const h = rand(...height) * s;
+  const lean = new THREE.Vector3(rand(...ln), 1, rand(...ln));
+  const top = addLimb('birch', base, lean, h, trunk * s);
+  for (let i = 0; i < cl.count; i++) {
+    const t = rand(...cl.at); // 幹のどの高さに付けるか（0 根元〜1 てっぺん）
+    const c = base.clone().addScaledVector(lean.clone().normalize(), h * t).add(new THREE.Vector3(rand(...cl.off), 0, rand(...cl.off)).multiplyScalar(s));
+    cluster('birch', c, rand(...cl.r) * s, cl.n, cl.size * s);
   }
-  cluster('birch', top, 0.9 * s, 40, 0.75 * s);
+  cluster('birch', top, crown.r * s, crown.n, crown.size * s);
 }
 // 針葉樹を立てる
 function pineTree(kit, x, z, s) {
-  // 松：まっすぐな幹に、下ほど広い 10 段の葉
-  const { addLimb, leafKinds, up } = kit;
+  const { addLimb, leafKinds, up } = kit, { height, trunk, trunkTop, tiers, leafSize } = TREES.pine;
   const base = new THREE.Vector3(x, GROUND_Y, z);
-  const h = rand(5.5, 7.5) * s;
-  addLimb('pine', base, up, h * 0.92, 0.2 * s);
-  const tiers = 10;
+  const h = rand(...height) * s;
+  addLimb('pine', base, up, h * trunkTop, trunk * s);
   for (let t = 0; t < tiers; t++) {
     const y = h * (0.22 + (t / tiers) * 0.78);
     // 段の半径（上へ行くほど狭い）と葉の枚数
@@ -92,7 +89,7 @@ function pineTree(kit, x, z, s) {
       card.rotateZ(rand(0, 6.28));
       leafKinds.needle.cards.push({
         p: card.position.clone(), r: card.rotation.clone(),
-        s: rand(0.9, 1.3) * s * (0.8 + rr / s * 0.25),
+        s: rand(...leafSize) * s * (0.8 + rr / s * 0.25),
         // 内側と下の段ほど暗く
         shade: 0.5 + 0.5 * (d / rr) * 0.6 + (t / tiers) * 0.3,
       });
@@ -100,7 +97,7 @@ function pineTree(kit, x, z, s) {
   }
 }
 // 茂みを作る
-function bush(kit, x, z, s) { kit.cluster('broad', new THREE.Vector3(x, GROUND_Y + 0.45 * s, z), 0.8 * s, 34, 0.75 * s); }
+function bush(kit, x, z, s) { const { up, r, n, size } = TREES.bush; kit.cluster('broad', new THREE.Vector3(x, GROUND_Y + up * s, z), r * s, n, size * s); }
 // 木の枝と葉を、種類ごとにまとめた描画物にして、風でそよぐ表現（時間 uTime）を付ける
 function addTreeMeshes({ group, uniforms, R }, { limbs, leafKinds }) {
   const q = new THREE.Quaternion(), sc = new THREE.Vector3();
@@ -118,7 +115,7 @@ function addTreeMeshes({ group, uniforms, R }, { limbs, leafKinds }) {
     if (!L.cards.length) continue;
     // alphaTest：絵の透けた所は描かない（重なりの順番を気にせずに済む）
     const mat = new THREE.MeshLambertMaterial({ map: L.tex, alphaTest: kind === 'needle' ? 0.3 : 0.45, side: THREE.DoubleSide });
-    addWind(mat, uniforms, 0.05, false);
+    addWind(mat, uniforms, TREES.leafWind, false);
     // 葉ごとの明るさを色として持たせる
     const items = L.cards.map((cd) => ({ m: new THREE.Matrix4().compose(cd.p, q.setFromEuler(cd.r), sc.setScalar(cd.s)), c: new THREE.Color(cd.shade, cd.shade, cd.shade * 0.95) }));
     group.add(chunked(leafGeo, mat, items, R, 1));
@@ -129,16 +126,16 @@ function addTreeMeshes({ group, uniforms, R }, { limbs, leafKinds }) {
 export function addTrees(S) {
   const { half, R, Q, outside } = S;
   const kit = treeKit();
-  // 盤面の周りにぐるりと並べる（手前ほど小さく・まばらに）
-  const TREES = Q.trees;
-  for (let i = 0; i < TREES; i++) {
+  const plant = { broad: broadTree, pine: pineTree, birch: birchTree };
+  const { scale, thin, mix } = TREES;
+  for (let i = 0; i < Q.trees; i++) {
     const [x, z] = outside(half + 4, R - 2);
-    const d = Math.max(Math.abs(x), Math.abs(z)) - half;
-    const s = THREE.MathUtils.clamp(0.7 + d / 30, 0.7, 1.4) * rand(0.85, 1.15);
-    if (s < 0.95 && Math.random() < 0.75) continue; // 小さい木（盤面に近いもの）は間引く
+    const d = Math.max(Math.abs(x), Math.abs(z)) - half; // 盤の端からの距離
+    const s = THREE.MathUtils.clamp(scale.min + d / scale.dist, scale.min, scale.max) * rand(...scale.vary);
+    if (s < thin.below && Math.random() < thin.rate) continue; // 小さい木（盤面に近いもの）は間引く
     const r = Math.random();
-    if (r < 0.45) broadTree(kit, x, z, s); else if (r < 0.75) pineTree(kit, x, z, s); else birchTree(kit, x, z, s);
+    plant[mix.find(([upTo]) => r < upTo)[1]](kit, x, z, s);
   }
-  for (let i = 0; i < Q.bushes; i++) { const [x, z] = outside(half + 1.5, R - 4); bush(kit, x, z, rand(0.7, 1.3)); }
+  for (let i = 0; i < Q.bushes; i++) { const [x, z] = outside(half + 1.5, R - 4); bush(kit, x, z, rand(...TREES.bush.scale)); }
   addTreeMeshes(S, kit);
 }

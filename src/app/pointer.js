@@ -15,6 +15,7 @@ export const ptr = { id: null, x0: 0, y0: 0, x: 0, y: 0, btn: 0, shift: false, d
 const hover = { x: -1, y: -1, on: false }; // 押していないマウスの位置（行き先の印に使う）
 // 画面の点の先が、自分の足元の高さの水平な面 _plane のどこに当たるか（_hit）を調べる道具
 const raycaster = new THREE.Raycaster();
+// 床の高さの平らな面と、指した所がそこに当たる点（使い回す）
 const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const _hit = new THREE.Vector3();
 canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());

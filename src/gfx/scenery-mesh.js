@@ -1,24 +1,12 @@
 // 景色のたくさんの小物をまとめて描く道具：風の揺れ・区画ごとのインスタンス・映る区画だけのまとめ描き
 import * as THREE from '../../vendor/three.module.min.js';
+import { addSway } from './shaders.js';
 
-// 風で揺れるシェーダを差し込む
+// 材質 material の物を風で揺らす。uniforms.uTime 秒（毎フレーム進める）、strength 揺れの大きさ、heightFromUv なら先ほど大きく揺れる
 export function addWind(material, uniforms, strength, heightFromUv) {
-  // three.js の標準の頂点シェーダに「風で横へずらす」を差し込む。wpos は植物の生えた場所、hgt は揺れやすさ（草は先ほど大きい）、gust は強弱のうねり、sway は細かい揺れ
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
-    shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
-      #include <begin_vertex>
-      #ifdef USE_INSTANCING
-        vec3 wpos = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-      #else
-        vec3 wpos = vec3(0.0);
-      #endif
-      float hgt = ${heightFromUv ? 'uv.y * uv.y' : '1.0'};
-      float gust = sin(uTime * 0.6 + wpos.x * 0.05) * 0.5 + 0.5;
-      float sway = sin(uTime * 1.8 + wpos.x * 0.37 + wpos.z * 0.29) * (0.6 + gust) + sin(uTime * 3.7 + wpos.z * 1.1) * 0.25;
-      transformed.x += sway * hgt * ${strength.toFixed(3)};
-      transformed.z += sway * hgt * ${(strength * 0.5).toFixed(3)};
-    `);
+    addSway(shader, strength, heightFromUv);
   };
 }
 

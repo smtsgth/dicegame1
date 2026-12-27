@@ -1,9 +1,11 @@
 // 盤面の外の景色：風にそよぐ草、細かい葉の木（広葉樹・針葉樹・白樺）、茂み、花、岩、空
 import * as THREE from '../vendor/three.module.min.js';
 import { SCENERY_LEVELS } from './data/display.js';
+import { FLOWERS, GRASS, GROUND_DISC, GROUND_Y, HILLS, ROCKS, SKY } from './data/scenery.js';
 import { addWind, batched, chunked } from './gfx/scenery-mesh.js';
-import { GROUND_Y, groundTexture, rand } from './gfx/scenery-tex.js';
+import { groundTexture, rand } from './gfx/scenery-tex.js';
 import { addTrees } from './gfx/scenery-trees.js';
+import { SKY_FRAG, SKY_VERT } from './gfx/shaders.js';
 import { mergeByMaterial } from './merge.js';
 
 // 盤面の外の点を選ぶ（中心から近すぎない）
@@ -18,18 +20,13 @@ function outsidePoint(minD, maxD) {
 // 空
 function addSky(S) {
   const { group } = S;
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), new THREE.ShaderMaterial({
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(SKY.radius, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x4f9be0) }, mid: { value: new THREE.Color(0xa9d6f5) }, bot: { value: new THREE.Color(0xe3f1ea) } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 bot; varying vec3 vP;
-      void main(){ float h = normalize(vP).y; vec3 c = h > 0.15 ? mix(mid, top, smoothstep(0.15, 0.7, h)) : mix(bot, mid, smoothstep(-0.05, 0.15, h));
-      gl_FragColor = vec4(c, 1.0); }`,
+    uniforms: Object.fromEntries(['top', 'mid', 'bot'].map((k) => [k, { value: new THREE.Color(SKY[k]) }])), vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
   }));
   // 空はいつもほかの物より奥にあるので、不透明な物の最後に描く（ほかの物に隠れる所の空を塗らずに済む。見え方は同じ）
   sky.renderOrder = 1;
   group.add(sky);
-
 }
 // 地面と遠くの丘
 function addGround(S) {
@@ -37,32 +34,31 @@ function addGround(S) {
   const gtex = groundTexture(renderer);
   gtex.repeat.set(R / 6, R / 6);
   // 地面の大きな円
-  const groundGeo = new THREE.CircleGeometry(170, 64);
+  const groundGeo = new THREE.CircleGeometry(GROUND_DISC, 64);
   const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ map: gtex }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = GROUND_Y; ground.receiveShadow = true;
   group.add(ground);
   // 遠くの丘
   // つぶれた球を円く並べる
-  const hillMat = new THREE.MeshLambertMaterial({ color: 0x5f8f4a });
+  const hillMat = new THREE.MeshLambertMaterial({ color: HILLS.color });
   const hills = new THREE.Group();
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + rand(-0.1, 0.1), r = rand(110, 140);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(rand(20, 38), 24, 12), hillMat);
-    h.scale.y = rand(0.25, 0.45);
-    h.position.set(Math.cos(a) * r, GROUND_Y - 3, Math.sin(a) * r);
+  for (let i = 0; i < HILLS.count; i++) {
+    const a = (i / HILLS.count) * Math.PI * 2 + rand(-0.1, 0.1), r = rand(...HILLS.dist);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(rand(...HILLS.radius), 24, 12), hillMat);
+    h.scale.y = rand(...HILLS.flat);
+    h.position.set(Math.cos(a) * r, GROUND_Y - HILLS.sink, Math.sin(a) * r);
     hills.add(h);
   }
-  // 14 個を1つの形にして、1回で描く
+  // 全部を1つの形にして、1回で描く
   mergeByMaterial(hills);
   group.add(hills);
-
 }
 // 草（1本ずつの葉）。映る区画をまとめる関数を返す
 function addGrass(S) {
   const { group, uniforms, half, R, Q, outside } = S;
   // 草1本の形（細い板を上へ向けて細くしてある）
-  const bladeGeo = new THREE.PlaneGeometry(0.06, 0.5, 1, 2);
-  bladeGeo.translate(0, 0.25, 0);
+  const bladeGeo = new THREE.PlaneGeometry(GRASS.width, GRASS.height, 1, 2);
+  bladeGeo.translate(0, GRASS.height / 2, 0);
   {
     const pos = bladeGeo.attributes.position, uv = bladeGeo.attributes.uv;
     const cols = [];
@@ -71,7 +67,7 @@ function addGrass(S) {
       pos.setX(i, pos.getX(i) * (1 - t * 0.9)); // 先を細く
       pos.setZ(i, t * t * 0.08);                // 少し反らせる
       // 根元は暗く、先は明るい緑
-      const cc = new THREE.Color(0x2c4a1c).lerp(new THREE.Color(0x9cc45a), t);
+      const cc = new THREE.Color(GRASS.root).lerp(new THREE.Color(GRASS.tip), t);
       cols.push(cc.r, cc.g, cc.b);
     }
     bladeGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
@@ -79,24 +75,22 @@ function addGrass(S) {
   }
   const bladeMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   // 草は先ほど大きく揺れる
-  addWind(bladeMat, uniforms, 0.12, true);
+  addWind(bladeMat, uniforms, GRASS.wind, true);
   const BLADES = Q.blades;
   const bladeItems = [];
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
   const tilt = new THREE.Euler();
   for (let i = 0; i < BLADES; i++) {
-    // 盤面の近くを密に
-    // 見える盤面の近くに集中させる
-    // （4本に3本は盤のすぐ近くへ）
-    const [x, z] = outside(half + 0.1, Math.random() < 0.75 ? half + 10 : R);
+    // よく見える、盤のすぐ近くを密に
+    const [x, z] = outside(half + 0.1, Math.random() < GRASS.near ? half + GRASS.nearDist : R);
     // 傾き・向き・長さ・色を少しずつ変える
-    tilt.set(rand(-0.25, 0.25), rand(0, Math.PI * 2), rand(-0.25, 0.25));
+    tilt.set(rand(...GRASS.tilt), rand(0, Math.PI * 2), rand(...GRASS.tilt));
     q.setFromEuler(tilt);
-    const s = rand(0.6, 1.5);
-    sc.set(rand(0.8, 1.4), s, 1);
+    const s = rand(...GRASS.tall);
+    sc.set(rand(...GRASS.wide), s, 1);
     p.set(x, GROUND_Y, z);
     m.compose(p, q, sc);
-    col.setHSL(rand(0.2, 0.3), rand(0.4, 0.6), rand(0.65, 1.0) * 0.6 + 0.4);
+    col.setHSL(rand(...GRASS.h), rand(...GRASS.s), rand(...GRASS.l) * 0.6 + 0.4);
     bladeItems.push({ m: m.clone(), c: col.clone() });
   }
   // 区画に分け、見える分だけを描く
@@ -111,27 +105,23 @@ function addFlowers(S) {
   const { group, uniforms, half, R, Q, outside } = S;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), tilt = new THREE.Euler();
   // 花：上を向いた六角形。茎は草にまぎれるので描かない
-  const flowerGeo = new THREE.CircleGeometry(0.07, 6);
-  flowerGeo.rotateX(-Math.PI / 2); flowerGeo.translate(0, 0.42, 0);
+  const flowerGeo = new THREE.CircleGeometry(FLOWERS.radius, 6);
+  flowerGeo.rotateX(-Math.PI / 2); flowerGeo.translate(0, FLOWERS.y, 0);
   const flowerMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-  addWind(flowerMat, uniforms, 0.05, false);
-  const FLOWERS = Q.flowers;
+  addWind(flowerMat, uniforms, FLOWERS.wind, false);
   const flowerItems = [];
-  // 白・黄・ピンク・紫・橙
-  const fcols = [0xffffff, 0xfff27a, 0xff9ec4, 0xb9a6ff, 0xffb14d];
-  for (let i = 0; i < FLOWERS; i++) {
+  for (let i = 0; i < Q.flowers; i++) {
     const [x, z] = outside(half + 0.3, R * 0.8);
-    m.compose(p.set(x, GROUND_Y, z), q.setFromEuler(tilt.set(rand(-0.3, 0.3), rand(0, 6), rand(-0.3, 0.3))), sc.setScalar(rand(0.7, 1.3)));
-    flowerItems.push({ m: m.clone(), c: new THREE.Color(fcols[i % fcols.length]) });
+    m.compose(p.set(x, GROUND_Y, z), q.setFromEuler(tilt.set(rand(...FLOWERS.tilt), rand(0, 6), rand(...FLOWERS.tilt))), sc.setScalar(rand(...FLOWERS.size)));
+    flowerItems.push({ m: m.clone(), c: new THREE.Color(FLOWERS.colors[i % FLOWERS.colors.length]) });
   }
   group.add(chunked(flowerGeo, flowerMat, flowerItems, R, 1));
-
 }
 // 岩
 function addRocks(S) {
   const { group, half, R, Q, outside } = S;
   // 岩：正十二面体の頂点を波で出し入れして、ごつごつさせる
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d8a82, roughness: 0.95, flatShading: true });
+  const rockMat = new THREE.MeshStandardMaterial({ color: ROCKS.color, roughness: 0.95, flatShading: true });
   const rocks = new THREE.Group();
   for (let i = 0; i < Q.rocks; i++) {
     const geo = new THREE.DodecahedronGeometry(1, 1);
@@ -144,16 +134,15 @@ function addRocks(S) {
     geo.computeVertexNormals();
     const r = new THREE.Mesh(geo, rockMat);
     const [x, z] = outside(half + 2, R);
-    const s = rand(0.25, 1.1);
+    const s = rand(...ROCKS.size);
     // 少し平たくして、地面に少し埋める
-    r.scale.set(s * rand(0.8, 1.5), s * rand(0.5, 0.9), s * rand(0.8, 1.4));
-    r.position.set(x, GROUND_Y + s * 0.2, z); r.rotation.y = rand(0, 6);
+    r.scale.set(s * rand(...ROCKS.sx), s * rand(...ROCKS.sy), s * rand(...ROCKS.sz));
+    r.position.set(x, GROUND_Y + s * ROCKS.lift, z); r.rotation.y = rand(0, 6);
     r.castShadow = r.receiveShadow = true;
     rocks.add(r);
   }
   mergeByMaterial(rocks);
   group.add(rocks);
-
 }
 // 盤の外の景色（空・地面・草・花・岩・木）を、画質に合わせた細かさで作る。戻り値：group（シーンに足す）／update(t)（風の時間）／beforeRender(camera)（映る草の区画だけ描く）
 export function buildScenery(renderer, N, quality = 'medium') {

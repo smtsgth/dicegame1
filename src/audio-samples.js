@@ -30,6 +30,7 @@ async function fetchSet(dir) {
   return { man, files: Object.fromEntries(names.map((n, i) => [n, bufs[i]])) };
 }
 const instFiles = once(() => Promise.all([fetchSet('inst'), fetchSet('se')])); // BGM の楽器（assets/inst/）と効果音（assets/se/）
+// BGM と効果音のピアノ（assets/piano/）
 const pianoFiles = once(() => fetchAll(dirUrl('piano'), PIANO_SMP.map(([name]) => name + '.mp3')));
 
 // 音程のある楽器：高さと大きさ（対数）の直線に合わせて、録音ごとのばらつきだけを消す

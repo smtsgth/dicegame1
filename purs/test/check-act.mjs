@@ -14,13 +14,17 @@ function reference(W, c, dir, mode, dist) {
   // もとの JavaScript の書き方のまま（この下も）。PureScript の答えと比べる見本
   const walkClimb = () => S.climb * CLIMB;
   const A = (kind, x = 0, z = 0, rolls = 0, d = 0) => ({ kind, x, z, rolls, dist: d });
+  // 跳ね返される（できない）時の答え
   const bump = () => A('bump');
   const [dx, dz] = DIRS[dir];
+  // here 足元のサイコロ・Sc 足元の高さ
   const here = at(c.x, c.z);
   const Sc = surfaceY(c.x, c.z);
+  // 持つ・投げる・置く。持っている間は、サイコロごと跳ぶ・床から押すはできない
   if (mode === 'grab') return A(c.held ? 'throw' : 'grab');
   if (mode === 'place') return A(c.held ? 'place' : 'grab');
   if (c.held && (mode === 'flip' || ((mode === 'special' || mode === 'push1') && !here))) return bump();
+  // サイコロごとジャンプ：床にいれば1マス押すことになる。着く所にサイコロがあれば、その上に積む（回るのは1回）
   if (mode === 'flip') {
     if (!here) return reference(W, c, dir, 'push1', dist);
     if (here.state !== 'normal' || here.anim) return bump();
@@ -34,6 +38,7 @@ function reference(W, c, dir, mode, dist) {
     }
     return A('flip', tx, tz, rolls);
   }
+  // ジャンプ：1マス（高く跳べる）と、2マス（サイコロの上からだけ）
   if (mode === 'jump') {
     if (dist === 1) {
       const jx = c.x + dx, jz = c.z + dz;
@@ -45,11 +50,13 @@ function reference(W, c, dir, mode, dist) {
     if (!inBounds(jx, jz) || creatureAt(jx, jz) || surfaceY(jx, jz) - Sc > walkClimb()) return bump();
     return A('jump', jx, jz);
   }
+  // となりのマスへの動き
   const nx = c.x + dx, nz = c.z + dz;
   if (!inBounds(nx, nz)) return A('none');
   if (creatureAt(nx, nz)) return bump();
   const there = at(nx, nz);
   const Sn = surfaceY(nx, nz);
+  // サイコロの上にいる時：飛び降りる・登る・転がすの順に見る
   if (here) {
     const hn = heightAt(nx, nz);
     if (mode === 'special' || (!there && here.state === 'sinking' && here.h <= 0.5)) {
@@ -65,10 +72,12 @@ function reference(W, c, dir, mode, dist) {
     if (there) return A('step', nx, nz);
     return A('none');
   }
+  // 床にいる時：歩く・押す・登る
   if (!there) return A('walk', nx, nz);
   if (mode === 'special' || mode === 'push1') {
     const col = [...colAt(nx, nz)];
     if (col.length > S.pushMax || col.some((d) => d.state !== 'normal' || d.anim)) return bump();
+    // 何かに当たるまで、滑れるマスを数える
     let d = 0;
     while (true) {
       const bx = nx + dx * (d + 1), bz = nz + dz * (d + 1);

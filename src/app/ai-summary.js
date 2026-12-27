@@ -4,6 +4,7 @@ import { opt } from './options.js';
 import { effect, signal } from './signal.js';
 
 const aiMin = signal(0); // 学習の窓から開いたとき、選んだ CPU の番号までは必ず出す
+// 必ず出す番号を変える（0 で元どおり）
 export const setMinCpu = (n) => aiMin.set(n);
 // CPU の数（人が遊ぶなら人数−1）。学習の窓から開いた時は、選んだ CPU の番号までは必ず出す
 export const cpuCount = () => Math.max(aiMin.get(), opt('control') === 'human' ? opt('players') - 1 : opt('players'));

@@ -25,11 +25,13 @@ for (let g = 0; g < 300; g++) {
 
 // 湧き上がる場所：混み具合の違う盤面・生き物（移動中も）・乱数の種で、選ぶマスと引いた後の種が同じか
 for (let g = 0; g < 20000; g++) {
+  // N 盤の広さ・fill 混み具合・occ ふさがったマス・walkers 生き物（移動中なら、元のマス fx, fz もふさぐ）
   const N = 1 + ri(30), fill = [0, 0.3, 0.7, 0.95, 1][ri(5)];
   const occ = Array.from({ length: N * N }, () => rnd() < fill);
   const walkers = Array.from({ length: ri(7) }, () => { const m = rnd() < 0.5; return { x: ri(N), z: ri(N), moving: m, fx: m ? ri(N) : 0, fz: m ? ri(N) : 0 }; });
   const seed = (1 + ri(0x7ffffffe)) | 0;
   rng.s = seed;
+  // 見本：空いているマスを、40回まで乱数で探す
   let want = null;
   for (let tries = 0; tries < 40; tries++) {
     const x = Math.floor(rand() * N), z = Math.floor(rand() * N);

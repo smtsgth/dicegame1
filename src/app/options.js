@@ -7,6 +7,7 @@ import { saveSettings } from './core.js';
 import { batch, signal } from './signal.js';
 
 const signals = new Map(); // 設定の項目 → シグナル（初めて読まれた時に作る）
+// 設定 key の値を読む。effect の中で読むと、change で変わった時にその effect がもう一度動く
 export function opt(key) {
   if (!signals.has(key)) signals.set(key, signal(settings[key]));
   signals.get(key).get(); // 読んだことを覚えさせる。値は settings のものを返す
