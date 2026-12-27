@@ -1,5 +1,6 @@
 // 1フレームぶんゲームを進める：時計・湧き上がり・サイコロと生き物の動き・CPU の思考・終わる判定
 import * as THREE from '../../vendor/three.module.min.js';
+import { SPAWN_BEAM } from '../data/effects.js';
 import { COUNT_STEP, PIP_COLORS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { settings } from '../game/settings.js';
@@ -122,21 +123,21 @@ function updateCreatures(dt) {
   }
 }
 
+// 始まる前：3, 2, 1 と数えてから GO!
+function tickReady(dt) {
+  const cd = countdown(COUNT_STEP, dt, G.readyT);
+  G.readyT = cd.readyT;
+  if (cd.go) {
+    // GO! と同時に全員動ける（CPU もすぐ考え始める）
+    G.state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = rand() * 0.05;
+    view.bigText('GO!', 3); view.audio.sfx('ui', 1); view.audio.sfx('match', 0.8, 6, 1);
+  } else if (cd.show) { view.bigText(String(cd.show), 2); view.audio.sfx('ui', 0.9); }
+}
 // 1コマ（dt 秒）進める。ready ならカウントダウン、play なら 時計 → サイコロ → 生き物 → 終了判定 の順。
 // 画面の部品に触る所はすべて view 経由（学習・Node では何もしない）
 export function update(dt) {
   if (G.state === 'ready' || G.state === 'play') recTick(dt);
-  if (G.state === 'ready') {
-    // 3, 2, 1 とカウントダウンしてから GO!
-    const cd = countdown(COUNT_STEP, dt, G.readyT);
-    G.readyT = cd.readyT;
-    if (cd.go) {
-      // GO! と同時に全員動ける（CPU もすぐ考え始める）
-      G.state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = rand() * 0.05;
-      view.bigText('GO!', 3); view.audio.sfx('ui', 1); view.audio.sfx('match', 0.8, 6, 1); }
-    else if (cd.show) { view.bigText(String(cd.show), 2); view.audio.sfx('ui', 0.9); }
-    return;
-  }
+  if (G.state === 'ready') { tickReady(dt); return; }
   if (G.state !== 'play') return;
   if (G.tut) view.tutUpdate(dt);
   if (G.pz) view.pzUpdate(dt);
@@ -163,7 +164,7 @@ function spawnDie() {
     createDie(x, z, 0, 'rising');
     const p = new THREE.Vector3(worldX(x), 0.05, worldZ(z));
     view.fx.spread(p, 0xffffff, 1.3, 0.3); // 中心から広がる小さな光の円（短く）
-    view.fx.beam(p, 0xcfe8ff, 2.2, 0.45, 0.6);
+    view.fx.beam(p, SPAWN_BEAM, 2.2, 0.45, 0.6);
     view.audio.sfx('spawn', volAt(p) * 0.6);
   }
 }

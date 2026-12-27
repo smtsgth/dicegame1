@@ -20,3 +20,23 @@ export const MAP_MODES = { small: [180, '地図：小'], large: [300, '地図：
 export const GROUND = ['#7cc07a', '#6fb46e'];
 // サイコロの目 1〜6 の点の位置（3×3 マスの左上から 0〜8）
 export const PIP_CELLS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+// サイコロの面：地の色・すき間（ふちの影になる）の色と、目 1〜6 の点の位置（0〜1。左上から）
+export const DIE_FACE = { ivory: '#fbf7ee', gap: '#c9c1b2' };
+export const PIP_SPOTS = {
+  1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]],
+  4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
+  5: [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]],
+  6: [[.27, .24], [.73, .24], [.27, .5], [.73, .5], [.27, .76], [.73, .76]],
+};
+// 盤の台の色：上の面・肩・下（土）
+export const BASE_COLORS = [0x74ba72, 0x5e9a55, 0x7a5a3c];
+
+// 世界の光と霧。sky 空からの光 [上の色, 地面からの照り返し, 強さ]／sun 太陽の強さ／fog 遠くを溶かす霧 [色, 始まる距離, 見えなくなる距離]
+export const WORLD = { back: 0x9fd4f0, fog: [0xcfe6ee, 60, 165], sky: [0xfff6e8, 0x6a7a99, 1.4], sun: 2.0 };
+// 生き物を1体だけ写す小さな画面の光：上の色・照り返し・それぞれの強さ・斜め前の光の位置
+export const PORTRAIT_LIGHT = { top: 0xffffff, ground: 0x8899aa, sky: 1.8, sun: 1.6, from: [2, 3, 3] };
+
+// マウスの指すマスに出す目印の色：サイコロごと跳ぶ・跳ぶ・飛び降りる/押す・ふつう
+export const MARKER_COLORS = { flip: 0xff8fd0, jump: 0x7fd4ff, shift: 0xffb35a, move: 0xffffff };
+// 学習のグラフの色：背景・自己対戦の得点・CPU と対戦した得点
+export const CHART = { back: '#f4f7fc', self: '#ff8a00', cpu: '#2a7de1' };

@@ -1,5 +1,6 @@
 // マウス・タッチ：ドラッグで視点回転、クリックで移動、2本指で拡大縮小、指している先の目印
 import * as THREE from '../../vendor/three.module.min.js';
+import { MARKER_COLORS } from '../data/display.js';
 import { DIRS } from '../game/constants.js';
 import { at, inBounds, surfaceY, worldX, worldZ } from '../game/board.js';
 import { G } from './state.js';
@@ -89,19 +90,23 @@ const marker = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92),
   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
 marker.rotation.x = -Math.PI / 2; marker.renderOrder = 5; marker.visible = false;
 scene.add(marker);
+// いま押したら、どの動きになるか：目印の色と、2マス先へ行くか（サイコロの上から跳ぶ時だけ）
+function markerKind() {
+  const flip = wantFlip(), jump = flip || wantJump(), shift = wantShift();
+  const far = jump && ptrDist !== 1 && !shift && !!at(G.human.x, G.human.z);
+  return { color: MARKER_COLORS[flip ? 'flip' : jump ? 'jump' : shift ? 'shift' : 'move'], far };
+}
 // マウスが指している方向のマスに出す目印（移動の先）を、毎フレーム更新する
 export function updateMarker() {
   marker.visible = false;
   if (!G.human || G.state !== 'play' || !hover.on || ptr.dragging) return;
   const dir = pointerDir(hover.x, hover.y);
   if (dir < 0) return;
-  // 押したらどこへ行くかを、印で先に見せる
-  const flip = wantFlip(), jump = flip || wantJump(), short = ptrDist === 1 || wantShift();
-  const k = jump && !short && at(G.human.x, G.human.z) ? 2 : 1;
+  const { color, far } = markerKind(), k = far ? 2 : 1;
   const tx = G.human.x + DIRS[dir][0] * k, tz = G.human.z + DIRS[dir][1] * k;
   if (!inBounds(tx, tz)) return;
   marker.position.set(worldX(tx), surfaceY(tx, tz) + 0.02, worldZ(tz));
-  marker.material.color.set(flip ? 0xff8fd0 : jump ? 0x7fd4ff : wantShift() ? 0xffb35a : 0xffffff);
+  marker.material.color.set(color);
   marker.visible = true;
 }
 

@@ -133,6 +133,12 @@ function build(plan, N, moves, extra) {
   return stack.at(-1);
 }
 
+// 始めの位置 [x, z]：半分はサイコロの上、半分は床
+function startSpot(dice, N) {
+  const at = new Set(dice.map(([x, z]) => z * N + x)), floor = Array.from({ length: N * N }, (_, i) => i).filter((i) => !at.has(i));
+  const f = pick(floor); // サイコロの上から始める時も引いておく（乱数の順番を変えると、同じ種から違う問題になる）
+  return rnd() < 0.5 ? pick(dice).slice(0, 2) : [f % N, Math.floor(f / N)];
+}
 // 条件つきの問題を1つ作る（作れなければ null）。L：難易度、o：条件 { m, c, k }
 export function generatePlanned(L, o) {
   if (o.m && o.m < planMin(o)) return null;
@@ -142,9 +148,7 @@ export function generatePlanned(L, o) {
   const n = plan.reduce((a, p) => a + p.v + p.len - 1, 0), N = n <= 20 ? 8 : n <= 32 ? 9 : 10;
   const W = build(plan, N, moves, lv * 0.02);
   if (!W || !allSunk(W.S)) return null;
-  // 始めの位置：半分はサイコロの上、半分は床
-  const at = new Set(W.dice.map(([x, z]) => z * N + x)), floor = Array.from({ length: N * N }, (_, i) => i).filter((i) => !at.has(i)), f = pick(floor);
-  const start = rnd() < 0.5 ? pick(W.dice).slice(0, 2) : [f % N, Math.floor(f / N)], m = W.acts.length;
+  const start = startSpot(W.dice, N), m = W.acts.length;
   // 手数だけを決めた短い問題は、もっと少ない手数で全部消せないことも確かめる（調べきれない時は、そのまま出す）
   if (!o.c && !o.k && m > 1 && m <= 4 && solve({ N, start, dice: W.dice }, { ...L, moves, depth: [99, m - 1], maxNodes: 1500 }).found.all) return null;
   const P = { N, s: start, d: boardText(W.dice), g: 'all', m };

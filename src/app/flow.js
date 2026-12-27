@@ -42,9 +42,9 @@ export function startGame() {
 }
 
 // 結果の見出し：勝った時はそれを、そうでなければ終わり方と自分の順位
+// 結果の窓の題（終わった理由と、自分の順位）
 function resultTitle(reason, sorted, win) {
   if (win) return 'あなたの勝ち！🎉';
-  // 終わりの窓の題と、終わった理由
   const how = reason === 'time' ? 'タイムアップ！' : '盤面がいっぱい！';
   return creatures.length > 1 && G.human ? `${how}　あなたは ${sorted.indexOf(G.human) + 1} 位` : how;
 }
@@ -53,21 +53,21 @@ const rankingHtml = (sorted) => '<tr><th></th><th>なまえ</th><th>スコア</t
   sorted.map((c, i) => `<tr class="${c === G.human ? 'me' : ''}"><td>${i + 1}</td>
       <td class="who"><span class="av" style="--c:${c.slotColor}">${avatar(c)}</span>${c.name}</td>
       <td class="num sc">${c.score.toLocaleString()}</td><td class="num">${c.maxChain}</td><td class="num">${c.cleared}</td></tr>`).join('');
+// 再生で、記録した時と違う得点になったか（ゲームの更新で、展開が変わることがある）
+const replayChanged = () => !!rep.play?.p.scores?.some((s, i) => creatures[i]?.score !== s);
 // 試合を終える：結果の窓（順位・成績）を作って出す。reason は 'time'（時間切れ）か 'fill'（盤面が埋まった）。学習中は何も出さない
 export function endGame(reason) {
   G.state = 'over';
   held.clear();
-  if (G.training) return;
-  const want = rep.play?.p.scores; // 再生なら、記録した得点（ゲームの更新で、展開が変わることがある）
+  if (G.training) return; // 学習中は結果の窓を出さない（train.js が盤面を読む）
+  const changed = replayChanged();
   if (rep.play && rep.onEnd) rep.onEnd(); // 再生が終わったら、設定を元に戻す
-  const rec = recFinish(); if (rec && rep.onFinish) rep.onFinish(rec); // 学習中は結果の窓を出さない（train.js が盤面を読む）
+  const rec = recFinish(); if (rec && rep.onFinish) rep.onFinish(rec); // 遊んだ試合なら、成績に残す
   const sorted = [...creatures].sort((a, b) => b.score - a.score);
   // 自分が1位なら勝ちの音
   const win = G.human && sorted[0] === G.human && creatures.length > 1;
   $('overtitle').textContent = resultTitle(reason, sorted, win);
   $('ranking').innerHTML = rankingHtml(sorted);
-  // 再生では、記録と同じ点になったかを確かめる
-  const changed = want && want.some((s, i) => creatures[i]?.score !== s);
   $('fdetail').textContent = `${N}×${N}　${fmtTime(G.elapsed)}${changed ? '　※ゲームの更新で、記録した時と違う展開になりました' : ''}`;
   $('over').classList.remove('hidden');
   if (win || (!G.human) || creatures.length === 1) {

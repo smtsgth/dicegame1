@@ -1,5 +1,6 @@
 // そろった目を沈める：判定（PureScript）の結果どおりに沈め始め、得点を足し、演出と音を出す
 import * as THREE from '../../vendor/three.module.min.js';
+import { CHAIN_FLASH, CHAIN_RING, FIREWORK_COLORS } from '../data/effects.js';
 import { PIP_COLORS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { settings } from '../game/settings.js';
@@ -82,7 +83,7 @@ function celebrateGround({ list, chain, owner, topY, center, col, near, calm, sp
   view.fx.glow(ground(0.04), col, (spread + 1.2) * 1.8, 0.9);
   view.fx.ring(ground(0.04), col, spread + 1.6 + chain * 0.35, 0.8);
   view.fx.ring(ground(0.05), 0xffffff, spread + 1.1 + chain * 0.25, 0.5);
-  if (chain >= 2) view.fx.ring(ground(0.08), 0xffe27a, spread * 0.7 + 1.6 + chain * 0.5, 1.1);
+  if (chain >= 2) view.fx.ring(ground(0.08), CHAIN_RING, spread * 0.7 + 1.6 + chain * 0.5, 1.1);
   if (!owner) return;
   if (near) view.fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2)); // 得点の光が消した生き物へ飛んでいく
   owner.cheer = 0.7;
@@ -94,7 +95,7 @@ const wantsTrick = (c) => c.isAI && !c.scripted && !G.pz && !G.tut && c.ai?.tric
 // 花火を打ち上げる（連鎖が増えるほど多く）
 function launchFireworks({ chain, baseY, center, col, vol, spread }) {
   // 連鎖が増えるほど、輪と色を増やす（6つまで）
-  const n = Math.min(6, chain - 1), cols = [col.getHex(), 0xffe27a, 0xff7aa8, 0x7ad8ff, 0xb68cff, 0x8cff9e];
+  const n = Math.min(6, chain - 1), cols = [col.getHex(), ...FIREWORK_COLORS];
   for (let k = 0; k < n; k++) {
     setTimeout(() => {
       if (G.state !== 'play') return;
@@ -107,16 +108,20 @@ function launchFireworks({ chain, baseY, center, col, vol, spread }) {
 // 連鎖した時の表示と音
 function celebrateChain(ctx, pts, who) {
   // mine：自分の手柄なら大きく、ほかの生き物なら控えめに
-  const { v, chain, owner, center, vol, near, calm } = ctx, mul = fmtMul(chainMul(chain)), mine = owner === G.human;
+  const { v, chain, owner, center, vol, calm } = ctx, mul = fmtMul(chainMul(chain)), mine = owner === G.human;
   // 名前・連鎖数・倍率と点の3行。CPU の名前は 1P〜 に割り当てた色
   view.popup(center, `${chain} CHAIN!\n×${mul} +${pts}`, `chain${calm ? ' calm' : ''}${owner?.isAI ? ' cpu' : ''}`, owner?.slotColor, who.trim());
   view.audio.sfx('match', vol, v, chain);
   view.audio.sfx('chain', Math.max(vol, mine ? 1 : 0.4), chain);
-  if (mine || vol > 0.5) {
-    view.bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${mul}`, calm ? 0.5 : 0.72, calm); // 連鎖の表示は少し小さめ（控えめの時はさらに小さく短く）
-    if (!calm) view.flash(chain >= 4 ? 'rgba(255,230,120,.55)' : 'rgba(255,255,255,.4)');
-  }
-  if (chain < 3 || calm) return;
+  // 自分か近くの連鎖は、画面の中央にも出す。少し小さめ（控えめの時はさらに小さく短く）
+  if (mine || vol > 0.5) view.bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${mul}`, calm ? 0.5 : 0.72, calm);
+  if (!calm) chainShow(ctx, mine);
+}
+// 連鎖の派手な演出：画面のひかり、3連鎖からは紙吹雪と花火
+function chainShow(ctx, mine) {
+  const { chain, center, vol, near } = ctx;
+  if (mine || vol > 0.5) view.flash(chain >= 4 ? CHAIN_FLASH.big : CHAIN_FLASH.small);
+  if (chain < 3) return;
   view.fx.confetti(center, 40 + chain * 15, 1 + chain * 0.1);
   if (near) launchFireworks(ctx);
 }

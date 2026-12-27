@@ -1,5 +1,6 @@
 // 描画の土台：レンダラー・シーン・カメラ・光・演出・音・サイコロの形と材質・視点・画質・DOM の取り出し
 import * as THREE from '../../vendor/three.module.min.js';
+import { WORLD } from '../data/display.js';
 import { AudioSys } from '../audio.js';
 import { FX } from '../fx.js';
 import { saveSettingsWith } from '../game/settings.js';
@@ -25,13 +26,13 @@ app.appendChild(renderer.domElement);
 
 // scene 3D の世界／camera 視点（遠近法）。霧は遠くを空の色に溶かして、盤の外の端を目立たなくする
 export const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fd4f0);
-scene.fog = new THREE.Fog(0xcfe6ee, 60, 165);
+scene.background = new THREE.Color(WORLD.back);
+scene.fog = new THREE.Fog(...WORLD.fog);
 export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400); // カメラ（画角 45 度）
 
-scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6a7a99, 1.4));
+scene.add(new THREE.HemisphereLight(...WORLD.sky));
 // 光：空と地面から回り込む柔らかい光（Hemisphere）と、影を作る太陽（Directional）
-export const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+export const sun = new THREE.DirectionalLight(0xffffff, WORLD.sun);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;

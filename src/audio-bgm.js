@@ -80,28 +80,31 @@ export class Bgm {
     return this.def.key + this.trans + 12 * Math.floor(d / 7) + m[((d % 7) + 7) % 7];
   }
 
-  // 曲の1ステップ（16分音符）ぶんの音を予約する：メロディ・ピアノ・コード・ベース・ドラムの各声部
+  // 曲の始まりから g ステップ目が、どの場面のどこか。
+  //   sec 弾く区切り（和音と旋律）／local 区切りの中の位置／quiet ドラム抜きの静かな場面か／harmony 旋律に3度下のハモりを付けるか／lift 上げる高さ（半音）
+  //   first・last 2周目からの頭のステップか・周の最後の1拍か
+  // 周ごとに変化をつける：奇数周のサビ前（B）は別の旋律（C）、4周に1回は A2 をドラム抜きに、3周以上ある曲の最後の周は全音上げて盛り上げる
+  _scene(g) {
+    const { spb, order, A, B, C } = this.gen, secLen = spb * 4, loopLen = secLen * order.length;
+    const loopNo = Math.floor(g / loopLen), at = g % loopLen, name = order[Math.floor(at / secLen)], odd = loopNo % 2 === 1;
+    return {
+      sec: name !== 'B' ? A : odd ? C : B, local: g % secLen, quiet: name === 'A2' && loopNo % 4 === 2, harmony: name === 'A2' || odd,
+      lift: this.loops >= 3 && loopNo === this.loops - 1 ? 2 : 0, first: at === 0 && g > 0, last: at >= loopLen - 4,
+    };
+  }
+  // 曲の1ステップ（16分音符）ぶんの音を予約する：メロディ・ピアノ・コード・ベース・ドラムの各声部。g 何ステップ目か、t0 鳴らす時刻、sd 1ステップの秒
   _playStep(g, t0, sd) {
-    const def = this.def, gen = this.gen, spb = gen.spb;
-    const secLen = spb * 4;
-    const loopLen = secLen * gen.order.length;
-    const loopNo = Math.floor(g / loopLen);
-    const secName = gen.order[Math.floor((g % loopLen) / secLen)];
-    // 周ごとに変化をつける：奇数周のサビ前（B）は別の旋律（C）、4周に1回は A2 をドラム抜きの静かな場面に、
-    // 3周以上ある曲の最後の周は全音上げて盛り上げる
-    const sec = secName === 'B' ? (loopNo % 2 === 1 ? gen.C : gen.B) : gen.A;
-    const quiet = secName === 'A2' && loopNo % 4 === 2;
-    this.trans = this.loops >= 3 && loopNo === this.loops - 1 ? 2 : 0;
-    const local = g % secLen, bar = Math.floor(local / spb), s = local % spb; // s：小節の中の何ステップ目か
-    let t = t0;
-    if (def.swing && s % 2 === 1) t += def.swing * sd * 2;
-    const chord = sec.chords[bar], triad = [chord, chord + 2, chord + 4];
-    this._drumStep(t, s, { quiet, fill: (g % loopLen) >= loopLen - spb && s >= spb - 4 && def.drums !== 'none', crash: g % loopLen === 0 && g > 0 });
+    const { def, gen: { spb } } = this, { sec, local, quiet, harmony, lift, first, last } = this._scene(g);
+    this.trans = lift;
+    const s = local % spb; // 小節の中の何ステップ目か
+    const t = def.swing && s % 2 === 1 ? t0 + def.swing * sd * 2 : t0; // はねる曲は、裏の音を遅らせる
+    const chord = sec.chords[Math.floor(local / spb)], triad = [chord, chord + 2, chord + 4];
+    this._drumStep(t, s, { quiet, fill: last && def.drums !== 'none', crash: first });
     this._bassStep(t, s, sd, triad);
     if (s === 0) this._chordStep(t, sd * spb, triad);
     if (def.arp && s % 2 === 0) this._arpStep(t, s, sd, triad);
     const n = sec.mel.get(local);
-    if (n) this._melodyStep(t, sd * n.len * 0.95, n.deg, secName === 'A2' || loopNo % 2 === 1);
+    if (n) this._melodyStep(t, sd * n.len * 0.95, n.deg, harmony);
   }
   // ドラム。quiet：ドラム抜き／fill：周の終わりのおかず／crash：周の頭のシンバル
   _drumStep(t, s, { quiet, fill, crash }) {

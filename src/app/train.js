@@ -157,41 +157,44 @@ function learn(rs, kind) {
   });
 }
 
-// 1 回の更新ぶんの試合を、いまの重みで回す。学んでいる間に次の試合を回しておく（重みは 1 回ぶん古いまま遊ぶ）。
+// 学び終えた更新を1つ記録する（重みの世代を進め、時々保存し、時々強さを測る）。scores：その更新に使った試合の得点
+async function recordUpdate({ kind, scores }, my) {
+  ver++; trainer.updates++;
+  const mimic = isMimic(kind), graduated = mimic && trainer.updates >= IMITATE_UPDATES; // まねが済んだら、自己対戦へ移る
+  if (!mimic) trainer.hist.push(mean(scores));
+  const measure = mimic ? graduated : trainer.updates % EVAL_EVERY === 0;
+  if (trainer.updates % 2 === 0 && (mimic || !measure)) save(); // 強さを測る時は、測った後に保存される
+  if (graduated) { trainer.phase = 'self'; ctl.learner = null; }
+  if (measure) { trainer.status = statusText('eval'); changed(); await evaluate(my); }
+}
+// 他の CPU と対戦した結果を、直近 60 試合ぶん残す（画面の勝率とグラフ用）
+function recordMatches(rs) {
+  for (const { scores: [nn, ...others] } of rs) trainer.recent.push({ nn, opp: mean(others), win: nn > Math.max(...others) });
+  trainer.recent.splice(0, Math.max(0, trainer.recent.length - 60));
+  trainer.live.push(mean(trainer.recent.map((x) => x.nn)));
+}
+// いま学ぶ試合の種類：まねの段階（imitate・dagger・distill）か、対戦の相手（cpu・self）
+const lessonKind = () => (trainer.phase === 'imitate' ? mimicKind() : trainer.opp.mode === 'cpu' ? 'cpu' : 'self');
+// 学習の流れ。1 回の更新ぶんの試合を、いまの重みで回して学ぶのをくり返す。学んでいる間に次の試合を回しておく（重みは 1 回ぶん古いまま遊ぶ）。
+// my：始めた回の番号（gen と違えば、止められた後なので終わる）
 async function loop(my) {
-  let pend = null; // 学んでいる最中の更新：{ done, kind, scores }
-  // 学んでいる更新の終わりを待って、重みの世代を進め、結果を記録する。まねの段が終わったら自己対戦へ進めて、最初の強さ測定をする
-  const apply = async () => {
-    const { done, kind, scores } = pend; pend = null;
-    await done; if (gen !== my) return false;
-    ver++; trainer.updates++;
-    if (isMimic(kind)) {
-      if (trainer.updates % 2 === 0) save();
-      // まねが済んだら、自己対戦へ移る
-      if (trainer.updates >= IMITATE_UPDATES) { trainer.phase = 'self'; ctl.learner = null; trainer.status = statusText('eval'); changed(); await evaluate(my); }
-    } else {
-      trainer.hist.push(mean(scores));
-      if (trainer.updates % EVAL_EVERY === 0) { trainer.status = statusText('eval'); changed(); await evaluate(my); } else if (trainer.updates % 2 === 0) save();
-    }
-    return gen === my;
-  };
-  // 更新の計算と次の試合を同時に進め、待ち時間を減らす
+  let pend = null; // 学んでいる最中の更新：{ done 終わりの約束, kind, scores }
   while (trainer.running && gen === my) {
     const w = pool.length || 1, n = Math.ceil(trainer.gpu / w) * w;   // 並列数の倍数にして、遊ぶ Worker を作らない
-    const kind = trainer.phase === 'imitate' ? mimicKind() : trainer.opp.mode === 'cpu' ? 'cpu' : 'self';
+    const kind = lessonKind();
     trainer.status = statusText('train'); changed();
-    const gp = games(kind, n, my);
-    if (pend && !(await apply())) return;
-    const rs = await gp; if (gen !== my) return;
+    const playing = games(kind, n, my);
+    // 前の更新の計算が終わるのを待って、記録する
+    if (pend) {
+      const last = pend; pend = null;
+      await last.done; if (gen !== my) return;
+      await recordUpdate(last, my); if (gen !== my) return;
+    }
+    const rs = await playing; if (gen !== my) return;
     if (isMimic(kind) && trainer.phase !== 'imitate') continue; // 学ぶ段階が変わった：古いまねの試合は使わない
     trainer.games += rs.length;
-    const scores = rs.map((r) => (kind === 'cpu' ? r.scores[0] : mean(r.scores)));
-    if (kind === 'cpu') {
-      for (const { scores: [nn, ...others] } of rs) trainer.recent.push({ nn, opp: mean(others), win: nn > Math.max(...others) });
-      if (trainer.recent.length > 60) trainer.recent.splice(0, trainer.recent.length - 60);
-      trainer.live.push(mean(trainer.recent.map((x) => x.nn)));
-    }
-    pend = { done: learn(rs, kind), kind, scores };
+    if (kind === 'cpu') recordMatches(rs);
+    pend = { done: learn(rs, kind), kind, scores: rs.map((r) => (kind === 'cpu' ? r.scores[0] : mean(r.scores))) };
     changed();
     if (!pool.length) await tick();
   }

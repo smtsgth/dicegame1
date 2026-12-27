@@ -1,5 +1,6 @@
 // サイコロの見た目：目のテクスチャ（6面を1枚に並べた画像）と、面ごとに目を貼った立方体
 import * as THREE from '../../vendor/three.module.min.js';
+import { DIE_FACE, PIP_SPOTS } from '../data/display.js';
 import { PIP_COLORS } from '../game/constants.js';
 
 // 立方体の面（+x −x +y −y +z −z）に貼る目の順（3・4・1・6・2・5。向い合う面の和が7）
@@ -11,18 +12,11 @@ export function makeDiceAtlas(renderer) {
   const c = document.createElement('canvas');
   c.width = S * 3; c.height = S * 2;
   const g = c.getContext('2d');
-  // 目ごとの点の位置（0〜1）
-  const P = {
-    1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]],
-    4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
-    5: [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]],
-    6: [[.27, .24], [.73, .24], [.27, .5], [.73, .5], [.27, .76], [.73, .76]],
-  };
   for (let v = 1; v <= 6; v++) {
     const ox = ((v - 1) % 3) * S, oy = Math.floor((v - 1) / 3) * S;
     // 角の丸い象牙色の面。すき間の灰色がふちの影になる
-    g.fillStyle = '#c9c1b2'; g.fillRect(ox, oy, S, S);
-    g.fillStyle = '#fbf7ee';
+    g.fillStyle = DIE_FACE.gap; g.fillRect(ox, oy, S, S);
+    g.fillStyle = DIE_FACE.ivory;
     g.beginPath(); g.roundRect(ox + 8, oy + 8, S - 16, S - 16, 40); g.fill();
     // ふちへ向けて少し暗くする
     const grd = g.createRadialGradient(ox + S / 2, oy + S / 2, S * .2, ox + S / 2, oy + S / 2, S * .7);
@@ -30,7 +24,7 @@ export function makeDiceAtlas(renderer) {
     g.fillStyle = grd; g.fillRect(ox, oy, S, S);
     // 1の目だけ点を大きく
     const pr = v === 1 ? S * 0.15 : S * 0.085;
-    for (const [px, py] of P[v]) {
+    for (const [px, py] of PIP_SPOTS[v]) {
       g.fillStyle = PIP_COLORS[v];
       g.beginPath(); g.arc(ox + px * S, oy + py * S, pr, 0, Math.PI * 2); g.fill();
       // 点の左上に小さな光
