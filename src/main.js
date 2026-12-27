@@ -30,7 +30,10 @@ import './app/settings-ui.js';
 import { setupTitleScene } from './app/title-scene.js';
 import './app/title.js';
 import './app/ai-panel.js';
-import { aiPvMesh, aiPvRenderer, aiPvScene, pvCam, pvMesh, pvRenderer, pvScene } from './app/preview.js';
+import { menuTick } from './app/title-menu.js';
+import { pickTick } from './app/picker.js';
+import './app/title-keys.js';
+import { aiPvCam, aiPvMesh, aiPvRenderer, aiPvScene } from './app/preview.js';
 import './app/wire.js'; // 盤面を進める部分に、画面と音をつなぐ
 import { loadBrain } from './app/train.js';
 import { rep, quantize, replayAdvance } from './app/replay.js';
@@ -56,7 +59,7 @@ const aiPanelOpen = () => !$('aipanel').classList.contains('hidden');
 // CPU 設定の窓の、回る生き物
 function aiPreviewTick(dt) {
   if (aiPvMesh) aiPvMesh.rotation.y += dt * 0.9;
-  aiPvRenderer.render(aiPvScene, pvCam);
+  aiPvRenderer.render(aiPvScene, aiPvCam);
 }
 // タイトルの生き物をのんびり歩かせる：止まっていたら、時々となりのサイコロの上へ
 function demoWalk(c, dt) {
@@ -67,12 +70,11 @@ function demoWalk(c, dt) {
     if (at(c.x + dx, c.z + dz) && !creatureAt(c.x + dx, c.z + dz, c)) startMove(c, c.x + dx, c.z + dz, 'walk');
   }
 }
-// タイトル画面の毎フレーム：視点をゆっくり回し、背景の生き物と、選んでいる生き物の見本を動かす
-function titleTick(dt, now) {
+// タイトル画面の毎フレーム：視点をゆっくり回し、背景の生き物と、メニュー・生き物選びの小さな盤面を動かす
+function titleTick(dt) {
   cam.yawTarget += dt * 0.15;
   for (const c of creatures) demoWalk(c, dt);
-  if (pvMesh) { pvMesh.rotation.y += dt * 0.9; pvMesh.userData.body.scale.y = 1 + Math.sin(now / 300) * 0.03; }
-  pvRenderer.render(pvScene, pvCam);
+  menuTick(dt); pickTick(dt);
   if (aiPanelOpen()) aiPreviewTick(dt);
 }
 // 毎フレームの本体：学習中・設定窓が開いている間は何もせず、そうでなければ ゲームを進める → 描く → HUD を更新、の順に動かす。タイトルでは、デモの生き物をのんびり歩かせる
@@ -82,7 +84,7 @@ function loop(now) {
   last = now;
   if (G.training || G.panelOpen) { requestAnimationFrame(loop); return; } // 学習中は描かず、ゲームも進めない（学習が自分で進める）
   autoResolution(realDt);
-  if (G.state === 'title') titleTick(dt, now);
+  if (G.state === 'title') titleTick(dt);
   else if (aiPanelOpen() && aiPvMesh) aiPreviewTick(dt); // 一時停止中のCPU設定
   // リプレイ中は記録のとおりに、ふだんは dt 秒だけ進める
   if (rep.play) replayAdvance(realDt > 0.1 ? 0.1 : realDt, update);

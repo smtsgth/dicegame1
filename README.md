@@ -88,6 +88,11 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - お題の自動作成：お題解きの画面の「自作」タブで、難しさ（Lv.1〜10）と問題数を決めて「つくる」。専用ソルバー（`src/game/puzzle-solve.js`。盤面を作って問題を選ぶのは `puzzle-gen.js`、答えの確かめは `puzzle-check.js`、乱数は `puzzle-rand.js`。幅優先探索で最短手数と答えを求め、8×8 に置いて答えが通ることまで確かめる）を Web Worker（`puzzle-gen-worker.js`）で回し、できた問題は端末に保存して（100 問まで）ほかの段階と同じように遊べる。ルールシミュレーター（`src/game/puzzle-sim.js`）はブラウザと Node で共通で、`scripts/gen-puzzles.mjs`・`scripts/pad-puzzles.mjs` も同じソルバーを使う（`tests/puzzlegen.mjs` が、同じ種なら同じ問題になることなどを確かめる）
 - 問題は `scripts/gen-puzzles.mjs` が作る。ランダムな盤面を PureScript のルールシミュレーター（`purs/src/PuzzleSim.purs`。ゲームと同じルール）で幅優先探索し、最短手数を求めて難易度ごとに振り分けたもの。`scripts/pad-puzzles.mjs` で 8×8 の盤面に広げている（答えの手順がそのまま通る置き場所を選び、どこでも通らない問題は作り直した問題と入れ替え）。全問、ゲーム本体で答えの手順を再生して解けることを確かめている
 
+## タイトル画面
+
+メニュー（スタート・チュートリアル・お題解き・成績・リプレイ・自己対戦学習・設定）は盤面のサイコロに1つずつ置いてあり、選ぶと自分の生き物がそのサイコロへ跳び移ります。
+生き物も、サイコロに乗って並んでいる中から選びます。クリック・タップのほか、矢印キー（WASD）で動いて Enter で決められます（メニューから下へ抜けると生き物選び、上でメニューへ戻る）。
+
 ## 設定（タイトル画面）
 
 - フィールドの広さ 8×8 〜 100×100、初期のサイコロ量（10〜100%。終わる埋まり具合の4%手前までしか置かない）、終わる埋まり具合（50〜100%。100%は全マスが埋まるまで続く）
@@ -165,7 +170,8 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `special-mode.js` チュートリアルとお題に共通の、専用の設定への入れ替えと画面の切り替え（`key-caps.js` 「いま押すキー」の案内）
   - `puzzle-mode.js` お題解きの進め方（`puzzle-board.js` 盤面と1手前へ戻す写し、`puzzle-panel.js` 上の窓、`puzzle-list.js` 一覧の窓、`puzzle-gen-ui.js` 自動作成の操作、`puzzle-store.js` 解いた印と自作のお題の保存）
   - `title.js` タイトル画面の釦・題名の飾り・音の提供元の小窓（`title-scene.js` 背景の生き物たち）
-  - `settings-ui.js` 設定の窓のつまみ・選択、生き物選び。`options.js` 設定をシグナルとして読み書きする窓口（`change` で変えると、読んでいる表示と保存が追従する）、`signal.js` シグナルの仕組み
+  - `title-menu.js` タイトルのメニュー（6つの項目を1〜6の目のサイコロに置き、自分の生き物が跳び移る）。`picker.js` 生き物選び（サイコロに乗って並ぶ生き物から選ぶ）。`title-keys.js` その2つの盤面のキー操作。`dice-stage.js` 2つに共通の、サイコロの並べ方と、重ねる釦
+  - `settings-ui.js` 設定の窓のつまみ・選択。`options.js` 設定をシグナルとして読み書きする窓口（`change` で変えると、読んでいる表示と保存が追従する）、`signal.js` シグナルの仕組み
   - `ai-panel.js` CPU の細かい設定の窓（`ai-summary.js` CPU の数と設定の要約、`ai-slot.js` CPU 1 体ぶんの設定の作り方、`ai-saves.js` 8 組の保存枠、`ai-tip.js` つまみの説明の吹き出し）
 - 盤面を進める部分は画面から切り離してある：`update.js`・`actions.js`・`match.js`・`setup.js`（盤面の中身）・`session.js`（試合の用意）・`die-pose.js` は DOM を読み込まず、光・音・HUD・入力・チュートリアル・お題は `view.js` の出口越しに呼ぶ（何も差し込まなければ何もしない）。画面のあるアプリでは `wire.js` が本物を差し込む。そのため Node や Web Worker でもそのまま動く（`tests/headless.mjs` が、Node だけでブラウザと同じ盤面になることを確かめる）
 - `src/css/` 見た目：`colors.css`（何度も使う色の名前。配色を変えるときはここ）・`game.css`（ゲーム中の表示）・`screens.css`（タイトルなどの窓）・`mobile-settings.css`（スマートフォン向けと設定の細かい部分）・`cpu-panel.css`（CPU の窓）。この順に読み込む（重なったときは後のものが勝つ）
@@ -173,6 +179,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/data/` 決まった値のデータファイル（ブラウザ・Web Worker・Node のどれからも同じように読めて注釈も書けるよう、JavaScript の形。計算の処理は置かない）
   - `songs.js` 曲：音階・ドラムのパターン・20 曲の定義・声部の名前とつり合い
   - `sounds.js` 音の鳴らし方：効果音の譜面・大きさ・間引き、録音の楽器の大きさ。`synth.js` 合成の楽器と太鼓の作り方（倍音の並び・音色・ピアノの響き）。`mixer.js` 音の通り道の設定値（圧縮器・響き・音割れ防止）
+  - `title-stage.js` タイトルの2つの小さな盤面の並べ方・見え方・跳び移る動き
   - `species.js` 生き物の種類（名前・色・能力値）。`creature-shapes.js` 生き物の形（どの部品をどこに付けるか）
   - `scenery.js` 盤の外の景色の色・大きさ・数。`effects.js` 演出の数・色・粒の動き・光の絵。`moves.js` サイコロの動きの時間と高さ。`motion.js` 生き物の見た目の動き（跳ねる高さ・倒れ方・魂）。`camera.js` 視点の距離・角度・速さ。`keys.js` キーの割り当て
   - `texts.js` 画面に出す決まった文。`app.js` アプリケーションの名前。`storage-keys.js` 端末の保存場所で使う名前（アプリケーションの名前とは別）
@@ -183,7 +190,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `display.js` 画質・景色の細かさ・地図・サイコロの目の並び・光と霧・目印やグラフの色
 - `assets/` 音・絵・字体・重みのファイル：`inst/`・`piano/`・`se/`（録音の mp3）、`font/`（字体）、`nn/`（標準の重み）、`icons/`（絵。色つきの絵は 1 枚ずつの SVG、文字の色に合わせて塗る釦・キー・マウスの絵は `ui.svg` にまとめ、`src/app/icon-sprite.js` が画面に差し込む）
 - `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・端末への保存の読み書き（`storage.js`）・設定の窓口（`settings.js`。初期値と保存値の移行は PureScript）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技の窓口（`tricks.js`。技を作るのは PureScript）・お題の文と答えの読み方（`puzzle-data.js`）・お題の専用ソルバーと自動作成（`puzzle-gen.js`、ルールシミュレーターの窓口は `puzzle-sim.js`）
-- `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・演出の光の絵（`fx-textures.js`）・GPU で動くシェーダー（`shaders.js`）・盤の床と台（`board-base.js`）・生き物を1体だけ写す小さな画面（`portrait.js`）・描いた絵を貼れる形にする部品（`canvas-texture.js`）
+- `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・タイトルの小さな盤面を描く画面（`stage.js`）・演出の光の絵（`fx-textures.js`）・GPU で動くシェーダー（`shaders.js`）・盤の床と台（`board-base.js`）・生き物を1体だけ写す小さな画面（`portrait.js`）・描いた絵を貼れる形にする部品（`canvas-texture.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` / `scripts/pad-puzzles.mjs` 問題の生成・まとめ・8×8 への広げ（`node scripts/gen-puzzles.mjs`）。ルールシミュレーターは PureScript 版（`purs/src/PuzzleSim.purs`。窓口は `scripts/puzzle-sim.mjs`。先に `cd purs && npm run build`）
 - `src/creatures.js` 生き物のモデルの組み立て（種類の一覧は `src/data/species.js`、形は `src/data/creature-shapes.js`）（能力値 ころがし・あるき・ジャンプ は1〜10の10段階）
