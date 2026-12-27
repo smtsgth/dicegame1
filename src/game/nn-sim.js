@@ -343,6 +343,7 @@ let clusterNear = 99; // 直前の cluster の塊で、自分からいちばん�
 function cluster(S, i, v) {
   // つながった組の大きさと、そのうち自分にいちばん近いものまでの距離
   const N = S.N, seen = SEEN, q = QUE; let size = 0, qn = 0, near = 99;
+  // q これから見るマスの列、seen 見た印（毎回消さずに済むよう、今回の番号 STAMP を書く）
   q[qn++] = i; seen[i] = STAMP;
   while (qn) {
     const j = q[--qn]; size++; const jx = j % N, jz = (j - jx) / N;
@@ -350,6 +351,7 @@ function cluster(S, i, v) {
     for (let d = 0; d < 4; d++) {
       const nx = jx + DX[d], nz = jz + DZ[d]; if (!inB(S, nx, nz)) continue;
       const k = nz * N + nx; if (seen[k] === STAMP) continue;
+      // となりの、いちばん上のサイコロが同じ目で、沈んでいなければ仲間に入れる
       const u = topId(S, nx, nz); if (u < 0 || S.s[u] !== 0 || topV(S, u) !== v) continue;
       seen[k] = STAMP; q[qn++] = k;
     }

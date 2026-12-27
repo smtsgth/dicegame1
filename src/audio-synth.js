@@ -1,22 +1,36 @@
 // 楽器と太鼓の合成（AudioSys に混ぜる部品）。ベース・ホルン・ピアノ・録音の楽器・ドラム・弦・オルガン・フルート・マリンバ・メロディ
 import { CHORDS_TRIM, DRUM_GAIN, INST_PLAY, LEAD_HI_DB, LEAD_HI_FROM, LEAD_HI_TO, PIANO_GAIN, PIANO_ONSET } from './data/sounds.js';
-import { BASS_TONE, BRASS, DRUM_SYNTH, MARIMBA_BARS, METAL, WAVES } from './data/synth.js';
+import { BASS_TONE, BRASS, CRASH, DRUM_SYNTH, FLUTE, HAT, KICK_SKIN, LATE_VIB, MARIMBA_BARS, METAL, ORGAN, PIANO_BODY, PIANO_SYNTH, SIZZLE, STRINGS, WAVES } from './data/synth.js';
 import { canLoad, loadInstruments, loadPianoList, nearest } from './audio-samples.js';
 
 export class Synth {
+  // ---- どの楽器も使う部品 ----
+  // 周波数のフィルタ：type 種類（lowpass 低い所だけ通す など）、f 周波数（後で動かすなら null）、q 鋭さ、db 持ち上げる量（peaking・highshelf だけ）
+  _filter(type, f, q = null, db = null) {
+    const n = this.ctx.createBiquadFilter(); n.type = type;
+    if (f !== null) n.frequency.value = f;
+    if (q !== null) n.Q.value = q;
+    if (db !== null) n.gain.value = db;
+    return n;
+  }
+  // 音量のつまみ：時刻 t から att 秒で、無音から peak までふくらむ（いきなり鳴らすと「プツッ」と雑音が出るため）。その後の減り方は呼ぶ側で足す
+  _swell(t, peak, att) {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + att);
+    return g;
+  }
+
   // ---- ベース（弦をはじく音） ----
   // 弦をはじいた瞬間は明るく、すぐ丸くなる（フィルタが閉じていく）。音量もはじいた後ゆっくり減る。音色の数値は BASS_TONE（upright：ウッドベース）
   _bass(B, f, t, dur, v, upright = false) {
     const T = BASS_TONE[upright ? 'upright' : 'electric'];
     if (this._smpNote(T.smp, B, f, t, dur, v)) return; // 録音があればそれで鳴らす（ほかの楽器も同じ。無いときは下の合成の音）
     const ctx = this.ctx, end = t + Math.max(0.08, dur);
-    const out = ctx.createGain(), lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.Q.value = T.q;
+    const lp = this._filter('lowpass', null, T.q);
     const top = Math.min(T.top[1], f * T.top[0]), low = Math.max(T.low[1], f * T.low[0]);
     lp.frequency.setValueAtTime(top, t); lp.frequency.setTargetAtTime(low, t + 0.01, T.close);
     const peak = v * T.peak, sus = peak * T.sus;
-    out.gain.setValueAtTime(0.0001, t);
-    out.gain.linearRampToValueAtTime(peak, t + 0.006);
+    const out = this._swell(t, peak, 0.006);
     out.gain.setTargetAtTime(sus, t + 0.02, T.fall);
     out.gain.setValueAtTime(sus, Math.max(t + 0.03, end - 0.05));
     out.gain.linearRampToValueAtTime(0.0001, end);
@@ -39,19 +53,17 @@ export class Synth {
     if (this._smpNote('horn', B, f, t, dur, v * Math.sqrt(players))) return;
     const T = BRASS[bright ? 'trumpet' : 'horn'], ctx = this.ctx, end = t + Math.max(0.12, dur);
     const att = Math.min(T.att, dur * 0.3), rel = Math.min(T.rel, dur * 0.3);
-    const out = ctx.createGain();
-    out.gain.setValueAtTime(0.0001, t);
-    out.gain.linearRampToValueAtTime(0.022 * v, t + att);
+    const out = this._swell(t, 0.022 * v, att);
     out.gain.setTargetAtTime(0.017 * v, t + att, 0.15); // 吹き出しの少し後で落ち着く
     out.gain.setTargetAtTime(0.0001, end - rel, rel / 3);
     // 音色：楽器らしい響き（フォルマント）＋高い成分は削る。吹き始めは閉じていて、息が入ると開く
     const [ringF, ringQ, ringDb] = T.ring, [mul, lo, hi] = T.open;
-    const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = ringF; pk.Q.value = ringQ; pk.gain.value = ringDb;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6;
+    const pk = this._filter('peaking', ringF, ringQ, ringDb);
+    const lp = this._filter('lowpass', null, 0.6);
     const open = Math.min(hi, Math.max(lo, f * mul));
     lp.frequency.setValueAtTime(open * 0.35, t); lp.frequency.linearRampToValueAtTime(open, t + att * 1.4); lp.frequency.setTargetAtTime(open * 0.85, t + att * 1.5, 0.3);
     pk.connect(lp).connect(out).connect(B);
-    const w = this._wave(T.wave), vib = dur > 0.45 ? this._lateVibrato(t, end, { rate: 4.6, vary: 0.6, from: 0.3, to: 0.7, depth: 5 }) : null;
+    const w = this._wave(T.wave), vib = dur > LATE_VIB.brass.dur ? this._lateVibrato(t, end, LATE_VIB.brass) : null;
     for (let i = 0; i < players; i++) {
       const o = ctx.createOscillator(); o.setPeriodicWave(w);
       o.frequency.setValueAtTime(f * 0.985, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05); // 唇ですくい上げる
@@ -125,7 +137,7 @@ export class Synth {
     const ctx = this.ctx, end = t + dur, best = nearest(S.list, midi);
     const src = ctx.createBufferSource(); src.buffer = best.buf; src.playbackRate.value = Math.pow(2, (midi - best.midi) / 12);
     // 強く弾くほど大きく明るく（録音は1つの強さなので、音量と高い音の量で強弱をつける）
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = Math.min(18000, 7000 * Math.pow(2, (v - 0.85) * 3));
+    const lp = this._filter('lowpass', Math.min(18000, 7000 * Math.pow(2, (v - 0.85) * 3)), 0.5);
     const g = ctx.createGain(), lvl = PIANO_GAIN * best.gain * v * v;
     g.gain.setValueAtTime(lvl, t);
     // 鍵盤を離すとダンパーが弦を止める（すっと消える）
@@ -151,67 +163,72 @@ export class Synth {
   // ・鍵盤を離すとダンパーのフェルトが弦に触れる小さな「スッ」
   _pianoSynth(B, f, t, dur, v) {
     const ctx = this.ctx, end = t + dur;
-    const dk = Math.min(1.5, 440 / f + 0.5), peak = 0.037 * v;
-    const pan = ctx.createStereoPanner(); pan.pan.value = Math.max(-0.45, Math.min(0.45, Math.log2(f / 262) * 0.22));
+    const { center, peak: loud, pan: { oct, max } } = PIANO_SYNTH, high = Math.log2(f / center); // high：真ん中のドから何オクターブ高いか
+    const dk = Math.min(1.5, 440 / f + 0.5), peak = loud * v; // dk：響く長さ（低い音ほど長い）
+    // 低い音は左、高い音は右へ少し振って、響板へ送る
+    const pan = ctx.createStereoPanner(); pan.pan.value = Math.max(-max, Math.min(max, high * oct));
     pan.connect(this._pianoBody(B)); B = pan;
     // 本体：基音と低い倍音。強く弾くほど明るく、時間とともに高い倍音から消えてまろやかになる
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.4;
+    const lp = this._filter('lowpass', null, 0.4);
     lp.frequency.setValueAtTime(Math.min(9000, f * (5 + 4 * v)), t); lp.frequency.setTargetAtTime(Math.max(f * 1.5, Math.min(2600, f * 2.2)), t + 0.02, 0.25 * dk);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.003);
+    const g = this._swell(t, peak, 0.003);
     g.gain.setTargetAtTime(peak * 0.3, t + 0.004, dk * 0.22); // 叩いた直後に一段落ちる
     g.gain.setTargetAtTime(0.0001, t + 0.004 + dk * 0.6, dk * 1.1); // その後ゆっくり減衰
     g.gain.setTargetAtTime(0.00001, Math.max(t + 0.01, end - 0.1), 0.03); // 鍵盤を離すとダンパーで止まる
-    const w = this._wave('piano');
-    // 弦：真ん中より上は3本、下は2本（わずかにずらしてうなる）
-    // （うなりの速さが音の高さによらず同じくらいになるよう、高い音ほどずれを小さくする）
-    const strings = f > 260 ? [-0.8, 0.1, 0.9] : [-0.7, 0.7], sc = Math.min(1, 262 / f);
-    const sg = ctx.createGain(); sg.gain.value = 1.2 / strings.length;
-    for (const c of strings) {
-      const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = f; o.detune.value = (c + (Math.random() - 0.5) * 0.4) * sc;
-      o.connect(sg); o.start(t); o.stop(end + 0.02);
-    }
-    sg.connect(lp).connect(g).connect(B);
-    // 高い倍音の層：叩いた直後だけ鳴ってすぐ消える。弦の硬さで少し高めにずれる
-    const hw = this._wave('pianoHi');
-    const ho = ctx.createOscillator(), hg = ctx.createGain();
-    ho.setPeriodicWave(hw); ho.frequency.value = f; ho.detune.value = Math.max(2, Math.min(14, 4 + 5 * Math.log2(f / 262)));
-    const hp = peak * 0.35 * v;
-    hg.gain.setValueAtTime(0.0001, t); hg.gain.linearRampToValueAtTime(hp, t + 0.002);
-    hg.gain.setTargetAtTime(0.00001, t + 0.003, 0.035 + 0.06 * dk);
-    ho.connect(hg).connect(B); ho.start(t); ho.stop(Math.min(end, t + 0.6 * dk + 0.2) + 0.02);
+    this._pianoStrings(f, t, end).connect(lp).connect(g).connect(B);
+    this._pianoShine(B, f, t, end, { vol: peak * v, high, dk });
     // フェルトのハンマーが弦に当たる「コッ」（強く弾くほど明るい）と、響板の低い「トン」
     this.noise(B, t, 0.025, { vol: 0.016 * v * v, type: 'bandpass', f: Math.min(4500, f * (3 + 2 * v)), q: 0.9 });
     this.noise(B, t, 0.06, { vol: 0.01 * v, type: 'lowpass', f: 320, q: 0.7 });
     // ダンパーが弦に触れる「スッ」（とても小さく）
     if (dur > 0.12) this.noise(B, end - 0.1, 0.05, { vol: 0.0025 * v, type: 'bandpass', f: Math.min(2500, f * 2), q: 1.2 });
   }
+  // 弦：真ん中より上は3本、下は2本を、わずかにずらしてうなる。まとめた出口を返す
+  _pianoStrings(f, t, end) {
+    const { center, strings: { few, many, manyFrom, vary, level } } = PIANO_SYNTH, ctx = this.ctx, w = this._wave('piano');
+    // うなりの速さが音の高さによらず同じくらいになるよう、高い音ほどずれを小さくする
+    const strings = f > manyFrom ? many : few, sc = Math.min(1, center / f);
+    const sg = ctx.createGain(); sg.gain.value = level / strings.length;
+    for (const c of strings) {
+      const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = f; o.detune.value = (c + (Math.random() - 0.5) * vary) * sc;
+      o.connect(sg); o.start(t); o.stop(end + 0.02);
+    }
+    return sg;
+  }
+  // 高い倍音の層：叩いた直後だけ鳴ってすぐ消える。弦の硬さで少し高めにずれる（高い音 high ほど強く）
+  _pianoShine(B, f, t, end, { vol, high, dk }) {
+    const { vol: level, det: [lo, hi] } = PIANO_SYNTH.hi, w = this._wave('pianoHi');
+    const o = this.ctx.createOscillator(), g = this._swell(t, vol * level, 0.002);
+    o.setPeriodicWave(w); o.frequency.value = f; o.detune.value = Math.max(lo, Math.min(hi, 4 + 5 * high));
+    g.gain.setTargetAtTime(0.00001, t + 0.003, 0.035 + 0.06 * dk);
+    o.connect(g).connect(B); o.start(t); o.stop(Math.min(end, t + 0.6 * dk + 0.2) + 0.02);
+  }
   // ピアノの響板と胴（声部の出口ごとに1つ作って、全部の音で共有する）
   _pianoBody(B) {
     if (!this._pbody) this._pbody = new WeakMap();
     let n = this._pbody.get(B);
     if (n) return n;
-    const ctx = this.ctx;
-    n = ctx.createGain(); n.gain.value = 1.3; // 左右に振った分（中央で左右それぞれ約0.7倍）と高い所を丸めた分を戻して、前と同じ大きさに
+    const ctx = this.ctx, { level, lo, mid, hs, ring } = PIANO_BODY;
+    n = ctx.createGain(); n.gain.value = level; // 左右に振った分（中央で左右それぞれ約0.7倍）と高い所を丸めた分を戻して、前と同じ大きさに
     // 響板が得意な帯域（低めの胴鳴りと、明るさの出る中高域）を少し持ち上げ、とても高い所は少し丸める
-    const lo = ctx.createBiquadFilter(); lo.type = 'peaking'; lo.frequency.value = 230; lo.Q.value = 0.9; lo.gain.value = 2.5;
-    const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 2400; mid.Q.value = 1.1; mid.gain.value = 1.5;
-    const hs = ctx.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 7000; hs.gain.value = -4;
-    n.connect(lo).connect(mid).connect(hs).connect(B);
-    // 胴鳴り：ごく短い響き（0.35秒）を少しだけ混ぜる
-    if (!this._sbBuf) {
-      const len = Math.floor(ctx.sampleRate * 0.35), buf = ctx.createBuffer(2, len, ctx.sampleRate);
-      for (let ch = 0; ch < 2; ch++) {
-        const d = buf.getChannelData(ch); let y = 0;
-        for (let i = 0; i < len; i++) { y += 0.35 * ((Math.random() * 2 - 1) - y); d[i] = y * Math.exp(-i / (ctx.sampleRate * 0.07)); }
-      }
-      this._sbBuf = buf;
-    }
-    const cv = ctx.createConvolver(); cv.buffer = this._sbBuf;
-    const wet = ctx.createGain(); wet.gain.value = 0.22;
-    hs.connect(cv).connect(wet).connect(B);
+    const low = this._filter('peaking', ...lo), middle = this._filter('peaking', ...mid), shelf = this._filter('highshelf', hs[0], null, hs[1]);
+    n.connect(low).connect(middle).connect(shelf).connect(B);
+    // 胴鳴り：ごく短い響きを少しだけ混ぜる
+    const cv = ctx.createConvolver(); cv.buffer = this._bodyRing();
+    const wet = ctx.createGain(); wet.gain.value = ring.wet;
+    shelf.connect(cv).connect(wet).connect(B);
     this._pbody.set(B, n);
     return n;
+  }
+  // 胴鳴りの響き（左右で別の、こもった雑音が減っていく形）。1度だけ作って使い回す
+  _bodyRing() {
+    if (this._sbBuf) return this._sbBuf;
+    const { secs, fall, soft } = PIANO_BODY.ring, rate = this.ctx.sampleRate, len = Math.floor(rate * secs), buf = this.ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch); let y = 0; // y：前の値に少しずつ近づけて、高い音を減らした雑音
+      for (let i = 0; i < len; i++) { y += soft * ((Math.random() * 2 - 1) - y); d[i] = y * Math.exp(-i / (rate * fall)); }
+    }
+    return (this._sbBuf = buf);
   }
   // 倍音の並び WAVES[name] から波形を作る（名前ごとに1度だけ作って使い回す）
   _wave(name) {
@@ -226,10 +243,11 @@ export class Synth {
   // バスドラム：皮の胴鳴り（音程が下がりながら響く）＋ビーターの当たる「ドッ」
   _kick(B, t, v) {
     if (this._smpDrum('kick', B, t, v)) return;
-    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.09); o.frequency.exponentialRampToValueAtTime(44, t + 0.4);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.6 * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-    o.connect(g).connect(B); o.start(t); o.stop(t + 0.45);
+    const { pitch: [from, ...drops], vol, att, fall } = KICK_SKIN, o = this.ctx.createOscillator(), g = this._swell(t, vol * v, att);
+    o.type = 'sine'; o.frequency.setValueAtTime(from, t);
+    for (const [f, at] of drops) o.frequency.exponentialRampToValueAtTime(f, t + at);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + fall);
+    o.connect(g).connect(B); o.start(t); o.stop(t + fall + 0.03);
     this.layers(B, DRUM_SYNTH.kick, t, v);
   }
   // スネアとリム（クロススティック）：重ねる音は DRUM_SYNTH の表のとおり
@@ -237,11 +255,9 @@ export class Synth {
   _rim(B, t, v) { if (!this._smpDrum('rim', B, t, v)) this.layers(B, DRUM_SYNTH.rim, t, v); }
   // シンバルの金属音：ずれた高さの四角波を重ね、高い所だけ通す（本物のシンバルの複雑な倍音に近づける）
   _metal(B, t, dur, vol, hp) {
-    const ctx = this.ctx, mix = ctx.createGain(), bp = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter(), g = ctx.createGain();
-    mix.gain.value = 0.25;
-    bp.type = 'bandpass'; bp.frequency.value = 10000; bp.Q.value = 0.6;
-    hi.type = 'highpass'; hi.frequency.value = hp;
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const ctx = this.ctx, mix = ctx.createGain(); mix.gain.value = METAL.level;
+    const bp = this._filter('bandpass', ...METAL.band), hi = this._filter('highpass', hp), g = this._swell(t, vol, 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     for (const r of METAL.ratios) {
       const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = METAL.base * r * METAL.scale; o.connect(mix); o.start(t); o.stop(t + dur + 0.02);
     }
@@ -250,10 +266,9 @@ export class Synth {
   // シンバルの「シャー」：明るい雑音を、シンバル特有の響く高さ（約7k・10k・13kHz）に寄せる
   _sizzle(B, t, dur, vol, a = 0.001) {
     const ctx = this.ctx, src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6000; hp.Q.value = 0.5;
-    const bp = ctx.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 10000; bp.Q.value = 1.2; bp.gain.value = 6; // シンバルの響く高さ
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const hp = this._filter('highpass', ...SIZZLE.cut);
+    const bp = this._filter('peaking', ...SIZZLE.ring); // シンバルの響く高さ
+    const g = this._swell(t, vol, a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(hp).connect(bp).connect(g).connect(B);
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
@@ -261,19 +276,22 @@ export class Synth {
   _hat(B, t, open, v) {
     if (this._smpDrum(open ? 'ohat' : 'hat', B, t, v)) return;
     if (open) {
-      this._sizzle(B, t, 0.45, 0.075 * v, 0.004);
-      this._metal(B, t, 0.35, 0.008 * v, 8000); // かすかな金属の鳴り
+      const { sizzle: [dur, vol, a], metal: [mDur, mVol, hp] } = HAT.open;
+      this._sizzle(B, t, dur, vol * v, a);
+      this._metal(B, t, mDur, mVol * v, hp); // かすかな金属の鳴り
     } else {
-      this.noise(B, t, 0.045 + Math.random() * 0.015, { vol: 0.09 * v, type: 'bandpass', f: 9500, q: 0.7 }); // 閉じた「ツ」（フィルタ1つで軽く）
+      const { dur, vary, o } = HAT.closed;
+      this.noise(B, t, dur + Math.random() * vary, { ...o, vol: o.vol * v }); // 閉じた「ツ」（フィルタ1つで軽く）
     }
   }
   // クラッシュシンバル（ループの頭）：当たった瞬間の「バシャ」と、長く広がる「シャーン」
   _crash(B, t, v) {
     if (this._smpDrum('crash', B, t, v)) return;
-    this.noise(B, t, 0.08, { vol: 0.07 * v, type: 'bandpass', f: 2500, q: 0.6 });
-    this._sizzle(B, t, 1.8, 0.09 * v, 0.003);
-    this.noise(B, t, 1.2, { vol: 0.03 * v, type: 'bandpass', f: 4500, q: 0.8 });
-    this._metal(B, t, 1.4, 0.015 * v, 5000);
+    const { hit, sizzle: [dur, vol, a], wash, metal: [mDur, mVol, hp] } = CRASH;
+    this.layers(B, hit, t, v);
+    this._sizzle(B, t, dur, vol * v, a);
+    this.layers(B, wash, t, v);
+    this._metal(B, t, mDur, mVol * v, hp);
   }
 
   // ---- 弦楽器（ストリングス合奏） ----
@@ -284,15 +302,14 @@ export class Synth {
     if (this._smpNote('strings', B, f, t, dur, v * Math.sqrt(voices / 2))) return;
     const ctx = this.ctx, end = t + Math.max(0.15, dur);
     // 短い音では、立ち上がりと余韻を縮めて音の中に収める
-    const a = Math.min(att, dur * 0.45), rel = Math.min(0.3, Math.max(0.08, dur * 0.3));
+    const a = Math.min(att, dur * 0.45), rel = Math.min(STRINGS.rel[1], Math.max(STRINGS.rel[0], dur * 0.3));
     const w = this._wave('strings');
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5;
-    const top = Math.min(3200, f * 3.5);
+    const lp = this._filter('lowpass', null, 0.5);
+    const top = Math.min(STRINGS.bright[1], f * STRINGS.bright[0]);
     lp.frequency.setValueAtTime(top * 0.4, t); lp.frequency.linearRampToValueAtTime(top, t + a * 1.3);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.022 * v, t + a);
+    const g = this._swell(t, STRINGS.peak * v, a);
     g.gain.setTargetAtTime(0.0001, end - rel, rel / 3);
-    for (const det of voices > 1 ? [-6, 6] : [(Math.random() - 0.5) * 6]) {
+    for (const det of voices > 1 ? STRINGS.pair : [(Math.random() - 0.5) * 6]) {
       const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = f; o.detune.value = det;
       // 共有のビブラートにつなぎ、鳴り終わったら外す（つないだままだと、鳴り終わった音が残る）
       this.strVib.connect(o.detune);
@@ -310,19 +327,17 @@ export class Synth {
     if (this._smpNote('organ', B, f, t, dur, v)) return;
     const ctx = this.ctx, end = t + Math.max(0.08, dur);
     // 1オクターブ下を基準にした倍音で、16'・8'・4'・2 2/3'・2' のパイプをまとめて1つの波形に
-    const w = this._wave(reg === 'lead' ? 'organL' : 'organS');
+    const [wave, bright] = ORGAN[reg], peak = ORGAN.peak * v, w = this._wave(wave);
     const o = ctx.createOscillator(); o.setPeriodicWave(w); o.frequency.value = f / 2;
-    const out = ctx.createGain();
-    out.gain.setValueAtTime(0.0001, t);
-    out.gain.linearRampToValueAtTime(0.028 * v, t + 0.008); // オルガンは押した瞬間から鳴る
-    out.gain.setValueAtTime(0.028 * v, Math.max(t + 0.01, end - 0.04));
+    const out = this._swell(t, peak, 0.008); // オルガンは押した瞬間から鳴る
+    out.gain.setValueAtTime(peak, Math.max(t + 0.01, end - 0.04));
     out.gain.linearRampToValueAtTime(0.0001, end);
     const trem = ctx.createGain(); trem.gain.value = 1; this.rotaryAmt.connect(trem.gain); // 回転スピーカーの揺れ（共有）
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = reg === 'lead' ? 5000 : 2500; lp.Q.value = 0.3;
+    const lp = this._filter('lowpass', bright, 0.3);
     o.connect(trem).connect(lp).connect(out).connect(B);
     o.start(t); o.stop(end + 0.03);
     o.onended = () => { try { this.rotaryAmt.disconnect(trem.gain); } catch (e) { /* なし */ } };
-    this.noise(B, t, 0.008, { vol: 0.02 * v, type: 'bandpass', f: 2500, q: 0.8 }); // キークリック
+    this.layers(B, ORGAN.click, t, v); // キークリック
   }
 
   // ---- フルート（息で鳴らす笛） ----
@@ -330,19 +345,18 @@ export class Synth {
   // 吹き始めの「フッ」というタンギングと、鳴っている間もかすかに混じる息の「サー」、遅れてかかるビブラート
   // フルート（reedy でリードの息っぽい音）
   _flute(B, f, t, dur, v, det = 0, reedy = false) {
-    if (this._smpNote(reedy ? 'piccolo' : 'flute', B, f, t, dur, v, det)) return;
+    const T = FLUTE[reedy ? 'reedy' : 'plain'];
+    if (this._smpNote(T.smp, B, f, t, dur, v, det)) return;
     const ctx = this.ctx, end = t + Math.max(0.1, dur);
-    const att = Math.min(reedy ? 0.03 : 0.05, dur * 0.3), rel = Math.min(0.12, dur * 0.3);
-    const out = ctx.createGain();
-    out.gain.setValueAtTime(0.0001, t);
-    out.gain.linearRampToValueAtTime(0.03 * v, t + att);
-    out.gain.setTargetAtTime(0.025 * v, t + att, 0.1);
+    const att = Math.min(T.att, dur * 0.3), rel = Math.min(0.12, dur * 0.3);
+    const out = this._swell(t, FLUTE.peak * v, att);
+    out.gain.setTargetAtTime(FLUTE.sus * v, t + att, 0.1);
     out.gain.setTargetAtTime(0.0001, end - rel, rel / 3);
     // 基音が中心で倍音は少なめ（reedy＝リコーダー・ファイフのように奇数倍音が多め）を1つの波形に
-    const w = this._wave(reedy ? 'fife' : 'flute');
+    const w = this._wave(T.wave);
     const o = ctx.createOscillator(); o.setPeriodicWave(w); o.detune.value = det;
     o.frequency.setValueAtTime(f * 0.992, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.04); // 息が入って音程が定まる
-    if (dur > 0.35) this._lateVibrato(t, end, { rate: 5, vary: 0.5, from: 0.2, to: 0.55, depth: 9 }).connect(o.detune);
+    if (dur > LATE_VIB.flute.dur) this._lateVibrato(t, end, LATE_VIB.flute).connect(o.detune);
     o.connect(out).connect(B); o.start(t); o.stop(end + 0.05);
     // 息：吹き始めの「フッ」と、続く「サー」
     this.noise(B, t, Math.min(dur, att * 2 + 0.25), { vol: 0.012 * v, type: 'bandpass', f: Math.min(5000, f * 2.5), q: 1 });

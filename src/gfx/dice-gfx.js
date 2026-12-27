@@ -1,41 +1,34 @@
 // サイコロの見た目：目のテクスチャ（6面を1枚に並べた画像）と、面ごとに目を貼った立方体
 import * as THREE from '../../vendor/three.module.min.js';
 import { DIE_FACE, PIP_SPOTS } from '../data/display.js';
+import { canvasTexture } from './canvas-texture.js';
 import { PIP_COLORS } from '../game/constants.js';
 
 // 立方体の面（+x −x +y −y +z −z）に貼る目の順（3・4・1・6・2・5。向い合う面の和が7）
 const FACE_ORDER = [3, 4, 1, 6, 2, 5];
-// 6つの目を並べた1枚のテクスチャ（アトラス）を、キャンバスに描いて作る
+const S = 256; // 1つの目の絵の大きさ（ピクセル）
+// 目 v の面を、左上が (ox, oy) の所に描く
+function drawFace(g, v, ox, oy) {
+  // 角の丸い象牙色の面。すき間の灰色がふちの影になる
+  g.fillStyle = DIE_FACE.gap; g.fillRect(ox, oy, S, S);
+  g.fillStyle = DIE_FACE.ivory;
+  g.beginPath(); g.roundRect(ox + 8, oy + 8, S - 16, S - 16, 40); g.fill();
+  // ふちへ向けて少し暗くする
+  const mx = ox + S / 2, my = oy + S / 2, grd = g.createRadialGradient(mx, my, S * .2, mx, my, S * .7);
+  DIE_FACE.shade.forEach((col, at) => grd.addColorStop(at, col));
+  g.fillStyle = grd; g.fillRect(ox, oy, S, S);
+  const pr = S * DIE_FACE.pip[v === 1 ? 'one' : 'other']; // 点の半径。1の目だけ大きく
+  for (const [px, py] of PIP_SPOTS[v]) drawPip(g, ox + px * S, oy + py * S, pr, PIP_COLORS[v]);
+}
+// 点を1つ描き、左上に小さな光を足す
+function drawPip(g, x, y, r, color) {
+  g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  g.fillStyle = DIE_FACE.shine; g.beginPath(); g.arc(x - r * .3, y - r * .3, r * .3, 0, Math.PI * 2); g.fill();
+}
+// 6つの目を横3×縦2に並べた1枚のテクスチャ（アトラス）を作る。面ごとに別の絵にするより、描く回数が少なくて済む
 export function makeDiceAtlas(renderer) {
-  // 1つの目を 256×256 で描き、横3×縦2に並べる
-  const S = 256;
-  const c = document.createElement('canvas');
-  c.width = S * 3; c.height = S * 2;
-  const g = c.getContext('2d');
-  for (let v = 1; v <= 6; v++) {
-    const ox = ((v - 1) % 3) * S, oy = Math.floor((v - 1) / 3) * S;
-    // 角の丸い象牙色の面。すき間の灰色がふちの影になる
-    g.fillStyle = DIE_FACE.gap; g.fillRect(ox, oy, S, S);
-    g.fillStyle = DIE_FACE.ivory;
-    g.beginPath(); g.roundRect(ox + 8, oy + 8, S - 16, S - 16, 40); g.fill();
-    // ふちへ向けて少し暗くする
-    const grd = g.createRadialGradient(ox + S / 2, oy + S / 2, S * .2, ox + S / 2, oy + S / 2, S * .7);
-    grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(1, 'rgba(160,150,130,.25)');
-    g.fillStyle = grd; g.fillRect(ox, oy, S, S);
-    // 1の目だけ点を大きく
-    const pr = v === 1 ? S * 0.15 : S * 0.085;
-    for (const [px, py] of PIP_SPOTS[v]) {
-      g.fillStyle = PIP_COLORS[v];
-      g.beginPath(); g.arc(ox + px * S, oy + py * S, pr, 0, Math.PI * 2); g.fill();
-      // 点の左上に小さな光
-      g.fillStyle = 'rgba(255,255,255,.35)';
-      g.beginPath(); g.arc(ox + px * S - pr * .3, oy + py * S - pr * .3, pr * .3, 0, Math.PI * 2); g.fill();
-    }
-  }
-  // 1枚の絵にする。斜めから見てもぼやけないよう、異方性フィルタを最大にする
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const tex = canvasTexture(S * 3, S * 2, (g) => { for (let v = 1; v <= 6; v++) drawFace(g, v, ((v - 1) % 3) * S, Math.floor((v - 1) / 3) * S); });
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // 斜めから見てもぼやけにくく
   return tex;
 }
 // 立方体の形（少し小さめ）を作り、面ごとに、アトラスの該当する目の UV を割り当てる

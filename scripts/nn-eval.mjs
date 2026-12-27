@@ -29,6 +29,7 @@ let first = null; // 最初の設定の結果（2つ目からは、これとの�
 console.log(`${seeds.length} 試合ずつ（種 ${seeds[0]}〜）。NN得点 ±標準誤差`);
 for (const [i, cfg] of cfgs.entries()) {
   const r = await pool.evaluate(cfg, seeds);
+  // 1行に、得点と誤差・CPU の平均・1位になった割合を並べる。2つ目からは、最初の設定との差も
   let line = `${i + 1}: ${a.cfg[i].padEnd(36)} NN ${Math.round(r.nn)} ±${Math.round(r.se)}  CPU平均 ${Math.round(r.cpu)}  1位 ${r.wins}/${r.n}（${Math.round((100 * r.wins) / r.n)}%）  ${Math.round(r.msGame)}ms/試合`;
   if (first) { const d = pairedDiff(first, r); line += `  差 ${sign(d.mean)} ±${Math.round(d.se)}`; }
   first ||= r;

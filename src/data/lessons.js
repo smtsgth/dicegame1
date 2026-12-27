@@ -97,6 +97,7 @@ export const LESSONS = [
     goal: (e) => e.type === 'flip',
   },
   {
+    // 押し飛ばし：となりのサイコロを、何かに当たるまで滑らせる
     title: '押し飛ばし',
     start: [2, 1],
     dice: [{ x: 2, z: 2, top: 5 }, { x: 3, z: 2, top: 2 }, { x: 2, z: 5, top: 6 }],

@@ -23,12 +23,14 @@ const res = await page.evaluate(async (ALL) => {
     for (let i = 0; i < list.length; i += ALL || lv === 'cu' ? 1 : 10) {
       g.seed(1);
       g.startPuzzle(lv, i);
+      // 始まりの動きが落ち着くまで少し進める
       run(5);
       // 答えの手を1つずつ打つ。動きが止まってから次へ
       const steps = g.pzSteps(list[i].a);
       let ok = true;
       for (const st of steps) {
         let t = 0;
+        // 前の手の動きが終わるのを待つ（300 コマで打ち切り）
         while (busy() && t++ < 300) run(1);
         if (g.act(g.creatures[0], st.dir, st.mode, st.dist) === false) { ok = false; break; }
         run(2);

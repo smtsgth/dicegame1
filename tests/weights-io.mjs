@@ -5,6 +5,7 @@ import { check, finish } from './check.mjs';
 
 // ふつうの重み（値がばらばらのもの）を書き出して、読み戻す
 const net = Net.random();
+// bytes：保存するファイルの中身
 const bytes = toSafetensors(net, { name: 'テスト', games: 123, updates: 7, phase: 'self' });
 // 先頭 8 バイトがヘッダの長さ（hl）、続いて JSON のヘッダ、その後ろに重みの値が並ぶ
 const dv = new DataView(bytes.buffer), hl = Number(dv.getBigUint64(0, true));
@@ -16,6 +17,7 @@ check('付帯情報（名前・試合数）が文字列で入っている', head
 const back = fromSafetensors(bytes);
 check('往復して全部の重みが同じ', back.net.p.length === net.p.length && back.net.p.every((v, i) => v === net.p[i]));
 check('付帯情報が戻る', back.meta.updates === '7' && back.meta.phase === 'self');
+// 端末に保存する形（文字列）でも往復させる
 const b64 = netFromB64(netToB64(net));
 check('保存用の文字列（base64）にしても全部の重みが同じ（丸めなし）', b64.p.every((v, i) => v === net.p[i]));
 // 壊れた入力 f を読ませて、エラーになれば成功とする

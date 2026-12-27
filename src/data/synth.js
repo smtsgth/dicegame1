@@ -61,5 +61,48 @@ export const DRUM_SYNTH = {
     { noise: true, dur: 0.02, o: { vol: 0.06, type: 'bandpass', f: 3000, q: 2 } },
   ],
 };
-// シンバルの金属音に重ねる四角波の高さ（基準の何倍か）と、その基準の周波数。きれいな整数倍でないので、金属らしく濁る
-export const METAL = { ratios: [2, 3, 4.16, 5.43, 6.79, 8.21], base: 40, scale: 2.1 };
+// シンバルの金属音に重ねる四角波の高さ（基準の何倍か）と、その基準の周波数。きれいな整数倍でないので、金属らしく濁る。level 重ねた後の大きさ、band 通す高さ [Hz, 鋭さ]
+export const METAL = { ratios: [2, 3, 4.16, 5.43, 6.79, 8.21], base: 40, scale: 2.1, level: 0.25, band: [10000, 0.6] };
+// バスドラムの皮の胴鳴り：pitch 音程の下がり方 [始め, [下がった先（Hz）, そこに着く秒], …]／vol 大きさ／att 立ち上がり／fall 消えるまで（秒）
+export const KICK_SKIN = { pitch: [115, [52, 0.09], [44, 0.4]], vol: 0.6, att: 0.004, fall: 0.42 };
+// シンバルの「シャー」：cut この高さより下を削る [Hz, 鋭さ]／ring よく響く高さ [Hz, 鋭さ, 持ち上げる dB]
+export const SIZZLE = { cut: [6000, 0.5], ring: [10000, 1.2, 6] };
+// ハイハットとクラッシュシンバル。sizzle 「シャー」[長さ, 大きさ, 立ち上がり（秒）]／metal 金属の鳴り [長さ, 大きさ, この高さより上だけ（Hz）]
+export const HAT = {
+  open: { sizzle: [0.45, 0.075, 0.004], metal: [0.35, 0.008, 8000] }, // 開いた「シャーン」
+  closed: { dur: 0.045, vary: 0.015, o: { vol: 0.09, type: 'bandpass', f: 9500, q: 0.7 } }, // 閉じた「ツ」。vary：長さの毎回のばらつき
+};
+export const CRASH = {
+  hit: [{ noise: true, dur: 0.08, o: { vol: 0.07, type: 'bandpass', f: 2500, q: 0.6 } }], // 当たった瞬間の「バシャ」
+  sizzle: [1.8, 0.09, 0.003],
+  wash: [{ noise: true, dur: 1.2, o: { vol: 0.03, type: 'bandpass', f: 4500, q: 0.8 } }], // 長く広がる「シャーン」
+  metal: [1.4, 0.015, 5000],
+};
+
+// ---- ピアノ（録音が読めるまでの合成） ----
+export const PIANO_SYNTH = {
+  center: 262, // 真ん中のド（Hz）。左右の振り分けや弦のずれは、ここからの離れ方で決める
+  peak: 0.037, // 音の大きさ
+  pan: { oct: 0.22, max: 0.45 }, // 1オクターブごとに左右へ寄せる量と、その上限
+  strings: { few: [-0.7, 0.7], many: [-0.8, 0.1, 0.9], manyFrom: 260, vary: 0.4, level: 1.2 }, // 1つの鍵盤の弦の音程のずれ（セント）。manyFrom Hz より上は3本
+  hi: { vol: 0.35, det: [2, 14] }, // 高い倍音の層：大きさと、弦の硬さで高めにずれる幅（セント）
+};
+// ピアノの響板と胴：level 全体の大きさの戻し／lo・mid 得意な帯域 [Hz, 鋭さ, dB]／hs 丸める高い所 [Hz, dB]
+//   ring 胴鳴り（ごく短い響き）：secs 長さ／fall 減る速さ（秒）／soft こもり具合（小さいほどこもる）／wet 混ぜる量
+export const PIANO_BODY = { level: 1.3, lo: [230, 0.9, 2.5], mid: [2400, 1.1, 1.5], hs: [7000, -4], ring: { secs: 0.35, fall: 0.07, soft: 0.35, wet: 0.22 } };
+
+// ---- 弦・オルガン・笛 ----
+// 弦の合奏：peak 大きさ／rel 余韻の長さの下限と上限（秒）／bright 明るさ [音の高さの何倍か, 上限（Hz）]／pair 2人ぶんの音程のずれ（セント）
+export const STRINGS = { peak: 0.022, rel: [0.08, 0.3], bright: [3.5, 3200], pair: [-6, 6] };
+// オルガン：soft 伴奏用・lead 主旋律用の [倍音の並び, こもらせる高さ（Hz）]／click 鍵盤の「カチッ」
+export const ORGAN = {
+  peak: 0.028, soft: ['organS', 2500], lead: ['organL', 5000],
+  click: [{ noise: true, dur: 0.008, o: { vol: 0.02, type: 'bandpass', f: 2500, q: 0.8 } }],
+};
+// 笛：wave 倍音の並び／smp 録音の楽器の名前／att 立ち上がり（秒）。reedy はリコーダーのような息っぽい音
+export const FLUTE = { plain: { wave: 'flute', smp: 'flute', att: 0.05 }, reedy: { wave: 'fife', smp: 'piccolo', att: 0.03 }, peak: 0.03, sus: 0.025 };
+// 遅れてかかるビブラート：dur この秒より長い音だけ／rate・vary 揺れの速さと毎回のばらつき／from・to 揺れ始めと、育ちきる秒／depth 揺れ幅（セント）
+export const LATE_VIB = {
+  brass: { dur: 0.45, rate: 4.6, vary: 0.6, from: 0.3, to: 0.7, depth: 5 },
+  flute: { dur: 0.35, rate: 5, vary: 0.5, from: 0.2, to: 0.55, depth: 9 },
+};

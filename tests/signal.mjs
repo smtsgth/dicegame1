@@ -9,6 +9,7 @@ const log = []; // effect が動くたびの結果
 const stop = effect(() => { log.push(useB.get() ? a.get() + b.get() : a.get()); });
 const took = () => log.splice(0).join(); // 前に見てから動いた分の結果
 check('作るとすぐに1回動く', took() === '11');
+// 値を変えた時に動くか・まとめて変えた時に1回だけ動くか・読む値が入れ替わった時に付いていくか
 a.set(2); check('読んだ値が変わると動く', took() === '12');
 a.set(2); check('同じ値なら動かない', took() === '');
 batch(() => { a.set(3); b.set(20); batch(() => a.set(4)); }); check('まとめて変えると、最後に1回だけ動く', took() === '24');

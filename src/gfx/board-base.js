@@ -1,15 +1,14 @@
 // 盤面の床（市松模様）と、その下の角の丸い台を作る。色は data/display.js
 import * as THREE from '../../vendor/three.module.min.js';
 import { BASE_COLORS, GROUND } from '../data/display.js';
+import { canvasTexture } from './canvas-texture.js';
 
 // 床：2×2 マスの市松模様の絵を、n マスぶんくり返して敷く。anisotropy：斜めから見た時のぼやけにくさ
 export function makeFloor(n, anisotropy) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = GROUND[(i + j) % 2]; g.fillRect(i * 64, j * 64, 64, 64); }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(n / 2, n / 2);
+  const tex = canvasTexture(128, 128, (g) => {
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = GROUND[(i + j) % 2]; g.fillRect(i * 64, j * 64, 64, 64); }
+  }, true);
+  tex.repeat.set(n / 2, n / 2);
   tex.magFilter = THREE.NearestFilter; // 近くで見てもマスの境目をくっきりさせる
   tex.anisotropy = anisotropy;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(n, n), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));

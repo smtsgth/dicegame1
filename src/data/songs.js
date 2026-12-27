@@ -37,6 +37,9 @@ export const BASS = {
 
 // 曲データ（すべてこのゲームのためのオリジナル。パラメータから自動作曲する）
 // 1曲＝和音の進み方（A・B。音階の何番目か）と、旋律・ベース・太鼓の型の名前。旋律は seed から自動で作る
+//   bpm 速さ（1分間の拍数）／key もとになる音の高さ（MIDI の番号。60＝真ん中のド）／mode 音階の種類（major 明るい・minor 暗い など）
+//   lead 主旋律の音色／bass・drums ベースと太鼓の型／swing 裏の音を遅らせてはねる量／beats 1小節の拍数（書かなければ 4）
+//   arp 分散和音を付けるか／pad 和音を長く伸ばすか／penta 旋律を5音の音階だけで作るか／density 旋律の音の多さ（書かなければ既定）／seed 旋律の種（変えると別の旋律になる）
 export const SONGS = [
   { title: 'はじまりの草原', bpm: 112, key: 60, mode: 'major', A: [0, 4, 5, 3], B: [3, 4, 2, 5], lead: 'square', bass: 'pop', drums: 'pop', arp: true, pad: true, seed: 11, density: 0.75 },
   { title: 'コロコロ行進曲', bpm: 120, key: 62, mode: 'major', A: [0, 3, 4, 0], B: [5, 3, 1, 4], lead: 'square', bass: 'march', drums: 'march', arp: false, pad: false, seed: 23, density: 0.8 },

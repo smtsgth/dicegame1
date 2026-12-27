@@ -20,6 +20,7 @@ export function drawChart() {
   g.clearRect(0, 0, W, H);
   g.fillStyle = CHART.back; g.fillRect(0, 0, W, H);
   line(g, smooth(trainer.hist), CHART.self);
+  // 青い線：CPU と対戦して学習中なら移動平均、そうでなければ時々測った強さ
   const useLive = trainer.opp.mode === 'cpu' && trainer.live.length > 1;
   line(g, useLive ? smooth(trainer.live, 4) : trainer.evals.map((e) => e.nn), CHART.cpu);
 }

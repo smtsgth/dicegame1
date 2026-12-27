@@ -51,9 +51,11 @@ function reference(W, all, start, S) {
   const sinking = group.filter((g) => g.state === 'sinking');
   const normals = group.filter((g) => g.state === 'normal');
   if (sinking.length) {
+    // 連鎖の数は、つながった中でいちばん大きい数の次。沈んでいる途中のサイコロも、その数にそろえる
     const chain = Math.max(...sinking.map((s) => s.chain)) + 1;
     out.rechain = sinking.map((s) => s.id); out.chain = chain;
     startSinking(normals, chain, false, group, d.owner);
+  // 連鎖でなければ、目の数だけそろった時に1連鎖目として沈む
   } else if (normals.length >= v) {
     out.chain = 1;
     startSinking(normals, 1, false, group, d.owner);

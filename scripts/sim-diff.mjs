@@ -54,6 +54,7 @@ const r = await p.evaluate(async (T) => {
         if (SIM.ORIENT[S1.o[id]].t !== d.top && S1.s[id] !== 2) { diceOK = false; why = `目 ${id}: 模擬 ${SIM.ORIENT[S1.o[id]].t} 実際 ${d.top}`; break; }
         if ((S1.s[id] === 1) !== (d.state === 'sinking')) { sinkOK = false; why = why || `沈み ${id}: 模擬 ${S1.s[id]} 実際 ${d.state}`; }
       }
+      // 位置・サイコロ・沈み方のそれぞれで、合っていれば数え、違えば例として残す
       if (pos) bump(j, 'pos'); else note(j, `位置 模擬(${S1.cx},${S1.cz}) 実際(${c.x},${c.z})`);
       if (diceOK) bump(j, 'dice'); else note(j, why);
       if (sinkOK) bump(j, 'sink'); else note(j, why);
