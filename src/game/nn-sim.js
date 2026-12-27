@@ -333,14 +333,14 @@ export function rivalGain(S, w) {
 // 作業用の置き場は使い回す（呼ぶ回数が多いので、毎回作ると遅い）：SEEN は調べ済みの印（STAMP と同じ値なら調べ済み。毎回配列を埋め直さずに済む）、QUE は塊をたどる時の積み木
 let SEEN = new Int32Array(1024), QUE = new Int32Array(1024), STAMP = 0; // 盤が大きければ作り直す
 // 塊を調べ始める（調べ済みの印を消す）
-export function startScan(S) {
+function startScan(S) {
   const n = S.N * S.N; if (n > SEEN.length) { SEEN = new Int32Array(n); QUE = new Int32Array(n); STAMP = 0; } // 印の番号 STAMP を進めるだけで、前の「見た」印を全部消したことになる
   STAMP++;
 }
-export const scanned = (i) => SEEN[i] === STAMP; // 数え済みのマスか
-export let clusterNear = 99; // 直前の cluster の塊で、自分からいちばん近いサイコロまでの距離（足元は除く。無ければ 99）
+const scanned = (i) => SEEN[i] === STAMP; // 数え済みのマスか
+let clusterNear = 99; // 直前の cluster の塊で、自分からいちばん近いサイコロまでの距離（足元は除く。無ければ 99）
 // マス i から、同じ目 v で上下左右につながった、沈んでいないサイコロの塊の大きさ（積んだ列は、いちばん上の目で見る）
-export function cluster(S, i, v) {
+function cluster(S, i, v) {
   // つながった組の大きさと、そのうち自分にいちばん近いものまでの距離
   const N = S.N, seen = SEEN, q = QUE; let size = 0, qn = 0, near = 99;
   q[qn++] = i; seen[i] = STAMP;

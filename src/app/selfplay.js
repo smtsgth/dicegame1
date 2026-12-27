@@ -8,7 +8,6 @@
 //   distill 全員ニューラル。先読みが選んだ手を正解にする（先読みの結果を重みに焼き込む）
 //   self    全員ニューラル。結果の得点で方策勾配の学習（自己対戦）
 //   cpu     席0だけニューラルで学ぶ。ほかは通常CPU（他のCPUとの対戦で学習）
-//   value   先読みの価値関数の学習用に、局面の特徴とその後の得点を集める
 //   duel    席ごとに重みを指定する対抗戦（重み対抗戦・アリーナ）
 // ■ 画面の部品は使わず、乱数の種 seed を決めれば同じ展開になる（再現・評価の比較のため）
 import { presetSlot } from './ai-slot.js';
@@ -16,13 +15,10 @@ import { settings } from '../game/settings.js';
 import { seedRandom } from '../game/rng.js';
 import * as board from '../game/board.js'; // N・grid・creatures は盤面を作り直すたびに入れ替わるので、名前空間越しに読む
 import { brain, nets } from '../game/nn.js';
-import { returns } from '../game/nn-learn.js';
 import { Net, OUT } from '../game/nn-net.js';
 import { actionIndex, observe } from '../game/nn-observe.js';
-import { GAMMA, pack } from './packing.js';
+import { pack } from './packing.js';
 import { cpuThink } from '../game/cpu.js';
-import { features } from '../game/nn-value.js';
-import { simOf } from '../game/nn-search.js';
 import { G } from './state.js';
 import { update } from './update.js';
 import { setupBoard } from './setup.js';
@@ -93,16 +89,16 @@ const mixSeed = (n) => { let z = Math.imul(n | 0, 0x9e3779b1); z ^= z >>> 16; z 
 // 学ぶ試合はばらつきを残し、測る・遊ぶ時は一番よい行動に寄せる（softmax の温度）
 const exploreOf = (kind) => (SINK[kind] ? 1 : kind === 'dagger' ? 0.8 : 0.4);
 // 先読みの手数：先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）。distill は先読みで選んだ動きを写し取る
-const depthOf = (kind, depth, ddepth) => (kind === 'distill' ? ddepth : ['eval', 'duel', 'value'].includes(kind) ? depth : 0);
+const depthOf = (kind, depth, ddepth) => (kind === 'distill' ? ddepth : ['eval', 'duel'].includes(kind) ? depth : 0);
 // 席の設定を作る。対抗戦（duel）では、重みに 'duel0'〜 の名前を付けて席ごとに使わせる
 function makeSeats({ kind, level, nnLevel, cfg, ws, mix }, dp) {
   if (kind !== 'duel') return FLAGS[kind].map((nn) => slotOf(nn, (nn && nnLevel) || level, '', cfg, dp, kind === 'eval' && mix));
   ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
   return ws.map((p, i) => slotOf(!!p, level, 'duel' + i, cfg, dp));
 }
-const NO_HOOKS = { record: null, watch: null, teach: null, pick: null, vrec: null }; // 試合中に差し込む記録や手本を、全部外したもの
+const NO_HOOKS = { record: null, watch: null, teach: null, pick: null }; // 試合中に差し込む記録や手本を、全部外したもの
 // 思考のたびに呼ばれる差し込み口（nn.js の brain）を、試合の種類に合わせて作る。log：記録を入れる所
-function makeHooks(kind, { trajs, shown, vtraj }) {
+function makeHooks(kind, { trajs, shown }) {
   const scoreNow = (c) => c.score + SHAPE * phiNow(); // 学習に使う点：本当の点に、盤面の良さを少し足す
   const show = (x, m, a) => shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a }); // まねの手本として見せる局面を1つ足す
   if (SINK[kind]) return { ...NO_HOOKS, record: (c, x, mask, a) => { trajs[c.id].push({ x, mask, a, score: scoreNow(c) }); } };
@@ -117,20 +113,8 @@ function makeHooks(kind, { trajs, shown, vtraj }) {
     case 'dagger': return { ...NO_HOOKS, teach: (c, x, m) => { const mv = cpuThink(c); if (!mv) return; const a = actionIndex(mv); if (a >= 0 && m[a]) show(x, m, a); } };
     // 先読みが選んだ動きを正解にする
     case 'distill': return { ...NO_HOOKS, pick: (c, x, m, a) => { show(x, m, a); } };
-    // 価値関数の学習用。局面ごとの特徴を集める（画面の中だけで使う）
-    case 'value': return { ...NO_HOOKS, vrec: (c) => { vtraj[c.id].push({ f: Float32Array.from(features(simOf(c))), score: scoreNow(c) }); } };
   }
   return NO_HOOKS;
-}
-// value：局面ごとの特徴 vx と、そのあとの得点の増え方（割引合計）vy。finals：生き物ごとの最後の得点
-function valueSamples(vtraj, finals) {
-  const vx = [], vy = []; // 先読みの値の学習用：見た特徴と、その後の点
-  vtraj.forEach((steps, i) => {
-    if (!steps.length) return;
-    const R = returns(steps, finals[i], GAMMA);
-    steps.forEach((s, k) => { vx.push(s.f); vy.push(R[k]); });
-  });
-  return { vx, vy };
 }
 
 // 1試合を最後まで回して、記録を返す。
@@ -146,8 +130,8 @@ export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, see
   setupBoard(settings.size, settings.dens / 100, makeSetups());
   initSession(); G.state = 'play';
   const perCreature = () => board.creatures.map(() => []); // 生き物の数だけの空の一覧
-  // trajs：生き物ごとの行動の記録（self・cpu）／shown：正解つきの局面（まね・dagger・distill）／vtraj：局面の特徴（value）
-  const log = { trajs: perCreature(), shown: [], vtraj: perCreature() };
+  // trajs：生き物ごとの行動の記録（self・cpu）／shown：正解つきの局面（まね・dagger・distill）
+  const log = { trajs: perCreature(), shown: [] };
   // 試合の間だけ「ためし」を変え、終わったら戻す
   const explore0 = brain.explore;
   Object.assign(brain, makeHooks(kind, log), { explore: exploreOf(kind) });
@@ -162,5 +146,5 @@ export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, see
   const scores = board.creatures.map((c) => c.score);
   const ph = SHAPE * phi(), shaped = scores.map((s) => s + ph); // 最後の盤面の「そろいかけ」の分。最後の行動の価値に足す
   Object.assign(settings, saved);
-  return kind === 'value' ? { scores, ...valueSamples(log.vtraj, shaped) } : pack({ scores, shaped, trajs: log.trajs, shown: log.shown });
+  return pack({ scores, shaped, trajs: log.trajs, shown: log.shown });
 }
