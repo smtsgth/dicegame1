@@ -2,11 +2,11 @@
 // 答えの手順の書き方：u↑ r→ d↓ l←、続く文字でやり方（s 押す・j 2マス跳ぶ・J 1マス跳ぶ・x/X サイコロごと）、* は最後にサイコロが動いた手
 import { makeState, act, actAt, MOVESETS, diceKey, allSunk } from './puzzle-sim.js';
 import { PZ_KEY } from '../data/puzzle-levels.js';
+import { DIRS } from './constants.js';
 
 // 手の文字：方向（DIRCH）とやり方（MODECH：「やり方,距離」→ 文字。読み方の表 PZ_KEY の逆引き）
 const DIRCH = 'urdl'; // ↑→↓←
 const MODECH = Object.fromEntries(Object.entries(PZ_KEY).map(([ch, [mode, dist]]) => [`${mode},${dist}`, ch]));
-export const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 // 今の位置から、サイコロを動かさずに行ける所（と、そこまでの道順）
 export function walkable(S, moves) {
@@ -31,7 +31,7 @@ function diceActs(S, L) {
     if (S.s[i] !== 0) continue;
     const x = S.x[i], z = S.z[i];
     for (let dir = 0; dir < 4; dir++) {
-      const [dx, dz] = DIRS4[dir];
+      const [dx, dz] = DIRS[dir];
       if (free(x + dx, z + dz)) out.push([x, z, dir, 'normal', 2]);
       if (flip && free(x + dx * 2, z + dz * 2)) out.push([x, z, dir, 'flip', 2]);
       if (flip && free(x + dx, z + dz)) out.push([x, z, dir, 'flip', 1]);

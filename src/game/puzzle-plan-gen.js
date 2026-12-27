@@ -10,7 +10,8 @@
 import { makeState, actAt, allSunk, MOVESETS, ORIENT, orientOf } from './puzzle-sim.js';
 import { BY_TOP, alreadyMatched, boardText } from './puzzle-gen.js';
 import { pick, ri, rnd, shuffle } from './puzzle-rand.js';
-import { DIRS4, pathOf, solve } from './puzzle-solve.js';
+import { DIRS } from './constants.js';
+import { pathOf, solve } from './puzzle-solve.js';
 
 // 条件 { m 手数, c 連鎖数, k 本数 }（0 は無効）に最低いる手数。1手で進むのは「1本始める」か「1つ繋げる」のどちらかだけ
 export const planMin = ({ c, k }) => Math.max(1, c) + Math.max(1, k) - 1;
@@ -38,10 +39,10 @@ function makePlan({ m, c, k }, lv) {
 
 // 動かし方：1手前の置き場所・向きと、打つ手 [生き物の x, z, 方向, やり方, 距離]
 const KINDS = {
-  roll: (x, z, o, d) => { const [dx, dz] = DIRS4[d]; return { x: x - dx, z: z - dz, o: TURN[o][(d + 2) % 4], act: [x - dx, z - dz, d, 'normal', 2] }; },
-  flip: (x, z, o, d) => { const [dx, dz] = DIRS4[d], b = (d + 2) % 4; return { x: x - dx * 2, z: z - dz * 2, o: TURN[TURN[o][b]][b], act: [x - dx * 2, z - dz * 2, d, 'flip', 2] }; },
-  push: (x, z, o, d) => { const [dx, dz] = DIRS4[d]; return { x: x - dx, z: z - dz, o, act: [x - dx * 2, z - dz * 2, d, 'flip', 1] }; },
-  slide: (x, z, o, d) => { const [dx, dz] = DIRS4[d], n = ri(1, 3); return { x: x - dx * n, z: z - dz * n, o, act: [x - dx * (n + 1), z - dz * (n + 1), d, 'special', 2] }; },
+  roll: (x, z, o, d) => { const [dx, dz] = DIRS[d]; return { x: x - dx, z: z - dz, o: TURN[o][(d + 2) % 4], act: [x - dx, z - dz, d, 'normal', 2] }; },
+  flip: (x, z, o, d) => { const [dx, dz] = DIRS[d], b = (d + 2) % 4; return { x: x - dx * 2, z: z - dz * 2, o: TURN[TURN[o][b]][b], act: [x - dx * 2, z - dz * 2, d, 'flip', 2] }; },
+  push: (x, z, o, d) => { const [dx, dz] = DIRS[d]; return { x: x - dx, z: z - dz, o, act: [x - dx * 2, z - dz * 2, d, 'flip', 1] }; },
+  slide: (x, z, o, d) => { const [dx, dz] = DIRS[d], n = ri(1, 3); return { x: x - dx * n, z: z - dz * n, o, act: [x - dx * (n + 1), z - dz * (n + 1), d, 'special', 2] }; },
 };
 const kindsOf = (moves) => (moves === 'all' ? ['roll', 'roll', 'flip', 'push', 'slide'] : ['roll', 'roll', 'slide']);
 
@@ -64,18 +65,18 @@ function traceBack(W, x, z, o, steps) {
 // 続きの連鎖：いま沈んでいるサイコロの隣へ、同じ目を上にして1つ動かす。ときどき、隣に同じ目をもう1つ置いておく
 function extendBlock(W, v, extra) {
   const S = W.S, from = pick(S.s.flatMap((s, i) => (s === 1 && ORIENT[S.o[i]].t === v ? [i] : [])));
-  const [dx, dz] = pick(DIRS4), x = S.x[from] + dx, z = S.z[from] + dz;
+  const [dx, dz] = pick(DIRS), x = S.x[from] + dx, z = S.z[from] + dz;
   if (!open(W, x, z)) return null;
   const mover = traceBack(W, x, z, pick(BY_TOP[v]), 1); if (!mover) return null;
   const dice = [mover.die];
-  if (rnd() < extra) { const [ex, ez] = pick(DIRS4); if (fresh(W, x + ex, z + ez)) dice.push([x + ex, z + ez, pick(BY_TOP[v])]); }
+  if (rnd() < extra) { const [ex, ez] = pick(DIRS); if (fresh(W, x + ex, z + ez)) dice.push([x + ex, z + ez, pick(BY_TOP[v])]); }
   return { dice, acts: mover.acts.map((s) => ({ ...s, die: 0, sunk: dice.length, chain: W.chain + 1 })) };
 }
 // 消し始め：目 v のサイコロ v 個のかたまりを作る。最後の1つは動かして着ける。下準備 prep 手は、それぞれのサイコロを運ぶ手に割り振る
 function startBlock(W, v, prep) {
   const cells = [[ri(0, W.N - 1), ri(0, W.N - 1)]];
   for (let t = 0; cells.length < v && t < 30; t++) {
-    const [cx, cz] = pick(cells), [dx, dz] = pick(DIRS4), x = cx + dx, z = cz + dz;
+    const [cx, cz] = pick(cells), [dx, dz] = pick(DIRS), x = cx + dx, z = cz + dz;
     if (open(W, x, z) && !cells.some(([a, b]) => a === x && b === z)) cells.push([x, z]);
   }
   if (cells.length < v || !open(W, ...cells[0])) return null;
