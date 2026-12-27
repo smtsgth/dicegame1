@@ -1,4 +1,5 @@
 // タイトル画面：始める・やめる・曲の釦、題名の飾り、音の提供元の小窓（設定の窓は settings-ui.js、背景は title-scene.js）
+import { APP_NAME } from '../data/app.js';
 import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
 import { $, audio } from './core.js';
@@ -7,6 +8,9 @@ import { speciesIcon } from './icons.js';
 import { nextSong, prevSong, toggleShuffle } from './music.js';
 import { onSongWheel } from './set-song.js';
 import { closeSettings, setOpen } from './settings-ui.js';
+
+// 題名とブラウザのタブに、アプリケーションの名前を出す
+$('ttlname').textContent = document.title = APP_NAME;
 
 // 押すと決まった関数を呼ぶだけの釦
 const BUTTONS = {

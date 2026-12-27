@@ -33,7 +33,7 @@ export async function openGame({ storage = null } = {}) {
     r.fulfill({ status: 200, contentType: TYPES[extname(fp)] || 'application/octet-stream', body: readFileSync(fp) });
   });
   // 保存された設定（localStorage）を決めてから開く
-  await page.addInitScript((s) => { if (!sessionStorage.getItem('__init')) { sessionStorage.setItem('__init', '1'); localStorage.clear(); if (s) localStorage.setItem('korokoro-settings', JSON.stringify(s)); } }, storage);
+  await page.addInitScript((s) => { if (!sessionStorage.getItem('__init')) { sessionStorage.setItem('__init', '1'); localStorage.clear(); if (s) localStorage.setItem('dicegame-settings', JSON.stringify(s)); } }, storage);
   await page.goto('http://game.local/');
   await page.waitForFunction(() => window.__game && window.__game.step);
   // 画面の更新ループにはゲームを進めさせない（テストが step で進める）

@@ -66,7 +66,7 @@ try {
     const $ = (id) => document.getElementById(id), g = window.__game, old = g.settings.spawn;
     const put = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input', { bubbles: true })); };
     put('pspawn', 300);
-    const r = [$('spawn').value, $('spawnval').textContent, $('pspawnval').textContent, $('setsumlist').textContent.includes('300%'), JSON.parse(localStorage.getItem('korokoro-settings')).spawn];
+    const r = [$('spawn').value, $('spawnval').textContent, $('pspawnval').textContent, $('setsumlist').textContent.includes('300%'), JSON.parse(localStorage.getItem('dicegame-settings')).spawn];
     put('spawn', old);
     return { r, back: $('pspawn').value === String(old) };
   });
@@ -180,8 +180,8 @@ try {
   check('終わりからタイトルへ戻る', await visible('title'));
 
   // 成績：終わった試合が残り、そこからリプレイを最後まで見られる
-  await page.waitForFunction(() => (localStorage.getItem('korokoro-replays') || '').includes('"rows"'));
-  const scores = await ev(() => JSON.parse(localStorage.getItem('korokoro-replays'))[0].rows.map((r) => r.score));
+  await page.waitForFunction(() => (localStorage.getItem('dicegame-replays') || '').includes('"rows"'));
+  const scores = await ev(() => JSON.parse(localStorage.getItem('dicegame-replays'))[0].rows.map((r) => r.score));
   await page.click('#replaybtn');
   await page.click('#rectabs [data-tab="watch"]');
   check('観戦の得点順に試合が出る', await ev(() => document.querySelectorAll('#replaylist .saveitem').length === 1));
