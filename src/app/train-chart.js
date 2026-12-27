@@ -1,7 +1,7 @@
 // 学習の成績のグラフと、線の色の説明
 import { CHART } from '../data/display.js';
 import { $ } from './core.js';
-import { mean, trainer } from './weights.js';
+import { mean, trainer } from './train-state.js';
 
 const PAD = 8; // 絵のふちの余白
 // ならした値（それぞれ、直前 k 個の平均）

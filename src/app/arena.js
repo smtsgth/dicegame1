@@ -1,6 +1,6 @@
 // 重み対抗戦：選んだ重み（と、ふつうのCPU）を同じ盤面で戦わせて、平均得点と 1 位の回数を出す。席は試合ごとにずらして有利不利をならす。
 import { playGame } from './selfplay.js';
-import { trainer } from './weights.js';
+import { trainer } from './train-state.js';
 
 // entries：[{ name, p }]（p が null なら、level の CPU）。games 試合。戻り値：[{ name, avg, wins, n }]
 // 対抗戦を回す：席を試合ごとにずらして（公平にするため）duel の試合を Worker で並列に回し、重みごとの平均得点・1位の回数を集める。Worker が作れなければ1試合ずつ

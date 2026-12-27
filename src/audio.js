@@ -1,5 +1,7 @@
 // 効果音と BGM（WebAudio でその場で合成するオリジナル曲 20 曲）。効果音は audio-se.js、BGM は audio-bgm.js、楽器の合成は audio-synth.js。曲のデータは data/songs.js、音の鳴らし方の表は data/sounds.js、音の通り道の設定値は data/mixer.js、曲の自動作成は songs.js
 import { Bgm } from './audio-bgm.js';
+import { Drums } from './audio-drums.js';
+import { Piano } from './audio-piano.js';
 import { Sfx } from './audio-se.js';
 import { Synth } from './audio-synth.js';
 import { MIXER } from './data/mixer.js';
@@ -208,6 +210,6 @@ export class AudioSys {
 }
 
 // 効果音・BGM・楽器の合成は別のファイルに分けてあり、ここで1つにまとめる（どれも this は AudioSys）
-for (const part of [Sfx, Bgm, Synth]) {
+for (const part of [Sfx, Bgm, Synth, Piano, Drums]) {
   for (const k of Object.getOwnPropertyNames(part.prototype)) if (k !== 'constructor') AudioSys.prototype[k] = part.prototype[k];
 }
