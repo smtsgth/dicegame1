@@ -1,32 +1,38 @@
 // 描画を速くするため、同じ材質のメッシュを1つにまとめる（描画呼び出しの回数を減らす）
 import * as THREE from '../vendor/three.module.min.js';
 
-const ATTRS = ['position', 'normal', 'uv'];
+const ATTRS = ['position', 'normal', 'uv']; // まとめた形に残す頂点の情報（位置・法線・絵の座標）
 
 // 同じ材質の形（ジオメトリ）をひとつにまとめる。位置・法線・UV（あれば色）を連結する
 function mergeGeometries(geos) {
+  // 頂点の数を合わせる
   let total = 0;
   for (const g of geos) total += g.attributes.position.count;
   const out = new THREE.BufferGeometry();
   const names = geos[0].attributes.color ? [...ATTRS, 'color'] : ATTRS;
+  // 情報の種類ごとに、全部の形の値を1本の配列へ順につなぐ
   for (const name of names) {
     const size = name === 'uv' ? 2 : 3;
     const arr = new Float32Array(total * size);
     let off = 0;
     for (const g of geos) {
       const a = g.attributes[name];
+      // その情報を持たない形の分は 0 のまま飛ばす
       if (a) arr.set(a.array.subarray(0, a.count * size), off);
       off += g.attributes.position.count * size;
     }
     out.setAttribute(name, new THREE.BufferAttribute(arr, size));
   }
   // 三角形は頂点の番号で指す（元の形が頂点を共有していればそのまま使う。頂点の計算が1つの頂点につき1回で済む）
+  // 三角形の番号も1本に。後ろの形は、前までの頂点数だけ番号をずらす
   let nIdx = 0;
   for (const g of geos) nIdx += g.index ? g.index.count : g.attributes.position.count;
+  // 頂点が 65535 を超えたら 32 ビットの番号がいる
   const idx = total > 65535 ? new Uint32Array(nIdx) : new Uint16Array(nIdx);
   let at = 0, base = 0;
   for (const g of geos) {
     if (g.index) for (let i = 0; i < g.index.count; i++) idx[at++] = g.index.array[i] + base;
+    // 番号を持たない形は、頂点が並んだ順の三角形
     else for (let i = 0; i < g.attributes.position.count; i++) idx[at++] = i + base;
     base += g.attributes.position.count;
   }
@@ -44,20 +50,24 @@ function lookKey(m) {
 // container の子孫のメッシュを材質ごとに1つへまとめる（skip の中には入らない）
 // byColor：色だけが違う材質もまとめ、色は頂点の色として持つ（描画の回数がさらに減る）
 export function mergeByMaterial(container, skip = null, { byColor = false } = {}) {
+  // container から見た位置に直すため、その逆の行列を使う
   container.updateMatrixWorld(true);
   const inv = container.matrixWorld.clone().invert();
   const buckets = new Map();
-  const victims = [];
+  const victims = []; // まとめ終わったら外す元の形
   const visit = (o) => {
-    if (o === skip) return;
+    if (o === skip) return; // この枝はまとめない（別に動かす部分）
     if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position) {
       const g = o.geometry.clone();
+      // 使わない情報は落とす（形ごとに持ち物がちがうと、つなげない）
       for (const k of Object.keys(g.attributes)) if (!ATTRS.includes(k)) g.deleteAttribute(k);
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      // 同じ材質（byColor なら、色だけがちがう材質も）を1つの組に
       const key = byColor ? lookKey(o.material) : o.material;
       if (!buckets.has(key)) buckets.set(key, { geos: [], mats: new Set(), cast: false, receive: false });
       const b = buckets.get(key);
       g.userData.mat = o.material;
+      // 影を落とす・受けるは、組の中に1つでもあればそうする
       b.geos.push(g); b.mats.add(o.material); b.cast ||= o.castShadow; b.receive ||= o.receiveShadow;
       victims.push(o);
     }
@@ -75,6 +85,7 @@ export function mergeByMaterial(container, skip = null, { byColor = false } = {}
     if (b.mats.size > 1) {
       // 色の違う材質をまとめる：材質は白にして、もとの色を頂点の色にする
       for (const g of b.geos) {
+        // 色がちがう材質をまとめた組は、色を頂点に持たせて白い材質1つで描く
         const c = g.userData.mat.color, n = g.attributes.position.count, arr = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
         g.setAttribute('color', new THREE.BufferAttribute(arr, 3));

@@ -9,8 +9,8 @@ const view = {
   at: (x) => (z) => at(x, z),
   busy: (d) => !!d.anim,
   allDice: () => [...dice],
-  get oneRangeAll() { return settings.oneRange === 'all'; },
-  get chainRate() { return settings.chainRate; },
+  get oneRangeAll() { return settings.oneRange === 'all'; }, // 1の目のおまけを、盤面全体の1の目に広げるか
+  get chainRate() { return settings.chainRate; }, // 連鎖ごとの倍率
 };
 // サイコロ d が止まった・顔を出した時の判定：{ rechain, chain, sinks: [{ dice, chain, isOne, owner, v, pts }] }
 export const findMatch = (d) => PS.checkMatch(view)(d);
@@ -28,11 +28,11 @@ const actView = {
   inBounds: (x) => (z) => inBounds(x, z),
   creatureAt: (x) => (z) => !!creatureAt(x, z, self),
   busy: (d) => !!d.anim,
-  get climb() { return settings.climb; },
-  get jump1H() { return settings.jump1H; },
-  get pushMax() { return settings.pushMax; },
-  get maxStack() { return maxStack(); },
-  get throwMax() { return settings.throwMax; },
+  get climb() { return settings.climb; }, // 歩いて登れる段数
+  get jump1H() { return settings.jump1H; }, // 1マスジャンプで登れる段数
+  get pushMax() { return settings.pushMax; }, // 押せる段数
+  get maxStack() { return maxStack(); }, // 積める段数
+  get throwMax() { return settings.throwMax; }, // 投げられるマス
 };
 // 行動する生き物を、PureScript に渡す最小の形（位置と持っているか）にする
 const actor = (c) => { self = c; return { x: c.x, z: c.z, held: !!c.held }; };
@@ -46,4 +46,4 @@ export const throwTarget = (c, dir) => PS.throwTarget(actView)(actor(c))(dir);
 export const placeTarget = (c, dir) => PS.placeTarget(actView)(actor(c))(dir);
 // 歩いて登れる高さ・跳び乗れる高さ
 export const climbH = () => PS.climbH(actView);
-export const jumpH = () => PS.jumpH(actView);
+export const jumpH = () => PS.jumpH(actView); // 1マスジャンプで登れる高さ

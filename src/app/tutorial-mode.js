@@ -37,6 +37,7 @@ export function tutRecord(c) {
 // レッスンの盤面：左半分でお手本の CPU が技を見せ続け、右半分で自分が同じ盤面を練習する
 // レッスンで使うマスの範囲（置くサイコロ・始めの位置・お手本の動き）から、左右の盤面をできるだけ近づけて並べる
 function tutExtent(L) {
+  // サイコロと始まりの場所を囲む範囲（手本で歩く先まで含める）
   const xs = [L.start[0], ...L.dice.map((d) => d.x)], zs = [L.start[1], ...L.dice.map((d) => d.z)];
   let [x, z] = L.start;
   for (const st of L.steps) {
@@ -53,6 +54,7 @@ const TUT_BOARD = Math.max(...LESSONS.map((L) => tutExtent(L).N));
 // お手本の側と自分の側を1列あけて並べ、盤面の真ん中に置く
 function tutLayout(L) {
   const e = tutExtent(L);
+  // 手本と自分の盤を、1つの広い盤の左右に並べる
   const ox = Math.floor((TUT_BOARD - (2 * e.span + 1)) / 2) - e.minX;
   return { ox: [ox, ox + e.span + 1], oz: Math.floor((TUT_BOARD - e.zspan) / 2) - e.minZ, split: ox + e.maxX + 1 };
 }
@@ -60,6 +62,7 @@ function tutLayout(L) {
 const tutSide = (x) => (x > G.tut.lay.split ? 1 : 0);
 // レッスンの片側のサイコロを片付けて、お手本の配置に置き直す
 function tutPlace(side) {
+  // レッスンの座標を、左右どちらかの盤の座標に直す
   const L = LESSONS[G.tut.i], ox = G.tut.lay.ox[side], oz = G.tut.lay.oz;
   // その側のサイコロを片付けて置き直す
   clearDice((d) => tutSide(d.x) === side);
@@ -93,13 +96,14 @@ function tutSetup(i) {
 function tutReplay() { tutPlace(0); G.tut.step = 0; G.tut.wait = 1.0; G.tut.cap = FIRST_CAP; tutKey(''); tutUI(); }
 // 自分の側をやり直す（右半分だけ置き直す）
 function tutRetry() { tutPlace(1); G.tut.cleared = false; held.clear(); tutUI(); }
-const FIRST_CAP = 'お手本を見てみよう', NEXT_LABEL = '次のレッスン ▶';
+const FIRST_CAP = 'お手本を見てみよう', NEXT_LABEL = '次のレッスン ▶'; // はじめの説明・次へ進む釦の文字
 const TUT_NEXT_DELAY = 3.2; // できてから次のレッスンへ進むまで（秒）
 // できた後：「できた！」を出し、秒を数えて次のレッスンへ。次へ移ったら true
 function tutDone(dt) {
   G.tut.doneT += dt;
   if (!G.tut.shown && G.tut.doneT >= 0.7) { G.tut.shown = true; bigText('できた！', 2.5); audio.sfx('win', 0.8); tutUI(); }
   if (!G.tut.shown || G.tut.i + 1 >= LESSONS.length) return false;
+  // できた後、数秒で次のレッスンへ
   const left = Math.ceil(TUT_NEXT_DELAY - G.tut.doneT);
   if (left !== G.tut.left) { G.tut.left = left; tutUI(); }
   if (G.tut.doneT < TUT_NEXT_DELAY) return false;
@@ -129,11 +133,12 @@ function tutNextText() {
 }
 // 上の窓の2行の説明。名前の札は、生き物の頭の上の名前と同じ色
 function capHtml(demo, mine) {
-  const who = (c, text) => `<span class="who" style="background:${c.slotColor}">${text}</span>`;
+  const who = (c, text) => `<span class="who" style="background:${c.slotColor}">${text}</span>`; // 「お手本」「あなた」の札（頭の上の名札と同じ色）
   return `${who(creatures[0], '👀 お手本（左）')}${demo}<br>${who(creatures[1], '✋ あなた（右）')}${mine}`;
 }
 // 上の窓の高さを、全レッスンの中で一番高くなる時に固定する（説明の長さで窓や盤面の大きさが変わらないように）
 const viewKey = () => `${window.innerWidth}x${window.innerHeight} ${document.fonts?.status}`;
+// 窓の大きさを固定にする：全部の説明を順に入れてみて、いちばん高いものに合わせる
 function fixPanel() {
   const panel = $('tutpanel'), cap = $('tutcap'), next = $('tutnext'), skip = $('tutskip');
   G.tut.fitKey = viewKey();
@@ -165,19 +170,23 @@ export function startTutorial(i = 0) {
   enterSpecial('tut', TUT_SETTINGS, 'tutpanel', { done: new Set(), i });
   // 盤面はチュートリアルの最初に1回だけ作る
   buildBoard(TUT_BOARD, 0, [
+    // 左が手本、右が自分。手本は別の種類にして見分けやすくする
     { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 },
     { name: 'あなた', isAI: false, species: settings.species, color: settings.color },
   ]);
   const cpu = creatures[0];
+  // 手本は、少しゆっくり動かす
   cpu.scripted = true; cpu.walkT *= 1.3; cpu.rollT *= 1.3; cpu.jumpT *= 1.3;
   for (const c of creatures) c.label.visible = true;
   resetCam();
   tutSetup(i);
   startGameMusic();
 }
+// 窓の大きさが変わったら、説明の高さを測り直す
 window.addEventListener('resize', tutUI);
 $('tutdemo').addEventListener('click', () => { audio.sfx('ui'); tutReplay(); blurActive(); });
 $('tuttry').addEventListener('click', () => { audio.sfx('ui'); tutRetry(); blurActive(); });
+// 最後のレッスンの後はタイトルへ
 $('tutnext').addEventListener('click', () => { audio.sfx('ui'); if (G.tut.i + 1 < LESSONS.length) tutSetup(G.tut.i + 1); else toTitle(); });
 $('tutskip').addEventListener('click', () => { audio.sfx('ui'); tutSetup(G.tut.i + 1); });
 $('tutlesson').addEventListener('change', (e) => { audio.sfx('ui'); tutSetup(Number(e.target.value)); e.target.blur(); });

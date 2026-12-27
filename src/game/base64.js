@@ -4,6 +4,7 @@ export function bytesToB64(u) {
   return btoa(s);
 }
 export function b64ToBytes(str) {
+  // atob の結果は1文字が1バイトなので、文字の番号をそのまま並べる
   const t = atob(str), u = new Uint8Array(t.length);
   for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
   return u;

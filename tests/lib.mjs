@@ -6,16 +6,17 @@ import { join, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+// playwright はこのリポジトリに入れていなければ、NODE_PATH の場所から使う
 const require = createRequire(join(ROOT, 'package.json'));
 const { chromium } = require('playwright');
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' }; // ファイルの種類の知らせ方
 
 // ブラウザを開く。page を返す。errors にページのエラー（と警告）がたまる
 export async function openGame({ storage = null } = {}) {
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  const errors = [];
+  const errors = []; // ページの中で起きたエラー（最後に 0 件かを確かめる）
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
     const t = m.text();
@@ -52,6 +53,7 @@ export async function replay(page, { seed = 1, settings = {}, level = null, fram
     // サイコロの番号は前の画面（タイトルのデモなど）の続きから振られるので、このゲームの最初の番号を 0 とする
     const base = Math.min(...[...g.dice()].map((d) => d.id), Infinity);
     const id = (d) => (d ? d.id - base : -1);
+    // 今の盤面を、比べるための形に（小数は4けたに丸める）
     const snap = () => {
       const r = (v) => Math.round(v * 1e4) / 1e4;
       const dice = [...g.dice()].map((d) => [id(d), d.x, d.z, d.lv, d.state, d.top, r(d.h), d.chain || 0]).sort((a, b) => a[0] - b[0]);

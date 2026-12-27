@@ -35,6 +35,7 @@ function pzSetup(lv, i, phase = 'try') {
     step: 0, wait: 1.0, demoDone: false, // お手本の再生
   });
   fx.clear(); $('popups').innerHTML = '';
+  // お手本を見せるのは CPU 役、解くのは自分のキャラクター
   const who = phase === 'demo'
     ? { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 }
     : { name: 'あなた', isAI: false, species: settings.species, color: settings.color };
@@ -45,11 +46,13 @@ function pzSetup(lv, i, phase = 'try') {
     resetCam();
   } else pzSetCreature(creatures[0], who);
   clearDice();
+  // 始まりの場所へ戻し、点や動きを消す
   const c = creatures[0];
   [c.x, c.z] = P.s; c.facing = 2; c.anim = null; c.tricks = null; c.faint = null; c.score = 0; c.maxChain = 0; c.cleared = 0;
   c.label.visible = phase === 'demo';
   c.scripted = phase === 'demo';
   placePuzzle(P);
+  // お手本の間は操作を受けない
   G.human = phase === 'try' ? c : null;
   resetClock(0); tutKey('');
   $('compass').classList.toggle('hidden', !G.human);
@@ -62,6 +65,7 @@ export function pzAct(c, dir, mode, dist) {
   const before = G.pz.phase === 'try' ? pzSnapshot() : null;
   const ok = actRaw(c, dir, mode, dist);
   if (!ok) return false;
+  // サイコロを動かした手だけを、回数に数える
   const moved = (c.anim && c.anim.type === 'ride') || diceBusy();
   if (!moved) return true;
   G.pz.dm++;
@@ -88,6 +92,7 @@ function pzDemoStep(c, dt, still) {
   if (c.anim || diceBusy()) return;
   G.pz.wait -= dt;
   if (G.pz.wait > 0) return;
+  // 答えの文字列を1手ずつに分け、動きが止まるたびに次を打つ
   const steps = pzSteps(G.pz.P.a);
   if (G.pz.step >= steps.length) { G.pz.demoDone = true; tutKey(''); pzUI(); return; }
   const st = steps[G.pz.step++];
@@ -103,6 +108,7 @@ function pzSolved() {
   fx.confetti(new THREE.Vector3(0, 2, 0), 80, 1.2);
   // 解けたら空中技：お題の難易度が上がるほど複雑に（同じ難易度でも ±1 の幅で毎回変わる）
   const lvN = PZ_LEVELS.findIndex((l) => l[0] === G.pz.lv) + 1;
+  // 解けたら空中技でよろこぶ
   const tt = startTricks(creatures[0], lvN + Math.floor(rand() * 3) - 1);
   G.pz.autoNext = pzNeighbor(G.pz.lv, G.pz.i, 1) ? Math.max(PZ_AUTO_NEXT, tt + 0.6) : 0; // 技を決め終え、少し喜んでから次の問題へ自動で進む（最後の問題では進まない）
   pzUI();
@@ -122,6 +128,7 @@ function pzFail(c) {
 // 動きが止まった後の判定：達成したか、条件を満たす前に全部消えたか。まだ続くなら、窓の「いま」の数だけ出し直す
 function pzJudge(c) {
   G.pz.check = false;
+  // 全部沈み始めたか。生き物とサイコロが止まってから、合否を決める
   const all = allSinking();
   if (pzGoalMet(G.pz.P, { all, sunk: G.pz.cleared, maxChain: G.pz.maxChain, runs: G.pz.runs })) pzSolved();
   else if (all || G.pz.moves >= G.pz.P.m) pzFail(c);

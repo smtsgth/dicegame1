@@ -28,12 +28,13 @@ window.addEventListener('keydown', (e) => {
 
 // タイトルの題名の左右に、生き物を並べて飾る（アイコンは描けた順に出す）
 function fillTitleChars() {
-  const pick = [[0, 0], [1, 1], [2, 0], [3, 2], [4, 1], [0, 3]];
+  const pick = [[0, 0], [1, 1], [2, 0], [3, 2], [4, 1], [0, 3]]; // 題字の両側に並べる生き物 [種類, 色]
+  // 左右で大きさや傾きを変えた顔の絵
   const img = ([i, c], k) => {
     const u = speciesIcon(i % SPECIES.length, c);
     return u ? `<img src="${u}" alt="" style="animation-delay:${(k * 0.35).toFixed(2)}s"/>` : '';
   };
-  const html = (a) => a.map(img).join('');
+  const html = (a) => a.map(img).join(''); // 片側ぶんの絵
   $('ttll').innerHTML = html(pick.slice(0, 3)); $('ttlr').innerHTML = html(pick.slice(3));
 }
 try { fillTitleChars(); } catch (e) { /* 描けなくても題名は出る */ }

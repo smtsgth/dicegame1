@@ -8,8 +8,8 @@ import { diceGeo, diceMat, fx, scene } from './core.js';
 import { diePose } from './die-pose.js';
 
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
-const _col = new THREE.Color(), _white = new THREE.Color(1, 1, 1);
-const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
+const _col = new THREE.Color(), _white = new THREE.Color(1, 1, 1); // 色の計算用・まっ白
+const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)])); // 目の色を three.js の色にしたもの
 
 // サイコロの入れ物を捨てる
 export function dropDiceMesh() { if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); } }
@@ -28,10 +28,11 @@ export function makeDiceMesh(cap) {
 
 // 1 個ぶんの描く値：向き x,y,z,w・大きさ s・位置 px,py,pz・色 r,g,b（使い回す）
 const VALS = 11, _v = new Float64Array(VALS);
-const setVals = (q, s, px, py, pz, r, g, b) => { _v[0] = q.x; _v[1] = q.y; _v[2] = q.z; _v[3] = q.w; _v[4] = s; _v[5] = px; _v[6] = py; _v[7] = pz; _v[8] = r; _v[9] = g; _v[10] = b; };
+const setVals = (q, s, px, py, pz, r, g, b) => { _v[0] = q.x; _v[1] = q.y; _v[2] = q.z; _v[3] = q.w; _v[4] = s; _v[5] = px; _v[6] = py; _v[7] = pz; _v[8] = r; _v[9] = g; _v[10] = b; }; // 1個ぶんの見た目（向き4・大きさ・位置3・色3）を _v に並べる
 // サイコロ d の描く値を _v に入れる。沈み中のものからは、ときどき光の粒が昇る
 function readDie(d, dt, clockT) {
   const rising = d.state === 'rising', sinking = d.state === 'sinking';
+  // 出てくる途中は少し暗い灰色
   let r = 1, g = 1, b = 1; if (rising) { r = 0.7; g = 0.72; b = 0.8; }
   // 止まっているサイコロ（ほとんどがこれ）：diePose の最後の場合と同じ式で、関数を通さずに求める
   if (!d.anim && !sinking) { setVals(d.q, 1, worldX(d.x), d.lv + d.h - 0.5, worldZ(d.z), r, g, b); return; }
@@ -54,6 +55,7 @@ function changed(pv, i) {
 }
 // _v の値を、i 個目の行列 ma と色 ca の配列へ直接書く（Matrix4.compose と同じ式。大きさは3方向とも同じ）
 function writeDie(ma, ca, i) {
+  // 向き・大きさ・位置から、4×4 の行列を直接書く（関数を呼ぶより速い）
   const x = _v[0], y = _v[1], z = _v[2], w = _v[3], s = _v[4], o = i * 16;
   const x2 = x + x, y2 = y + y, z2 = z + z, xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = w * x2, wy = w * y2, wz = w * z2;
   ma[o] = (1 - (yy + zz)) * s; ma[o + 1] = (xy + wz) * s; ma[o + 2] = (xz - wy) * s; ma[o + 3] = 0;
@@ -70,11 +72,13 @@ export function updateDiceMesh(dt, clockT) {
   if (!ud.prev || ud.prev.length < ud.cap * VALS) ud.prev = new Float64Array(ud.cap * VALS).fill(NaN);
   im.clearUpdateRanges(); ic.clearUpdateRanges();
   let i = 0, runS = -1, runE = -1; // runS〜runE：送る範囲（変わったサイコロの番号。近いものはまとめる）
-  const flush = () => { if (runS >= 0) { im.addUpdateRange(runS * 16, (runE - runS + 1) * 16); ic.addUpdateRange(runS * 3, (runE - runS + 1) * 3); } };
+  const flush = () => { if (runS >= 0) { im.addUpdateRange(runS * 16, (runE - runS + 1) * 16); ic.addUpdateRange(runS * 3, (runE - runS + 1) * 3); } }; // たまった範囲（runS〜runE）を「変わった所」として GPU に知らせる
   for (const d of dice) {
     readDie(d, dt, clockT);
+    // 前のコマと同じサイコロは書かない
     if (changed(ud.prev, i)) {
       writeDie(im.array, ic.array, i);
+      // 変わったものどうしが離れていたら、範囲を分ける
       if (runS >= 0 && i - runE > 32) { flush(); runS = -1; }
       if (runS < 0) runS = i;
       runE = i;

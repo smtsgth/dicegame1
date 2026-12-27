@@ -84,9 +84,11 @@ makeTrick style lv s0 =
           Tuple share s4 =
             if lv >= 3.0 then let Tuple r s' = nextRandom s3 in Tuple (style.tw * (0.2 + r * 0.5)) s'
             else Tuple 0.0 s3
+          -- flips 宙返りの数、tw ひねりの数。難しさを2つに割り振る
           flips = clampI 1 4 (round (rr * (1.0 - share)))
           tw0 = clampI 0 3 (round (rr - toNumber flips))
           tw = if lv <= 2.0 then 0 else tw0
+          -- 技の名前：1回ならよく知られた名前、それ以外は「前方2回宙返り1回ひねり」のように組み立てる
           dir = if axis == "front" then "前方" else if axis == "back" then "後方" else "側方"
           name =
             if flips == 1 && tw == 0 then (if axis == "front" then "前宙" else if axis == "back" then "バク宙" else "側宙")
@@ -95,6 +97,7 @@ makeTrick style lv s0 =
         in { flips, tw, name, low: false, s: s4 }
     fl = toNumber body.flips
     twN = toNumber body.tw
+    -- 回る角度。向きは型で決まるか、くじで決める
     sx = if axis == "back" then -1.0 else 1.0
     rx = if axis == "front" || axis == "back" then sx * fl * tau else 0.0
     Tuple rz s5 =
@@ -103,6 +106,7 @@ makeTrick style lv s0 =
       else Tuple 0.0 body.s
     Tuple r2 s6 = nextRandom s5
     ry = (if r2 < 0.5 then -1.0 else 1.0) * twN * tau
+    -- 回る数が多いほど、長く高く跳ぶ
     dur = if body.low then 0.7 else 0.55 + 0.17 * fl + 0.12 * twN
     h = if body.low then 0.6 else min 3.2 (0.9 + 0.42 * fl + 0.12 * twN)
   in
@@ -118,12 +122,14 @@ startTricks o s0 =
   let
     style = trickStyle o.species
     lv = max 1.0 (min 10.0 o.lv)
+    -- 続ける技の数：難しいほど多い
     Tuple n s1 = case toMaybe o.n of
       Just k -> Tuple k s0
       Nothing ->
         if lv <= 3.0 then let Tuple r s' = nextRandom s0 in Tuple (if r < lv / 4.0 then 2 else 1) s'
         else if lv <= 7.0 then Tuple 2 s0
         else let Tuple r s' = nextRandom s0 in Tuple (if r < 0.5 then 3 else 2) s'
+    -- 前と同じ技が続かないよう、5回まで選び直す
     one seq s k =
       let
         Tuple t s' = makeTrick style lv s

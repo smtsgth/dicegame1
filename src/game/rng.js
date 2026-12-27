@@ -7,4 +7,4 @@ export function rand() { let s = rngState; s ^= s << 13; s ^= s >>> 17; s ^= s <
 export const seedRandom = (seed) => { rngState = (seed | 0) || 1; };
 // PureScript（ゲームの進行）に種を渡し、引いた後の種を受け取る
 export const randomState = () => rngState;
-export const setRandomState = (s) => { rngState = s; };
+export const setRandomState = (s) => { rngState = s; }; // 乱数の状態を戻す（再生で使う）

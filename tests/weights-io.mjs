@@ -3,6 +3,7 @@ import { Net } from '../src/game/nn-net.js';
 import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../src/game/weights-io.js';
 import { check, finish } from './check.mjs';
 
+// ふつうの重み（値がばらばらのもの）を書き出して、読み戻す
 const net = Net.random();
 const bytes = toSafetensors(net, { name: 'テスト', games: 123, updates: 7, phase: 'self' });
 const dv = new DataView(bytes.buffer), hl = Number(dv.getBigUint64(0, true));

@@ -13,6 +13,7 @@ import { view } from './view.js';
 // サイコロ d が止まった・顔を出した時に呼ぶ。rechain の連鎖数をそろえてから、sinks を順に沈め始める
 export function checkMatch(d) {
   if (!d) return;
+  // 消えるかどうかの判定は PureScript（purs/src/Rules.purs）
   const m = findMatch(d);
   for (const s of m.rechain) s.chain = m.chain;
   for (const s of m.sinks) startSinking(s);
@@ -22,6 +23,7 @@ export const fmtMul = (m) => String(Math.round(m * 100000) / 100000);
 
 // 1まとまりを沈め始める：状態を sinking にして連鎖・持ち主を付け、チュートリアル・お題・得点の記録、演出（celebrate）を行う
 function startSinking({ dice: list, chain, isOne, owner: ownerId, v, pts }) {
+  // 連鎖の得点は、最後に動かした生き物のもの
   const owner = ownerId != null ? creatures[ownerId] : null;
   for (const d of list) { d.state = 'sinking'; d.chain = chain; d.owner = ownerId; }
   if (G.tut && ownerId != null) view.tutEvent(creatures[ownerId], { type: 'clear', chain, isOne, n: list.length });
@@ -45,6 +47,7 @@ function cpuTrickLevel(c, chain, count) {
 }
 // 消えた組の演出に使う値（中心・色・音量・控えめかどうか・広がり）
 function celebrateContext(list, v, chain, owner) {
+  // 消えた並びの真ん中と、いちばん高い所
   let cx = 0, cz = 0, topY = 0;
   for (const d of list) { cx += d.x; cz += d.z; topY = Math.max(topY, d.lv); }
   cx /= list.length; cz /= list.length;
@@ -59,6 +62,7 @@ function celebrateContext(list, v, chain, owner) {
 
 // サイコロごとに：光の粒・光の柱・十字のきらめき（少しずつ時間をずらす）
 function celebrateDice({ list, chain, col, near, calm }) {
+  // 粒の数は、全体で多くなりすぎないように1個ぶんを決める
   const per = calm ? Math.max(2, Math.min(6, Math.floor(80 / list.length))) : Math.max(4, Math.min(16, Math.floor(260 / list.length)));
   list.forEach((d, i) => {
     const p = new THREE.Vector3(worldX(d.x), d.lv + 1.0, worldZ(d.z));
@@ -73,7 +77,7 @@ function celebrateDice({ list, chain, col, near, calm }) {
 
 // 足元に広がる光と衝撃波（二重）、得点の光、消した生き物の喜び、CPU の空中技
 function celebrateGround({ list, chain, owner, topY, center, col, near, calm, spread }) {
-  const ground = (dy) => new THREE.Vector3(center.x, topY + dy, center.z);
+  const ground = (dy) => new THREE.Vector3(center.x, topY + dy, center.z); // 消えた並びの真ん中の、上の面から dy だけ上の点
   if (calm) { view.fx.ring(ground(0.04), col, spread * 0.6 + 0.9, 0.35, 0.5); return; } // 控えめ：小さく・短く・薄く
   view.fx.glow(ground(0.04), col, (spread + 1.2) * 1.8, 0.9);
   view.fx.ring(ground(0.04), col, spread + 1.6 + chain * 0.35, 0.8);
@@ -89,6 +93,7 @@ const wantsTrick = (c) => c.isAI && !c.scripted && !G.pz && !G.tut && c.ai?.tric
 
 // 花火を打ち上げる（連鎖が増えるほど多く）
 function launchFireworks({ chain, baseY, center, col, vol, spread }) {
+  // 連鎖が増えるほど、輪と色を増やす（6つまで）
   const n = Math.min(6, chain - 1), cols = [col.getHex(), 0xffe27a, 0xff7aa8, 0x7ad8ff, 0xb68cff, 0x8cff9e];
   for (let k = 0; k < n; k++) {
     setTimeout(() => {
@@ -101,6 +106,7 @@ function launchFireworks({ chain, baseY, center, col, vol, spread }) {
 }
 // 連鎖した時の表示と音
 function celebrateChain(ctx, pts, who) {
+  // mine：自分の手柄なら大きく、ほかの生き物なら控えめに
   const { v, chain, owner, center, vol, near, calm } = ctx, mul = fmtMul(chainMul(chain)), mine = owner === G.human;
   // 名前・連鎖数・倍率と点の3行。CPU の名前は 1P〜 に割り当てた色
   view.popup(center, `${chain} CHAIN!\n×${mul} +${pts}`, `chain${calm ? ' calm' : ''}${owner?.isAI ? ' cpu' : ''}`, owner?.slotColor, who.trim());

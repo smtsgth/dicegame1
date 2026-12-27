@@ -3,8 +3,8 @@
 // ---- 効果音の間引きと大きさ ----
 // 同じ効果音を続けて鳴らす最短の間（秒）、0.25 秒の間に鳴らす数の上限、上限を超えても鳴らす大事な音
 export const SE_GAP = { step: 0.07, roll: 0.06, rollend: 0.05, land: 0.06, jump: 0.08, hop: 0.08, climb: 0.08, spawn: 0.1, push: 0.08, bump: 0.08, match: 0.08, chain: 0.12, one: 0.12 };
-export const SE_MAX = 5;
-export const SE_PRIO = { over: 1, win: 1, ui: 1, chain: 1, one: 1 };
+export const SE_MAX = 5; // 0.25 秒の間に鳴らす数の上限
+export const SE_PRIO = { over: 1, win: 1, ui: 1, chain: 1, one: 1 }; // 上限を超えても鳴らす音
 
 // 録音の効果音の大きさ（合成の効果音と同じ条件で鳴らして、同じくらいの大きさになるよう測った値）
 export const SE_LV = { step: 0.064, roll: 0.185, rollend: 0.114, climb: 0.079, jump: 0.086, hop: 0.103, land: 0.240, push: 0.041, spawn: 0.281, bump: 0.040, match: 0.106, one: 0.093, chain: 0.17, over: 0.209, win: 0.095, ui: 0.074 };
@@ -12,7 +12,7 @@ export const SE_LV = { step: 0.064, roll: 0.185, rollend: 0.114, climb: 0.079, j
 // ---- 効果音の譜面 ----
 // 目の数（1〜6）ごとの、そろった音の高さ（半音。0 番は使わない）と、連鎖 1 つごとに上がる半音・その上限
 export const FACE_STEP = [0, 0, 2, 4, 5, 7, 9];
-export const MATCH = { base: 60, chainStep: 2, chainMax: 8, arp: [0, 4, 7, 12, 16, 19] };
+export const MATCH = { base: 60, chainStep: 2, chainMax: 8, arp: [0, 4, 7, 12, 16, 19] }; // そろった音：元の高さ・連鎖ごとに上がる半音・その上限・分散和音
 // 1 の目のおまけ：from から step 半音ずつ、count 個、gap 秒おき
 export const ONE = { from: 84, step: 3, count: 6, gap: 0.035 };
 // 連鎖：連鎖の数（max まで）だけ高くした分散和音を、gap 秒おき
@@ -40,6 +40,7 @@ export const SE_REC = {
 };
 // 録音がまだ読めていない時の、合成の短い効果音。dur：長さ（秒）、at：遅らせる秒、fixed：距離で小さくしない
 //   tone：発振器の周波数（rand：毎回足す乱数の幅）／noise：ノイズ。o は AudioSys の tone()・noise() に渡す音の作り
+// 1つの効果音は、発振器とノイズを重ねて作る。slide・sweep は終わりの周波数、filt は高い音を削る境目
 export const SE_SYNTH = {
   step: [{ tone: 520, rand: 60, dur: 0.06, o: { type: 'sine', vol: 0.06, slide: 700 } }],
   roll: [{ noise: true, dur: 0.07, o: { vol: 0.12, type: 'bandpass', f: 700, q: 2 } }, { tone: 150, rand: 20, dur: 0.1, o: { type: 'sine', vol: 0.18, slide: 80 } }],

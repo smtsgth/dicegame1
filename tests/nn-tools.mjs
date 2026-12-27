@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
 import { check, finish } from './check.mjs';
 
-const run = (...args) => {
+const run = (...args) => { // 道具を1つ動かし、出た文字と終わり方を受け取る
   const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: 240000 });
   return { code: r.status, out: r.stdout || '', err: (r.stderr || '').trim().split('\n').slice(-3).join(' / ') };
 };
@@ -18,7 +18,7 @@ check('同じ条件なら、同じ種の試合は同じ結果（差 +0 ±0）', 
 // 併用（mix）：先読みで決まらない時の動き方だけが変わる（先読みなしの試合では、何も変わらない）
 const m = run('scripts/nn-eval.mjs', '--games', '4', '--workers', '2', '--cfg', '{"depth":0}', '--cfg', '{"depth":0,"mix":true}');
 check('併用は、先読みありの時だけ動きを変える', /^4: .*差 /m.test(e.out) && !/^4: .*差 \+0 ±0/m.test(e.out) && /^2: .*差 \+0 ±0/m.test(m.out), `${(e.out.match(/^4: .*$/m) || [e.err])[0]} / ${(m.out.match(/^2: .*$/m) || [m.err])[0]}`);
-const bad = run('scripts/nn-eval.mjs', '--cfg', '{"widht":8}');
+const bad = run('scripts/nn-eval.mjs', '--cfg', '{"widht":8}'); // わざと打ち間違えた設定（止まって教えるか）
 check('知らない設定の項目は、試合の前に止める', bad.code !== 0, `終了コード ${bad.code}`);
 // 係数の調整：2 世代と検証まで通る
 const t = run('scripts/nn-tune.mjs', '--gens', '2', '--pop', '4', '--elite', '2', '--games', '2', '--validate', '4', '--workers', '2', '--out', join(tmpdir(), `nn-tune-test-${process.pid}.json`));

@@ -6,8 +6,8 @@ import { loadJSON, saveJSON } from '../game/storage.js';
 const done = loadJSON(PZ_STORE, {}); // 段階のキー → 解いたお題の番号の配列
 // 自動で作ったお題は PUZZLES.cu に入れて、ほかの段階と同じように遊べる
 const CUSTOM_KEY = 'korokoro-pz-custom';
-export const MAX_CUSTOM = 100;
-const custom = loadJSON(CUSTOM_KEY, []);
+export const MAX_CUSTOM = 100; // 自動で作ったお題を残せる数
+const custom = loadJSON(CUSTOM_KEY, []); // 自動で作ったお題
 PUZZLES.cu = Array.isArray(custom) ? custom : [];
 
 // お題 (lv, i) を解いたか

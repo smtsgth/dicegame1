@@ -8,7 +8,7 @@ import { SPECIES } from '../creatures.js';
 import { updateCompass } from './compass.js';
 import { updateMinimap } from './minimap.js';
 
-let hudTick = 0;
+let hudTick = 0; // コマの数（重い表示は間を空けて直す）
 // 1時間を超えたら 1:02:03 のように時間も出す
 const two = (n) => String(n).padStart(2, '0');
 export function fmtTime(s) {
@@ -34,6 +34,7 @@ export function avatar(c) {
 }
 // スコア表を更新する：中身を決める値が前と同じなら作り直さない（key で比べる）
 function updateBoard() {
+  // 並び・点・持ち物が前と同じなら、板を作り直さない
   let key = `${G.level}|${G.followIdx}|${creatures.length}`;
   for (const c of creatures) key += `|${c.score},${c === G.human ? 1 : 0},${c.slotColor},${c.name},${c.isAI ? 1 : 0},${c.aiName || ''},${c.species},${c.color}`;
   if (key === boardKey) return;

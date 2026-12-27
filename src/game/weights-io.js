@@ -26,10 +26,12 @@ export function toSafetensors(net, meta = {}) {
 // bytes：Uint8Array。戻り値：{ net, meta }。形が合わない・壊れているときは Error（日本語の理由つき）
 export function fromSafetensors(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 16) throw new Error('ファイルが小さすぎます');
+  // 始めの8バイトがヘッダの長さ、続いてヘッダ（JSON）、その後ろに数が並ぶ
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const hl = Number(dv.getBigUint64(0, true));
   if (!(hl > 0) || 8 + hl > bytes.length) throw new Error('safetensors のファイルではありません');
   let header; try { header = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + hl))); } catch (e) { throw new Error('safetensors のヘッダを読めません'); }
+  // 名前・形・型が、このゲームのものと同じかを1つずつ確かめながら読む
   const base = 8 + hl, p = new Float32Array(TENSORS.reduce((a, [, s]) => a + count(s), 0));
   let k = 0;
   for (const [name, shape] of TENSORS) {
@@ -41,10 +43,11 @@ export function fromSafetensors(bytes) {
     if (b - a !== count(shape) * 4 || base + b > bytes.length) throw new Error(`${name} のデータが足りません`);
     for (let i = 0, n = count(shape); i < n; i++) p[k++] = dv.getFloat32(base + a + i * 4, true);
   }
+  // 壊れた値が1つでもあると、CPU の動きがおかしくなる
   for (const v of p) if (!Number.isFinite(v)) throw new Error('数でない値が入っています');
   return { net: new Net(p), meta: header.__metadata__ || {} };
 }
 
 // ブラウザの保存場所（localStorage）に入れる形：safetensors を base64 の文字列にしたもの
 export const netToB64 = (net) => bytesToB64(toSafetensors(net));
-export const netFromB64 = (str) => fromSafetensors(b64ToBytes(str)).net;
+export const netFromB64 = (str) => fromSafetensors(b64ToBytes(str)).net; // base64 の文字列から重みを作る

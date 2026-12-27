@@ -18,14 +18,14 @@ const { values: a } = parseArgs({ options: {
   games: { type: 'string', default: '400' }, seed: { type: 'string', default: '500000' },
   cfg: { type: 'string', multiple: true, default: ['{}'] }, net: { type: 'string' }, workers: { type: 'string' },
 } });
-const seeds = Array.from({ length: Number(a.games) }, (_, i) => Number(a.seed) + i);
+const seeds = Array.from({ length: Number(a.games) }, (_, i) => Number(a.seed) + i); // どの設定も同じ種の試合で比べる
 const cfgs = [];
 for (const c of a.cfg) { // 書き間違いは、試合を始める前に止める
   try { cfgs.push(await checkCfg(JSON.parse(c))); } catch (e) { console.error(`--cfg ${c}：${e.message}`); process.exit(1); }
 }
-const pool = await createPool({ ...(a.net && { net: a.net }), ...(a.workers && { workers: Number(a.workers) }) });
-const sign = (x) => (x >= 0 ? `+${Math.round(x)}` : `${Math.round(x)}`);
-let first = null;
+const pool = await createPool({ ...(a.net && { net: a.net }), ...(a.workers && { workers: Number(a.workers) }) }); // 並列に回す係
+const sign = (x) => (x >= 0 ? `+${Math.round(x)}` : `${Math.round(x)}`); // ＋・− を付けた数
+let first = null; // 最初の設定の結果（2つ目からは、これとの差を出す）
 console.log(`${seeds.length} 試合ずつ（種 ${seeds[0]}〜）。NN得点 ±標準誤差`);
 for (const [i, cfg] of cfgs.entries()) {
   const r = await pool.evaluate(cfg, seeds);

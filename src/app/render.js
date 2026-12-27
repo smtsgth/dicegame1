@@ -13,7 +13,7 @@ import { updateHUD } from './hud.js';
 // three.js はふつう1つの材質を全部の物に使い回すので、インスタンス描画の物と普通の物が交互に来るたびに
 // シェーダーを選び直していた。中身は three.js の既定（RGBA に深さを詰める MeshDepthMaterial）と同じなので、影は変わらない
 const _depthMats = new Map(), _shadowSeen = new WeakSet();
-let shadowTick = 0;
+let shadowTick = 0; // 影を描き直すまでのコマの数
 // 影の深さの材質を、物の種類ごとに共有に差し替える（材質の選び直しを減らして軽くする。影の見た目は同じ）
 function shareShadowDepth() {
   scene.traverse((o) => {
@@ -33,10 +33,11 @@ function shareShadowDepth() {
 // 描くたび（結果画面の写真など別のカメラでも）、カメラが決まった後で景色の準備をする
 scene.onBeforeRender = (r, sc, camera) => { if (G.scenery && G.scenery.beforeRender) G.scenery.beforeRender(camera); };
 
-let clockT = 0;
+let clockT = 0; // 描いた時間の合計（風・息づかいなど、ずっと続く動きに使う）
 // 毎フレームの描画：サイコロの位置・向き・色を入れ物に書き込み、生き物・空中技・魂・カメラを動かして、画面を描く
 export function render(dt) {
   clockT += dt;
+  // サイコロが入れ物より増えたら、2倍の大きさで作り直す
   if (G.diceMesh && dice.size > G.diceMesh.userData.cap) makeDiceMesh(Math.max(dice.size + 64, G.diceMesh.userData.cap * 2));
   updateDiceMesh(dt, clockT);
 
@@ -44,9 +45,11 @@ export function render(dt) {
 
   const camD = updateCamera(dt);
 
+  // 影を描く範囲は、カメラが近いほど狭くして細かく見せる
   const shadowR = THREE.MathUtils.clamp(camD * 1.3, 12, 40);
   const sc = sun.shadow.camera;
   if (sc.right !== shadowR) { sc.left = -shadowR; sc.right = shadowR; sc.top = shadowR; sc.bottom = -shadowR; sc.updateProjectionMatrix(); }
+  // 日の光も注目点に付いて動かし、影が切れないようにする
   sun.position.set(cam.target.x + 12, 25, cam.target.z + 8);
   sun.target.position.copy(cam.target);
 

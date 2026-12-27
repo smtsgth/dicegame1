@@ -5,6 +5,7 @@ import { H, IN, NF, OUT, lastNz, nz, softmax } from './nn-net.js';
 //   step.score はその行動を選んだ時の得点。最後の step の次の得点は finalScore
 export function returns(steps, finalScore, gamma = 0.97) {
   const G = new Float32Array(steps.length);
+  // 後ろから足していく：今の値 ＝ この手で増えた点 ＋ 割引率 × 次の手の値
   let acc = 0;
   for (let i = steps.length - 1; i >= 0; i--) {
     const next = i + 1 < steps.length ? steps[i + 1].score : finalScore;
@@ -20,6 +21,7 @@ export function returns(steps, finalScore, gamma = 0.97) {
 // 優位 adv の平均とばらつき
 function spread(samples) {
   const n = samples.length;
+  // 平均 0・ばらつき 1 にそろえると、点の大きさに左右されず学べる
   let mean = 0; for (const s of samples) mean += s.adv; mean /= n;
   let varr = 0; for (const s of samples) varr += (s.adv - mean) ** 2;
   return [mean, Math.sqrt(varr / n) + 1e-6];

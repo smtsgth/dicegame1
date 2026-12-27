@@ -3,24 +3,25 @@
 import * as Rules from '../output/Rules/index.js';
 import { makeWorld, resetTestRandom, ri } from './world.mjs';
 
-const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // 奥・右・手前・左
 
 // もとの JavaScript の判定。盤面のサイコロを書き換える代わりに写し（st）を書き換え、沈めた順に記録する
 function reference(W, all, start, S) {
   const st = new Map(); // id → { state, chain, owner }
+  // もとの JavaScript の書き方のまま。PureScript の答えと比べる見本
   const get = (d) => st.get(d.id) || d;
   const out = { rechain: [], chain: 0, sinks: [] };
   const at = (x, z) => W.G.at(x, z);
-  const isTop = (d) => at(d.x, d.z) === d;
-  const neighborsOf = (d) => { const o = []; for (const [dx, dz] of DIRS) { const n = at(d.x + dx, d.z + dz); if (n) o.push(n); } return o; };
-  const matchable = (d) => d && !d.anim && d.lv === 0 && (get(d).state === 'normal' || get(d).state === 'sinking') && isTop(d);
-  const floodSameTop = (s, v) => {
+  const isTop = (d) => at(d.x, d.z) === d; // いちばん上か
+  const neighborsOf = (d) => { const o = []; for (const [dx, dz] of DIRS) { const n = at(d.x + dx, d.z + dz); if (n) o.push(n); } return o; }; // 四方のサイコロ
+  const matchable = (d) => d && !d.anim && d.lv === 0 && (get(d).state === 'normal' || get(d).state === 'sinking') && isTop(d); // そろいの対象になるか
+  const floodSameTop = (s, v) => { // 同じ目でつながった組
     const seen = new Set([s]), stack = [s];
     while (stack.length) { const d = stack.pop(); for (const n of neighborsOf(d)) if (!seen.has(n) && matchable(n) && n.top === v) { seen.add(n); stack.push(n); } }
     return [...seen];
   };
-  const chainMul = (chain) => 1 + (chain - 1) * S.chainRate;
-  function startSinking(list, chain, isOne, area, ownerId) {
+  const chainMul = (chain) => 1 + (chain - 1) * S.chainRate; // 連鎖の倍率
+  function startSinking(list, chain, isOne, area, ownerId) { // 組を沈め始める
     if (!list.length) return;
     for (const d of list) st.set(d.id, { state: 'sinking', chain, owner: ownerId });
     const v = list[0].top;
@@ -56,9 +57,9 @@ function reference(W, all, start, S) {
   return out;
 }
 
-const BOARDS = Number(process.argv[2] || 3000);
+const BOARDS = Number(process.argv[2] || 3000); // 試す盤面の数
 resetTestRandom();
-let checks = 0, fails = 0, sinks = 0, ones = 0, chains = 0;
+let checks = 0, fails = 0, sinks = 0, ones = 0, chains = 0; // 比べた数・違った数・沈んだ回数・1の目の回数・連鎖の回数
 const t0 = performance.now();
 for (let b = 0; b < BOARDS; b++) {
   const W = makeWorld();

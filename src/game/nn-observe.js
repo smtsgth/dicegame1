@@ -15,10 +15,12 @@ export const ACTIONS = [0, 1, 2, 3].flatMap((dir) => [
 export function observe(c, x = new Float32Array(XN), mask = scratchMask) {
   x.fill(0);
   let k = 0;
+  // 自分のまわり (2R+1)×(2R+1) マスを、1マス F 個の数で表す
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++, k += F) {
     const cx = c.x + dx, cz = c.z + dz;
     if (!inBounds(cx, cz)) continue;
     const col = grid[cz * N + cx], n = col.length;
+    // k：盤の中か／k+1：高さ／k+2〜7：いちばん上の目／k+8：沈み・湧きの途中／k+9：ほかの生き物
     x[k] = 1;
     x[k + 1] = Math.min(n, 4) / 3;
     if (n) {
@@ -28,6 +30,7 @@ export function observe(c, x = new Float32Array(XN), mask = scratchMask) {
     }
     if ((dx || dz) && creatureAt(cx, cz, c)) x[k + 9] = 1;
   }
+  // まわりの後に、足元の高さ・盤の埋まり具合・持っているサイコロの目
   const own = grid[c.z * N + c.x];
   x[W * W * F] = Math.min(own.length, 4) / 3;
   let filled = 0; for (let i = 0; i < grid.length; i++) if (grid[i].length) filled++;
@@ -43,13 +46,14 @@ const scratchMask = new Uint8Array(OUT); // mask を渡されなかった時の�
 // 隠れ層を通らず、行動の点に直接足されるので、少ない学習でも「そろう手」が選びやすい。
 // （topDie 一番上のサイコロ／idleTop 止まっているか／seen・stk は塊をたどる作業用の置き場）
 const topDie = (x, z) => { if (!inBounds(x, z)) return null; const col = grid[z * N + x]; return col.length ? col[col.length - 1] : null; };
-const idleTop = (d) => d && d.state === 'normal' && !d.anim;
-const seen = new Uint8Array(4096), stk = new Int16Array(4096);
+const idleTop = (d) => d && d.state === 'normal' && !d.anim; // 止まっているサイコロか
+const seen = new Uint8Array(4096), stk = new Int16Array(4096); // 塊をたどるときの「見た」印・これから見るマス
 // (x,z) に上の目 top のサイコロがあるとして、同じ目で隣どうしにつながった数（skipI のマスは数えない）
 // 返すのは塊の大きさ（盤面を書き換えずに調べるだけ）
 function groupSize(x, z, top, skipI) {
   const n = N * N; if (seen.length < n) return 1;
   seen.fill(0, 0, n);
+  // skipI は、これから動かすサイコロの元のマス（もう無いものとして数える）
   let sp = 0, size = 0; const s0 = z * N + x; seen[s0] = 1; stk[sp++] = s0;
   while (sp) {
     const j = stk[--sp]; size++;
@@ -65,6 +69,7 @@ function groupSize(x, z, top, skipI) {
 }
 // サイコロを dir の向きに k 回転がした後の上の目
 function rolledTop(d, dir, k) {
+  // 転がした後の面を、向きごとの入れ替えで求める
   let { t, b, n, s, e, w } = faces(d);
   for (let i = 0; i < k; i++) {
     if (dir === 0) [t, s, b, n] = [s, b, n, t];
@@ -77,10 +82,11 @@ function rolledTop(d, dir, k) {
 // setFeat：動かしたサイコロの先でのつながり：[つながった割合（数÷目、1で消える）, 消えるか, 今からの増え方, 1, （歩く行動の）近づいた分]
 function setFeat(x, a, top, dx, dz, from, before) {
   if (!(top >= 1 && top <= 6)) return;
+  // 行った先で、目の数に対して何割そろうか
   const frac = Math.min(groupSize(dx, dz, top, from), top) / top, o = IN + a * NF;
   x[o] = frac; x[o + 1] = frac >= 1 ? 1 : 0; x[o + 2] = frac - before; x[o + 3] = 1;
 }
-const fracAt = (x, z, d) => (idleTop(d) ? Math.min(groupSize(x, z, d.top, -1), d.top) / d.top : 0);
+const fracAt = (x, z, d) => (idleTop(d) ? Math.min(groupSize(x, z, d.top, -1), d.top) / d.top : 0); // そのサイコロが、今の場所で何割そろっているか
 // (x,z) からいちばん近い止まっているサイコロまでの道のり（縦横の合計。(sx,sz) のサイコロは数えない）。無ければ 0
 function nearestDie(x, z, sx, sz) {
   let best = 99;
@@ -109,6 +115,7 @@ function senseHand(c, x, a) {
     setFeat(x, a, c.held.top, t.x, t.z, -1, 0);
     return true;
   }
+  // 持ち上げる：元の場所のそろい具合を失うぶんは、引いて表す
   const g = grabbable(c, dir); if (!g) return false;
   const o = IN + a * NF; x[o + 2] = -fracAt(g.x, g.z, g); x[o + 3] = 1;
   return true;
@@ -116,6 +123,7 @@ function senseHand(c, x, a) {
 const WALKS = new Set(['walk', 'step', 'hop', 'jump', 'jump1', 'climb']); // 生き物だけが動く行動
 // 動く行動 a の手がかり。できなければ false。now：いまの足元の様子（senseActions）
 function senseMove(c, x, a, now) {
+  // 実際のルール（decideAct）に聞いて、できる手かと行き先を知る
   const { dir, mode, dist } = ACTIONS[a], r = decideAct(c, dir, mode, dist);
   if (!r || r.kind === 'none' || r.kind === 'bump') return false;
   if (r.kind === 'roll' || r.kind === 'flip') { if (now.own) setFeat(x, a, rolledTop(now.own, dir, r.kind === 'roll' ? 1 : r.rolls), r.x, r.z, now.here, now.frac); }

@@ -9,21 +9,24 @@ import { byMoves } from './puzzle-file.mjs';
 
 setSeed(Number(process.env.SEED || 20261209));
 setAll(process.env.GOAL === 'all');
-const COUNT = Number(process.env.COUNT || 200);
+const COUNT = Number(process.env.COUNT || 200); // 難しさごとの問題の数
 
 const out = {};
 const t0 = Date.now();
+// 難しさごとに、ちがう問題が COUNT 問そろうまで作る
 for (const L of LEVELS.filter((l) => !process.env.ONLY || l.key === process.env.ONLY)) {
   const list = [], keys = new Set();
   let tries = 0;
   while (list.length < COUNT) {
     tries++;
     const P = generateOne(L); if (!P) continue;
+    // サイコロの並び順だけがちがうものは、同じ問題とみなす
     const k = P.N + P.s.join(',') + P.d.split(' ').sort().join('|');
     if (keys.has(k)) continue;
     keys.add(k); list.push(P);
   }
   out[L.key] = list.sort(byMoves);
+  // 作った数・試した数・目標と手数の散らばりを、画面（標準エラー）に出す
   console.error(L.key, list.length, 'tries', tries, ((Date.now() - t0) / 1000).toFixed(1) + 's',
     'goals', JSON.stringify(list.reduce((o, p) => (o[p.g] = (o[p.g] || 0) + 1, o), {})), 'moves', JSON.stringify(list.reduce((o, p) => (o[p.m] = (o[p.m] || 0) + 1, o), {})));
 }

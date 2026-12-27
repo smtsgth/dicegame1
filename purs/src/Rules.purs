@@ -114,6 +114,7 @@ floodSameTop w start v = go (Set.singleton start.id) [ start ] (start : Nil)
 checkMatch :: View -> Die -> Match
 checkMatch w d
   | d.state /= "normal" || w.busy d || d.lv /= 0 || not (isTop w d) = none
+  -- 1の目：隣で沈んでいるものがあれば、その連鎖に加わって一緒に沈む
   | d.top == 1 =
       case A.find (\n -> n.state == "sinking" && not (w.busy n)) (neighborsOf w d) of
         Just s ->
@@ -125,6 +126,7 @@ checkMatch w d
           in
             { rechain: [], chain: ch, sinks: sinkAll w [ d ] ch true [ d ] owner }
         Nothing -> none
+  -- 2〜6の目：同じ目でつながった組を、沈み中とふつうに分ける
   | otherwise =
       let
         v = d.top
@@ -133,9 +135,11 @@ checkMatch w d
         normals = A.filter (\g -> g.state == "normal") group
         owner = toMaybe d.owner
       in
+        -- 沈み中のものにつながった → 連鎖が1つ増える
         if not (A.null sinking) then
           let ch = foldl (\m s -> max m s.chain) 0 sinking + 1
           in { rechain: sinking, chain: ch, sinks: sinkAll w normals ch false group owner }
+        -- 目の数だけ集まった → 新しく沈む
         else if A.length normals >= v then { rechain: [], chain: 1, sinks: sinkAll w normals 1 false group owner }
         else none
 

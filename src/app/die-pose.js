@@ -5,10 +5,11 @@ import { ease } from '../game/ease.js';
 import { worldX, worldZ } from '../game/board.js';
 import { view } from './view.js';
 
-const _v2 = new THREE.Vector3(), _qr = new THREE.Quaternion(), _qt = new THREE.Quaternion();
+const _v2 = new THREE.Vector3(), _qr = new THREE.Quaternion(), _qt = new THREE.Quaternion(); // 使い回す計算用の入れ物
 
 // 動きの種類ごとの形（位置と向きを書き込み、拡大率を返す）
 const POSE = {
+  // 持ち上げ：足元から、持つ生き物の頭の上へ。持っている間は少し小さい
   held(d, a, pos, quat) {
     // 持ち上げる途中は隣のマスから頭の上へ、その後は生き物の頭の上
     const m = a.by.mesh.position, k = ease(Math.min(a.t, 1));
@@ -18,6 +19,7 @@ const POSE = {
     quat.copy(d.q);
     return 1 - 0.2 * k;
   },
+  // サイコロごとジャンプ・投げ：弧を描きながら回る（ひねり twist があれば足す）
   flip(d, a, pos, quat) {
     const k = Math.min(a.t, 1);
     _qr.setFromAxisAngle(a.axis, ease(k) * a.angle);
@@ -27,22 +29,26 @@ const POSE = {
     pos.y += Math.sin(Math.PI * k) * a.arc;
     return 1;
   },
+  // 下のサイコロが消えて落ちる：だんだん速く
   fall(d, a, pos, quat) {
     const k = Math.min(a.t, 1);
     quat.copy(d.q);
     pos.set(worldX(d.x), THREE.MathUtils.lerp(a.y0, d.lv + 0.5, k * k), worldZ(d.z));
     return 1;
   },
+  // 転がす：底の辺（pivot）を軸に 90 度回す
   roll(d, a, pos, quat) {
     _qr.setFromAxisAngle(a.axis, ease(Math.min(a.t, 1)) * Math.PI / 2);
     quat.copy(_qr).multiply(a.q0);
     pos.copy(a.off).applyQuaternion(_qr).add(a.pivot);
     return 1;
   },
+  // すべる：1マスは押した感じ、長くすべるときは最初が速くてだんだん止まる
   slide(d, a, pos, quat) {
     const k = Math.min(a.t, 1), t = a.dist > 1 ? 1 - Math.pow(1 - k, 2) : ease(k);
     quat.copy(d.q);
     pos.set(THREE.MathUtils.lerp(worldX(a.fx), worldX(d.x), t), d.lv + 0.5, THREE.MathUtils.lerp(worldZ(a.fz), worldZ(d.z), t));
+    // 長くすべる間は、ときどき火花を出す
     if (a.dist > 1 && k < 1 && Math.random() < 0.25) view.fx.spark(pos.x, 0.05, pos.z, 0, 0.6, 0, 0xf2ead8, 0.3, 0.4, 0);
     return 1;
   },

@@ -2,7 +2,7 @@
 import { AI_LEVELS, AI_PARAM_DEFS } from '../../src/ai.js';
 import { ORIENT } from './ref/puzzle-sim.js';
 
-const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // 奥・右・手前・左
 
 // テストの盤面づくり用の乱数（考える方の乱数とは別）
 let ts = 987654321;
@@ -35,22 +35,22 @@ export function makeWorld() {
       grid[z * N + x].push(d);
     }
   }
-  const inBounds = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
+  const inBounds = (x, z) => x >= 0 && z >= 0 && x < N && z < N; // 盤の中か
   const EMPTY = [];
-  const colAt = (x, z) => (inBounds(x, z) ? grid[z * N + x] : EMPTY);
-  const at = (x, z) => { const c = colAt(x, z); return c.length ? c[c.length - 1] : null; };
-  const heightAt = (x, z) => colAt(x, z).length;
-  const surfaceY = (x, z) => { const d = at(x, z); return d ? d.lv + Math.max(0, d.h) : 0; };
+  const colAt = (x, z) => (inBounds(x, z) ? grid[z * N + x] : EMPTY); // マスの積み
+  const at = (x, z) => { const c = colAt(x, z); return c.length ? c[c.length - 1] : null; }; // いちばん上のサイコロ
+  const heightAt = (x, z) => colAt(x, z).length; // 積みの段数
+  const surfaceY = (x, z) => { const d = at(x, z); return d ? d.lv + Math.max(0, d.h) : 0; }; // 上に立ったときの高さ
   const creatures = [];
-  const creatureAt = (x, z, except) => creatures.find((c) => c !== except && c.x === x && c.z === z) || null;
-  const grabbable = (c, dir) => {
+  const creatureAt = (x, z, except) => creatures.find((c) => c !== except && c.x === x && c.z === z) || null; // マスにいる生き物
+  const grabbable = (c, dir) => { // 持ち上げられるサイコロ
     const nx = c.x + DIRS[dir][0], nz = c.z + DIRS[dir][1];
     const d = at(nx, nz);
     if (!d || d.state !== 'normal' || d.anim || creatureAt(nx, nz, c)) return null;
     if (Math.abs(d.lv + 1 - surfaceY(c.x, c.z)) > 1.01) return null;
     return d;
   };
-  const throwTarget = (c, dir) => {
+  const throwTarget = (c, dir) => { // 投げた先
     let res = null;
     for (let k = 1; k <= settings.throwMax; k++) {
       const x = c.x + DIRS[dir][0] * k, z = c.z + DIRS[dir][1] * k;
@@ -62,7 +62,7 @@ export function makeWorld() {
     }
     return res;
   };
-  const placeTarget = (c, dir) => {
+  const placeTarget = (c, dir) => { // 置く先
     const tx = c.x + DIRS[dir][0], tz = c.z + DIRS[dir][1];
     if (!inBounds(tx, tz) || creatureAt(tx, tz, c)) return null;
     const t = at(tx, tz), h = heightAt(tx, tz);

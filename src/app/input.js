@@ -27,6 +27,7 @@ function humanMode() {
 // 方向キーが押された時：操作中の生き物に動きを頼む（跳ぶ・サイコロごとは Shift で1マスだけ）。動けたら1回きりの釦を戻す
 export function humanAct(screenDir) {
   if (!G.human) return;
+  // 押している釦（Shift・Space・X・持つ）から、動きの種類を決める
   const mode = humanMode();
   // Shift を一緒に押すと 1マスだけ跳ぶ
   const short = (mode === 'jump' || mode === 'flip') && (mods.shiftHeld || mods.shiftToggle);
@@ -58,18 +59,21 @@ const PANEL_KEYS = {
   tut: { KeyT: 'tuttry', KeyO: 'tutdemo', Period: () => ($('tutskip').hidden ? 'tutnext' : 'tutskip') }, // できた後は「次のレッスン」に替わる
 };
 // やめる（Y）は、押し間違いでやめてしまわないように確認の窓を出す。窓が出ている間は、もう一度 Y でやめ、Esc で続ける（ほかのキーは効かない）
-const askOpen = () => !$('askquit').classList.contains('hidden');
+const askOpen = () => !$('askquit').classList.contains('hidden'); // 「やめますか」の窓が出ているか
+// 「やめますか」を出す・閉じる。押したままの方向は忘れる
 function askQuit(open) {
   held.clear(); audio.sfx('ui');
   $('askquitmsg').textContent = `${G.pz ? 'お題解き' : 'チュートリアル'}をやめて、タイトルへ戻りますか？`;
   $('askquit').classList.toggle('hidden', !open);
 }
+// 窓が出ている間は、Y（はい）と Esc（いいえ）だけを受ける
 function askKey(e) {
   e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'KeyY') $('askquityes').click(); else if (e.code === 'Escape') $('askquitno').click();
 }
 $('askquitno').addEventListener('click', () => askQuit(false));
+// 「はい」なら、上の窓の「やめる」と同じ処理へ
 $('askquityes').addEventListener('click', () => { $('askquit').classList.add('hidden'); $(G.pz ? 'pzquit' : 'tutquit').click(); });
 const ZOOM_KEYS = { '+': -2, '=': -2, '-': 2 }; // 配列によって場所の違うキーは、出る文字で見分ける
 // 一時停止中：開いている窓があれば、Esc でその窓を閉じるのが先
@@ -98,32 +102,40 @@ function moveKey(e) {
 }
 // お題解き・チュートリアルの窓の釦のキー。そのキーなら true
 function panelKey(e) {
+  // お題・チュートリアルの窓の釦を、対応するキーで押す。どの窓でもなければ何もしない
   const keys = PANEL_KEYS[G.pz ? 'pz' : G.tut ? 'tut' : ''];
   if (!keys || !(e.code in keys || e.code === 'KeyY')) return false;
   if (e.repeat || !$('pzlist').classList.contains('hidden')) return true; // 一覧を開いている間は効かない
   if (e.code === 'KeyY') { askQuit(true); return true; }
+  // 押す釦が場面で変わるものは、関数で決める
   const k = keys[e.code], b = $(typeof k === 'function' ? k() : k);
   if (!b.hidden) b.click();
   return true;
 }
 window.addEventListener('keydown', (e) => {
+  // 音はキーや指の操作があって初めて鳴らせるので、ここで用意する
   audio.init();
   if (G.state === 'title') return;
+  // 上から順に、受け持つ所が先に受け取る：一時停止 → 確認の窓 → 動き → 窓の釦 → その他
   if (G.state === 'pause') { pauseKey(e); return; }
   if (askOpen()) { askKey(e); return; }
   if (moveKey(e) || panelKey(e)) return;
   if (PLAY_KEYS[e.code]) PLAY_KEYS[e.code](e); else if (e.key in ZOOM_KEYS) zoom(ZOOM_KEYS[e.key]);
 });
 window.addEventListener('keyup', (e) => {
+  // 離したキーを「押していない」に戻す
   if (e.key === 'Shift') mods.shiftHeld = false;
   if (e.code === 'Space') mods.spaceHeld = false;
   if (e.code === 'KeyX') mods.flipHeld = false;
+  // K は、押しながら方向を押せばその向きを、すぐ離せば今向いている方を持つ
   if (e.code === 'KeyK') { if (mods.grabHeld && !mods.grabUsed && G.human) act(G.human, G.human.facing, e.shiftKey || mods.shiftToggle ? 'place' : 'grab'); mods.grabHeld = false; }
   if (e.code in KEYMAP) held.delete(KEYMAP[e.code]);
 });
+// 別の窓へ移ったときは、離したことが届かないので全部忘れる
 window.addEventListener('blur', () => { held.clear(); mods.shiftHeld = mods.spaceHeld = mods.flipHeld = mods.grabHeld = false; });
 window.addEventListener('pointerdown', () => audio.init());
 
+// 画面の十字釦：押している間は動き続け、離すか指が外れたら止まる
 document.querySelectorAll('#pad [data-dir]').forEach((b) => {
   const d = Number(b.dataset.dir);
   const down = (e) => { e.preventDefault(); held.set(d, performance.now()); humanAct(d); };

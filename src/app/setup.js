@@ -25,6 +25,7 @@ function clearCreatures() {
 
 // 動きの所要時間と見た目の倍率：種族の能力値と、CPU の速さの設定 ai（人は null）で決まる
 export function speedsOf(species, ai) {
+  // 種類の能力と CPU の設定から、動きごとの時間を決める
   const S = SPECIES[species], x = (k) => ai?.[k] || 1;
   return { rollT: ROLL_TIME * S.roll / x('rollSpeed'), walkT: WALK_TIME * S.walk / x('walkSpeed'), jumpT: JUMP_TIME * S.jump / x('jumpSpeed'),
     jumpSpd: x('jumpSpeed'), jumpArc: x('jumpArc'), flipArc: x('flipArc') };
@@ -32,6 +33,7 @@ export function speedsOf(species, ai) {
 // n 人のうち i 番目が立つマス：盤の真ん中のまわりの輪。人数が多いときは外側と内側の輪（17人以上は3つの輪）に並べる
 function ringSpot(i, n) {
   if (n === 1) return [Math.floor(N / 2), Math.floor(N / 2)];
+  // 人数に合わせて輪の大きさを変え、等間隔に置く
   const ring = n > 16 ? [0.34, 0.22, 0.1][i % 3] : n > 8 && i % 2 ? 0.16 : 0.3;
   const a = (i / n) * Math.PI * 2 + Math.PI / 2, r = N * ring, on = (v) => Math.max(0, Math.min(N - 1, Math.round(N / 2 - 0.5 + v * r)));
   return [on(Math.cos(a)), on(Math.sin(a))];

@@ -3,9 +3,10 @@ import { PIANO_SMP } from './data/sounds.js';
 
 // 録音を使えるか（Node のテストや、古いブラウザでは使えない）
 export const canLoad = (ctx) => typeof fetch === 'function' && !!ctx.decodeAudioData;
-const dirUrl = (dir) => new URL(`../assets/${dir}/`, import.meta.url);
+const dirUrl = (dir) => new URL(`../assets/${dir}/`, import.meta.url); // assets の中のフォルダの場所
 // ファイル names を全部取ってくる（1つでも無ければ失敗）
 const fetchAll = (base, names) => Promise.all(names.map((n) => fetch(new URL(n, base)).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })));
+// 古い Safari は約束（Promise）を返さず、関数で知らせるので、両方に対応する。元のデータは使うと空になるため写しを渡す
 const decode = (ctx, b) => new Promise((ok, ng) => { const p = ctx.decodeAudioData(b.slice(0), ok, ng); if (p && p.catch) p.catch(ng); });
 // 1回だけ取りに行く（失敗したら、次に呼ばれた時にまた取りに行く）
 function once(load) {
@@ -14,6 +15,7 @@ function once(load) {
 }
 // 高さ midi にいちばん近い録音
 export function nearest(list, midi) {
+  // 高さの差がいちばん小さい音を探す
   let best = list[0];
   for (const x of list) if (Math.abs(x.midi - midi) < Math.abs(best.midi - midi)) best = x;
   return best;
@@ -21,6 +23,7 @@ export function nearest(list, midi) {
 
 // 一覧（manifest.json）を読み、載っている録音を全部取ってくる
 async function fetchSet(dir) {
+  // manifest.json に、音の名前とファイルの対応が書いてある
   const base = dirUrl(dir), man = await (await fetch(new URL('manifest.json', base))).json();
   const names = [...Object.values(man.inst).flat(), ...Object.values(man.drums || {}), ...Object.values(man.se || {})].map((x) => x.file);
   const bufs = await fetchAll(base, names);
@@ -31,13 +34,15 @@ const pianoFiles = once(() => fetchAll(dirUrl('piano'), PIANO_SMP.map(([name]) =
 
 // 音程のある楽器：高さと大きさ（対数）の直線に合わせて、録音ごとのばらつきだけを消す
 async function decodeInst(ctx, rows, files) {
+  // 実測した音量（rms）は音の高さごとにばらつくので、直線を当てはめて「その高さならこのくらい」を求め、ずれを gain で打ち消す
   const xs = rows.map((r) => r.midi), ys = rows.map((r) => Math.log(r.rms)), n = rows.length;
   const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  // b は直線の傾き（最小二乗法）
   const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0), b = sxx ? xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / sxx : 0;
   const list = await Promise.all(rows.map(async (r) => ({ midi: r.midi, buf: await decode(ctx, files[r.file]), gain: Math.exp(my + b * (r.midi - mx)) / r.rms / Math.exp(my) })));
   return { list, lo: xs[0], hi: xs[n - 1] };
 }
-const DRUM_SETS = { kick: ['kick1', 'kick2'], snare: ['snare1', 'snare2'], rim: ['rim'], hat: ['hat1', 'hat2', 'hat3'], ohat: ['ohat'], crash: ['crash'] };
+const DRUM_SETS = { kick: ['kick1', 'kick2'], snare: ['snare1', 'snare2'], rim: ['rim'], hat: ['hat1', 'hat2', 'hat3'], ohat: ['ohat'], crash: ['crash'] }; // 太鼓の名前 → 使う音（複数あれば叩くたびに選ぶ）
 // 楽器・太鼓・効果音の録音を読む { inst, drums, se }
 export async function loadInstruments(ctx) {
   const sets = await instFiles(), [I, E] = sets, inst = {}, drums = {}, se = {};

@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
 
+// [見出し, ファイル, 引数…]
 const RUNS = [
   ['読み込みが輪になっていないか（Node だけで動く）', 'tests/imports.mjs'],
   ['画面の流れ', 'tests/smoke.mjs'],
@@ -19,7 +20,7 @@ const RUNS = [
   ['ニューラルCPUの測定・調整の道具（Node だけで動く）', 'tests/nn-tools.mjs'],
   ['ニューラルCPUの先読み用シミュレーターの決まり（Node だけで動く）', 'tests/nn-sim.mjs'],
 ];
-const hasPurs = existsSync(join(ROOT, 'purs/output/AI/index.js'));
+const hasPurs = existsSync(join(ROOT, 'purs/output/AI/index.js')); // PureScript のテストは、ビルドしたもの（purs/output）がある時だけ
 if (hasPurs) {
   RUNS.push(['そろい判定・連鎖・得点のルール（PureScript）', 'purs/test/check-rules.mjs']);
   RUNS.push(['行動のルール（PureScript）', 'purs/test/check-act.mjs']);

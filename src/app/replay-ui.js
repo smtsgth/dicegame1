@@ -18,6 +18,7 @@ let last = null; // 直前の試合：{ rec, data }
 rep.onFinish = async (rec) => {
   last = { rec, data: null };
   $('overreplay').hidden = false; $('overrematch').hidden = rec.human < 0;
+  // 成績だけの分（得点の跡など）は外し、再生にいる分だけを縮める
   const { track, rows, size, time, ...body } = rec;
   const data = await pack(body); last.data = data;
   addRecord({ id: Date.now().toString(36), t: Date.now(), me: rec.human, size, time, rows, data });
@@ -56,6 +57,7 @@ const when = (t) => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day:
 function itemText(r) {
   if (!r.rows) return { head: r.title, sub: '' }; // 成績を付ける前の版で保存した件
   const top = Math.max(...r.rows.map((x) => x.score)), win = r.rows.find((x) => x.score === top);
+  // 自分が出た試合は点と順位、観戦なら1位を見出しにする
   const head = r.me >= 0 ? `${scoreOf(r).toLocaleString()} 点　${placeOf(r)}位／${r.rows.length}人` : `観戦　1位 ${win.name} ${top.toLocaleString()} 点`;
   const extra = r.me >= 0 ? `　最大 ${r.rows[r.me].maxChain} チェイン${placeOf(r) > 1 ? `　1位 ${win.name} ${top.toLocaleString()}` : ''}` : `　${r.rows.length}人`;
   return { head, sub: `${when(r.t)}　${r.size}×${r.size}　${fmtTime(r.time)}${extra}` };
@@ -68,6 +70,7 @@ const statsText = (s) => [
 // 一覧の1件（i 番目）
 function itemHtml(r, i) {
   const { head, sub } = itemText(r), no = tab === 'new' ? '' : `${i + 1}. `;
+  // 古い成績には再生のデータが残っていない
   const btns = r.data ? btnHtml('見る', { cls: 'sp', data: { play: r.id } }) + miniBtn('リンク', { link: r.id }) : '<span class="si">リプレイなし</span>';
   return `<div class="saveitem"><span class="sn">${no}${esc(head)}<small class="si">${esc(sub)}</small></span>${btns}${miniBtn('消す', { del: r.id })}</div>`;
 }
@@ -76,12 +79,14 @@ function renderList() {
   const all = listRecords(), s = readStats();
   $('recsum').textContent = s && s.games ? statsText(s) : '';
   for (const b of $('rectabs').children) b.classList.toggle('on', b.dataset.tab === tab);
+  // 「新しい順」以外は、点の高い順に 20 件
   const list = tab === 'new' ? all : ranked(all, tab === 'mine').slice(0, 20);
   $('replaylist').innerHTML = list.map(itemHtml).join('') ||
     '<p class="note">まだありません。試合が終わると自動で保存されます（途中でやめた試合は残りません）。</p>';
 }
 // 共有リンクを作ってクリップボードに入れる（長すぎる記録・ニューラルが出る試合は断る）
 async function copyLink(data) {
+  // URL の # より後ろはサーバーへ送られない。記録がそのままリンクに入る
   const url = location.origin + location.pathname + '#r=' + data;
   if (url.length > 12000) { alert('この試合は記録が長いので、リンクにできません（ニューラルのCPUが出る試合など）。'); return; }
   try { await navigator.clipboard.writeText(url); alert('リンクをコピーしました。開くと、同じ試合が再生されます。'); } catch (e) { prompt('このリンクをコピーしてください', url); }
@@ -91,6 +96,7 @@ $('rectabs').addEventListener('click', (e) => { const b = e.target.closest('[dat
 $('replayclose').addEventListener('click', () => $('replaypanel').classList.add('hidden'));
 $('replaylist').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  // 押した釦：見る・リンク・消す
   const id = b.dataset.play || b.dataset.link || b.dataset.del, r = getRecord(id); if (!r) return;
   if (b.dataset.play) { if (r.data) { audio.sfx('ui'); playReplay(await unpack(r.data)); } }
   else if (b.dataset.link) copyLink(r.data);
@@ -102,11 +108,13 @@ $('overreplay').addEventListener('click', async () => {
 });
 $('overrematch').addEventListener('click', () => {
   if (!last) return;
+  // 同じ種で始めると、サイコロの並びも出方も同じになる。前の自分の動きは影で見せる
   rep.rematch = last.rec.seed; rep.ghost = ghostFor(last.rec.seed);
   startGame();
 });
 // 共有されたリンクで開いたとき
 if (location.hash.startsWith('#r=')) {
+  // リンクで開かれたとき。読み込みを繰り返しても始まらないよう、URL から外す
   const data = location.hash.slice(3); history.replaceState(null, '', location.pathname + location.search);
   setTimeout(async () => {
     try {

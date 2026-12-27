@@ -10,7 +10,7 @@ import { arenaEntries, oppSpec, trainer } from './weights.js';
 
 const MAX_ENTRIES = 4; // 出られる重みの数（席の数）
 const arenaSel = new Set(['cur', 'cpu']);
-let arenaBusy = false;
+let arenaBusy = false; // 対戦を測っている最中か
 // 重み対抗戦の窓：出る重み（2〜4つ）の選択ボタンを作る
 export function renderArena() {
   const ents = arenaEntries();
@@ -26,11 +26,14 @@ const picked = () => arenaEntries().filter((e) => arenaSel.has(e.id));
 function watchArena() {
   if (G.state !== 'title' || trainer.running) return;
   const ents = picked(); if (!ents.length) return;
+  // 設定を一時的に書き換えて試合を始め、始まったら元に戻す
   const keep = { control: settings.control, players: settings.players, aiSlots: settings.aiSlots };
   const { level, cfg } = oppSpec();
   settings.control = 'watch'; settings.players = 4;
   settings.aiSlots = Array.from({ length: 4 }, (_, i) => {
+    // 4匹に、選んだ重みを順に割り当てる（2つなら交互）
     const e = ents[i % ents.length], o = keep.aiSlots[i] || {};
+    // 「ふつうのCPU」の席は、他のCPUの設定どおりに動く
     const base = cfg ? { ...cfg, preset: 'custom', species: o.species ?? -1, color: o.color ?? -1 } : presetSlot(level, o);
     return { ...base, nn: e.id !== 'cpu', nnDepth: trainer.depth, nnw: e.id === 'cur' || e.id === 'cpu' ? '' : e.id };
   });
@@ -40,6 +43,7 @@ function watchArena() {
 }
 // 結果の表：平均得点の高い順に、名前・得点（棒つき）・1位の回数
 function resultHtml(res, n) {
+  // 平均点の高い順に、棒の長さは一番高い点を基準にする
   const mx = Math.max(1, ...res.map((r) => r.avg));
   const rows = [...res].sort((a, b) => b.avg - a.avg).map((r) =>
     `<tr><td>${esc(r.name)}</td><td><i style="width:${Math.max(2, r.avg / mx * 100)}%"></i><b>${fmtN(r.avg)}</b></td><td>${r.wins}/${n}</td></tr>`);

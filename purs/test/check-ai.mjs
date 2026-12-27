@@ -10,10 +10,10 @@ import { createHash } from 'node:crypto';
 import * as P from '../output/AI/index.js';
 import { makeWorld, makeParams, ri, conv, jsWorld } from './world.mjs';
 
-const golden = JSON.parse(readFileSync(new URL('./ai-golden.json', import.meta.url), 'utf8'));
-const bench = !!(process.env.AI_BIG || process.env.AI_LEVEL);
-const RECORD = process.argv.includes('--record');
-const RUNS = RECORD ? golden.boards : Math.min(+(process.argv[2] || golden.boards), bench ? Infinity : golden.boards);
+const golden = JSON.parse(readFileSync(new URL('./ai-golden.json', import.meta.url), 'utf8')); // 記録した正解
+const bench = !!(process.env.AI_BIG || process.env.AI_LEVEL); // 速さだけを測るか
+const RECORD = process.argv.includes('--record'); // 記録し直すか
+const RUNS = RECORD ? golden.boards : Math.min(+(process.argv[2] || golden.boards), bench ? Infinity : golden.boards); // 試す盤面の数
 // 結果を短い指紋にして、記録した答え（ai-golden.json）と比べる
 const hash = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
 
@@ -23,7 +23,7 @@ export const line = (move, mind, modes, think, explore, seed) => JSON.stringify(
   { hist: mind.hist, target: mind.target ?? null, planned: mind.planned, lastFlip: mind.lastFlip, whimLeft: mind.whimLeft, next: mind.next ?? null },
   Object.entries(modes).sort(), think, explore, seed]);
 
-let fails = 0, thinks = 0, moves = 0, tPS = 0;
+let fails = 0, thinks = 0, moves = 0, tPS = 0; // 違った数・考えた回数・手が出た回数・かかった時間
 const t0 = Date.now();
 for (let r = 0; r < RUNS; r++) {
   const { G, me } = makeWorld();

@@ -5,12 +5,12 @@ import { mtof } from './songs.js';
 
 // 旋律のある効果音を鳴らす関数の名前（合成の音・録音の音）。引数は (時刻, 音量, 目か連鎖の数, 連鎖の数)
 const SYN_TUNE = { match: '_match', one: '_one', chain: '_chain', over: '_over', win: '_win' };
-const SMP_TUNE = { match: '_matchSmp', one: '_oneSmp', chain: '_chainSmp', over: '_overSmp', win: '_winSmp' };
+const SMP_TUNE = { match: '_matchSmp', one: '_oneSmp', chain: '_chainSmp', over: '_overSmp', win: '_winSmp' }; // 録音した楽器の音で鳴らす効果音 → 鳴らす関数の名前
 // そろった音の一番低い音（MIDI）：目 face と連鎖の数 chain が大きいほど高い
 const matchBase = (face, chain) => MATCH.base + FACE_STEP[face] + Math.min(chain - 1, MATCH.chainMax) * MATCH.chainStep;
 
 export class Sfx {
-  _ok() { return this.ctx && !this.muted; }
+  _ok() { return this.ctx && !this.muted; } // 鳴らしてよいか（準備ができていて、消音でない）
   // 効果音の間引き：同じ音は間隔を空けて（名前ごとに SE_GAP 秒。濁らないように）、同時に鳴る数にも上限をつける
   // （音の部品を作りすぎると音の処理が追いつかず、BGM が途切れるため）。鳴らしてよければ true
   _seGate(name, v) {
@@ -93,13 +93,13 @@ export class Sfx {
     });
     this._hit('belltree', t + 0.12, L * 0.3);
   }
-  _oneSmp(t, L) { for (let i = 0; i < ONE.count; i++) this._note('glock', ONE.from + i * ONE.step, t + i * ONE.gap, L); }
+  _oneSmp(t, L) { for (let i = 0; i < ONE.count; i++) this._note('glock', ONE.from + i * ONE.step, t + i * ONE.gap, L); } // 1の目が消えた：鉄琴で駆け上がる
   // 連鎖（録音）：マリンバ（木琴）で短く「タラララン」。連鎖が増えるほど高く
   _chainSmp(t, L, chain) {
     const root = CHAIN.base + Math.min(chain, CHAIN.max); // 低めの音域
     CHAIN.arp.forEach((iv, i) => this._note('marimba', root + iv, t + i * CHAIN.gap, L * (i === 3 ? 1.2 : 1), i === 3 ? 0.3 : 0.12));
   }
-  _overSmp(t, L) { OVER.notes.forEach((m, i) => this._note('vibes', m, t + i * OVER.gap, L)); }
+  _overSmp(t, L) { OVER.notes.forEach((m, i) => this._note('vibes', m, t + i * OVER.gap, L)); } // 終わり：ビブラフォンで決まった節を鳴らす
   // 勝ち（録音）：やわらかい金管（BGM のホルン）とビブラフォンのファンファーレ、最後にウィンドチャイム
   _winSmp(t, L) {
     WIN.forEach(([dt, m]) => {

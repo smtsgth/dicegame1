@@ -33,7 +33,7 @@ import { loadBrain } from './app/train.js';
 import { rep, quantize, replayAdvance } from './app/replay.js';
 import './app/replay-ui.js';
 import { ghostTick } from './app/ghost.js';
-loadBrain();
+loadBrain(); // 学習した重みを読み込む（終わるのを待たない）
 
 // 初回の操作で音を鳴らし始める
 let titleMusicStarted = false;
@@ -48,7 +48,7 @@ syncTitleUI();
 applyQuality();
 setupTitleScene();
 
-let last = performance.now();
+let last = performance.now(); // 前のコマの時刻
 let testHold = false; // テスト用：true の間は画面の更新ループがゲームを進めない（テストが step で進める）
 const aiPanelOpen = () => !$('aipanel').classList.contains('hidden');
 // CPU 設定の窓の、回る生き物
@@ -75,7 +75,7 @@ function titleTick(dt, now) {
 }
 // 毎フレームの本体：学習中・設定窓が開いている間は何もせず、そうでなければ ゲームを進める → 描く → HUD を更新、の順に動かす。タイトルでは、デモの生き物をのんびり歩かせる
 function loop(now) {
-  const realDt = (now - last) / 1000;
+  const realDt = (now - last) / 1000; // 前のコマからの本当の秒数（時計やコマ数の計測に使う）
   const dt = quantize(Math.min(0.05, realDt)); // 記録できるよう 1/10000 秒に丸める
   last = now;
   if (G.training || G.panelOpen) { requestAnimationFrame(loop); return; } // 学習中は描かず、ゲームも進めない（学習が自分で進める）

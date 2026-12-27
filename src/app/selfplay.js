@@ -36,11 +36,11 @@ const MAX_STEPS = 30 * 200; // 1試合の上限コマ数（1コマ＝1/30秒。2
 // 同じ目が隣どうしでつながった組ごとに min(数, 目)/目 を足した値：目の数だけつながれば 1（そろって消える）
 // SHAPE：そろいかけの進み具合（phi）を得点に換算する倍率。学習の時だけ得点に足す（本当の得点には含めない）
 const SHAPE = 20;
-const seen = new Uint8Array(4096);
+const seen = new Uint8Array(4096); // 同じ目のつながりを数えるときの「見た」印
 // 同じコマのうちに何度も呼ばれる（CPU が 4 体とも考える）ので、コマごとに 1 回だけ数える
 // tickNo：コマの通し番号（コマが変わったら phi を数え直す）
 let tickNo = 0, phiTick = -1, phiVal = 0;
-function phiNow() { if (phiTick !== tickNo) { phiTick = tickNo; phiVal = phi(); } return phiVal; }
+function phiNow() { if (phiTick !== tickNo) { phiTick = tickNo; phiVal = phi(); } return phiVal; } // 盤面の良さ。1コマの間は同じなので、1度だけ計算する
 // マス i のいちばん上の、止まっているサイコロ（無ければ null）
 function restingTop(i) {
   const col = board.grid[i], d = col.length ? col[col.length - 1] : null;
@@ -75,13 +75,14 @@ function phi() {
 // nnMix：先読みで決まらない時に通常CPUの考え方を使うか（併用。重みを学ぶ・比べる試合では使わない）
 // cfg：カスタム（CPU設定の細かい設定）のとき、その設定そのもの
 function slotOf(nn, level, nnw = '', cfg = null, nnDepth = 0, nnMix = false) {
+  // 他の CPU の強さ：細かい設定があればそれ、無ければ段階の名前
   const base = cfg ? { ...cfg, preset: 'custom', species: -1, color: -1 } : presetSlot(level);
   return { ...base, nn, nnw, nnDepth, nnMix };
 }
 
 // 席ごとの「ニューラルか」。種類：eval（1 体だけニューラル・残りは CPU）／imitate（全員 CPU・その行動を写し取る）／self（全員ニューラル）／cpu（1 体だけニューラル・学ぶ）
 const ALL = [true, true, true, true], FIRST = [true, false, false, false], NONE = [false, false, false, false];
-const FLAGS = { eval: FIRST, imitate: NONE, dagger: ALL, distill: ALL, value: ALL, self: ALL, cpu: FIRST };
+const FLAGS = { eval: FIRST, imitate: NONE, dagger: ALL, distill: ALL, value: ALL, self: ALL, cpu: FIRST }; // 試合の種類ごとの、ニューラルが動かす席（最初の1匹・全員・なし）
 // SINK：学ぶために行動の記録（観測・選んだ手・得点）を残す種類（true）。まね系は記録でなく shown（正解つき）を残す
 const SINK = { value: false, eval: false, imitate: false, dagger: false, distill: false, self: true, cpu: true, duel: false };
 
@@ -99,11 +100,11 @@ function makeSeats({ kind, level, nnLevel, cfg, ws, mix }, dp) {
   ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
   return ws.map((p, i) => slotOf(!!p, level, 'duel' + i, cfg, dp));
 }
-const NO_HOOKS = { record: null, watch: null, teach: null, pick: null, vrec: null };
+const NO_HOOKS = { record: null, watch: null, teach: null, pick: null, vrec: null }; // 試合中に差し込む記録や手本を、全部外したもの
 // 思考のたびに呼ばれる差し込み口（nn.js の brain）を、試合の種類に合わせて作る。log：記録を入れる所
 function makeHooks(kind, { trajs, shown, vtraj }) {
-  const scoreNow = (c) => c.score + SHAPE * phiNow();
-  const show = (x, m, a) => shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a });
+  const scoreNow = (c) => c.score + SHAPE * phiNow(); // 学習に使う点：本当の点に、盤面の良さを少し足す
+  const show = (x, m, a) => shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a }); // まねの手本として見せる局面を1つ足す
   if (SINK[kind]) return { ...NO_HOOKS, record: (c, x, mask, a) => { trajs[c.id].push({ x, mask, a, score: scoreNow(c) }); } };
   switch (kind) {
     // ふつうのCPUが選んだ動きを正解にする
@@ -123,7 +124,7 @@ function makeHooks(kind, { trajs, shown, vtraj }) {
 }
 // value：局面ごとの特徴 vx と、そのあとの得点の増え方（割引合計）vy。finals：生き物ごとの最後の得点
 function valueSamples(vtraj, finals) {
-  const vx = [], vy = [];
+  const vx = [], vy = []; // 先読みの値の学習用：見た特徴と、その後の点
   vtraj.forEach((steps, i) => {
     if (!steps.length) return;
     const R = returns(steps, finals[i], GAMMA);
@@ -144,9 +145,10 @@ export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, see
   if (seed) seedRandom(mixSeed(seed));
   setupBoard(settings.size, settings.dens / 100, makeSetups());
   initSession(); G.state = 'play';
-  const perCreature = () => board.creatures.map(() => []);
+  const perCreature = () => board.creatures.map(() => []); // 生き物の数だけの空の一覧
   // trajs：生き物ごとの行動の記録（self・cpu）／shown：正解つきの局面（まね・dagger・distill）／vtraj：局面の特徴（value）
   const log = { trajs: perCreature(), shown: [], vtraj: perCreature() };
+  // 試合の間だけ「ためし」を変え、終わったら戻す
   const explore0 = brain.explore;
   Object.assign(brain, makeHooks(kind, log), { explore: exploreOf(kind) });
   // 試合を進める：1コマ＝1/30秒。時間切れ（over）まで、または上限まで

@@ -4,15 +4,16 @@
 // 自作（cu）には、条件つき（手数・連鎖数・本数）の問題をその場で作って入れる
 import { openGame } from './lib.mjs';
 
-const ALL = !process.argv.includes('--quick');
+const ALL = !process.argv.includes('--quick'); // --quick なら 10 問に1問
 const { page, errors, close } = await openGame();
 const t0 = Date.now();
 const res = await page.evaluate(async (ALL) => {
   const g = window.__game;
   const out = { tried: 0, fails: [] };
-  const busy = () => [...g.dice()].some((d) => d.anim) || !!g.creatures[0].anim;
-  const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 30); };
+  const busy = () => [...g.dice()].some((d) => d.anim) || !!g.creatures[0].anim; // まだ動いているか
+  const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 30); }; // n コマ進める
   const { LEVELS } = await import('/src/game/puzzle-gen.js'), { setSeed } = await import('/src/game/puzzle-rand.js'), { generatePlanned } = await import('/src/game/puzzle-plan-gen.js');
+  // 条件つきの自動作成（手数・連鎖・本数）でも作って、一緒に確かめる
   setSeed(3); g.PUZZLES.cu = [];
   for (const [m, c, k] of [[20, 0, 0], [0, 20, 0], [0, 0, 20], [20, 10, 11], [8, 3, 2]]) for (const n of [1, 6, 10]) g.PUZZLES.cu.push(generatePlanned(LEVELS[n - 1], { m, c, k }));
   for (const lv of Object.keys(g.PUZZLES)) {
@@ -21,6 +22,7 @@ const res = await page.evaluate(async (ALL) => {
       g.seed(1);
       g.startPuzzle(lv, i);
       run(5);
+      // 答えの手を1つずつ打つ。動きが止まってから次へ
       const steps = g.pzSteps(list[i].a);
       let ok = true;
       for (const st of steps) {
@@ -30,6 +32,7 @@ const res = await page.evaluate(async (ALL) => {
         run(2);
       }
       let t = 0;
+      // 最後の手の後、沈み終わってクリアになるまで待つ
       while (ok && !g.pz.solved && t++ < 600) run(1);
       out.tried++;
       if (!ok || !g.pz.solved) out.fails.push(`${lv} No.${i + 1}${ok ? '' : '（手が打てない）'}`);

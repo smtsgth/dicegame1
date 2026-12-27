@@ -1,7 +1,9 @@
 /* スマートフォン・小さい画面向けの調整（game.css と screens.css のあとに読み込んで、上書きする）。学習の窓の左右の並べ方もここ */
 /* ---- スマートフォン：名前・得点の窓、上の真ん中の表示、地図、転がした後の上面、終了の窓を画面に収める ---- */
 @media (max-width: 560px), (max-height: 500px) {
+  /* 地図は画面の 36% まで */
   #minimap { max-width: min(36vw, 36vh) !important; max-height: min(36vw, 36vh) !important; }
+  /* 名前・得点の一覧を詰める */
   #board { padding: 5px 7px; min-width: 0; column-gap: 6px; grid-template-columns: 12px auto minmax(0, max-content) auto minmax(3.6em, 1fr); }
   #board .row { font-size: 13px; line-height: 1.45; padding: 0 3px; }
   #board .rk { width: 12px; font-size: 11px; }
@@ -9,6 +11,7 @@
   #board .av img { width: 23px; height: 23px; margin-top: 3px; }
   #board .av img.low { margin-top: -4px; }
   #board .ai { font-size: 9px; }
+  /* 終わりの窓も、順位表が収まるように詰める */
   #over .panel { padding: 14px 14px; }
   #overtitle { font-size: 22px; margin: 0 0 4px; }
   #ranking { font-size: 13px; margin: 4px auto; }

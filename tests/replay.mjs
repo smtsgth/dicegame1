@@ -8,17 +8,18 @@ import { join } from 'node:path';
 import { openGame, replay, hash, ROOT } from './lib.mjs';
 
 const FILE = join(ROOT, 'tests/golden/replay.json');
-const UPDATE = process.argv.includes('--update');
+const UPDATE = process.argv.includes('--update'); // 記録し直すか
 
 import { SCENARIOS } from './scenarios.mjs';
 
-const golden = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {};
+const golden = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}; // 記録してある正解
 const out = {};
 let fails = 0;
 const { page, errors, close } = await openGame();
 for (const sc of SCENARIOS) {
   const t0 = Date.now();
   const r = await replay(page, { seed: sc.seed, level: sc.level, settings: sc.settings, frames: sc.sec * 30, every: 150 });
+  // 5秒ごとの盤面の印を、記録と順に比べる
   const marks = [];
   for (const m of r.marks) marks.push(await hash(JSON.stringify(m)));
   const summary = { state: r.state, t: r.end.t, fill: r.end.fill, dice: r.end.dice.length, scores: r.end.creatures.map((c) => c[2]), chains: r.end.creatures.map((c) => c[3]) };
@@ -29,6 +30,7 @@ for (const sc of SCENARIOS) {
   if (r.aiErrors) { ok = false; msg = `CPU のエラー ${r.aiErrors} 回`; }
   else if (g && !UPDATE) {
     const i = g.marks.findIndex((h, k) => h !== marks[k]);
+    // 違っていたら、最初に違った時刻と、点などのまとめを出す
     if (i >= 0 || g.end !== out[sc.name].end) {
       ok = false;
       msg = `${i >= 0 ? (i + 1) * 5 : sc.sec}秒の時点で違う  記録 ${JSON.stringify(g.summary)}  今 ${JSON.stringify(summary)}`;

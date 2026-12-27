@@ -42,9 +42,11 @@ defaultSettings =
 jsMin :: Number -> Number -> Number
 jsMin a b = if Number.isNaN a || Number.isNaN b then Number.nan else if a < b then a else b
 
+-- JavaScript の Math.max と同じ
 jsMax :: Number -> Number -> Number
 jsMax a b = if Number.isNaN a || Number.isNaN b then Number.nan else if a > b then a else b
 
+-- 範囲に収める
 clampN :: Number -> Number -> Number -> Number
 clampN lo hi v = jsMax lo (jsMin hi v)
 
@@ -104,6 +106,7 @@ migrate i =
 -- CPU の枠の初期値：設定の強さ（知らない名前なら「ふつう」）のプリセットの値と、「自動」「無効」の初期値
 type SlotJs = { preset :: String, level :: Level, auto :: Array String, off :: Array String }
 
+-- CPU 1匹ぶんの初期の設定
 defaultSlot :: String -> SlotJs
 defaultSlot ai =
   let

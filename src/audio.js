@@ -6,6 +6,7 @@ import { PARTS, SONG_MIX } from './data/songs.js';
 
 // リバーブ用のインパルス応答（指数で減衰するノイズ）を作る。ctx：音の文脈、secs：長さ、decay：減衰の強さ
 function impulse(ctx, secs, decay) {
+  // 左右2つの音の列に、だんだん小さくなる雑音を入れる
   const len = Math.floor(ctx.sampleRate * secs);
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {

@@ -7,18 +7,20 @@ import { settings } from '../game/settings.js';
 export function createQuality(renderer, scene, sun) {
   // スマートフォン・タブレット（指で触る画面）で「自動」のときは、景色（草・花・木）を減らし、影も粗くして始める
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  const TOUCH_AUTO = { ...QUALITY.auto, shadow: 1024, scenery: 'low' };
-  const qcfg = () => (settings.quality === 'auto' && touch ? TOUCH_AUTO : QUALITY[settings.quality] || QUALITY.auto);
+  const TOUCH_AUTO = { ...QUALITY.auto, shadow: 1024, scenery: 'low' }; // スマホの「自動」は影と景色を控えめに
+  const qcfg = () => (settings.quality === 'auto' && touch ? TOUCH_AUTO : QUALITY[settings.quality] || QUALITY.auto); // 今の設定での画質の表
   // 自動のときは、画面が広いほど細かさを下げて描く点の数を抑える（大きな画面・全画面で重くならないように）
   // スマートフォン・タブレットは描く力が小さいので、点の数をさらに抑える
   const PIX_BUDGET = touch ? 1.1e6 : 2.4e6, MIN_PR = 0.5;
-  const fitPR = () => Math.sqrt(PIX_BUDGET / Math.max(1, window.innerWidth * window.innerHeight));
+  const fitPR = () => Math.sqrt(PIX_BUDGET / Math.max(1, window.innerWidth * window.innerHeight)); // 画面の画素の合計が予算に収まる倍率
+  // 画質の設定・端末・予算のうち、いちばん小さいもの
   const maxPR = () => {
     const pr = Math.min(window.devicePixelRatio || 1, qcfg().pr);
     return settings.quality === 'auto' ? Math.max(MIN_PR, Math.min(pr, fitPR())) : pr;
   };
+  // 自動で解像度を変えるための状態：pr 今の倍率、frames・time 数えた枚数と時間、cool 変えた後に待つ回数、slow 遅かった回数
   const dynRes = { pr: 0, frames: 0, time: 0, cool: 0, slow: 0 };
-  const needsMat = () => scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+  const needsMat = () => scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }); // 影の有無や種類を変えたときは、全部の材質を作り直す
   // 影の絵の大きさを変える（古い絵は捨てて作り直す）
   const setShadowSize = (n) => {
     sun.shadow.mapSize.set(n, n);
@@ -28,8 +30,10 @@ export function createQuality(renderer, scene, sun) {
   function applyQuality() {
     const q = qcfg();
     // 影：設定で「なし」なら消す。「あり」なら（自動で消していても）付け直す
+    // 変わったものだけを当て直す（材質の作り直しは重い）
     const shadowOn = settings.shadows !== 'off';
     if (renderer.shadowMap.enabled !== shadowOn) { renderer.shadowMap.enabled = shadowOn; needsMat(); }
+    // 自動の調整は、最大の解像度から始め直す
     dynRes.slow = 0;
     dynRes.pr = maxPR();
     setRes(dynRes.pr);
@@ -62,12 +66,15 @@ export function createQuality(renderer, scene, sun) {
   function autoResolution(realDt) {
     if (settings.quality !== 'auto' || document.hidden) return;
     if (realDt > 1) return; // 別のタブから戻ったときなど
+    // 0.5 秒ごとに平均の描く時間を見て、倍率を決め直す
     dynRes.frames++; dynRes.time += realDt;
     if (dynRes.time < 0.5) return;
     const ms = (dynRes.time / dynRes.frames) * 1000;
     dynRes.frames = 0; dynRes.time = 0;
+    // 変えた直後は落ち着くまで様子を見る
     if (dynRes.cool > 0) { dynRes.cool--; return; }
     const pr = nextPR(ms);
+    // ごくわずかな差では変えない（変えるたびに画面の作り直しになる）
     if (Math.abs(pr - dynRes.pr) > 0.02) {
       dynRes.pr = pr; dynRes.cool = 1;
       setRes(pr);

@@ -1,14 +1,14 @@
 // ゲームの決まった値（速さ・方向・色・人数の上限）。時間の単位はすべて秒
 // 転がし・押し・跳び・歩きの速さ（1.5倍速）
 export const ACT_SPEED = 1.5;
-export const ROLL_TIME = 0.2 / ACT_SPEED;
-export const SLIDE_TIME = 0.18 / ACT_SPEED;
-export const WALK_TIME = 0.16 / ACT_SPEED;
-export const JUMP_TIME = 0.34 / ACT_SPEED;
-export const HOP_TIME = 0.22 / ACT_SPEED;
+export const ROLL_TIME = 0.2 / ACT_SPEED; // 転がす時間（秒）
+export const SLIDE_TIME = 0.18 / ACT_SPEED; // サイコロが滑る時間
+export const WALK_TIME = 0.16 / ACT_SPEED; // 1歩の時間
+export const JUMP_TIME = 0.34 / ACT_SPEED; // 跳ぶ時間
+export const HOP_TIME = 0.22 / ACT_SPEED; // 飛び降りる時間
 // 沈む・湧き上がるのにかかる時間の標準（設定で変えられる。settings.sinkTime / riseTime）
 export const SINK_TIME = 1.0;
-export const RISE_TIME = 0.875;
+export const RISE_TIME = 0.875; // 湧き上がる時間の初期値（秒）
 export const FLIP_TIME = 0.46 / ACT_SPEED;     // サイコロごとジャンプの時間
 
 // 方向 0〜3 ＝ 奥（-z）・右（+x）・手前（+z）・左（-x）の、x と z の増分

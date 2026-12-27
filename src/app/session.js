@@ -12,6 +12,7 @@ const CPU_NAMES = Array.from({ length: MAX_PLAYERS }, (_, i) => `CPU${i + 1}`);
 // 試合に出る生き物の一覧 [{ name, isAI, species, color, ai, aiName }…] を作る。
 // 人が遊ぶなら最初が「あなた」。CPU の枠（settings.aiSlots）の順に残りを埋め、種族・色が「おまかせ」ならなるべく被らない乱数で決める
 export function makeSetups() {
+  // 人の席・CPU の席を、設定から順に作る
   const list = [];
   const used = new Set();
   if (settings.control === 'human') {
@@ -32,6 +33,7 @@ export function makeSetups() {
       sp = s2; col = c2;
     }
     used.add(sp * 10 + col);
+    // 人が遊ぶときは CPU の名前、観戦では種類の名前
     list.push({ name: settings.control === 'human' ? CPU_NAMES[k] : `${SPECIES[sp].name}`, isAI: true, species: sp, color: col,
       ai: { ...resolveAuto(slot, settings), nn: !!slot.nn, nnw: slot.nn ? slot.nnw || '' : '' }, aiName: slot.nn ? 'ニューラル' : AI_LEVEL_NAMES[slot.preset] });
     k++;

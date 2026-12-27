@@ -4,8 +4,9 @@
 // steps：{ cap: 説明, key: 押すキーの表示, dir, mode, dist, wait: 次までの秒数 }。dir が無いものは説明だけ
 // goal(e)：自分の操作で起きた出来事 e（{type:'move',kind} / {type:'roll'} / {type:'flip'} / {type:'slide'} / {type:'clear',chain,isOne}）で達成になるか
 // 沈んでいる途中のサイコロのかたまり（上の目 top を、目の数以上つなげて置く）
-const sinkGroup = (top, cells) => cells.map(([x, z]) => ({ x, z, top, sinking: true }));
+const sinkGroup = (top, cells) => cells.map(([x, z]) => ({ x, z, top, sinking: true })); // 同じ目の「沈んでいる途中」のサイコロを、マスの一覧から作る
 
+// dice のうち next は隣に来る目の指定、steps は手本の1手ずつ（cap 説明・key 見せるキー・dir 向き・wait 次まで待つ秒）、goal は「できた」とみなす動き
 export const LESSONS = [
   {
     title: 'サイコロを消す',

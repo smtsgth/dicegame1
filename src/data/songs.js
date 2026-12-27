@@ -25,6 +25,7 @@ export const DRUMS = {
 };
 
 // 曲データ（すべてこのゲームのためのオリジナル。パラメータから自動作曲する）
+// 1曲＝和音の進み方（A・B。音階の何番目か）と、旋律・ベース・太鼓の型の名前。旋律は seed から自動で作る
 export const SONGS = [
   { title: 'はじまりの草原', bpm: 112, key: 60, mode: 'major', A: [0, 4, 5, 3], B: [3, 4, 2, 5], lead: 'square', bass: 'pop', drums: 'pop', arp: true, pad: true, seed: 11, density: 0.75 },
   { title: 'コロコロ行進曲', bpm: 120, key: 62, mode: 'major', A: [0, 3, 4, 0], B: [5, 3, 1, 4], lead: 'square', bass: 'march', drums: 'march', arp: false, pad: false, seed: 23, density: 0.8 },

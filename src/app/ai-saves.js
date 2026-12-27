@@ -7,15 +7,15 @@ import { btnHtml, esc } from './html.js';
 
 // CPU 設定の窓（ai-panel.js）から受け取る：tab() 選んでいる CPU の番号・slot() その設定・setSlot(s) 入れ替え・count() CPU の数・render() 窓を描き直す
 let ui;
-export function initAiSaves(o) { ui = o; }
+export function initAiSaves(o) { ui = o; } // CPU設定の窓から、今の札と設定の読み書きを受け取る
 
-const AI_SAVE_KEY = 'korokoro-aisaves', AI_SAVE_N = 8;
+const AI_SAVE_KEY = 'korokoro-aisaves', AI_SAVE_N = 8; // 保存の名前・保存できる数
 // 保存した CPU 設定（8組）を読む
 const loadAiSaves = () => {
   const a = loadJSON(AI_SAVE_KEY); // 無い・壊れていたら空
   return Array.isArray(a) ? Array.from({ length: AI_SAVE_N }, (_, i) => a[i] || null) : Array(AI_SAVE_N).fill(null);
 };
-let aiSaves = loadAiSaves(), aiSaveSel = 0, aiSaveFlash = -1;
+let aiSaves = loadAiSaves(), aiSaveSel = 0, aiSaveFlash = -1; // 保存した組・選んでいる枠・光らせる枠
 // 保存日時を「月/日 時:分」の文字に
 const saveDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 // 保存枠の名前（無ければ「設定N」）
@@ -26,6 +26,7 @@ function storeAiSaves() { saveJSON(AI_SAVE_KEY, aiSaves); }
 export function renderAiSaves(n) {
   const el = $('aisaves');
   if (n === 0) { el.innerHTML = ''; return; }
+  // 枠の釦を並べ、選んだ枠の名前と「保存」「呼出」を下に出す
   const sel = aiSaves[aiSaveSel];
   const slots = aiSaves.map((v, i) => btnHtml(`<span class="nm">${esc(saveName(v, i))}</span>`, {
     cls: `sv${v ? ' has' : ''}${i === aiSaveSel ? ' on' : ''}${i === aiSaveFlash ? ' flash' : ''}`, data: { sel: i },
@@ -37,6 +38,7 @@ export function renderAiSaves(n) {
   const load = btnHtml('呼出', { data: { act: 'load' }, title: `${no} の設定を ${cpu} に呼び出す`, disabled: !sel });
   el.innerHTML = `<div class="ttl">設定の保存（${AI_SAVE_N}組まで）</div><div class="grid">${slots}</div>
     <div class="bt"><label class="svname">名前 ${nameBox}</label>${save}${load}</div>`;
+  // 光らせるのは保存した直後の1回だけ
   aiSaveFlash = -1;
 }
 // 名前の変更（入力するたびに保存し、番号の釦の表示も変える）

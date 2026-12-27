@@ -128,6 +128,7 @@ riseStep riseTime dt h0 =
 boardFill :: Array (Array { state :: String }) -> Number
 boardFill grid = toNumber (A.length (A.filter hasStanding grid)) / toNumber (A.length grid)
 
+-- 止まっているサイコロがあるか
 hasStanding :: Array { state :: String } -> Boolean
 hasStanding = A.any \d -> d.state /= "sinking"
 

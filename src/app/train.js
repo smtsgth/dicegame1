@@ -27,8 +27,9 @@ const IMITATE_UPDATES = 900, EVAL_EVERY = 5, EVAL_GAMES = 2;
 // Worker が作れない端末では、メインスレッドで 1 試合ずつ回す。
 // 並列数（同時に回す試合の数）の初期値：コア数 −1（スマホは 2）まで。端末に覚えた値があればそれ
 const PAR_KEY = 'korokoro-nn-par';
-const maxPar = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
+const maxPar = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)); // 並列の上限：CPU の数より1つ少なく（画面のために空ける）、8 まで
 trainer.par = Math.min(maxPar(), /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 2 : maxPar());
+// 前に選んだ並列の数
 const savedPar = +loadStr(PAR_KEY); if (savedPar >= 1) trainer.par = Math.min(savedPar, 8);
 trainer.gpu = 4;   // 1 回の更新に使う試合数（多いほど安定、少ないほど更新が速い）
 const savedGames = +loadStr(PAR_KEY + '-games'); if (savedGames >= 4) trainer.gpu = Math.min(savedGames, 32);
@@ -50,6 +51,7 @@ const waiting = new Map();   // 試合の番号 → 結果を待つ約束
 
 // 試合の Worker を n 個作る。1つも作れない端末では空を返す（メインスレッドで1試合ずつ回す）
 function makePool(n) {
+  // 係（Worker）を n 人雇う。作れなければ、この画面の中で回す
   const ws = [];
   try {
     for (let i = 0; i < n; i++) {
@@ -64,6 +66,7 @@ function makePool(n) {
 }
 // 仕事の待ち行列と、空いている Worker への割り当て。Worker の重みが古ければ（w.sent !== ver）、仕事に新しい重みを付けて送る
 const queue = [];
+// 空いた係に、待っている試合を渡す
 function pump() {
   for (const w of pool) {
     if (w.busy || !queue.length) continue;
@@ -76,6 +79,7 @@ function pump() {
 function runGames(kind, n) {
   const spec = oppSpec();
   if (!pool.length) return Promise.resolve([]);
+  // 結果が届く順番はばらばらでよい。全部そろったら進む
   const ps = Array.from({ length: n }, () => new Promise((res) => {
     const id = ++jobNo; waiting.set(id, res);
     queue.push({ id, kind, ...spec, depth: trainer.depth, ddepth: trainer.distillDepth, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 });
@@ -85,9 +89,10 @@ function runGames(kind, n) {
 }
 // 1回待つ（画面を固めないため）。タブが裏にあっても止まりにくい Worker の時計を使い、無ければ setTimeout
 const tick = () => new Promise((resolve) => {
-  const done = () => { timer = 0; resolve(); };
+  const done = () => { timer = 0; resolve(); }; // 時間が来た
   if (clock) { timer = 1; clock.onmessage = done; clock.postMessage(0); } else timer = setTimeout(done, 0);
 });
+// 画面が裏に回ると遅くなる普通のタイマーの代わりに、別の係に時間を計らせる
 function makeClock() {
   try {
     const url = URL.createObjectURL(new Blob(['onmessage=()=>setTimeout(()=>postMessage(0),0)'], { type: 'text/javascript' }));
@@ -110,7 +115,7 @@ async function playInline(kind, n, my) {
   }
   return out;
 }
-const games = (kind, n, my) => (pool.length ? runGames(kind, n) : playInline(kind, n, my));
+const games = (kind, n, my) => (pool.length ? runGames(kind, n) : playInline(kind, n, my)); // 試合を n 回：係がいれば任せ、いなければここで回す
 
 // 基礎の学習は 3 段：ふつうのCPUの動きを見る → 自分で動いた局面をふつうのCPUに直してもらう → 先読みが選んだ動きを写す
 export const mimicKind = () => (trainer.updates < IMITATE_UPDATES / 3 ? 'imitate' : trainer.updates < IMITATE_UPDATES * 2 / 3 ? 'dagger' : 'distill');
@@ -128,6 +133,7 @@ function statusText(m) {
 
 // 強さを測る：先読みありで通常CPUと EVAL_GAMES 試合して、ニューラルとCPUの平均得点を記録する。ベストの重みも更新
 async function evaluate(my) {
+  // 止められた後に届いた結果は捨てる（my は始めた回の番号）
   const rs = await games('eval', EVAL_GAMES, my); if (gen !== my || !rs.length) return;
   trainer.evals.push({ u: trainer.updates, nn: mean(rs.map((r) => r.scores[0])), cpu: mean(rs.map((r) => (r.scores[1] + r.scores[2] + r.scores[3]) / 3)) });
   trackBest();
@@ -138,6 +144,7 @@ async function evaluate(my) {
 let lw = null;
 // rs：試合の記録の束。まね系は学習率 0.003 で、正解を当てる更新。戻り値は「更新が終わった」時に解ける約束
 function learn(rs, kind) {
+  // まねの段階は、学ぶ速さを固定する
   const lr = isMimic(kind) ? 0.003 : undefined;
   if (!ctl.learner) {
     ctl.learner = lw ? { lr } : new Learner(brain.net, lr ? { lr } : {});
@@ -161,6 +168,7 @@ async function loop(my) {
     ver++; trainer.updates++;
     if (isMimic(kind)) {
       if (trainer.updates % 2 === 0) save();
+      // まねが済んだら、自己対戦へ移る
       if (trainer.updates >= IMITATE_UPDATES) { trainer.phase = 'self'; ctl.learner = null; trainer.status = statusText('eval'); changed(); await evaluate(my); }
     } else {
       trainer.hist.push(mean(scores));
@@ -168,6 +176,7 @@ async function loop(my) {
     }
     return gen === my;
   };
+  // 更新の計算と次の試合を同時に進め、待ち時間を減らす
   while (trainer.running && gen === my) {
     const w = pool.length || 1, n = Math.ceil(trainer.gpu / w) * w;   // 並列数の倍数にして、遊ぶ Worker を作らない
     const kind = trainer.phase === 'imitate' ? mimicKind() : trainer.opp.mode === 'cpu' ? 'cpu' : 'self';

@@ -57,6 +57,7 @@ type Action = { kind :: String, x :: Int, z :: Int, rolls :: Int, dist :: Int }
 -- 投げたサイコロが落ちる所（k = 何マス先か、top = 間で越える高さ）
 type Target = { x :: Int, z :: Int, lv :: Int, k :: Int, top :: Number }
 
+-- 向き → x と z の増分
 dirXZ :: Int -> { dx :: Int, dz :: Int }
 dirXZ = case _ of
   0 -> { dx: 0, dz: -1 }
@@ -84,15 +85,19 @@ holdY = 1.25
 creatureH :: Number
 creatureH = 0.95
 
+-- 行動1つ。くわしい値は、作った後で書き換える
 act :: String -> Int -> Int -> Action
 act kind x z = { kind, x, z, rolls: 0, dist: 0 }
 
+-- 何もしない
 none :: Action
 none = act "none" 0 0
 
+-- ぶつかった（音だけ）
 bump :: Action
 bump = act "bump" 0 0
 
+-- マスのいちばん上のサイコロ
 atM :: View -> Int -> Int -> Maybe Die
 atM w x z = toMaybe (w.at x z)
 
@@ -119,6 +124,7 @@ decide w c dir mode dist
           Just h
             | not (still w h) -> bump
             | otherwise ->
+                -- サイコロごとジャンプ：床なら距離ぶん回り、サイコロの上なら1回転して積む
                 let
                   tx = c.x + dx * dist
                   tz = c.z + dz * dist
@@ -232,6 +238,7 @@ throwTarget w c dir = go 1 (w.surface c.x c.z + holdY) Nothing
           else
             let
               cr = w.creatureAt x z
+              -- そこまでに越えるいちばん高い所（投げる弧の高さになる）
               top' = max top (w.surface x z + (if cr then creatureH else 0.0))
               h = w.height x z
               ok = not cr && h < w.maxStack && maybe true (still w) (atM w x z)
@@ -260,5 +267,6 @@ placeTarget w c dir =
       else if h >= w.maxStack || not stillTop || abs (toNum h - w.surface c.x c.z) > 1.01 then Nothing
       else Just { x: tx, z: tz, lv: h }
 
+-- 整数 → 小数
 toNum :: Int -> Number
 toNum = Int.toNumber

@@ -45,5 +45,5 @@ Object.assign(view, {
     scene.add(mesh); scene.add(label);
     return { mesh, label };
   },
-  removeCreature(c) { scene.remove(c.mesh); scene.remove(c.label); },
+  removeCreature(c) { scene.remove(c.mesh); scene.remove(c.label); }, // 退場：体と名札を外す
 });

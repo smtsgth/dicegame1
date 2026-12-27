@@ -77,7 +77,7 @@ try {
   await page.click('#aipresets [data-p="oni"]');
   let s0 = await slot0();
   check('強さのボタンでニューラルの指定が残る', s0.preset === 'oni' && s0.nn && s0.nnDepth === 3 && s0.nnMix, JSON.stringify(s0));
-  const setLevel = (p) => ev((v) => { const el = document.getElementById('ailevel'); el.value = v; el.dispatchEvent(new Event('change')); }, p);
+  const setLevel = (p) => ev((v) => { const el = document.getElementById('ailevel'); el.value = v; el.dispatchEvent(new Event('change')); }, p); // CPU の強さの欄を選ぶ
   await setLevel('easy');
   s0 = await slot0();
   check('全体の「CPUの強さ」でもニューラルの指定が残る', s0.preset === 'easy' && s0.nn && s0.nnDepth === 3 && s0.nnMix, JSON.stringify(s0));
@@ -141,7 +141,7 @@ try {
   check('お題の一覧が開く', await visible('pzlist'));
   // 自動作成の条件：手数が足りないと作れない。足りれば、条件つきの問題ができる
   await page.click('#pztabs button[data-l="cu"]');
-  const setGen = (o) => ev((o) => { for (const [k, v] of Object.entries(o)) { const e = document.getElementById('pzgen' + k); e.value = v; e.dispatchEvent(new Event('input')); } }, o);
+  const setGen = (o) => ev((o) => { for (const [k, v] of Object.entries(o)) { const e = document.getElementById('pzgen' + k); e.value = v; e.dispatchEvent(new Event('input')); } }, o); // 自動作成のつまみを動かす
   await setGen({ m: 5, c: 4, k: 3, cnt: 1 });
   check('手数が足りない条件では作れない', await ev(() => document.getElementById('pzgenbtn').disabled && document.getElementById('pzgenst').textContent.includes('6手以上')));
   await setGen({ m: 7 });
