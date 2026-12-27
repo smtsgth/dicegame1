@@ -1,6 +1,7 @@
 -- ゲームが使う PureScript の入口（src/ps.js にまとめる）
 module Bundle
-  ( module AI
+  ( module AI.Js
+  , module AI.Types
   , module Rules
   , module Act
   , module AIConfig
@@ -11,7 +12,8 @@ module Bundle
   ) where
 
 -- CPU の思考・ルール・CPU の設定・行動の判定・ゲームの進行・空中技・設定の移行・お題のシミュレーターの順
-import AI (emptyMind, emptyStats, modesJs, thinkJs)
+import AI.Js (modesJs, thinkJs)
+import AI.Types (emptyMind, emptyStats)
 import Rules (chainMul, checkMatch, points)
 import AIConfig (paramDefsJs, levelsJs, levelNamesJs, tipTextJs, offDefault, autoDefault, autoEnabled, resolveAuto)
 import Act (decide, grabbable, throwTarget, placeTarget, climbH, jumpH)

@@ -1,4 +1,4 @@
-// CPU の思考ルーチン（purs/src/AI.purs の think）が、記録しておいた答え（ai-golden.json）と同じ手を選ぶかを確かめる
+// CPU の思考ルーチン（purs/src/AI.purs の think。入口は AI/Js.purs）が、記録しておいた答え（ai-golden.json）と同じ手を選ぶかを確かめる
 //   node purs/test/check-ai.mjs [試す盤面の数（最大は記録した数）]
 // 答えは、JavaScript 版の think（PureScript へ移す前の src/ai.js。git の履歴にある）で記録したもの。
 // 乱数の盤面・生き物・性格を作って続けて6手ずつ考えさせ、選んだ手・覚えていること（履歴・目標・気まぐれの残りなど）・
@@ -7,7 +7,8 @@
 //   AI_BIG=1 AI_LEVEL=oni node purs/test/check-ai.mjs 150 … 広い盤面・強さ「おに」で速さだけを測る（答えとは比べない）
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import * as P from '../output/AI/index.js';
+import * as Js from '../output/AI.Js/index.js';
+import * as Types from '../output/AI.Types/index.js';
 import { makeWorld, makeParams, ri, conv, jsWorld } from './world.mjs';
 
 const golden = JSON.parse(readFileSync(new URL('./ai-golden.json', import.meta.url), 'utf8')); // 記録した正解
@@ -30,19 +31,19 @@ for (let r = 0; r < RUNS; r++) {
   const { G, me } = makeWorld();
   const p = makeParams();
   const seed = 1 + ri(0x7ffffffe);
-  let ctx = { seed, mind: P.emptyMind, stats: P.emptyStats };
+  let ctx = { seed, mind: Types.emptyMind, stats: Types.emptyStats };
   const lines = [];
   // 続けて何手か考える（覚えていることを持ち越す）。行き先が盤面の中なら、そこへ移って次を考える
   for (let k = 0; k < 6; k++) {
-    ctx = { ...ctx, stats: P.emptyStats };
+    ctx = { ...ctx, stats: Types.emptyStats };
     const t = performance.now();
-    const res = P.thinkJs(jsWorld(G, me))({ x: me.x, z: me.z, held: conv(me.held) })(p)(ctx);
+    const res = Js.thinkJs(jsWorld(G, me))({ x: me.x, z: me.z, held: conv(me.held) })(p)(ctx);
     tPS += performance.now() - t;
     ctx = res.ctx;
     thinks++;
     if (res.move) moves++;
-    const mind = P.mindJs(ctx);
-    lines.push(line(res.move, mind, Object.fromEntries(P.modesJs(ctx).map((o) => [o.key, o.n])), ctx.stats.think, ctx.stats.explore, ctx.seed));
+    const mind = Js.mindJs(ctx);
+    lines.push(line(res.move, mind, Object.fromEntries(Js.modesJs(ctx).map((o) => [o.key, o.n])), ctx.stats.think, ctx.stats.explore, ctx.seed));
     // 次に行くつもりのマスへ動かして、続きを考えさせる
     const nx = mind.next;
     if (nx && G.inBounds(nx[0], nx[1]) && !G.creatureAt(nx[0], nx[1], me)) { me.x = nx[0]; me.z = nx[1]; }
