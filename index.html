@@ -13,19 +13,24 @@
 <link rel="stylesheet" href="src/css/cpu-panel.css" />
 </head>
 <body>
+<!-- 3D の画面（three.js の canvas）を入れる所と、画面全体の光 -->
 <div id="app"></div>
 <div id="flash"></div>
 
 <!-- HUD -->
 <div id="hud" class="hidden">
+  <!-- 左上：名前・得点の一覧（中身は src/app/hud.js） -->
   <div id="board"></div>
+  <!-- 右上：地図と、しまっている時に出す釦 -->
   <canvas id="minimap" width="180" height="180" title="クリック / L キーで 地図の大きさ・非表示を切り替え"></canvas>
   <button id="mapbtn" class="hidden" title="地図を出す（L キー）" aria-label="地図を出す"><img class="ico" src="assets/icons/map.svg" width="28" height="28" alt="" /></button>
+  <!-- 上の真ん中：残り時間・レベル・盤面の埋まり具合 -->
   <div id="topcenter">
     <div id="timerrow"><span id="timer">0:00</span><span id="lvtag">LEVEL 1</span></div>
     <div id="filllabel">盤面のサイコロ <span id="fillpct">0%</span>（<span id="endtxt">80%</span>で終了）</div>
     <div id="fillbar"><div id="fill"></div></div>
   </div>
+  <!-- 足元のサイコロの目（転がした後の上面・展開図。src/app/compass.js） -->
   <div id="compass" title="クリック / 1 キーで 転がした後の上面・展開図 を切り替え">
     <div class="cface" id="cf-up"></div>
     <div class="cface" id="cf-left"></div>
@@ -35,7 +40,9 @@
     <div class="cface" id="cf-bottom"></div>
     <div id="compasslbl"></div>
   </div>
+  <!-- 曲が替わった時の曲名 -->
   <div id="songtoast"></div>
+  <!-- キー・マウスの操作説明 -->
   <div id="help">
     <div><b class="hg">移動</b> <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動・転がす</span> <span><kbd>Space</kbd><span class="pl">+</span>方向 2マス跳ぶ</span> <span><kbd>Shift</kbd><span class="pl">+</span>方向 飛び降りる / 押し飛ばす</span> <span><kbd>Shift</kbd><span class="pl">+</span><kbd>Space</kbd> / <kbd>Shift</kbd><span class="pl">+</span><kbd>X</kbd> 1マス</span></div>
     <div><b class="hg">サイコロ</b> <span><kbd>X</kbd><span class="pl">+</span>方向 サイコロごとジャンプ（床では1マス押し）</span> <span><kbd>K</kbd> 持ち上げる・投げる（<kbd>K</kbd><span class="pl">+</span>方向 その向きへ）</span> <span><kbd>Shift</kbd><span class="pl">+</span><kbd>K</kbd> 置く</span> <span><kbd>J</kbd> 空中技（<kbd>Shift</kbd><span class="pl">+</span><kbd>J</kbd> 大技）</span></div>
@@ -43,6 +50,7 @@
     <div><b class="hg">視点ほか</b> <span><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd><kbd>F</kbd> 視点</span> <span><kbd>Tab</kbd> 追う相手</span> <span><kbd>G</kbd> 視点固定</span> <span><kbd>L</kbd> 地図</span> <span><kbd>1</kbd> 足元の目</span> <span><kbd>N</kbd>/<kbd>B</kbd> 次/前の曲</span> <span><kbd>M</kbd> 消音</span> <span><kbd>P</kbd> ポーズ</span> <span><kbd>H</kbd> 操作説明</span></div>
   </div>
   <button id="helpbtn" type="button" title="操作説明を出す・しまう（H キー）" aria-label="操作説明を出す・しまう">⌨ 操作説明</button>
+  <!-- 指で遊ぶ時の釦：十字（data-dir は向き 0=奥 1=右 2=手前 3=左）と、行動・視点・一時停止 -->
   <div id="pad">
     <button data-dir="0" class="pbtn up">▲</button>
     <button data-dir="3" class="pbtn left">◀</button>
@@ -68,7 +76,9 @@
   <p id="tutcap"></p>
   <div class="tutbtns"><button id="tutdemo" class="keybtn violet">お手本を最初から<kbd>O</kbd></button><button id="tuttry" class="keybtn gold">自分の側をやり直す<kbd>T</kbd></button><button id="tutskip" class="keybtn green">とばす<kbd>&gt;</kbd></button><button id="tutnext" class="keybtn green"><span></span><kbd>&gt;</kbd></button></div>
 </div>
+<!-- お手本で押しているキーの大きな表示 -->
 <div id="tutkey"></div>
+<!-- お題を解いている間の窓（目標・条件・残り回数・もどす・やりなおし・前後の問題） -->
 <div id="pzpanel" class="hidden">
   <div class="tuthead"><span id="pzname"></span><span class="sp1"></span><button id="pzmenu" class="keybtn">一覧<kbd>I</kbd></button><button id="pzquit" class="keybtn">やめる<kbd>Y</kbd></button></div>
   <p id="pzgoal"></p>
@@ -83,6 +93,7 @@
   <p id="askquitmsg"></p>
   <div class="askbtns"><button id="askquitno" class="keybtn green">続ける<kbd>Esc</kbd></button><button id="askquityes" class="keybtn gold">やめる<kbd>Y</kbd></button></div>
 </div></div>
+<!-- 点や連鎖の文字（浮き上がって消える）と、画面の真ん中の大きな文字 -->
 <div id="popups"></div>
 <div id="bigtext"></div>
 
@@ -92,6 +103,7 @@
     <div class="ttlbar"><div class="ttlside" id="ttll"></div><h1><span class="ttlspark">✦</span>コロコロダイス <small>× モフ</small><span class="ttlspark r">✦</span></h1><div class="ttlside" id="ttlr"></div></div>
     <p class="lead">モフを動かしてサイコロを転がそう。上面の目が同じサイコロを <b>目の数以上</b> つなげると沈んで消える！</p>
     <div class="titlegrid">
+    <!-- 生き物選び：見本・名前・能力値・色・種類 -->
     <div id="picker">
       <div class="pickhead">あなたの生き物</div>
       <canvas id="preview" width="160" height="160"></canvas>
@@ -100,6 +112,7 @@
       <div id="colors"></div>
       <div id="species"></div>
     </div>
+    <!-- 今の設定のまとめと、設定の窓を開く釦 -->
     <div id="setsum">
       <div class="pickhead">いまの設定</div>
       <dl id="setsumlist"></dl>
@@ -173,6 +186,7 @@
         <select id="shadows" data-seg><option value="on">あり</option><option value="off" data-s="なし">なし（軽い）</option></select></label>
     </fieldset>
     <fieldset class="sgroup"><legend>音</legend>
+      <!-- 曲の選択（一覧・前後の曲・シャッフル） -->
       <div class="sbgm">
         <label>BGM
           <span id="setsongwrap" title="押すと曲の一覧・ホイールを回すと曲を切り替え"><span id="setsong"></span><select id="bgmsel" aria-label="BGM"></select></span></label>
@@ -183,6 +197,7 @@
         <label>BGM音量 <input id="bgmvol" type="range" min="0" max="100" value="50" /></label>
         <label>効果音音量 <input id="sevol" type="range" min="0" max="100" value="80" /></label>
       </div>
+      <!-- 声部（メロディ・伴奏など）ごとの音量。つまみは src/app/part-volume.js が作る -->
       <div class="spart"><div class="sparthead">BGMの声部ごとの音量<button id="partresetall" class="mini" type="button" title="すべての声部を 100%（そのまま）に戻す">↺ 100%に戻す</button></div>
         <small class="hint">曲ごとのつり合いは自動で整えてあります。好みに調整できます（100%＝そのまま）</small>
         <div id="partvols"></div></div>
@@ -218,7 +233,9 @@
     <li><b>消え方</b>　そろうと沈み始め、次にサイコロを動かし終わると消える</li>
     <li><b>連鎖</b>　沈んでいるサイコロの隣に、同じ目をつなげると続く</li>
   </ul>
+  <!-- 難易度のタブ -->
   <div id="pztabs"></div>
+  <!-- 自動作成の操作（「自作」のタブを選んだ時だけ出す） -->
   <div id="pzgen">
     <div class="pickhead">お題の自動作成（答えがあることを確かめた問題だけを作ります）</div>
     <div class="settings">
@@ -237,6 +254,7 @@
     <div class="seg"><button type="button" id="pzgenbtn" class="on">つくる</button><button type="button" id="pzgenclear">自作を全部消す</button></div>
     <p class="note" id="pzgenst"></p>
   </div>
+  <!-- 問題の釦の一覧 -->
   <div id="pzgrid"></div>
   <button id="pzlistclose" class="big alt">閉じる</button>
 </div></div>
@@ -273,6 +291,7 @@
     <label>1回の更新に使う試合数 <span id="traingamesval"></span>
       <input id="traingames" type="range" min="4" max="32" step="4" value="4" /></label>
   </div>
+  <!-- 重みの保存・呼び出し・ファイルとのやり取り -->
   <div id="trainsaves">
     <div class="pickhead">名前を付けて保存した重み <span id="savecount"></span></div>
     <div id="saveslots"></div>
@@ -283,6 +302,7 @@
     <div id="savelist"></div>
     <p class="note">保存した重みは、CPU設定の「ニューラルネットで動く」CPUごとに選べます。同じ名前で保存すると上書きします。</p>
   </div>
+  <!-- 保存した重みどうしの対抗戦 -->
   <div id="arena">
     <div class="pickhead">重み対抗戦（2〜4つ選ぶ。相手の強さは上の「他のCPUの設定」）</div>
     <div id="arenapick"></div>
@@ -290,6 +310,7 @@
     <button id="arenago" type="button" class="mini">対戦する</button> <button id="arenawatch" type="button" class="mini">観戦する</button>
     <div id="arenares"></div>
   </div>
+  <!-- 学習の進み具合の数字とグラフ -->
   <div id="trainstat"></div>
   <canvas id="trainchart" width="520" height="150"></canvas>
   <p class="note" id="trainlegend"></p>
@@ -317,6 +338,7 @@
     <div class="pvols" id="ppartvols"></div>
   </div></div>
 
+<!-- 一時停止から開く、サイコロの速さ・画面の窓（data-for は、設定の窓の同じ項目と連動する） -->
 <div id="dicepanel" class="overlay hidden subpanel"><div class="panel">
   <h2>サイコロの速さ・画面</h2>
   <div id="pdicesec">

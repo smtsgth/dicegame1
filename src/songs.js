@@ -17,14 +17,17 @@ export const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // ---------------------------------------------------------------------------
 function genRhythm(rng, spb, density, cadence) {
   const on = [];
+  // 曲の終わりの小節は、少なく打って最後の音を伸ばす
   if (cadence) {
     on.push(0); if (rng() < 0.6) on.push(spb === 12 ? 4 : 4); on.push(spb === 12 ? 8 : 8);
   } else {
     for (let s = 0; s < spb; s++) {
+      // 拍の頭ほど鳴りやすい
       const p = (s % 4 === 0 ? 0.85 : s % 2 === 0 ? 0.5 : 0.2) * density * 1.25;
       if (s === 0 || rng() < p) on.push(s);
     }
   }
+  // 音の長さは次の音まで（長くて6）。ときどき1つ短くして切る
   return on.map((s, i) => {
     const gap = (on[i + 1] ?? spb) - s;
     return { s, len: cadence && i === on.length - 1 ? spb - s : Math.max(1, Math.min(6, gap - (rng() < 0.25 && gap > 1 ? 1 : 0))) };
@@ -33,9 +36,12 @@ function genRhythm(rng, spb, density, cadence) {
 
 // 旋律を作る：コード進行に合わせて、density の濃さで音を並べる（penta が true なら五音音階で、外れにくくする）
 function genMelody(rng, chords, spb, density, penta) {
+  // deg は音階の何番目か（7 で1オクターブ）
   const notes = [];
   let cur = 7 + chords[0];
+  // 2つのリズムを交互に使うと、歌のように聞こえる
   const rA = genRhythm(rng, spb, density), rB = genRhythm(rng, spb, density);
+  // 五音音階の曲では、4番目と7番目の音をとなりへずらす
   const fix = (d) => {
     if (!penta) return d;
     const m = ((d % 7) + 7) % 7;
@@ -46,6 +52,7 @@ function genMelody(rng, chords, spb, density, penta) {
     const rhythm = last ? genRhythm(rng, spb, density, true) : b % 2 === 0 ? rA : rB;
     const c = chords[b];
     rhythm.forEach((r, i) => {
+      // 拍の頭は、いまの和音の音から近いものを選ぶ
       const strong = r.s % 4 === 0;
       if (last && i === rhythm.length - 1) {
         // 終止は和音の根音へ
@@ -58,9 +65,11 @@ function genMelody(rng, chords, spb, density, penta) {
         tones.sort((a, b2) => Math.abs(a - cur) - Math.abs(b2 - cur));
         cur = tones[rng() < 0.6 ? 0 : 1];
       } else {
+        // それ以外は、となりか1つ飛びへ歩かせる
         const steps = [-2, -1, -1, 1, 1, 2];
         cur += steps[Math.floor(rng() * steps.length)];
       }
+      // 高すぎ・低すぎを防ぐ
       cur = Math.max(3, Math.min(14, fix(cur)));
       notes.push({ s: b * spb + r.s, len: r.len, deg: cur });
     });
@@ -70,8 +79,9 @@ function genMelody(rng, chords, spb, density, penta) {
 
 // 曲の定義（調・テンポ・コード進行・音色）から、メロディ・ピアノ・コード・ベース・ドラムの各声部の音の並びを作る
 export function genSong(def) {
+  // 種が同じなら、いつも同じ曲になる
   const rng = mulberry32(def.seed * 7919);
-  const spb = (def.beats || 4) * 4;
+  const spb = (def.beats || 4) * 4; // 1小節の 16 分音符の数
   const sec = (prog) => {
     const mel = genMelody(rng, prog, spb, def.density, def.penta);
     const map = new Map();

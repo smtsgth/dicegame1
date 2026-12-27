@@ -6,10 +6,11 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
-export const DEFAULT_NET = fileURLToPath(new URL('../assets/nn/default.json', import.meta.url));
+export const DEFAULT_NET = fileURLToPath(new URL('../assets/nn/default.json', import.meta.url)); // ゲームに入っている標準の重み
 
 // 設定 cfg に書ける項目。depth・mix・level・nnLevel・ai は試合の条件、w は評価の係数の一部、ほかは読み方（nn-search.js の searchCfg）
 export async function checkCfg(cfg) {
+  // 打ち間違いに気付けるよう、知らない項目があれば止める
   const { searchCfg } = await import('../src/game/nn-search.js');
   const { DEFAULT_W } = await import('../src/game/nn-sim.js');
   const { AI_LEVELS } = await import('../src/ai.js');
@@ -24,6 +25,7 @@ export async function checkCfg(cfg) {
 
 // 平均と、その標準誤差
 export function meanSe(a) {
+  // 平均と、その標準誤差（ばらつき ÷ √数）
   const n = a.length, mean = a.reduce((s, x) => s + x, 0) / n;
   const se = n > 1 ? Math.sqrt(a.reduce((s, x) => s + (x - mean) ** 2, 0) / (n - 1) / n) : 0;
   return { mean, se };
@@ -31,6 +33,7 @@ export function meanSe(a) {
 // 同じ種で回した2つの結果の、試合ごとの差（b − a）の平均と標準誤差。f で試合の値を取り出す（games の1件は [NNの得点, CPUの平均, 1位なら1]）
 export const pairedDiff = (a, b, f = (g) => g[0]) => meanSe(a.games.map((g, i) => f(b.games[i]) - f(g)));
 
+// 試合ごとの結果を1つにまとめる
 function summarize(games, ms) {
   const n = games.length, nn = meanSe(games.map((g) => g[0]));
   return { n, nn: nn.mean, se: nn.se, cpu: meanSe(games.map((g) => g[1])).mean, wins: games.reduce((s, g) => s + g[2], 0), msGame: ms / n, games };
@@ -38,11 +41,12 @@ function summarize(games, ms) {
 
 // Worker を workers 個立てて、evaluate(cfg, seeds) で試合を回す。net は使う重みのファイル
 export async function createPool({ net = DEFAULT_NET, workers = availableParallelism() } = {}) {
+  // free：手の空いた係、queue：待っている仕事
   const free = [], queue = [], all = [];
   let seq = 0, dead = null;
-  const pump = () => { while (free.length && queue.length) { const w = free.pop(); w.job = queue.shift(); w.postMessage({ id: w.job.id, cfg: w.job.cfg, seeds: w.job.seeds }); } };
+  const pump = () => { while (free.length && queue.length) { const w = free.pop(); w.job = queue.shift(); w.postMessage({ id: w.job.id, cfg: w.job.cfg, seeds: w.job.seeds }); } }; // 空いた係に、待っている仕事を渡す
   // Worker が落ちたら、待っている仕事をすべて失敗にする
-  const fail = (e) => { dead = e; for (const w of all) if (w.job) { w.job.reject(e); w.job = null; } while (queue.length) queue.shift().reject(e); };
+  const fail = (e) => { dead = e; for (const w of all) if (w.job) { w.job.reject(e); w.job = null; } while (queue.length) queue.shift().reject(e); }; // 係が1つでも倒れたら、待っている仕事を全部失敗にする
   await Promise.all(Array.from({ length: workers }, () => new Promise((resolve, reject) => {
     const w = new Worker(new URL(import.meta.url), { workerData: { nnPool: true, net } });
     all.push(w);
@@ -52,7 +56,7 @@ export async function createPool({ net = DEFAULT_NET, workers = availableParalle
       const job = w.job; w.job = null; free.push(w); job.resolve(m); pump();
     });
   })));
-  const run = (cfg, seeds) => new Promise((resolve, reject) => { if (dead) { reject(dead); return; } queue.push({ id: ++seq, cfg, seeds, resolve, reject }); pump(); });
+  const run = (cfg, seeds) => new Promise((resolve, reject) => { if (dead) { reject(dead); return; } queue.push({ id: ++seq, cfg, seeds, resolve, reject }); pump(); }); // 試合をまとめて1つ頼む
   return {
     // seeds を chunk 個ずつに分けて並列に回し、試合ごとの結果を種の順にまとめて返す
     async evaluate(cfg, seeds, chunk = 20) {
@@ -68,6 +72,7 @@ export async function createPool({ net = DEFAULT_NET, workers = availableParalle
 
 // ---- Worker の側：重みを読み込んで、頼まれた種の試合を回す ----
 if (!isMainThread && workerData?.nnPool) {
+  // ここからは係の側：ゲームを読み込み、頼まれた種の試合を回して点を返す
   const { setBrain } = await import('../src/game/nn.js');
   const { netFromB64 } = await import('../src/game/weights-io.js');
   const { playGame } = await import('../src/app/selfplay.js');

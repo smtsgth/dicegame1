@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import * as J from '../../src/ai.js';
 import * as C from '../output/AIConfig/index.js';
 
-let fails = 0, checks = 0;
+let fails = 0, checks = 0; // 違った数・比べた数
 // 項目の並び順は比べない（値だけ）
 const canon = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : Array.isArray(v) ? v.map(canon) : v);
 // ゲームが使う形の値（記録・比べる）。記録は比べた物の種類ごと（表示・吹き出しは項目ごと）に、値をつないだハッシュ
@@ -47,7 +47,7 @@ eq(J.AUTO_ENABLED, C.autoEnabled, '自動を使うか');
 let s = 42;
 // 種つきの乱数
 const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-const offable = J.AI_PARAM_DEFS.filter((d) => d.off).map((d) => d.key);
+const offable = J.AI_PARAM_DEFS.filter((d) => d.off).map((d) => d.key); // 無効にできる項目
 for (let r = 0; r < 500; r++) {
   const names = Object.keys(J.AI_LEVELS), k = names[Math.floor(rnd() * names.length)];
   const L = { ...J.AI_LEVELS[k] };
@@ -66,8 +66,8 @@ for (const d of J.AI_PARAM_DEFS.filter((x) => x.tip)) {
 snap(J.AI_LEVELS, 'プリセット全部');
 snap(J.AI_LEVEL_NAMES, '名前全部');
 snap(J.aiStats, '計測');
-const rec = [...groups].map(([g, h]) => [g, h.digest('hex').slice(0, 16)]);
-const GOLDEN = new URL('./aiconfig-golden.json', import.meta.url);
+const rec = [...groups].map(([g, h]) => [g, h.digest('hex').slice(0, 16)]); // かたまりごとの答えを、短い印にしたもの
+const GOLDEN = new URL('./aiconfig-golden.json', import.meta.url); // 記録した正解
 if (process.argv.includes('--record')) writeFileSync(GOLDEN, '[\n' + rec.map((r) => JSON.stringify(r)).join(',\n') + '\n]\n');
 else {
   const want = JSON.parse(readFileSync(GOLDEN, 'utf8'));

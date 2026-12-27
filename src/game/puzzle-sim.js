@@ -12,6 +12,7 @@ export const makeState = (N, start, dice) => P.makeState(N)(start)(dice);
 // 手を打つ（できなければ null）。盤面は書き換えず、新しい盤面を返す
 // やり方の文字は Mode（PureScript の値）へ一度だけ直しておく
 const MODE = Object.fromEntries(['normal', 'special', 'jump', 'flip'].map((m) => [m, P.parseMode(m)]));
+// やり方の名前は番号に直して渡す（文字の比較を減らす）
 const actFn = P.actAtModeFnJs;
 export const act = (S, dir, mode = 'normal', dist = 2) => actFn(S, S.cx, S.cz, dir, MODE[mode] ?? P.parseMode(mode), dist);
 // 生き物が (cx, cz) にいるとして手を打つ（{ ...S, cx, cz } を作らずに済む）
@@ -20,4 +21,4 @@ export const actAt = (S, cx, cz, dir, mode = 'normal', dist = 2) => actFn(S, cx,
 export const MOVESETS = Object.fromEntries(Object.entries(P.movesets).map(([k, v]) => [k, v.map((m) => [m.mode, m.dist])]));
 // サイコロの並びのキー・全部沈んだか
 export const diceKey = P.diceKey;
-export const allSunk = P.allSunk;
+export const allSunk = P.allSunk; // 全部沈んだか

@@ -22,6 +22,7 @@ export function startGame() {
   if (!G.training) { audio.init(); audio.sfx('ui'); if (!rep.play) saveSettings(); }
   // 始めの乱数の状態：再生なら記録どおり、同じ盤面でもう一度なら前回どおり。それ以外は今の状態（記録しておく）
   if (rep.play) setRandomState(rep.play.p.seed); else if (rep.rematch) setRandomState(rep.rematch);
+  // この試合の乱数の種。記録に残し、同じ試合を再生できるようにする
   const seed = randomState(); rep.rematch = 0;
   fx.clear();
   buildBoard(settings.size, settings.dens / 100, makeSetups());
@@ -42,6 +43,7 @@ export function startGame() {
 // 結果の見出し：勝った時はそれを、そうでなければ終わり方と自分の順位
 function resultTitle(reason, sorted, win) {
   if (win) return 'あなたの勝ち！🎉';
+  // 終わりの窓の題と、終わった理由
   const how = reason === 'time' ? 'タイムアップ！' : '盤面がいっぱい！';
   return creatures.length > 1 && G.human ? `${how}　あなたは ${sorted.indexOf(G.human) + 1} 位` : how;
 }
@@ -59,9 +61,11 @@ export function endGame(reason) {
   if (rep.play && rep.onEnd) rep.onEnd(); // 再生が終わったら、設定を元に戻す
   const rec = recFinish(); if (rec && rep.onFinish) rep.onFinish(rec); // 学習中は結果の窓を出さない（train.js が盤面を読む）
   const sorted = [...creatures].sort((a, b) => b.score - a.score);
+  // 自分が1位なら勝ちの音
   const win = G.human && sorted[0] === G.human && creatures.length > 1;
   $('overtitle').textContent = resultTitle(reason, sorted, win);
   $('ranking').innerHTML = rankingHtml(sorted);
+  // 再生では、記録と同じ点になったかを確かめる
   const changed = want && want.some((s, i) => creatures[i]?.score !== s);
   $('fdetail').textContent = `${N}×${N}　${fmtTime(G.elapsed)}${changed ? '　※ゲームの更新で、記録した時と違う展開になりました' : ''}`;
   $('over').classList.remove('hidden');

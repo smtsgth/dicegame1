@@ -28,24 +28,29 @@ foreign import set1Impl :: Fn3 (Array Int) Int Int (Array Int)
 -- a を写して [i] = v, [j] = w（j が後）
 foreign import set2Impl :: Fn5 (Array Int) Int Int Int Int (Array Int)
 
+-- 範囲を確かめずに読む（整数）
 ix :: Fn2 (Array Int) Int Int
 ix = ixImpl
 
+-- 写しを作って1か所を書き換える
 set1 :: Fn3 (Array Int) Int Int (Array Int)
 set1 = set1Impl
 
+-- 写しを作って2か所を書き換える
 set2 :: Fn5 (Array Int) Int Int Int Int (Array Int)
 set2 = set2Impl
 
 -- a に k があるか
 foreign import hasImpl :: Fn2 (Array Int) Int Boolean
 
+-- 含んでいるか
 has :: Fn2 (Array Int) Int Boolean
 has = hasImpl
 
 -- a[i]（中身の型を問わない版。添字が範囲内なのは呼ぶ側が保証する）
 foreign import ixAnyImpl :: forall a. Fn2 (Array a) Int a
 
+-- 範囲を確かめずに読む
 ixAny :: forall a. Fn2 (Array a) Int a
 ixAny = ixAnyImpl
 
@@ -56,9 +61,11 @@ foreign import memoMaybeImpl :: forall a. Fn3 (a -> Maybe a) (Maybe a) (Array (N
 
 foreign import memoIxImpl :: forall a. Fn2 (MemoMaybe a) Int (Maybe a)
 
+-- 覚えながら読む
 memoIx :: forall a. Fn2 (MemoMaybe a) Int (Maybe a)
 memoIx = memoIxImpl
 
+-- 読んだ所だけ Maybe に直して覚える入れ物
 memoMaybe :: forall a. Array (Nullable a) -> MemoMaybe a
 memoMaybe src = runFn3 memoMaybeImpl Just Nothing src
 
@@ -72,5 +79,6 @@ foreign import unNull :: forall a. Nullable a -> a
 -- （null と f が false のものを除いてから、key ごとに filter したのと同じ結果。1回で分ける）
 foreign import bucketNonNullImpl :: forall a. Fn4 Int (a -> Int) (a -> Boolean) (Array (Nullable a)) (Array (Array a))
 
+-- 中身のあるものを、番号ごとの組に分ける
 bucketNonNull :: forall a. Fn4 Int (a -> Int) (a -> Boolean) (Array (Nullable a)) (Array (Array a))
 bucketNonNull = bucketNonNullImpl

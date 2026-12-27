@@ -5,8 +5,10 @@ import { setSeed } from '../game/puzzle-rand.js';
 import { generatePlanned, hasPlan } from '../game/puzzle-plan-gen.js';
 
 onmessage = (e) => {
+  // 頼まれた数だけ作る。all は「全部消す」だけ、plan は手数・連鎖・本数の条件
   const { id, level, count, seed, all, plan } = e.data;
   setAll(all); setSeed(seed);
+  // keys：同じ問題を2度出さないための覚え
   const L = LEVELS.find((l) => l.key === level), keys = new Set(), t0 = Date.now();
   let made = 0, tries = 0;
   while (made < count && Date.now() - t0 < 25000) {

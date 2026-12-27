@@ -2,7 +2,7 @@
 import { KEEP_BEST, KEEP_RECENT, MAX_RECORDS, addStats, placeOf, prune, ranked, shrink } from '../src/app/records.js';
 import { check, finish } from './check.mjs';
 
-const rec = (i, me, ...scores) => ({ id: String(i), t: i, me, data: 'x', rows: scores.map((score) => ({ score, maxChain: 2 })) });
+const rec = (i, me, ...scores) => ({ id: String(i), t: i, me, data: 'x', rows: scores.map((score) => ({ score, maxChain: 2 })) }); // 成績1件の見本
 
 check('順位は自分より高い人数＋1', placeOf(rec(0, 1, 500, 300, 100)) === 2 && placeOf(rec(0, -1, 5)) === 0);
 let s = addStats(null, rec(1, 0, 900, 100));

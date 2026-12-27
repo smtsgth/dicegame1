@@ -3,14 +3,15 @@
 import * as Act from '../output/Act/index.js';
 import { makeWorld, resetTestRandom } from './world.mjs';
 
-const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const CLIMB = 1.05, HOLD_Y = 1.25, CREATURE_H = 0.95;
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // 奥・右・手前・左
+const CLIMB = 1.05, HOLD_Y = 1.25, CREATURE_H = 0.95; // 1段で登れる高さ・頭の上に持つ高さ・生き物の背の高さ
 
 // もとの JavaScript の判定（動かす所を「決めた行動」を返す形にしたもの）
 function reference(W, c, dir, mode, dist) {
   const { at, colAt, height: heightAt, surface: surfaceY, inBounds } = W.G;
   const S = W.settings;
   const creatureAt = (x, z) => W.G.creatureAt(x, z, c);
+  // もとの JavaScript の書き方のまま（この下も）。PureScript の答えと比べる見本
   const walkClimb = () => S.climb * CLIMB;
   const A = (kind, x = 0, z = 0, rolls = 0, d = 0) => ({ kind, x, z, rolls, dist: d });
   const bump = () => A('bump');
@@ -93,8 +94,8 @@ function refGrab(W, c, dir) {
 // 見本：投げた先の判定
 function refThrow(W, c, dir) {
   const { at, height: heightAt, surface: surfaceY, inBounds } = W.G;
-  const creatureAt = (x, z) => W.G.creatureAt(x, z, c);
-  const obstacleTop = (x, z) => (inBounds(x, z) ? surfaceY(x, z) + (creatureAt(x, z) ? CREATURE_H : 0) : 0);
+  const creatureAt = (x, z) => W.G.creatureAt(x, z, c); // マスに生き物がいるか
+  const obstacleTop = (x, z) => (inBounds(x, z) ? surfaceY(x, z) + (creatureAt(x, z) ? CREATURE_H : 0) : 0); // 跳び越えるときの、マスの高さ（生き物がいればその分も）
   const [dx, dz] = DIRS[dir];
   let res = null, top = surfaceY(c.x, c.z) + HOLD_Y;
   for (let k = 1; k <= W.settings.throwMax; k++) {
@@ -130,11 +131,11 @@ const view = (W, c) => ({
   climb: W.settings.climb, jump1H: W.settings.jump1H, pushMax: W.settings.pushMax, maxStack: W.settings.maxStack, throwMax: W.settings.throwMax,
 });
 
-const BOARDS = Number(process.argv[2] || 3000);
-const MODES = ['normal', 'special', 'jump', 'flip', 'push1', 'grab', 'place'];
+const BOARDS = Number(process.argv[2] || 3000); // 試す盤面の数
+const MODES = ['normal', 'special', 'jump', 'flip', 'push1', 'grab', 'place']; // 動きのやり方
 resetTestRandom();
-let checks = 0, fails = 0;
-const kinds = {};
+let checks = 0, fails = 0; // 比べた数・違った数
+const kinds = {}; // 行動の種類ごとの数（どれも試せているかを見る）
 const t0 = performance.now();
 for (let b = 0; b < BOARDS; b++) {
   const W = makeWorld();

@@ -31,18 +31,20 @@ function saved(r, tip) {
 }
 // ファイルの書き出し・読み込みの釦の動きをつなぐ
 function bindFiles() {
+  // ファイルに書き出す。名前に使えない文字は _ に
   const download = ({ name, bytes }) => {
     const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
     a.href = url; a.download = `${name.replace(/[\\/:*?"<>|]/g, '_')}.safetensors`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  let fileTarget = '';
+  let fileTarget = ''; // 読み込んだ重みの入れ先（'cur' は今の重み）
   $('wexport').addEventListener('click', () => { const f = exportWeights(saveSel); if (f) { audio.sfx('ui'); download(f); } else alert('書き出す重みがありません。'); });
   $('savelist').addEventListener('click', (e) => { const x = e.target.closest('[data-export]'), f = x && exportWeights(x.dataset.export); if (f) { audio.sfx('ui'); download(f); } });
   $('wimport').addEventListener('click', () => { fileTarget = saveSel; $('wfile').click(); });
   $('wimportcur').addEventListener('click', () => { fileTarget = 'cur'; $('wfile').click(); });
   $('wfile').addEventListener('change', async (e) => {
+    // 同じファイルをもう一度選べるよう、選んだ印を消してから読む
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
     try {
       saved(importWeights(new Uint8Array(await file.arrayBuffer()), file.name, fileTarget), '枠を選んで');
@@ -54,16 +56,19 @@ function bindFiles() {
 function bindSaves() {
   $('saveslots').addEventListener('click', (e) => {
     const b = e.target.closest('[data-slot]'); if (!b) return;
+    // 枠を選ぶと、その名前が入力欄に入る
     saveSel = b.dataset.slot; const s = listSaves().find((x) => x.id === saveSel);
     $('savename').value = s ? s.name : ''; audio.sfx('ui'); renderSaves();
   });
   $('saveweights').addEventListener('click', () => {
+    // 名前が空なら、選んだ枠の名前のまま上書きする
     const name = $('savename').value || (saveSel ? listSaves().find((s) => s.id === saveSel).name : '');
     if (saved(saveWeights(name, saveSel), '同じ名前で')) $('savename').value = '';
     onChange();
   });
   $('savelist').addEventListener('click', (e) => {
     const l = e.target.closest('[data-load]'), d = e.target.closest('[data-del]');
+    // 学習している間は、今の重みを入れ替えない
     if (l && !trainer.running) { audio.sfx('ui'); loadWeights(l.dataset.load); onChange(); }
     else if (d && confirm('この重みを消します。よろしいですか？')) { deleteWeights(d.dataset.del); onChange(); }
   });

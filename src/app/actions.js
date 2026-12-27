@@ -131,6 +131,7 @@ const CREATURE_H = 0.95;
 const obstacleTop = (x, z, self) => (inBounds(x, z) ? surfaceY(x, z) + (creatureAt(x, z, self) ? CREATURE_H : 0) : 0);
 // 2マス跳ぶとき、間のマスの上を飛び越えるのに要る弧の高さ（生き物の足が間のマスの上にいるあいだ、障害物より上を通る）
 function jumpArcMin(c, fx0, fz0, tx, tz) {
+  // 跳ぶ途中の高さ：通り道のいちばん高い所を越えられる弧にする
   const mx = (fx0 + tx) / 2, mz = (fz0 + tz) / 2, top = obstacleTop(mx, mz, c);
   const y0 = surfaceY(fx0, fz0), y1 = surfaceY(tx, tz);
   let need = 0;
@@ -163,26 +164,32 @@ function startRoll(c, d, dir) {
 
 // サイコロごとジャンプ：足元のサイコロを rolls 回転がしながら (tx,tz) へ跳ばす（2マス先なら間の障害物を越える高さにする）
 function startFlip(c, d, dir, tx, tz, rolls) {
+  // サイコロごと跳ぶ。2マス先なら間のマス (mx, mz) を越える
   const [dx, dz] = DIRS[dir];
   const far = Math.abs(tx - d.x) + Math.abs(tz - d.z) >= 2, mx = d.x + dx, mz = d.z + dz;
   const p0 = diePos(d);
   liftDie(d);
   placeDie(d, tx, tz);
   const p1 = diePos(d);
+  // 弧の高さと時間。1段上へ跳ぶときは高く、種族・速さの設定で時間が変わる
   let arc = (1.3 + Math.max(0, p1.y - p0.y) * 0.6) * (c.flipArc || 1), dur = FLIP_TIME * (SPECIES[c.species]?.jump ?? 1) / (c.jumpSpd || 1);
   if (far) {
     // 2マス先へ跳ぶときは、間のマスに積んだサイコロや生き物をすり抜けないよう、その上を飛び越える高さにする
     // （サイコロが間のマスの上にいるあいだ = 進み具合 0.25〜0.75 に、サイコロの下側（中心−0.6）が障害物の上を通る）
     const top = obstacleTop(mx, mz, c);
+    // 間の物にぶつからない高さ。通り過ぎるのは跳び始めから 1/4〜3/4 の間で、そこでは弧が sin45° = 1/√2 倍になっている
     const need = (top + 0.75 - Math.min(THREE.MathUtils.lerp(p0.y, p1.y, 0.25), THREE.MathUtils.lerp(p0.y, p1.y, 0.75))) / Math.SQRT1_2;
+    // 高く跳ぶぶん、時間も少し延ばす（1.6 倍まで）
     if (need > arc) { dur *= Math.min(1.6, Math.sqrt(need / arc)); arc = need; }
   }
+  // 描く側が使う動き：始まりと終わりの位置・元の向き・回す軸と角度
   d.anim = {
     type: 'flip', t: 0, dur, p0, p1, q0: d.q.clone(),
     axis: rollAxis(DIRS[dir]), angle: rolls * Math.PI / 2, arc,
   };
   d.owner = c.id;
   c.x = tx; c.z = tz;
+  // 生き物はサイコロに乗ったまま一緒に動く
   c.anim = { type: 'ride', die: d };
   view.fx.dust(new THREE.Vector3(p0.x, p0.y - 0.5, p0.z), 6);
 }

@@ -21,6 +21,7 @@ export const fromB64 = (s) => new Float32Array(b64ToBytes(s).buffer);
 
 // 試合の始まりに呼ぶ：設定・CPU の重みを写し、記録を始める（seed ＝ その時の乱数の状態）
 export function recBegin(seed) {
+  // 設定は後で変わるので写しを取る。w は使ったニューラルの重み
   const snap = JSON.parse(JSON.stringify(settings)), w = {};
   snap.aiSlots = snap.aiSlots.map((s, i) => {
     if (!s.nn || i >= settings.players) return s;
@@ -36,6 +37,7 @@ export function recAbort() { rep.rec = null; }
 export function recTick(dt) {
   const r = rep.rec; if (!r) return;
   r.dts.push(Math.round(dt * Q));
+  // 0.1 秒ごとに、自分の位置・向き・得点を残す（「同じ盤面でもう一度」の影に使う）
   const h = G.human;
   if (h && G.state === 'play' && G.elapsed >= r.tNext) {
     r.tNext = G.elapsed + 0.1;
@@ -50,6 +52,7 @@ export function recAct(kind, dir, mode, dist) {
 }
 // 終わった試合の記録を取り出す
 export function recFinish() {
+  // 試合の終わりに、点と操作をまとめて1件の成績にする
   const r = rep.rec; rep.rec = null; if (!r) return null;
   const cs = board.creatures;
   return {
@@ -73,6 +76,7 @@ function apply(pl, a) {
 }
 // フレームの途中（humanControl の中）で入れる操作
 export function replayInject() {
+  // 再生中：このコマの操作を、記録のとおりに打つ
   const pl = rep.play; if (!pl || !G.human) return;
   for (let a; (a = pending(pl, pl.i, true));) apply(pl, a);
 }

@@ -21,6 +21,7 @@ export { ease } from '../game/ease.js';
 
 // 転がし・サイコロごとジャンプの終わり：回した分だけ向きを変え、上の目を決める
 function settleTurn(d, A) {
+  // 回した分を元の向き q0 に足す。小さな誤差は snapQuat で 90 度きざみにそろえる
   const qr = new THREE.Quaternion().setFromAxisAngle(A.axis, A.type === 'flip' ? A.angle : Math.PI / 2);
   if (A.twist) qr.multiply(new THREE.Quaternion().setFromAxisAngle(A.twAxis, A.twist));
   d.q.copy(qr.multiply(A.q0));

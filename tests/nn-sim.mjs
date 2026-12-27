@@ -6,9 +6,10 @@ import { check, finish } from './check.mjs';
 // 盤面を作る：piles は { 'x,z': [下の目, …, 上の目] }、held は持っているサイコロの目（0 なら持たない）
 const N = 5, PLACE_N = [0, 7], GRAB_N = [0, 6]; // 手の番号：[方向, やり方]（方向 0＝奥、やり方 7＝置く・6＝持つ）
 // sinking は沈み中のサイコロがあるマスと、消えるまでの残り時間（秒）の { 'x,z': 秒 }
+// 手書きの局面を作る。piles：'x,z' → 下からの目、me：自分の場所、held：持っている目、sinking：'x,z' → 沈み終わるまでの時間
 function sim(piles, me, held = 0, rivals = [], sinking = {}) {
   const cols = Array.from({ length: N * N }, () => []), o = [];
-  const add = (top) => { o.push(TOPO[top]); return o.length - 1; };
+  const add = (top) => { o.push(TOPO[top]); return o.length - 1; }; // 上の目が top のサイコロを1つ足し、番号を返す
   for (const [key, tops] of Object.entries(piles)) { const [x, z] = key.split(',').map(Number); cols[z * N + x] = tops.map(add); }
   const mine = held ? add(held) : -1, rs = rivals.map((r) => ({ x: r.x, z: r.z, held: r.held ? add(r.held) : -1 }));
   const occ = new Uint8Array(N * N); for (const r of rs) occ[r.z * N + r.x] = 1;

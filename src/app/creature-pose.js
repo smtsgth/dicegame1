@@ -12,7 +12,7 @@ import { popup } from './messages.js';
 import { ghostY } from './puzzle-board.js';
 import { rep, recAct } from './replay.js';
 
-const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
+const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(); // 使い回す計算用の入れ物
 
 // 生き物・サイコロの見た目の足元の高さ（いるサイコロの上面。お題で消えかけのサイコロも含む）
 const visY = (x, z) => (at(x, z) ? surfaceY(x, z) : ghostY(x, z)); // 見た目の足元（お題の消えかけのサイコロも含む）
@@ -23,16 +23,18 @@ export function humanTrick(big = false) {
   const c = G.human;
   if (rep.play && !rep.driving) return false;
   if (!c || G.state !== 'play' || G.tut || c.anim || c.tricks || c.held || c.faint) return false;
+  // 技の難しさ：大きく消したほど難しく、少しばらつかせる
   const L = (big ? 8 : 3) + Math.floor(rand() * 3) - 1;
   startTricks(c, L, big ? 2 : 1);
   recAct('t', big);
   return true;
 }
-const _tq = new THREE.Quaternion(), _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tc = new THREE.Vector3();
+const _tq = new THREE.Quaternion(), _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tc = new THREE.Vector3(); // 空中技の回転の計算用
 const TRICK_CENTER = 0.42; // 回る中心（体のまん中）の高さ
 // 今の技の高さ・回転を足す。終わったら null
 function applyTrick(c) {
   if (!c.tricks || !c.tricks.length) return null;
+  // 続けてする技のうち、今の時間に当たるもの
   let t = c.trickT;
   for (let i = 0; i < c.tricks.length; i++) {
     const tr = c.tricks[i];
@@ -59,6 +61,7 @@ function applyTrick(c) {
 let soul = null;
 // 魂（白いおばけ）の3D を作る。解けなかったお題で、倒れた生き物から抜けて昇っていく
 function makeSoul() {
+  // 気絶したときに頭から出る、しずく形のたましい
   const g = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), mat); head.position.y = 0.12; g.add(head);
@@ -74,6 +77,7 @@ function poseSoul(c) {
   if (!soul) soul = makeSoul();
   const t = c.faint.t - 0.45; // 倒れてから少しして抜け出す
   if (t < 0) { soul.visible = false; return; }
+  // 2.2 秒かけて昇り、終わりへ向けて薄くなる
   const k = Math.min(1, t / 2.2);
   soul.visible = k < 1;
   const p = _tc.set(0, TRICK_CENTER, 0).applyQuaternion(c.mesh.quaternion).add(c.mesh.position); // 倒れた体のまん中から
@@ -86,7 +90,9 @@ function poseSoul(c) {
 
 // 歩く・跳ぶ動き a の途中の位置。hop：跳ねの大きさ（体の伸び縮みに使う）
 function moveSpot(c, a, body) {
+  // k 進み（0〜1）、t なめらかにした進み、y0・y1 始まりと終わりの高さ
   const k = Math.min(a.t, 1), t = ease(k), y0 = visY(a.fx, a.fz), y1 = visY(a.tx, a.tz), hop = Math.sin(Math.PI * k);
+  // 動きの種類ごとの弧の高さ：2マス跳び・1マスジャンプ・飛び降り・歩き
   let arc = a.kind === 'jump' ? 1.1 : a.kind === 'jump1' ? 0.8 + Math.max(0, y1 - y0) * 0.3 : a.kind === 'hop' ? 0.35 : 0.25 + Math.abs(y1 - y0) * 0.4;
   if (a.kind === 'jump' || a.kind === 'jump1' || a.kind === 'hop') arc *= c.jumpArc || 1; // CPU の「ジャンプの高さ（見た目）」
   if (a.arcMin) arc = Math.max(arc, a.arcMin); // 間のマスの山や生き物を飛び越える
@@ -97,6 +103,7 @@ function moveSpot(c, a, body) {
 // 動いているサイコロ die に乗っている時の位置
 function rideSpot(die) {
   diePose(die, _pos, _quat);
+  // サイコロごと跳ぶ間は、少し浮いて付いていく
   const lift = die.anim && die.anim.type === 'flip' ? Math.sin(Math.PI * Math.min(die.anim.t, 1)) * 0.45 : 0;
   return { px: _pos.x, py: _pos.y + 0.5 + lift, pz: _pos.z, hop: 0 };
 }
@@ -124,6 +131,7 @@ export function poseCreature(c, dt, clockT) {
   let squish = hop; // 体の伸び縮みの大きさ
   const [fdx, fdz] = DIRS[c.facing];
   if (c.yawS === undefined) c.yawS = c.mesh.rotation.y;
+  // 向きは近い方へ回す（350 度 → 10 度は 20 度だけ）
   let dy = Math.atan2(fdx, fdz) - c.yawS;
   dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   c.yawS += dy * Math.min(1, dt * 18);
@@ -151,8 +159,10 @@ export function poseCreature(c, dt, clockT) {
     c.mesh.rotation.set(0, c.yawS, 0);
   }
   if (!c.faint && soul && soul.visible && c === creatures[0]) soul.visible = false;
+  // 息をするように、少しだけ伸び縮みする
   const breath = 1 + Math.sin(clockT * 3 + c.id) * 0.03;
   body.scale.set(1 + squish * 0.08, breath * (1 - squish * 0.1), 1 + squish * 0.08);
   if (!(a && a.type === 'move' && a.kind === 'jump')) body.rotation.x = (a && a.type === 'ride') ? -0.25 : 0;
+  // 名札は頭の上
   c.label.position.set(px, c.mesh.position.y + 1.15, pz);
 }

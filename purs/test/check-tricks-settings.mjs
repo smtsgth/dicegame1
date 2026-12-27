@@ -6,7 +6,7 @@ import { AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS } from '../../src/a
 import { MAX_PLAYERS, RISE_TIME, SINK_TIME } from '../../src/game/constants.js';
 import { ri, resetTestRandom } from './world.mjs';
 
-let checks = 0, fails = 0;
+let checks = 0, fails = 0; // 比べた数・違った数
 // キーの並びによらず比べる
 const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
 // 見本と PureScript の結果が同じか確かめる
@@ -23,6 +23,7 @@ const rnd = () => ri(1 << 30) / (1 << 30);
 let rs = 1;
 // 見本と同じ xorshift32 の乱数
 const rand = () => { let s = rs; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rs = s; return (s >>> 0) / 4294967296; };
+// もとの JavaScript の書き方のまま（この下も）。PureScript の答えと比べる見本
 const TAU = Math.PI * 2;
 const TRICK_STYLE = {
   mofu: { axes: ['front', 'side', 'spin'], tw: 0.5 }, pyon: { axes: ['back', 'front', 'spin'], tw: 0.6 }, nyamo: { axes: ['back', 'front', 'side'], tw: 0.9 },
@@ -75,8 +76,8 @@ function oldStart(id, L, n) {
   }
   return { seq, total: seq.reduce((a, t) => a + t.dur + 0.12, 0.15) };
 }
-const IDS = [...Object.keys(TRICK_STYLE), 'unknown', ''];
-const names = new Set();
+const IDS = [...Object.keys(TRICK_STYLE), 'unknown', '']; // 種族の id
+const names = new Set(); // 出てきた技の名前（種類が十分かを見る）
 for (let g = 0; g < 200000; g++) {
   const id = IDS[ri(IDS.length)];
   const L = ri(4) ? ri(14) - 1 : rnd() * 12 - 1; // 範囲の外・小数も
@@ -111,7 +112,7 @@ function oldNormalize(saved) {
   delete settings.aiEngine; delete settings.aiEnginePicked;
   if (settings.riseSpeed) { settings.riseTime = Math.min(86400, Math.round(2.0 * 1000 / settings.riseSpeed) / 10); delete settings.riseSpeed; }
   if (settings.sinkSpeed) { settings.sinkTime = Math.max(0.1, Math.min(86400, Math.round(5.0 * 1000 / settings.sinkSpeed) / 10)); delete settings.sinkSpeed; }
-  const snap = (v, unit, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) / unit) * unit));
+  const snap = (v, unit, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) / unit) * unit)); // 刻み unit にそろえて、範囲に収める
   settings.partVol = { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100, ...(settings.partVol || {}) };
   if (!settings.defV2) { Object.assign(settings, { maxStack: 3, players: 4, spawn: 2000, riseTime: RISE_TIME, sinkTime: SINK_TIME }); settings.defV2 = true; }
   settings.maxStack = Math.max(1, Math.min(10, Math.round(settings.maxStack ?? 3)));
@@ -140,7 +141,7 @@ function oldNormalize(saved) {
 const oneOf = (a) => a[ri(a.length)];
 // 確率 p で f の結果、そうでなければ未定義
 const maybe = (p, f) => (rnd() < p ? f() : undefined);
-const PRESETS = ['easy', 'normal', 'hard', 'oni', 'zzz', 7, null];
+const PRESETS = ['easy', 'normal', 'hard', 'oni', 'zzz', 7, null]; // 強さの段階
 // 乱数で CPU の枠を1つ作る
 const randSlot = () => {
   const sl = {};

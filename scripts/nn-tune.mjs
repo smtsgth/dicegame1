@@ -20,7 +20,7 @@ const { values: a } = parseArgs({ options: {
   validate: { type: 'string', default: '400' }, out: { type: 'string', default: join(tmpdir(), 'nn-tune.json') },
   resume: { type: 'boolean', default: false }, net: { type: 'string' }, workers: { type: 'string' },
 } });
-const gens = Number(a.gens), pop = Number(a.pop), elite = Math.min(Number(a.elite), Number(a.pop)), games = Number(a.games);
+const gens = Number(a.gens), pop = Number(a.pop), elite = Math.min(Number(a.elite), Number(a.pop)), games = Number(a.games); // 世代の数・1世代の案の数・残す案の数・1案の試合の数
 let cfg;
 try { // 書き間違いは、試合を始める前に止める
   const extra = JSON.parse(a.cfg);
@@ -29,15 +29,16 @@ try { // 書き間違いは、試合を始める前に止める
 } catch (e) { console.error(`--cfg ${a.cfg}：${e.message}`); process.exit(1); }
 // 調整するのは、指定の手数の先読みで実際に使う係数
 const [wName, startW] = cfg.depth >= DEEP_DEPTH ? ['DEEP_W', DEEP_W] : ['DEFAULT_W', DEFAULT_W];
-const keys = Object.keys(startW);
+const keys = Object.keys(startW); // 調整する係数の名前
 // 最初の広がり（項目ごと）。ここに無い項目は、今の値の半分（最低 0.3）
 const STD0 = { sunk: 1.5, chain: 2, phi: 0.5, pairs: 1.5, near: 0.03, held: 0.3, pts: 0.3, phi2: 0.5, d1: 0.5, nd1: 0.05, heldfit: 0.5, link: 0.5, stack: 0.3 };
-const std0 = keys.map((k) => STD0[k] ?? Math.max(0.3, Math.abs(startW[k]) * 0.5));
-const toW = (v) => Object.fromEntries(keys.map((k, i) => [k, Number(v[i].toFixed(4))]));
-const gauss = () => Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random());
-const score = (r) => r.nn - 0.5 * r.cpu;
+const std0 = keys.map((k) => STD0[k] ?? Math.max(0.3, Math.abs(startW[k]) * 0.5)); // はじめの散らばり（表に無い係数は、値の半分）
+const toW = (v) => Object.fromEntries(keys.map((k, i) => [k, Number(v[i].toFixed(4))])); // 数の列 → 係数の名前つきの形
+const gauss = () => Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random()); // 平均 0・ばらつき 1 の乱数（正規分布）
+const score = (r) => r.nn - 0.5 * r.cpu; // 比べる値：自分の点から、相手の平均の半分を引く
 
 let mean = keys.map((k) => startW[k]), std = std0.slice(), history = [], g0 = 0;
+// 前の続きから（--resume）
 if (a.resume && existsSync(a.out)) {
   const o = JSON.parse(readFileSync(a.out, 'utf8'));
   mean = keys.map((k) => o.mean[k] ?? startW[k]); std = keys.map((k, i) => o.std[k] ?? std0[i]); history = o.history; g0 = history.length;
@@ -47,9 +48,11 @@ const pool = await createPool({ ...(a.net && { net: a.net }), ...(a.workers && {
 // 上位の重み（順位が上ほど大きい）
 const lw = Array.from({ length: elite }, (_, i) => Math.log(elite + 0.5) - Math.log(i + 1)), lws = lw.reduce((s, x) => s + x, 0);
 for (let g = g0; g < gens; g++) {
+  // 同じ世代の案どうしは、同じ種の試合で比べる
   const seeds = Array.from({ length: games }, (_, i) => 300000 + g * 1000 + i);
   const cands = [mean.slice(), ...Array.from({ length: pop - 1 }, () => mean.map((m, i) => m + std[i] * gauss()))]; // 0 番は今の平均
   const rs = await Promise.all(cands.map((c) => pool.evaluate({ ...cfg, w: toW(c) }, seeds)));
+  // よい順に並べ、上位 elite 個の重み付きの平均を、次の世代の真ん中にする
   const ranked = cands.map((c, i) => ({ c, s: score(rs[i]) })).sort((x, y) => y.s - x.s);
   const top = ranked.slice(0, elite);
   const next = mean.map((_, k) => top.reduce((s, t, i) => s + lw[i] * t.c[k], 0) / lws);
@@ -66,6 +69,7 @@ if (!history.length) { console.log('調整する世代がありません'); awai
 const last = history.slice(-6).map((h) => h.mean);
 const found = Object.fromEntries(keys.map((k) => [k, Number((last.reduce((s, m) => s + m[k], 0) / last.length).toPrecision(4))]));
 const vseeds = Array.from({ length: Number(a.validate) }, (_, i) => 400000 + i);
+// 調整に使った試合では良く見えすぎるので、別の試合で確かめる
 console.log(`\n調整に使っていない種の ${vseeds.length} 試合で、今の係数と比べます`);
 const now = await pool.evaluate(cfg, vseeds), tuned = await pool.evaluate({ ...cfg, w: found }, vseeds);
 const d = pairedDiff(now, tuned), sc = pairedDiff(now, tuned, (x) => x[0] - 0.5 * x[1]);

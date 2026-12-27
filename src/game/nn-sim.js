@@ -32,7 +32,7 @@ function rollFaces(f, d) {
 const keyOf = (f) => f.t * 10 + f.n; // 上の目と奥の目から、向きを一意に表す数
 // ORIENT：向きの一覧。最初の向き（上1・奥5）から転がしていって、24通りを幅優先で集める。向きは、ここの番号（0〜23）で持ち回る
 export const ORIENT = [{ t: 1, b: 6, s: 2, n: 5, e: 3, w: 4 }];
-const IDX = new Map([[keyOf(ORIENT[0]), 0]]);
+const IDX = new Map([[keyOf(ORIENT[0]), 0]]); // 向き → 0〜23 の番号
 for (let i = 0; i < ORIENT.length; i++) for (let d = 0; d < 4; d++) { const g = rollFaces(ORIENT[i], d); if (!IDX.has(keyOf(g))) { IDX.set(keyOf(g), ORIENT.length); ORIENT.push(g); } }
 // ROLL[向き*4 + 方向]：転がした後の向き番号（毎回計算しなくて済むように表にしておく）
 const ROLL = new Int8Array(ORIENT.length * 4);
@@ -50,7 +50,7 @@ const frames = (t) => Math.max(1, Math.ceil(t * 30 - 1e-6)) / 30;
 // 手ごとの時間。生き物の動きの速さ（walkT・rollT・jumpT 秒）と考える時間 delay から作る。
 // 自分が動く手は、動き終わってから考える時間のぶん待って次の手になる。place・fly・slide はサイコロが着くまでの時間
 export function moveTimes({ walkT = WALK_TIME, rollT = ROLL_TIME, jumpT = JUMP_TIME, delay = 0 } = {}) {
-  const a = (t) => frames(t) + delay;
+  const a = (t) => frames(t) + delay; // 動きの時間に、考える時間を足したもの（コマの単位に直す）
   return {
     sink: settings.sinkTime ?? SINK_TIME,
     walk: a(walkT), climb: a(walkT * 1.2), jump1: a(jumpT * 0.8), jump: a(jumpT), roll: a(rollT), flip: a(FLIP_TIME * (jumpT / JUMP_TIME)),
@@ -62,6 +62,7 @@ export function moveTimes({ walkT = WALK_TIME, rollT = ROLL_TIME, jumpT = JUMP_T
 // 盤面を作る：N・生き物の位置・列（[[サイコロ番号…] …] マスごと）・サイコロごとの向き・沈み・連鎖・ほかの生き物のいるマス・持っているサイコロの番号（無ければ -1）
 //   tm：手ごとの時間（moveTimes）／rem：サイコロごとの、沈み切るまでの残り時間（沈み中でなければ使わない。無指定は sinkTime）
 export function makeSim(N, cx, cz, cols, o, s, ch, occ, held, { tm = moveTimes(), rem } = {}) {
+  // 高さの設定を、内部の単位に直す
   const { climb, jump1H, pushMax, maxStack, throwMax, chainRate } = settings;
   const cfg = { climbH: climb * UNIT, jump1H: Math.max(jump1H * UNIT, climb * UNIT), pushMax, maxStack, throwMax, chainRate };
   const live = []; // 空でなくなったことのある列（盤面の評価で、全マスを見ずに済ませる）
@@ -76,11 +77,11 @@ export function makeSim(N, cx, cz, cols, o, s, ch, occ, held, { tm = moveTimes()
 // topV いちばん上の目／still 沈んでいない（動かせる）か／copy 手を打つ前の盤面の複製（列は差し替えで書き換えるので浅いコピーでよい）
 // mark サイコロが乗った列を live に足す（live を共有している元の盤面を壊さないよう、足す時だけ新しい配列にする）
 const h = (S, x, z) => S.cols[z * S.N + x].length;
-const inB = (S, x, z) => x >= 0 && z >= 0 && x < S.N && z < S.N;
-const free = (S, x, z) => inB(S, x, z) && !S.occ[z * S.N + x];
-const topId = (S, x, z) => { const c = S.cols[z * S.N + x]; return c.length ? c[c.length - 1] : -1; };
-const topV = (S, i) => ORIENT[S.o[i]].t;
-const still = (S, i) => S.s[i] === 0;
+const inB = (S, x, z) => x >= 0 && z >= 0 && x < S.N && z < S.N; // 盤の中か
+const free = (S, x, z) => inB(S, x, z) && !S.occ[z * S.N + x]; // 入れるマスか（ほかの生き物がいない）
+const topId = (S, x, z) => { const c = S.cols[z * S.N + x]; return c.length ? c[c.length - 1] : -1; }; // いちばん上のサイコロの番号（無ければ -1）
+const topV = (S, i) => ORIENT[S.o[i]].t; // 上の目
+const still = (S, i) => S.s[i] === 0; // 沈み始めていないか
 const copy = (S) => ({ ...S, cols: S.cols.slice(), o: S.o.slice(), s: S.s.slice(), ch: S.ch.slice(), r: S.r.slice() }); // sk は足す・減らす時に作り直す
 const mark = (S, k) => { if (!S.live.includes(k)) S.live = [...S.live, k]; };
 
@@ -108,14 +109,17 @@ function sink(S, list, chain, isOne, area) {
   if (isOne) return;
   // 隣の1の目（とそれに繋がる1の目）も一緒に沈む
   S.pos = new Map(); // サイコロ → マス。1の目を探す時だけ作る
+  // どのサイコロがどのマスにあるか
   for (let k = 0; k < S.cols.length; k++) for (const id of S.cols[k]) S.pos.set(id, [k % S.N, (k / S.N) | 0]);
   const found = [], seen = new Set(), q = [];
+  // 沈むものに触れている 1 の目を足す（低い段で、止まっているものだけ）
   const add = (x, z) => {
     const t = inB(S, x, z) && h(S, x, z) === 1 ? topId(S, x, z) : -1;
     if (t < 0 || S.s[t] !== 0 || topV(S, t) !== 1 || seen.has(t)) return;
     seen.add(t); found.push(t); q.push(t);
   };
-  const addAround = (i) => { const [x, z] = S.pos.get(i); for (let d = 0; d < 4; d++) add(x + DX[d], z + DZ[d]); };
+  const addAround = (i) => { const [x, z] = S.pos.get(i); for (let d = 0; d < 4; d++) add(x + DX[d], z + DZ[d]); }; // サイコロ i の四方を調べる
+  // 沈む組のまわりから始め、見つけた 1 の目のまわりも順に見る
   for (const i of area) addAround(i);
   while (q.length) addAround(q.pop());
   if (found.length) sink(S, found, chain, true, found);
@@ -134,6 +138,7 @@ function checkMatch(S, i, x, z) {
   }
   if (v === 1) { const sk = nbs.find((k) => S.s[k] === 1); if (sk !== undefined) sink(S, [i], Math.max(1, S.ch[sk]), true, [i]); return; }
   if (!nbs.some((k) => topV(S, k) === v)) return;
+  // つながった組を、沈んでいる途中のもの（連鎖）と、まだのものに分ける
   const g = group(S, v, x, z), sinking = g.filter((k) => S.s[k] === 1), normals = g.filter((k) => S.s[k] === 0);
   if (sinking.length) { const chain = Math.max(...sinking.map((k) => S.ch[k])) + 1; for (const k of sinking) S.ch[k] = chain; sink(S, normals, chain, false, g); }
   else if (normals.length >= v) sink(S, normals, 1, false, g);
@@ -187,6 +192,7 @@ function pickUp(S0, dir) {
   const nx = S0.cx + DX[dir], nz = S0.cz + DZ[dir];
   if (!free(S0, nx, nz)) return null; const t = topId(S0, nx, nz);
   if (t < 0 || !still(S0, t) || !inReach(S0, nx, nz)) return null;
+  // 写しを作ってから変える（元の盤面 S0 は、ほかの手でも使う）
   const S = copy(S0); S.held = lift(S, nx, nz); timing(S, S.tm.hand, 0);
   const below = topId(S, nx, nz);
   if (below >= 0) { // 下のサイコロが顔を出し、そろえば沈む。ただし得点はそのサイコロを最後に動かした生き物のものなので、数えない
@@ -211,6 +217,7 @@ function flip(S0, dir, dist) {
   }
   if (!still(S0, own)) return null;
   const tx = cx + DX[dir] * dist, tz = cz + DZ[dir] * dist; if (!free(S0, tx, tz)) return null;
+  // サイコロの上へ積むなら1回転、床へ下りるなら跳んだ距離ぶん回る
   const th = h(S0, tx, tz);
   if (th > 0 && !(th <= h(S0, cx, cz) && canStack(S0, tx, tz, topId(S0, tx, tz)))) return null;
   const S = copy(S0); timing(S, S.tm.flip); lift(S, cx, cz); put(S, own, tx, tz, rollN(S.o[own], dir, th > 0 ? 1 : dist)); S.cx = tx; S.cz = tz;
@@ -242,7 +249,7 @@ function step(S0, dir, mode) {
   const { cx, cz, cfg } = S0, nx = cx + DX[dir], nz = cz + DZ[dir];
   if (!free(S0, nx, nz)) return null;
   const own = topId(S0, cx, cz), sc = h(S0, cx, cz), there = topId(S0, nx, nz), hn = h(S0, nx, nz);
-  const walk = () => moveTo(S0, nx, nz, hn > sc ? S0.tm.climb : S0.tm.walk);
+  const walk = () => moveTo(S0, nx, nz, hn > sc ? S0.tm.climb : S0.tm.walk); // 歩く（高い所へは登る時間）
   if (own >= 0) {
     if (mode === 'special') return there >= 0 && hn - sc > cfg.climbH ? null : walk();
     if (hn >= sc) return hn - sc > cfg.climbH ? null : walk(); // 隣が同じ高さ以上：乗り移る
@@ -261,6 +268,7 @@ function push(S0, dir, one) {
   const { cx, cz, cfg } = S0, dx = DX[dir], dz = DZ[dir], nx = cx + dx, nz = cz + dz;
   if (S0.held >= 0 || !free(S0, nx, nz)) return null;
   const col = S0.cols[nz * S0.N + nx]; if (!col.length || col.length > cfg.pushMax || col.some((i) => !still(S0, i))) return null;
+  // 何かに当たる手前まで、何マス空いているか
   let far = 0; while (free(S0, nx + dx * (far + 1), nz + dz * (far + 1)) && !h(S0, nx + dx * (far + 1), nz + dz * (far + 1))) far++;
   if (!far) return null;
   const k = one ? 1 : far, tx = nx + dx * k, tz = nz + dz * k, S = copy(S0);
@@ -273,6 +281,7 @@ function push(S0, dir, one) {
 // 盤面の指紋：自分の位置・持っているサイコロの向き・サイコロの並び（向きと沈み）・ここまでの得が同じなら、同じ数になる。
 // 先読みで、違う手順でたどり着いた同じ盤面をまとめるのに使う。マスを見る順番によらないよう、サイコロごとの値を足し合わせる
 export function hashOf(S) {
+  // 盤面を1つの数にまとめる（同じ盤面を2度調べないため）。a と b は混ぜ方の違う2つの数
   let a = Math.imul(S.cz * S.N + S.cx + 1, 0x9e3779b1) ^ Math.imul(S.held >= 0 ? S.o[S.held] + 1 : 0, 0x5bd1e995);
   let b = Math.imul(S.sunk * 64 + S.maxChain + 1, 0x85ebca6b) ^ Math.imul(Math.round(S.pts * 64) + 1, 0xc2b2ae35);
   for (let li = 0; li < S.live.length; li++) {
@@ -325,13 +334,14 @@ export function rivalGain(S, w) {
 let SEEN = new Int32Array(1024), QUE = new Int32Array(1024), STAMP = 0; // 盤が大きければ作り直す
 // 塊を調べ始める（調べ済みの印を消す）
 export function startScan(S) {
-  const n = S.N * S.N; if (n > SEEN.length) { SEEN = new Int32Array(n); QUE = new Int32Array(n); STAMP = 0; }
+  const n = S.N * S.N; if (n > SEEN.length) { SEEN = new Int32Array(n); QUE = new Int32Array(n); STAMP = 0; } // 印の番号 STAMP を進めるだけで、前の「見た」印を全部消したことになる
   STAMP++;
 }
-export const scanned = (i) => SEEN[i] === STAMP;
+export const scanned = (i) => SEEN[i] === STAMP; // 数え済みのマスか
 export let clusterNear = 99; // 直前の cluster の塊で、自分からいちばん近いサイコロまでの距離（足元は除く。無ければ 99）
 // マス i から、同じ目 v で上下左右につながった、沈んでいないサイコロの塊の大きさ（積んだ列は、いちばん上の目で見る）
 export function cluster(S, i, v) {
+  // つながった組の大きさと、そのうち自分にいちばん近いものまでの距離
   const N = S.N, seen = SEEN, q = QUE; let size = 0, qn = 0, near = 99;
   q[qn++] = i; seen[i] = STAMP;
   while (qn) {
@@ -349,6 +359,7 @@ export function cluster(S, i, v) {
 }
 // 沈み中のサイコロの隣にある、同じ目の普通のサイコロの数（置くだけで連鎖がつながる）
 function countLinks(S) {
+  // 沈んでいるサイコロの隣にある、同じ目の数（連鎖につなげられる所）
   const N = S.N; let link = 0;
   for (let li = 0; li < S.live.length; li++) {
     const i = S.live[li], c = S.cols[i], t = c.length ? c[c.length - 1] : -1; if (t < 0 || S.s[t] !== 1) continue;
@@ -363,6 +374,7 @@ function countLinks(S) {
 const term = (k, x) => (k ? k * x : 0); // 係数 k が無い・0 の項目は使わない
 export function value(S, w) {
   startScan(S);
+  // 盤面の良さの部品：phi そろい具合、phi2 その二乗、near 近さ、pairs 隣り合う数、d1・nd1 あと1個の組とその近さ、heldfit 持っている目が合うか、stack 積み
   const N = S.N, heldV = S.held >= 0 ? topV(S, S.held) : 0;
   let phi = 0, phi2 = 0, near = 99, pairs = 0, d1 = 0, nd1 = 99, heldfit = 0, stack = 0;
   for (let li = 0; li < S.live.length; li++) {

@@ -94,20 +94,24 @@ const STEPPERS = [
   ['chain', 'chainRate', 'chainrate', 0.25], ['time', 'time', 'timelimit', 15],
 ];
 for (const [pre, key, slider, d] of STEPPERS) {
+  // つまみの範囲を超えないように動かす
   const step = (v) => {
     const el = $(slider); settings[key] = snap(settings[key] + v, d, Number(el.min), Number(el.max));
     audio.sfx('ui'); syncTitleUI();
   };
   $(pre + 'minus').addEventListener('click', () => step(-d)); $(pre + 'plus').addEventListener('click', () => step(d));
 }
+// 選ぶだけで済む設定
 for (const [id, key] of [['fxlevel', 'fxLevel'], ['onerange', 'oneRange']]) $(id).addEventListener('change', (e) => { settings[key] = e.target.value; saveSettings(); });
 $('control').addEventListener('change', (e) => { settings.control = e.target.value; syncTitleUI(); });
 $('ailevel').addEventListener('change', (e) => {
   const p = e.target.value;
+  // まとめて段階を選ぶと全員が同じ段階に。見た目とニューラルの設定は残す
   if (p in AI_LEVELS) settings.aiSlots = settings.aiSlots.map((o) => ({ ...presetSlot(p, o), ...nnFields(o) }));
   syncAiSummary();
 });
 
+// 視点固定・画質・影は、その場で画面にも当てる
 $('camfix').addEventListener('change', (e) => setCamFix(e.target.value === 'fix', true));
 $('quality').addEventListener('change', (e) => {
   settings.quality = e.target.value; saveSettings(); applyQuality();
@@ -124,16 +128,19 @@ $('partvols').addEventListener('change', () => saveSettings());
 
 // ---- 生き物選び（プレビューは preview.js） ----
 function renderPicker() {
+  // 種類・色・能力値・回る見本を、今の選び方で描き直す
   $('species').innerHTML = SPECIES.map((s, i) => btnHtml(spIcon(i, i === settings.species ? settings.color : 0) + s.name, { cls: 'sp', on: i === settings.species, data: { i } })).join('');
   const sp = SPECIES[settings.species];
   $('colors').innerHTML = sp.colors.map((c, i) => swatchHtml(c, sp.colorNames[i], i === settings.color, { i })).join('');
   $('pickname').textContent = `${sp.name}（${sp.colorNames[settings.color]}）`;
   $('pickstats').innerHTML = abilityHtml(sp.ab);
   pickerPreviewSet(settings.species, settings.color);
+  // 観戦では自分のキャラクターを使わないので薄くする
   $('picker').classList.toggle('dim', settings.control !== 'human');
 }
 $('species').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
+  // 種類を変えたら、色は1つ目に戻す
   settings.species = Number(b.dataset.i); settings.color = 0; audio.init(); audio.sfx('ui'); renderPicker();
 });
 $('colors').addEventListener('click', (e) => {
@@ -141,6 +148,7 @@ $('colors').addEventListener('click', (e) => {
   settings.color = Number(b.dataset.i); audio.sfx('ui'); renderPicker();
 });
 
+// 画面の大きさが変わったら、カメラと描く大きさを合わせる
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -151,7 +159,7 @@ window.addEventListener('resize', () => {
 
 // ---- 設定の窓（ゲームの設定はすべてこの窓にまとめる）とタイトルの「いまの設定」 ----
 export function syncSetSummary() {
-  const txt = (el) => (el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].textContent : '') : el.textContent);
+  const txt = (el) => (el.tagName === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].textContent : '') : el.textContent); // 部品が今見せている文字
   $('setsumlist').innerHTML = SUM_ROWS.map(([k, id]) => `<dt>${k}</dt><dd>${txt($(id)).replace(/[<>&]/g, '')}</dd>`).join('');
 }
 // 設定の窓が開いているか

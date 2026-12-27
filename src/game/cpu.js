@@ -11,13 +11,15 @@ import { grabbable, throwTarget, placeTarget, climbH, jumpH } from './rules.js';
 // 思考ルーチンに渡すサイコロ（読むだけ）。サイコロごとに1つ作って使い回し、考えるたびに中身を写し直す
 // （考え終わった後に思考ルーチンが持ち続けることはない）。向き（faces）は使うときに1度だけ求める
 class PsDie {
+  // サイコロ1個を、PureScript が読む形に写したもの。gen は「この思考の回で写したか」の印
   constructor(d) { this.d = d; this.gen = -1; this.id = d.id; this.x = 0; this.z = 0; this.lv = 0; this.state = ''; this.anim = false; this.top = 0; this.h = 0; this.chain = 0; this._f = null; }
-  get faces() { return this._f || (this._f = faces(this.d)); }
+  get faces() { return this._f || (this._f = faces(this.d)); } // 6面の目。いる時だけ計算して覚える
 }
 let buf = { n: -1, cells: null, heights: null, occupied: null }; // psWorld が渡すマスごとの配列（使い回す）
 let psGen = 0; // 考えるたびに1つ増やす。サイコロごとの写し（d._ps）がこの思考で写し直したものか見分ける
 // 思考ルーチンに渡す盤面の写し。マスごとの一番上のサイコロ・段数・ほかの生き物がいるか、と、行動の判定の窓口を持つ
 function psWorld(c) {
+  // 1回考えるたびに番号を進め、前の回の写しを使わないようにする
   const gen = ++psGen;
   const cv = (d) => {
     if (!d) return null;

@@ -13,7 +13,7 @@ export const AI_PARAM_DEFS = PS.paramDefsJs.map((d) => {
 });
 // 初期値で「自動」にする項目・「自動」の機能を使うか（無効：設定画面にも出さない）
 export const AUTO_DEFAULT = [...PS.autoDefault];
-export const AUTO_ENABLED = PS.autoEnabled;
+export const AUTO_ENABLED = PS.autoEnabled; // 「自動」の項目を使うか
 // 初期値で「無効」にする項目
 export const OFF_DEFAULT = [...PS.offDefault];
 // 100% を超えられる項目のスライダーを動かす時の吹き出し：何を好むかと、いまの値の強さを説明する
@@ -25,7 +25,7 @@ export function resolveAuto(slot, S) {
 }
 // 強さのプリセットと名前
 export const AI_LEVELS = Object.fromEntries(PS.levelsJs.map(({ key, level }) => [key, { ...level }]));
-export const AI_LEVEL_NAMES = Object.fromEntries(PS.levelNamesJs.map(({ key, name }) => [key, name]));
+export const AI_LEVEL_NAMES = Object.fromEntries(PS.levelNamesJs.map(({ key, name }) => [key, name])); // 段階の名前（よわい・ふつう・…）
 // ニューラルの指定（ニューラルにするか nn・使う重み nnw・先読みの手数 nnDepth・先読みで決まらない時に通常の CPU の考え方を使うか nnMix）。
 // 強さのプリセットに入れ替える時も、これは残す
 // （指定していない項目は、キーを作らない。先読みの手数などが「未指定＝標準」のままになる）

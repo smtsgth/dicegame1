@@ -7,6 +7,7 @@ const DIE1 = new Image(); DIE1.src = 'assets/icons/die1.svg'; DIE1.alt = 'サイ
 // 3D の位置 pos に、上へ浮かぶ得点の文字を出す（学習中は出さない）
 export function popup(pos, text, cls = '', color, name = '') {
   if (G.training) return;
+  // 盤の中の位置を、画面の位置に直して文字を出す
   const p = pos.clone().project(camera);
   if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return;
   const el = document.createElement('div');
@@ -43,7 +44,7 @@ export function flash(color) {
   el.style.background = color;
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
 }
-let toastTimer = null;
+let toastTimer = null; // お知らせを消す予約
 // 画面の下にお知らせを3秒出す（曲名・地図の切り替えなど）
 export function toast(text, icon = '') {
   const el = $('songtoast');

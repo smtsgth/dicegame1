@@ -10,12 +10,13 @@ const MODECH = Object.fromEntries(Object.entries(PZ_KEY).map(([ch, [mode, dist]]
 
 // 今の位置から、サイコロを動かさずに行ける所（と、そこまでの道順）
 export function walkable(S, moves) {
+  // サイコロを動かさずに行ける所を全部たどる。path は、そこへ行くまでの手の文字
   const res = [[S, '']], seen = new Set([S.cx * 16 + S.cz]);
   for (let q = 0; q < res.length; q++) {
     const [P, path] = res[q];
     for (let dir = 0; dir < 4; dir++) for (const [mode, dist] of moves) {
       const T = act(P, dir, mode, dist);
-      if (!T || T.moved) continue;
+      if (!T || T.moved) continue; // サイコロが動く手は、ここでは数えない
       const k = T.cx * 16 + T.cz; if (seen.has(k)) continue;
       seen.add(k); res.push([T, path + DIRCH[dir] + MODECH[mode + ',' + dist] + ' ']);
     }
@@ -26,7 +27,7 @@ export function walkable(S, moves) {
 // サイコロを動かす手：サイコロの上から転がす／サイコロごとジャンプ、床から押す（滑らせる／1マス）
 function diceActs(S, L) {
   const out = [], N = S.size, flip = L.moves === 'all';
-  const free = (x, z) => x >= 0 && z >= 0 && x < N && z < N && S.cell[z * N + x] === 0;
+  const free = (x, z) => x >= 0 && z >= 0 && x < N && z < N && S.cell[z * N + x] === 0; // 何も無いマスか
   for (let i = 0; i < S.x.length; i++) {
     if (S.s[i] !== 0) continue;
     const x = S.x[i], z = S.z[i];
@@ -59,8 +60,9 @@ const moveText = (dir, mode, dist) => DIRCH[dir] + MODECH[mode + ',' + dist] + '
 // expand(node, last)：node から1手で行ける局面の一覧（もう調べた局面なら null。last：いちばん深い手＝その先は探さない）
 // 戻り値は { found：お題 → { depth, node }, overflow：調べる数の上限を超えたか }
 function search(root, L, expand) {
+  // 1手ずつ深くしながら全部調べる（幅優先）。先に見つかった手数が、その目標の最短
   const found = {}; let frontier = [root], nodes = 0;
-  const note = (from, S, depth, node) => { if (S.sunk > from.sunk) for (const g of goalsOf(S)) found[g] ??= { depth, node }; };
+  const note = (from, S, depth, node) => { if (S.sunk > from.sunk) for (const g of goalsOf(S)) found[g] ??= { depth, node }; }; // 目標ができたら、最初の1回だけ覚える
   for (let depth = 1; depth <= L.depth[1] && frontier.length; depth++) {
     const next = [], last = depth === L.depth[1];
     for (const node of frontier) {
@@ -69,6 +71,7 @@ function search(root, L, expand) {
         note(node.S, kid.S, depth, kid);
         if (!last && !allSunk(kid.S)) next.push(kid);
       }
+      // 広がりすぎたらあきらめる
       if (++nodes > L.maxNodes) return { found, overflow: true };
     }
     frontier = next;
@@ -114,6 +117,7 @@ export function eachMove(W, moves, f) {
 }
 // 手の一覧 acts を、歩く道も含めた答えの文字にする
 export function pathOf(S0, acts, moves) {
+  // 道順を、実際に動かしてたどり直す
   let S = S0, path = '';
   for (const [x, z, dir, mode, dist] of acts) {
     const w = walkable(S, moves).find(([P]) => P.cx === x && P.cz === z);

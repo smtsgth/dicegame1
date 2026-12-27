@@ -110,6 +110,7 @@ type Settings = { dens :: Number, spawn :: Number, size :: Number, jump1H :: Num
 jsNum :: Number -> String
 jsNum = toString
 
+-- 設定の値を、画面に出す文字に
 formatValue :: FmtKind -> Number -> String
 formatValue k v = case k of
   Plain pre post -> pre <> jsNum v <> post
@@ -219,18 +220,22 @@ offKeep = [ "setup", "chainLove", "chainLong", "bigLove", "grabRate" ]
 offDefault :: Array String
 offDefault = map _.key (A.filter (\d -> d.off && not (A.elem d.key offKeep)) aiParamDefs)
 
+-- よわい
 easyLevel :: Level
 easyLevel =
   { depth: 1.0, radius: 4.0, delay: 0.55, randomness: 0.3, chainLove: 0.5, setup: 0.5, oneLove: 0.5, chainLong: 0.0, bigLove: 0.0, jump1: 0.0, flip1: 0.0, push1: 0.0, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: false, push: false, flip: false, grab: true, grabRate: 0.1, trick: true, trickRate: 0.5, trickLv: 1.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
 
+-- ふつう
 normalLevel :: Level
 normalLevel =
   { depth: 2.0, radius: 100.0, delay: 0.3, randomness: 0.08, chainLove: 1.0, setup: 1.0, oneLove: 1.0, chainLong: 0.5, bigLove: 0.3, jump1: 0.1, flip1: 0.1, push1: 0.05, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: false, flip: false, grab: true, grabRate: 0.2, trick: true, trickRate: 0.5, trickLv: 3.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
 
+-- つよい
 hardLevel :: Level
 hardLevel =
   { depth: 3.0, radius: 12.0, delay: 0.14, randomness: 0.0, chainLove: 1.4, setup: 1.3, oneLove: 1.2, chainLong: 1.5, bigLove: 0.6, jump1: 0.2, flip1: 0.25, push1: 0.15, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, trick: true, trickRate: 0.5, trickLv: 5.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
 
+-- おに
 oniLevel :: Level
 oniLevel =
   { depth: 20.0, radius: 64.0, delay: 0.12, randomness: 0.0, chainLove: 1.5, setup: 1.4, oneLove: 1.5, chainLong: 3.0, bigLove: 0.8, jump1: 0.25, flip1: 0.2, push1: 0.1, walkSpeed: 1.0, rollSpeed: 1.0, jumpSpeed: 1.0, whimBurst: 1.0, jumpFar: 0.0, flipFar: 0.0, flipWalk: 0.0, flipChain: 0.0, flipPrefer: 0.0, flipShow: 0.0, stackLove: 0.0, towerLove: 0.0, pushSeek: 0.0, pushSlide: 0.5, jumpArc: 1.0, flipArc: 1.0, jump: true, push: true, flip: true, grab: true, grabRate: 0.3, trick: true, trickRate: 0.5, trickLv: 7.0, randWalk: true, randJump: false, randPush: false, randFlip: false }
@@ -240,15 +245,19 @@ oniLevel =
 tatsujinLevel :: Level
 tatsujinLevel = oniLevel { depth = 100.0, radius = 240.0, delay = 0.0, trick = false }
 
+-- 段階の名前（id）と設定
 aiLevels :: Array (Tuple String Level)
 aiLevels = [ Tuple "easy" easyLevel, Tuple "normal" normalLevel, Tuple "hard" hardLevel, Tuple "oni" oniLevel, Tuple "tatsujin" tatsujinLevel ]
 
+-- 段階の名前（id）と、画面に出す名前
 aiLevelNames :: Array (Tuple String String)
 aiLevelNames = [ Tuple "easy" "よわい", Tuple "normal" "ふつう", Tuple "hard" "つよい", Tuple "oni" "おに", Tuple "tatsujin" "たつじん", Tuple "custom" "カスタム" ]
 
+-- id から設定を探す
 lookupLevel :: String -> Maybe Level
 lookupLevel k = lookup k aiLevels
 
+-- id から、画面に出す名前を探す
 levelName :: String -> Maybe String
 levelName k = lookup k aiLevelNames
 
@@ -338,6 +347,7 @@ getBool k l = case k of
   "randFlip" -> Just l.randFlip
   _ -> Nothing
 
+-- 0〜1 に収める
 clamp01 :: Number -> Number
 clamp01 v = max 0.0 (min 1.0 v)
 
@@ -351,10 +361,12 @@ resolveAuto slot off auto s =
     if A.null autoKeys then p0
     else
       let
+        -- crowd 混み具合、big 盤の広さ、jumpVs… 跳ぶ速さと歩く・転がす速さの比
         crowd = clamp01 ((s.dens - 25.0) / 75.0 + (s.spawn - 100.0) / 900.0)
         big = clamp01 ((s.size - 24.0) / 40.0)
         jumpVsWalk = max 0.5 (min 2.0 (p0.jumpSpeed / p0.walkSpeed))
         jumpVsRoll = max 0.5 (min 2.0 (p0.jumpSpeed / p0.rollSpeed))
+        -- 小数2けたに丸める
         r2 v = Number.round (clamp01 v * 100.0) / 100.0
         step p k =
           if not (A.elem k autoKeys) then p

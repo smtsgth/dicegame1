@@ -10,10 +10,10 @@ import { G } from './state.js';
 import { $, audio } from './core.js';
 import { screenToWorldDir } from './input-state.js';
 
-const LABELS = { roll: '転がした後の上面', net: '展開図' };
+const LABELS = { roll: '転がした後の上面', net: '展開図' }; // 2つの見せ方の名前
 const MODE_KEY = 'korokoro-compass'; // 選んだ表示は端末に覚えておく
 const SIDES = ['cf-up', 'cf-right', 'cf-down', 'cf-left'];
-let mode = loadStr(MODE_KEY) === 'net' ? 'net' : 'roll';
+let mode = loadStr(MODE_KEY) === 'net' ? 'net' : 'roll'; // 今の見せ方（端末に残す）
 let last = ''; // いま出している目（サイコロの上にいなければ 'off'）
 const memo = [NaN, NaN, NaN, NaN, NaN, NaN]; // 前に計算した時の、サイコロの向き・上の目・カメラの向き
 // サイコロの目の絵（9マスの点）を作る
@@ -28,7 +28,7 @@ function applyMode(m) {
   $('compasslbl').textContent = LABELS[m];
   $('compassmode').value = m;
 }
-function setMode(m) { applyMode(m); saveStr(MODE_KEY, m); updateCompass(); }
+function setMode(m) { applyMode(m); saveStr(MODE_KEY, m); updateCompass(); } // 見せ方を切り替えて、残して、描き直す
 // 転がした後の上面 ⇔ 展開図（1 キー・表示をクリック）
 export function toggleCompass() { audio.sfx('ui'); setMode(mode === 'net' ? 'roll' : 'net'); }
 $('compass').addEventListener('click', toggleCompass);
@@ -37,6 +37,7 @@ applyMode(mode);
 
 // 前と同じ向きか。違えば覚え直す。目は「サイコロの向き・上の目・カメラの向き（4方向のどれか）」だけで決まる
 function unchanged(d, cam) {
+  // q は向きの4つの数。覚えておいた値と1つずつ比べる
   const q = d.q;
   if (q.x === memo[0] && q.y === memo[1] && q.z === memo[2] && q.w === memo[3] && d.top === memo[4] && cam === memo[5]) return true;
   memo[0] = q.x; memo[1] = q.y; memo[2] = q.z; memo[3] = q.w; memo[4] = d.top; memo[5] = cam;
@@ -53,6 +54,7 @@ export function updateCompass() {
   $('compass').classList.remove('off');
   const k = mode === 'net' ? 1 : -1; // 転がすと上に来るのは、進む向きの反対側の面
   const sides = SIDES.map((_, i) => { const [dx, dz] = DIRS[screenToWorldDir(i)]; return faceToward(d.q, k * dx, k * dz); });
+  // 目が前と同じなら描き直さない
   const key = d.top + sides.join('');
   if (key === last) return;
   last = key;

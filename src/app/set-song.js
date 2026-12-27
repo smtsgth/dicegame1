@@ -4,7 +4,7 @@ import { settings } from '../game/settings.js';
 import { $, audio, saveSettings } from './core.js';
 import { esc } from './html.js';
 
-export const bgmSel = $('bgmsel');
+export const bgmSel = $('bgmsel'); // 曲を選ぶ欄
 bgmSel.innerHTML = '<option value="auto">おまかせ（順番）</option><option value="shuffle">シャッフル</option>' +
   SONGS.map((s, i) => `<option value="${i}">${i + 1}. ${s.title}</option>`).join('');
 // 曲を 1 つに決めていないか（おまかせ・シャッフル）
@@ -27,6 +27,7 @@ export function syncSetSong() {
 // 曲選びの前後の釦：いまの曲から d 曲ずらして選ぶ（おまかせ・シャッフルの時は、鳴っている曲から）
 function stepSetSong(d) {
   audio.init();
+  // 今流れている曲から前後へ。端まで来たら反対の端へ回る
   const cur = songIsOpen() ? (audio.song >= 0 ? audio.song : (d > 0 ? -1 : 0)) : Number(settings.bgm);
   const i = (((cur + d) % SONGS.length) + SONGS.length) % SONGS.length;
   settings.bgm = String(i); bgmSel.value = settings.bgm; audio.play(i);
@@ -40,6 +41,7 @@ $('setshufflebtn').addEventListener('click', () => {
 });
 // 曲名 id の上でホイールを回すと曲を切り替える（下へ = 次の曲・上へ = 前の曲）。1回の回転で何曲も飛ばないように間をあける
 export function onSongWheel(id, step) {
+  // 前に曲を替えた時刻
   let last = 0;
   $(id).addEventListener('wheel', (e) => {
     e.preventDefault();

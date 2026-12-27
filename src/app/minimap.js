@@ -9,7 +9,7 @@ import { iconImg, speciesIcon } from './icons.js';
 import { SPECIES } from '../creatures.js';
 import { toast } from './messages.js';
 
-const mm = $('minimap'), mmg = mm.getContext('2d');
+const mm = $('minimap'), mmg = mm.getContext('2d'); // 地図の画面
 // 地図の大きさ・表示を settings.map に合わせる
 function applyMap() {
   const m = MAP_MODES[settings.map] ? settings.map : 'small';
@@ -20,6 +20,7 @@ function applyMap() {
 }
 // 地図を 小 → 大 → 非表示 の順で切り替える（L キー・地図をクリック・非表示のときは地図ボタン。to を渡すと、その表示にする）
 export function cycleMap(to) {
+  // 小 → 大 → なし の順に切り替える
   const order = ['small', 'large', 'off'];
   settings.map = to || order[(order.indexOf(settings.map) + 1) % order.length];
   // 左のアイコンは地図の釦と同じ盤面の絵
@@ -32,8 +33,8 @@ applyMap();
 // 区画を描き直すときは、そこへはみ出して描かれうる周りのマスも、全体を描くときと同じ順に描く
 // （区画の外へは描かない）ので、毎回全部を描き直すのと同じ絵になる
 const mmLayer = document.createElement('canvas'), mlg = mmLayer.getContext('2d');
-const MT = 8;
-let mmCodes = new Float64Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1, mmComposite = '';
+const MT = 8; // 地図を 8×8 マスのタイルに分け、変わったタイルだけ塗り直す
+let mmCodes = new Float64Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1, mmComposite = ''; // 前に描いたときのマスの中身・塗り直すタイル・大きさ・いちばん高い積み・重ねた物
 // 地図の地面（盤面と同じ2色の市松模様）を、x0..x1, z0..z1 のマスだけ描く
 function drawMapGround(x0, z0, x1, z1, pad, cs) {
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
@@ -43,16 +44,19 @@ function drawMapGround(x0, z0, x1, z1, pad, cs) {
 }
 // x0..x1, z0..z1 のマスを、全体を描くときと同じ順に描く。マスが大きければ白いサイコロに上の目を、小さければ目の色の四角
 function drawMapCells(x0, z0, x1, z1, pad, cs) {
+  // マスが小さいときは目を描かず、目の色で塗る
   const pips = cs >= 5;
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
     const col = grid[z * N + x], d = col[col.length - 1];
     if (!d) continue;
+    // 沈む途中・出てくる途中は薄く
     mlg.globalAlpha = d.state === 'sinking' ? 0.35 + d.h * 0.4 : d.state === 'rising' ? 0.45 : 1;
     const x0p = pad + x * cs, z0p = pad + z * cs;
     if (pips) {
       mlg.fillStyle = '#fbf7ee';
       mlg.fillRect(x0p + 0.5, z0p + 0.5, cs - 1, cs - 1);
       mlg.fillStyle = PIP_COLORS[d.top];
+      // 3×3 の升目 k（0〜8）のうち、目が入る所に点を打つ
       const r = d.top === 1 ? cs * 0.17 : Math.max(0.6, cs * 0.1), g = (cs - 1) / 4;
       for (const k of PIP_CELLS[d.top]) {
         mlg.beginPath(); mlg.arc(x0p + 0.5 + g * (1 + (k % 3)), z0p + 0.5 + g * (1 + ((k / 3) | 0)), r, 0, Math.PI * 2); mlg.fill();
@@ -70,6 +74,7 @@ function drawMapCells(x0, z0, x1, z1, pad, cs) {
 }
 // マスの見た目が変わった区画に印を付ける。最も高い段数と、変わった区画の数を返す
 function scanMapCells(nt) {
+  // 前と中身が変わったマスを探し、そのタイルに印を付ける
   let maxL = 1, dirty = 0;
   const codes = mmCodes, tiles = mmTiles;
   for (let z = 0, i = 0; z < N; z++) {
@@ -91,6 +96,7 @@ function scanMapCells(nt) {
 function drawMapBoard(W, pad, cs) {
   const size = `${W},${N}`;
   const nt = Math.ceil(N / MT);
+  // 大きさが変わったときは全部塗り直す
   let all = size !== mmSize;
   if (all) {
     mmSize = size; mmLayer.width = mmLayer.height = W;
@@ -101,6 +107,7 @@ function drawMapBoard(W, pad, cs) {
   // 枠は線の太さ (段数 - 0.5) で、マスの端から min(1, cs - 1) 内側の四角をなぞるので、外へは 太さ/2 - min(1, cs - 1) まで。
   // ぼかし（アンチエイリアス）で1画素広がる分を足す
   const L = Math.max(maxL, mmMaxL);
+  // 積んだサイコロは上へはみ出して描くので、となりのタイルまで広げて塗る
   const spill = (L > 1 ? Math.max(0, (L - 0.5) / 2 - Math.min(1, cs - 1)) : 0) + 2;
   mmMaxL = maxL;
   if (all || dirty * 2 > nt * nt) {
@@ -135,6 +142,7 @@ const mapIcons = new Map();
 // 地図に描く生き物の顔の絵（読み込み中は null）
 function mapIcon(c) {
   if (!(c.species >= 0)) return null;
+  // 顔の絵は、読み込めたら覚えて使い回す
   const key = c.species + ',' + Math.max(0, c.color);
   let e = mapIcons.get(key);
   if (!e) {

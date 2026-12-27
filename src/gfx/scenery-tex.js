@@ -1,9 +1,10 @@
 // 景色のテクスチャ（キャンバスで描く）：地面・葉・木の皮。景色の部品が共に使う乱数と地面の高さも持つ
 import * as THREE from '../../vendor/three.module.min.js';
 
-export const rand = (a, b) => a + Math.random() * (b - a);
+export const rand = (a, b) => a + Math.random() * (b - a); // a〜b の乱数（景色は毎回ちがってよいので、試合用の乱数とは別）
 export const GROUND_Y = -1.2; // 地面の高さ
 
+// 地面：土と草の色を重ねた 1024 の絵を、くり返して敷く
 export function groundTexture(renderer) {
   const S = 1024;
   const c = document.createElement('canvas'); c.width = c.height = S;
@@ -32,11 +33,13 @@ export function groundTexture(renderer) {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  // くり返して敷けるように
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return t;
 }
 
+// 葉のかたまりの絵（kind: broad 広葉樹・birch 白樺・needle 針葉樹）
 export function leafTexture(kind) {
   const S = 256;
   const c = document.createElement('canvas'); c.width = c.height = S;
@@ -44,10 +47,12 @@ export function leafTexture(kind) {
   if (kind === 'needle') {
     // 針葉樹の小枝
     for (let b = 0; b < 9; b++) {
+      // 枝の向き・長さ・根元
       const a = rand(0, Math.PI * 2), L = rand(80, 120);
       const x0 = 128 - Math.cos(a) * L * 0.5 + rand(-30, 30), y0 = 128 - Math.sin(a) * L * 0.5 + rand(-30, 30);
       g.strokeStyle = '#3d2a18'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(a) * L, y0 + Math.sin(a) * L); g.stroke();
+      // 枝の左右に細い葉をたくさん
       for (let i = 0; i < 110; i++) {
         const t = Math.random(), px = x0 + Math.cos(a) * L * t, py = y0 + Math.sin(a) * L * t;
         const na = a + (Math.random() < 0.5 ? 1 : -1) * rand(0.4, 1.0);
@@ -58,19 +63,24 @@ export function leafTexture(kind) {
     }
   } else {
     // 広葉樹の葉の房
+    // 白樺は黄緑寄りの色
     const hue = kind === 'birch' ? [70, 95] : [85, 125];
     for (let i = 0; i < 46; i++) {
+      // √ を取ると、円の中に偏りなく散らばる
       const r = Math.sqrt(Math.random()) * 100;
       const th = Math.random() * Math.PI * 2;
       const x = 128 + Math.cos(th) * r, y = 128 + Math.sin(th) * r;
       const a = rand(0, Math.PI * 2), w = rand(9, 15) * (kind === 'birch' ? 0.8 : 1), h = w * rand(1.7, 2.2);
       g.save(); g.translate(x, y); g.rotate(a);
+      // 1枚の葉：左右で明るさを変えて立体に見せる
       const light = rand(22, 46);
       const grd = g.createLinearGradient(-w, 0, w, 0);
       grd.addColorStop(0, `hsl(${rand(...hue)},${rand(40, 60)}%,${light - 8}%)`);
       grd.addColorStop(1, `hsl(${rand(...hue)},${rand(45, 65)}%,${light + 6}%)`);
       g.fillStyle = grd;
+      // 先のとがった葉の形
       g.beginPath(); g.moveTo(0, -h); g.quadraticCurveTo(w, 0, 0, h); g.quadraticCurveTo(-w, 0, 0, -h); g.fill();
+      // 葉の筋
       g.strokeStyle = 'rgba(30,50,20,.5)'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(0, -h * 0.9); g.lineTo(0, h); g.stroke();
       g.restore();
@@ -81,6 +91,7 @@ export function leafTexture(kind) {
   return t;
 }
 
+// 木の皮（白樺は白地に黒い横すじ、ほかは茶色に縦すじ）
 export function barkTexture(kind) {
   const W = 128, H = 256;
   const c = document.createElement('canvas'); c.width = W; c.height = H;

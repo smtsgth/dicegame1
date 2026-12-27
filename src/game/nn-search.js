@@ -30,6 +30,7 @@ const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? sea
 //   ch：連鎖の数／occ：ほかの生き物がいるマス（通れない）／held：持っているサイコロ（無ければ -1）／
 //   手ごとの時間は c の動きの速さと考える時間から作り、沈み中のサイコロには残り時間を付ける
 export function simOf(c) {
+  // 今の盤面を、先読み用の軽い形に写す：マスごとのサイコロの番号と、番号ごとの向き・状態・連鎖・残り時間
   const { N, grid, creatures } = board, cols = new Array(N * N), o = [], s = [], ch = [], rem = [];
   const tm = moveTimes({ walkT: c.walkT, rollT: c.rollT, jumpT: c.jumpT, delay: c.ai?.delay ?? 0.3 });
   // サイコロを1個写して、その番号を返す
@@ -59,6 +60,7 @@ function child(S, dir, j, w) {
   const r = []; let sum = 0;
   for (let t = 1; t <= 6; t++) { const X = act(S, dir, j, t); if (!X) break; const xv = value(X, w); r.push([X, xv]); sum += xv; }
   if (!r.length) return null;
+  // 平均に最も近い結果を、代表の盤面として残す
   const v = sum / r.length, X = r.reduce((a, b) => (Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a))[0];
   return { S: X, v, key: -1 - hashOf(X) }; // 良さが平均なので、投げずに同じ盤面になった場合とは分ける（負の数にする）
 }

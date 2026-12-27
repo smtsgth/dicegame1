@@ -13,17 +13,19 @@ import { DEFAULT_NET } from './nn-pool.mjs';
 
 const { values: a } = parseArgs({ options: { cfg: { type: 'string', multiple: true }, games: { type: 'string', default: '6' }, every: { type: 'string', default: '4' } } });
 const w = searchCfg.width;
-const cfgs = (a.cfg || [`2:${w}`, `3:${w}`, `4:${w}`]).map((c) => c.split(':').map(Number));
+const cfgs = (a.cfg || [`2:${w}`, `3:${w}`, `4:${w}`]).map((c) => c.split(':').map(Number)); // [深さ, 幅] の一覧
 setBrain(netFromB64(JSON.parse(readFileSync(DEFAULT_NET, 'utf8')).st));
+// 考えるたびに呼ばれる所（brain.probe）で、設定ごとの時間を測る。every 回に1回だけ
 const times = cfgs.map(() => []), every = Number(a.every);
 let n = 0;
 brain.probe = (c) => {
   if (n++ % every) return;
   cfgs.forEach(([depth, width], i) => { const t = performance.now(); plan(c, depth, width); times[i].push(performance.now() - t); });
 };
+// ふつうの試合を回して、実際に出てくる局面で測る
 for (let g = 0; g < Number(a.games); g++) playGame({ kind: 'eval', level: 'normal', seed: 300 + g, depth: 2 });
 brain.probe = null;
-const q = (s, p) => s[Math.min(s.length - 1, Math.floor(s.length * p))];
+const q = (s, p) => s[Math.min(s.length - 1, Math.floor(s.length * p))]; // 小さい順に並べた列の、割合 p の所
 console.log('深さ:幅  局面の数  平均  中央値  95%  最大（ミリ秒）');
 cfgs.forEach(([depth, width], i) => {
   const s = times[i].sort((x, y) => x - y), mean = s.reduce((t, x) => t + x, 0) / s.length;

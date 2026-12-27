@@ -17,7 +17,7 @@ export function pzGoalMet(P, now) {
 }
 // サイコロの並びの文字「x z 上の目 奥の目」（空白区切り）と、その配列 { x, z, top, far } の行き来
 export const diceText = (list) => list.map(({ x, z, top, far }) => `${x}${z}${top}${far}`).join(' ');
-export const parseDice = (d) => d.split(' ').map((t) => { const [x, z, top, far] = [...t].map(Number); return { x, z, top, far }; });
+export const parseDice = (d) => d.split(' ').map((t) => { const [x, z, top, far] = [...t].map(Number); return { x, z, top, far }; }); // 「x z 上の目 奥の目」の4文字を並べた文字列を、サイコロの一覧に
 // 答えの文字列を手順の配列にする。1手：{ dir 方向, mode やり方, dist 距離, key 押すキーの表示, dice 最後にサイコロが動くか(*) }
 export const pzSteps = (a) => a.split(' ').filter(Boolean).map((t) => {
   const dir = 'urdl'.indexOf(t[0]), [mode, dist, k] = PZ_KEY[t.slice(1).replace('*', '')];

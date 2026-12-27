@@ -7,13 +7,14 @@ import { MIN_N, pad } from '../src/game/puzzle-check.js';
 import { PUZZLES } from '../src/data/puzzles.js';
 import { byMoves, puzzleFile, puzzleKey } from './puzzle-file.mjs';
 
-const spare = {};
+const spare = {}; // 予備の問題（引数の JSON から）
 for (const f of process.argv.slice(2)) for (const [k, l] of Object.entries(JSON.parse(fs.readFileSync(f, 'utf8')))) (spare[k] ||= []).push(...l);
 const out = {}, report = {};
 for (const [k, list] of Object.entries(PUZZLES)) {
   const res = [], keys = new Set(list.map(puzzleKey));
   let replaced = 0;
   for (const P of list) {
+    // 広げると答えが通らなくなる問題は、予備と入れ替える
     let Q = pad(P);
     while (!Q && spare[k]?.length) {
       const S = spare[k].shift(); if (keys.has(puzzleKey(S))) continue;

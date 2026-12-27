@@ -9,11 +9,13 @@ const KEY = 'korokoro-replays', SKEY = 'korokoro-record-stats', GKEY = 'korokoro
 // ---- 圧縮（gzip）と、URL に載せられる文字列（base64url）----
 // gzip の圧縮・展開の共通部分（バイト列 → バイト列）
 async function pipe(bytes, S) {
+  // gzip で縮める・戻す（ブラウザに付いている機能）
   const r = new Response(new Blob([bytes]).stream().pipeThrough(new S('gzip')));
   return new Uint8Array(await r.arrayBuffer());
 }
 // 記録を JSON → gzip → URL に載せられる base64url の文字列にする（共有リンク用）
 export async function pack(obj) {
+  // JSON → gzip → 文字。URL に入れても壊れない文字だけにする
   const u = await pipe(new TextEncoder().encode(JSON.stringify(obj)), CompressionStream);
   return bytesToB64(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -26,15 +28,16 @@ export async function unpack(str) {
 // ---- 成績 ----
 // 保存した件（新しい順）／id の件／通算の成績
 export const listRecords = () => loadJSON(KEY, []);
-export const getRecord = (id) => listRecords().find((r) => r.id === id);
-export const readStats = () => loadJSON(SKEY);
+export const getRecord = (id) => listRecords().find((r) => r.id === id); // 成績1件
+export const readStats = () => loadJSON(SKEY); // 通算の成績
 // 終わった試合の件を足し、通算に加える。入りきらなければ、古いリプレイから外す
 export function addRecord(entry) {
   saveJSON(SKEY, addStats(readStats(), entry));
+  // 新しい順。残す分だけにする
   const list = prune([entry, ...listRecords()]);
   while (!saveJSON(KEY, list) && shrink(list));
 }
-export function removeRecord(id) { saveJSON(KEY, listRecords().filter((x) => x.id !== id)); }
+export function removeRecord(id) { saveJSON(KEY, listRecords().filter((x) => x.id !== id)); } // 1件を消す
 
 // ---- ゴースト ----
 // 盤面（乱数の種）seed の自己ベストの記録。無ければ null

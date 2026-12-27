@@ -15,7 +15,7 @@ import { pathOf, solve } from './puzzle-solve.js';
 
 // 条件 { m 手数, c 連鎖数, k 本数 }（0 は無効）に最低いる手数。1手で進むのは「1本始める」か「1つ繋げる」のどちらかだけ
 export const planMin = ({ c, k }) => Math.max(1, c) + Math.max(1, k) - 1;
-export const hasPlan = (o) => !!o && (o.m > 0 || o.c > 0 || o.k > 0);
+export const hasPlan = (o) => !!o && (o.m > 0 || o.c > 0 || o.k > 0); // 条件が1つでも付いているか
 
 // 向き o を方向 d へ1回転がした後の向き（TURN[o][d]）
 const TURN = ORIENT.map((f) => [orientOf(f.s, f.t), orientOf(f.w, f.n), orientOf(f.n, f.b), orientOf(f.e, f.n)]);
@@ -44,7 +44,7 @@ const KINDS = {
   push: (x, z, o, d) => { const [dx, dz] = DIRS[d]; return { x: x - dx, z: z - dz, o, act: [x - dx * 2, z - dz * 2, d, 'flip', 1] }; },
   slide: (x, z, o, d) => { const [dx, dz] = DIRS[d], n = ri(1, 3); return { x: x - dx * n, z: z - dz * n, o, act: [x - dx * (n + 1), z - dz * (n + 1), d, 'special', 2] }; },
 };
-const kindsOf = (moves) => (moves === 'all' ? ['roll', 'roll', 'flip', 'push', 'slide'] : ['roll', 'roll', 'slide']);
+const kindsOf = (moves) => (moves === 'all' ? ['roll', 'roll', 'flip', 'push', 'slide'] : ['roll', 'roll', 'slide']); // 使ってよい動きの種類（同じものを2つ書くと、出やすくなる）
 
 // 組み立て中の問題 W：{ N, dice 始めの並び, acts 手の一覧, kinds, used 一度でもサイコロが来たマス, S 最後まで打った盤面 }
 const inside = (W, x, z) => x >= 0 && z >= 0 && x < W.N && z < W.N;
@@ -64,6 +64,7 @@ function traceBack(W, x, z, o, steps) {
 }
 // 続きの連鎖：いま沈んでいるサイコロの隣へ、同じ目を上にして1つ動かす。ときどき、隣に同じ目をもう1つ置いておく
 function extendBlock(W, v, extra) {
+  // 沈んでいる組の隣のマス (x, z) に、同じ目のサイコロを合流させる
   const S = W.S, from = pick(S.s.flatMap((s, i) => (s === 1 && ORIENT[S.o[i]].t === v ? [i] : [])));
   const [dx, dz] = pick(DIRS), x = S.x[from] + dx, z = S.z[from] + dz;
   if (!open(W, x, z)) return null;
@@ -113,17 +114,20 @@ function addBlock(W, B) {
 }
 // 計画どおりに、かたまりを順に足していく。行き詰まったら少し戻ってやり直す
 function build(plan, N, moves, extra) {
+  // jobs：沈ませる回ごとの仕事。1本の連鎖の最初（first）は新しい組、続きは1個ずつ足す
   const jobs = plan.flatMap((p) => Array.from({ length: p.len }, (_, i) => ({ v: p.v, prep: p.prep, first: i === 0 })));
+  // 1回ぶんうまくいくたびに盤面を積む。行きづまったら何段か戻ってやり直す
   const stack = [{ N, dice: [], acts: [], used: new Set(), S: makeState(N, [0, 0], []), kinds: kindsOf(moves), chain: 0 }];
   for (let fails = 0; stack.length <= jobs.length;) {
     const W = stack.at(-1), { v, prep, first } = jobs[stack.length - 1];
     let next = null;
+    // 1つの仕事につき 80 回まで試す
     for (let t = 0; t < 80 && !next; t++) {
       const B = first ? startBlock(W, v, prep) : extendBlock(W, v, extra);
       next = B && addBlock(W, B);
     }
     if (next) { stack.push(next); continue; }
-    if (++fails > 40) return null;
+    if (++fails > 40) return null; // 40 回行きづまったら、この計画をあきらめる
     stack.length = Math.max(1, stack.length - ri(1, 3));
   }
   return stack.at(-1);
@@ -134,6 +138,7 @@ export function generatePlanned(L, o) {
   if (o.m && o.m < planMin(o)) return null;
   // 沈むサイコロから降りられないと続けられないので、Lv.1〜3 でも飛び降り・押しは使う
   const lv = Number(L.key.slice(1)), moves = L.moves === 'basic' ? 'hop' : L.moves, plan = makePlan(o, lv);
+  // サイコロの数に合う広さの盤
   const n = plan.reduce((a, p) => a + p.v + p.len - 1, 0), N = n <= 20 ? 8 : n <= 32 ? 9 : 10;
   const W = build(plan, N, moves, lv * 0.02);
   if (!W || !allSunk(W.S)) return null;

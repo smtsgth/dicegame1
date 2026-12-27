@@ -29,6 +29,7 @@ function keepers(list) {
 }
 // 新しい順の一覧 list を整える：残す対象でない件からリプレイを外し、多すぎる件を消す
 export function prune(list) {
+  // 残す分（新しいもの・上位）だけを選ぶ
   const keep = new Set(keepers(list));
   return list.filter((r, i) => i < MAX_RECORDS || keep.has(r)).map((r) => { if (!keep.has(r)) delete r.data; return r; });
 }

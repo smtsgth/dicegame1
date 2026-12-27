@@ -11,7 +11,7 @@ export const FACES = [
   { n: new THREE.Vector3(0, 0, 1), v: 2 },
   { n: new THREE.Vector3(0, 0, -1), v: 5 },
 ];
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(); // 計算用
 // 向き q のサイコロの、上（+y）を向いている面の目
 export function topValue(q) {
   for (const f of FACES) { _v.copy(f.n).applyQuaternion(q); if (_v.y > 0.5) return f.v; }
@@ -26,7 +26,7 @@ export function faceToward(q, dx, dz) {
 export function faces(d) {
   return { t: d.top, b: 7 - d.top, n: faceToward(d.q, 0, -1), s: faceToward(d.q, 0, 1), e: faceToward(d.q, 1, 0), w: faceToward(d.q, -1, 0) };
 }
-const _m = new THREE.Matrix4();
+const _m = new THREE.Matrix4(); // 計算用
 // 向きを 90 度刻みにそろえる（回転行列の各成分を 0/±1 に丸める。転がしたあとの誤差をためないため）
 export function snapQuat(q) {
   _m.makeRotationFromQuaternion(q);
@@ -34,7 +34,7 @@ export function snapQuat(q) {
   for (let i = 0; i < 16; i++) e[i] = Math.round(e[i]);
   return q.setFromRotationMatrix(_m).normalize();
 }
-const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)]; // x・y・z の軸
 // ランダムな向き：90 度の回転を 8 回重ねる。乱数は rng.js（種を決めれば同じ向きになる）
 export function randomQuat() {
   const q = new THREE.Quaternion(), r = new THREE.Quaternion();

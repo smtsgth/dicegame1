@@ -8,6 +8,7 @@ const groups = new Map(); // select → その select を操るボタンの並�
 
 // <select> の今の値に合わせて、ボタンの選択状態を直す
 function refresh(sel) {
+  // VALUE は元の value の読み書き（下で上書きするので控えておいたもの）
   const v = VALUE.get.call(sel);
   for (const box of groups.get(sel) || []) {
     [...box.children].forEach((b, i) => {
@@ -21,6 +22,7 @@ function refresh(sel) {
 // <select> に対応するボタンの並び box を作り、押されたら値を変えて change を起こす
 function bind(sel, box) {
   if (!sel) return;
+  // 初めて結び付ける select には、値を書き換えられたときにも釦の見た目がそろうよう、value を差し替える
   if (!groups.has(sel)) {
     groups.set(sel, []);
     Object.defineProperty(sel, 'value', {
@@ -32,6 +34,7 @@ function bind(sel, box) {
   }
   box.classList.add('seg');
   box.setAttribute('role', 'group');
+  // 選択肢1つにつき釦を1つ。長い文は title に、短い名前（data-s）があればそちらを表示
   for (const o of sel.options) {
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.v = o.value;
@@ -39,8 +42,10 @@ function bind(sel, box) {
     b.title = o.textContent;
     b.addEventListener('click', (e) => {
       e.preventDefault();
+      // 釦に残ったフォーカスで、ゲームのキーが効かなくなるのを防ぐ
       b.blur();
       if (VALUE.get.call(sel) === o.value) return;
+      // select の値を変えて change を起こす。ほかの処理は select だけを見ていればよい
       VALUE.set.call(sel, o.value);
       sel.dispatchEvent(new Event('change', { bubbles: true }));
       refresh(sel);

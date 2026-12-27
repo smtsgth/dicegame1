@@ -6,4 +6,4 @@ export const DEFAULT_W = { sunk: 5.014, chain: 4.806, phi: -0.4987, pairs: 2.593
 // 深さ 6 でも NN の得点が上がった（400 試合ずつ：併用オフで +240 ±61、併用オンで +174 ±76。1 位の割合は 74%→78%、83%→84%）。
 // 深さ 2 では強くならず、ふつう相手では NN の得点が下がったので、浅い先読みには使わない
 export const DEEP_DEPTH = 4;
-export const DEEP_W = { sunk: 4.51, chain: 11.94, phi: -0.9882, pairs: 1.913, near: 0.0955, held: 1.136, pts: 0.5562, phi2: 0.5182, d1: 2.129, nd1: 0.1589, heldfit: 0.4656, link: -2.187, stack: 0.3257 };
+export const DEEP_W = { sunk: 4.51, chain: 11.94, phi: -0.9882, pairs: 1.913, near: 0.0955, held: 1.136, pts: 0.5562, phi2: 0.5182, d1: 2.129, nd1: 0.1589, heldfit: 0.4656, link: -2.187, stack: 0.3257 }; // 先読みが深いとき（4手以上）に使う係数

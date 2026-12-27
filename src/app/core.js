@@ -14,6 +14,7 @@ const app = document.getElementById('app');
 // スマートフォン・タブレット（指で触る画面）。画素の細かい画面ではふちのなめらか処理（MSAA）の差がほとんど見えないので止めて軽くする
 // TOUCH：指で触る画面か（スマホ・タブレット。軽くするための分かれ道に使う）
 export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+// 画素の細かいスマホでは、ふちのなめらか処理を省いて軽くする
 export const renderer = new THREE.WebGLRenderer({ antialias: !(TOUCH && window.devicePixelRatio >= 2), powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -26,7 +27,7 @@ app.appendChild(renderer.domElement);
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd4f0);
 scene.fog = new THREE.Fog(0xcfe6ee, 60, 165);
-export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400);
+export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400); // カメラ（画角 45 度）
 
 scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6a7a99, 1.4));
 // 光：空と地面から回り込む柔らかい光（Hemisphere）と、影を作る太陽（Directional）
@@ -40,14 +41,14 @@ scene.add(sun, sun.target);
 // fx 粒・かけら・光の演出／audio 効果音と音楽
 export const fx = new FX(scene, renderer.getPixelRatio());
 fx.camera = camera;
-export const audio = new AudioSys();
+export const audio = new AudioSys(); // 音
 
 // ---------------------------------------------------------------------------
 // サイコロのテクスチャとジオメトリ
 // ---------------------------------------------------------------------------
 // サイコロの形（角が丸い立方体）と、目の絵を並べたテクスチャ（アトラス）。全部のサイコロで共有する
 export const diceGeo = makeDiceGeometry();
-export const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(renderer), roughness: 0.45 });
+export const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(renderer), roughness: 0.45 }); // サイコロの材質（6つの目を1枚にまとめた絵）
 
 export { COUNT_STEP } from '../game/constants.js';
 

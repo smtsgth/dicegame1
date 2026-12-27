@@ -2,6 +2,7 @@
 import fs from 'fs';
 import { byMoves, puzzleFile, puzzleKey } from './puzzle-file.mjs';
 
+// 難しさ l1〜l10 ごとに、同じ問題を除きながら集める
 const [outFile, ...inputs] = process.argv.slice(2);
 const out = Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['l' + (i + 1), []]));
 const seen = new Set();
@@ -13,6 +14,7 @@ for (const f of inputs) {
     seen.add(key); out[k].push(p);
   }
 }
+// 盤の広さがそろっているのを確かめ、手数の少ない順に 200 問まで
 for (const k of Object.keys(out)) {
   if (new Set(out[k].map((p) => p.N)).size > 1) throw new Error(k + ': 盤面の広さがそろっていない');
   out[k] = out[k].sort(byMoves).slice(0, 200);

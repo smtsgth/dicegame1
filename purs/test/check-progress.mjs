@@ -10,7 +10,7 @@ const rand = () => { let s = rs; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rs = 
 // 0〜1 の乱数
 const rnd = () => ri(1 << 30) / (1 << 30);
 
-let checks = 0, fails = 0;
+let checks = 0, fails = 0; // 比べた数・違った数
 // 見本の値 want と PureScript の値 got が同じか確かめる
 const same = (name, want, got) => {
   checks++;

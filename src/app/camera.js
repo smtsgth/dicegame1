@@ -6,7 +6,7 @@ import { G } from './state.js';
 import { $, cam, camera, saveSettings } from './core.js';
 import { toast } from './messages.js';
 
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(); // 使い回す計算用の入れ物
 
 // 視点固定：盤面の真ん中を見たまま、全体が入る距離にする（回転・傾き・ズームはそのまま使える）
 export const fixDist = () => Math.min(Math.max(45, N * 1.5), N * 1.15 + 6);
@@ -36,12 +36,14 @@ const _fp = [], _UP = new THREE.Vector3(0, 1, 0), _fb = new THREE.Vector3(), _fr
 const corners = () => { const h = N / 2 + 0.3; return [[-h, -h], [h, -h], [-h, h], [h, h]]; };
 // 視点の向きを決める：_fb 注視点からカメラへ／_fr 画面の右／_fu 画面の上
 function aim(yaw, pitch) {
+  // 向きと上下の角度から、カメラの右・上・前の向きを作る
   const cp = Math.cos(pitch);
   _fb.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
   _fr.crossVectors(_UP, _fb).normalize(); _fu.crossVectors(_fb, _fr);
 }
 // 点 (x,y,z) を、注視点 t を原点に、画面の右・上・手前の向きで測った位置（使い回しの入れ物）
 function seenFrom(t, x, y, z) {
+  // 点を、カメラから見た横・縦・奥行きに直す
   const rx = x - t.x, ry = y - t.y, rz = z - t.z;
   return _seen.set(rx * _fr.x + ry * _fr.y + rz * _fr.z, rx * _fu.x + ry * _fu.y + rz * _fu.z, rx * _fb.x + ry * _fb.y + rz * _fb.z);
 }
@@ -51,6 +53,7 @@ function viewTan() { const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)
 const camPitchAt = (dist) => THREE.MathUtils.clamp(THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(dist, 5, 30), 5, 30, 0.62, 1.05) + cam.pitchAdj, 0.12, 1.5);
 // （上の計算の続き）盤面の四隅が画面に収まる距離を、数回の繰り返しで求める
 function boardDist() {
+  // 盤の四隅が全部入る距離を求める
   const t = settings.camFix ? _fc.set(0, 0, 0) : cam.target;
   const [tanH, tanV] = viewTan();
   let dist = 30;
@@ -69,6 +72,7 @@ function boardDist() {
 const fitMode = () => !!(G.tut || G.pz) && G.state !== 'title';
 // 盤面の四隅・サイコロ・生き物の点が全部、画面（上のパネルと下の説明を除いた所）に入る中心と距離
 function fitView(yaw, pitch) {
+  // 入れたい点を集める：盤の四隅・サイコロの上の面の角・生き物の頭
   _fp.length = 0;
   for (const [x, z] of corners()) _fp.push([x, 0, z]);
   for (const d of dice) {
@@ -76,19 +80,23 @@ function fitView(yaw, pitch) {
     for (const ox of [-0.5, 0.5]) for (const oz of [-0.5, 0.5]) { _fp.push([x + ox, top, z + oz]); }
   }
   for (const c of creatures) { const p = c.mesh.position; _fp.push([p.x, p.y + 1.4, p.z]); }
+  // それを囲む箱の真ん中を見る
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, y, z] of _fp) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   _fc.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   aim(yaw, pitch);
+  // 画角の半分の広がり（横と縦）
   const [tanH, tanV] = viewTan();
   // 上のパネルと下の操作説明の分だけ使える高さを減らす
   const H = window.innerHeight;
+  // 上に窓（レッスン・お題）が出ているときは、その下の部分に収める
   const pan = [$('tutpanel'), $('pzpanel')].find((e) => e && !e.classList.contains('hidden'));
   const top = pan ? pan.getBoundingClientRect().bottom + 8 : 10;
   const help = $('help'), bot = help && help.offsetParent ? H - help.getBoundingClientRect().top + 8 : 10; // 画面下の操作説明（3行）の上まで
   const yMax = 1 - 2 * top / H, yMin = -(1 - 2 * bot / H), xm = 0.94;
   // 使える範囲の真ん中（yMid）に中心が来るよう、画面の描く範囲をずらす（render で setViewOffset）
   const yMid = (yMax + yMin) / 2, yHalf = (yMax - yMin) / 2;
+  // 全部の点が入る、いちばん近い距離
   let dist = 4;
   for (const [x, y, z] of _fp) {
     const p = seenFrom(_fc, x, y, z);
@@ -101,8 +109,10 @@ function fitView(yaw, pitch) {
 // カメラの向き・距離・揺れを進めて置く。見ている距離を返す
 export function updateCamera(dt) {
   const fc = creatures[G.followIdx];
+  // 全体を映す見方（お題など）か、生き物を追う見方か
   const fit = fitMode();
   cam.yaw += (cam.yawTarget - cam.yaw) * Math.min(1, dt * 10);
+  // 全体を映す：盤面が変わるたびに、向き・中心・距離をなめらかに合わせる
   let camD = cam.dist;
   if (fit) {
     // チュートリアル・お題：盤面・サイコロ・生き物が全部画面に収まる距離より近づかない（回転・傾き・ズームは自由）
@@ -110,6 +120,7 @@ export function updateCamera(dt) {
     const f = fitView(cam.yaw, cam.pitch);
     cam.target.lerp(f.center, Math.min(1, dt * 6));
     G.fitD = f.dist;
+    // 上の窓のぶんだけ、画面の中心を下へずらす
     const W = window.innerWidth, H = window.innerHeight, oy = Math.round(f.yMid * H / 2);
     const v = camera.view;
     if (!v || !v.enabled || v.offsetY !== oy || v.fullWidth !== W || v.fullHeight !== H) camera.setViewOffset(W, H, 0, oy, W, H);
@@ -117,16 +128,20 @@ export function updateCamera(dt) {
     camD = cam.eff;
   } else {
     cam.eff = 0;
+    // 追う見方では、ずらしを元に戻す
     if (camera.view?.enabled) camera.clearViewOffset();
     if (G.state !== 'title') {
+      // 視点固定なら盤の真ん中、そうでなければ選んだ生き物へ、少し遅れて付いていく
       if (settings.camFix) cam.target.lerp(_v.set(0, 0, 0), Math.min(1, dt * 6));
       else if (fc) cam.target.lerp(_v.copy(fc.mesh.position), Math.min(1, dt * 6));
     }
     cam.pitch = camPitchAt(cam.dist);
   }
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  // 揺れは時間とともに弱まる
   G.shake *= Math.exp(-6 * dt);
   const sx = (Math.random() - 0.5) * G.shake, sy = (Math.random() - 0.5) * G.shake;
+  // 注目点から、向き・角度・距離のぶん離れた所にカメラを置く
   camera.position.set(
     cam.target.x + Math.sin(cam.yaw) * cp * camD + sx,
     cam.target.y + sp * camD + sy,

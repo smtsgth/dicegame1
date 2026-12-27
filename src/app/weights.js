@@ -10,7 +10,7 @@ import { fromSafetensors, netFromB64, netToB64, toSafetensors } from '../game/we
 // 保存する記録の重み：st（safetensors の base64）。前の版の net（JSON）も読める
 const netOf = (o) => { try { return o && (o.st ? netFromB64(o.st) : Net.fromJSON(o.net)); } catch (e) { return null; } };
 
-const KEY = 'korokoro-nn';
+const KEY = 'korokoro-nn'; // 今の重みの保存先
 const OLD_KEY = 'korokoro-nn-old'; // 古い形の重みの保存枠（今の CPU では使えないので取っておくだけ）
 export const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 // trainer：学習の状態と設定（画面もここを読む）。running 動作中か／games・updates 試合数・更新回数／phase 学ぶ段階／
@@ -32,6 +32,7 @@ export const loaded = { id: '' };   // 選んでいる保存済みの重み（�
 // いまの重みと学習の記録を、端末（localStorage）に保存する
 export function save() {
   if (!brain.net) return;
+  // 重みは文字列（safetensors を base64 にしたもの）で残す
   const { games, updates, phase, hist, evals } = trainer;
   saveJSON(KEY, { st: netToB64(brain.net), games, updates, phase, hist: hist.slice(-300), evals: evals.slice(-100) });
 }
@@ -45,9 +46,10 @@ function applySaved(o) {
 // 使う重みを用意する：保存したもの → 標準の重み（assets/nn/default.json）→ 乱数（学習前）
 // ---- いちばん強かった重み（強さの測定の、直近 3 回の平均がいちばん高い時の重みを覚えておく）----
 const BEST_KEY = 'korokoro-nn-best';
-export const bestInfo = () => { const o = loadJSON(BEST_KEY); return o && (o.st || o.net) ? { score: o.score, updates: o.updates, games: o.games } : null; };
+export const bestInfo = () => { const o = loadJSON(BEST_KEY); return o && (o.st || o.net) ? { score: o.score, updates: o.updates, games: o.games } : null; }; // いちばん強かったときの記録（重みは含めない）
 // 強さの測定が 3 回たまったら、その平均が過去最高ならこの重みをベストとして保存する（学習が悪い方へ行った時に戻れる）
 export function trackBest() {
+  // 直近3回の平均で比べ、まぐれの1回では置き換えない
   const ev = trainer.evals.slice(-3); if (ev.length < 3) return;
   const score = mean(ev.map((e) => e.nn)), old = bestInfo();
   if (old && old.score >= score) return;
@@ -74,8 +76,8 @@ export function arenaEntries() {
 
 // ---- 名前を付けた重み（16 個まで）。CPU ごとに選べるように nets へも入れておく ----
 export const MAX_SAVES = 16;
-const SAVES_KEY = 'korokoro-nn-saves';
-let saves = null;
+const SAVES_KEY = 'korokoro-nn-saves'; // 名前を付けて保存した重みの保存先
+let saves = null; // 読み込んだ一覧（最初に使うときに読む）
 // 保存枠を localStorage から読む（最初の1回だけ）。古い形の枠は取っておき、JSON の枠は safetensors に直す。nets にも登録
 function readSaves() {
   if (saves) return saves;
@@ -104,7 +106,7 @@ function writeSaves() {
   fillNets();
   changed(); return true;
 }
-export const listSaves = () => readSaves().map(({ id, name, games, updates }) => ({ id, name, games, updates }));
+export const listSaves = () => readSaves().map(({ id, name, games, updates }) => ({ id, name, games, updates })); // 一覧（重みは含めない）
 // いまの重みを名前を付けて保存（同じ名前があれば上書き）。入りきらないときは 'full'、保存できなければ 'fail'
 export function saveWeights(name, slotId = '') {
   name = String(name || '').trim().slice(0, 12) || '無題';
@@ -115,6 +117,7 @@ function putSave(o, slotId = '') {
   readSaves();
   const i = slotId ? saves.findIndex((s) => s.id === slotId) : saves.findIndex((s) => s.name === o.name); // 枠を選んでいればその枠へ、なければ同じ名前の枠へ
   if (i >= 0) o.id = saves[i].id; else { if (saves.length >= MAX_SAVES) return 'full'; o.id = 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e3); }
+  // 書けなかったとき（容量不足など）は元に戻す
   const prev = saves.slice();
   if (i >= 0) saves[i] = o; else saves.push(o);
   if (!writeSaves()) { saves = prev; return 'fail'; }
@@ -145,7 +148,7 @@ export function loadWeights(id) {
   if (!applySaved({ st: o.st, net: o.net, games: o.games, updates: o.updates, phase: o.phase })) return false;
   loaded.id = id; save(); changed(); return true;
 }
-export function deleteWeights(id) { readSaves(); saves = saves.filter((s) => s.id !== id); writeSaves(); }
+export function deleteWeights(id) { readSaves(); saves = saves.filter((s) => s.id !== id); writeSaves(); } // 1つ消す
 
 // 起動時などに使う重みを用意する：すでにあればそのまま／保存したもの／標準の重み／乱数 の順
 export async function loadBrain() {
@@ -185,8 +188,8 @@ if (savedOpp) {
     slot: Math.max(0, Math.min(7, savedOpp.slot | 0)),
   };
 }
-export const oppLevel = () => (isLevel(trainer.opp.level) ? trainer.opp.level : 'normal');
-export const levelName = (l = oppLevel()) => (l === 'custom' ? `カスタム（CPU${trainer.opp.slot + 1}）` : AI_LEVEL_NAMES[l]);
+export const oppLevel = () => (isLevel(trainer.opp.level) ? trainer.opp.level : 'normal'); // 他のCPUの段階（知らない名前なら「ふつう」）
+export const levelName = (l = oppLevel()) => (l === 'custom' ? `カスタム（CPU${trainer.opp.slot + 1}）` : AI_LEVEL_NAMES[l]); // 段階の名前
 // 試合の Worker へ渡す相手の指定：{ level, cfg }。カスタムのときは、CPU設定の細かい設定（slot 番目）をそのまま写して渡す
 export function oppSpec() {
   const level = oppLevel();

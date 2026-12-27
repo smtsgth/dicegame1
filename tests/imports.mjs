@@ -4,14 +4,15 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), SRC = join(ROOT, 'src'), name = (f) => relative(ROOT, f);
-const files = readdirSync(SRC, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => join(SRC, f));
+const files = readdirSync(SRC, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => join(SRC, f)); // src の全ファイル
 let fails = 0;
-const fail = (msg) => { fails++; console.log('NG  ' + msg); };
-const deps = new Map(files.map((f) => [f, [...readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s(?:[^'"]*?from\s*)?['"](\.[^'"]+)['"]/gm)].map((m) => join(dirname(f), m[1]))]));
+const fail = (msg) => { fails++; console.log('NG  ' + msg); }; // 1つ失敗として数える
+const deps = new Map(files.map((f) => [f, [...readFileSync(f, 'utf8').matchAll(/^(?:import|export)\s(?:[^'"]*?from\s*)?['"](\.[^'"]+)['"]/gm)].map((m) => join(dirname(f), m[1]))])); // ファイル → 読み込んでいるファイル
 for (const [f, list] of deps) for (const d of list) if (!existsSync(d)) fail(`${name(f)} が読む ${name(d)} が無い`);
 // 深さ優先でたどり、いま通っている道（path）に戻ってきたら輪
 const done = new Set();
 function visit(f, path) {
+  // たどった道に自分がいれば、読み込みが輪になっている
   const i = path.indexOf(f);
   if (i >= 0) { fail('輪：' + [...path.slice(i), f].map(name).join(' → ')); return; }
   if (done.has(f)) return;

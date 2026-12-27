@@ -68,6 +68,7 @@ derive instance eqMode :: Eq Mode
 
 type Move = { mode :: String, dist :: Int }
 
+-- やり方の名前 → 種類
 parseMode :: String -> Mode
 parseMode = case _ of
   "special" -> Special
@@ -79,12 +80,14 @@ parseMode = case _ of
 dirs :: Array (Tuple Int Int)
 dirs = [ Tuple 0 (-1), Tuple 1 0, Tuple 0 1, Tuple (-1) 0 ]
 
+-- 向き → x の増分
 dxOf :: Int -> Int
 dxOf = case _ of
   1 -> 1
   3 -> -1
   _ -> 0
 
+-- 向き → z の増分
 dzOf :: Int -> Int
 dzOf = case _ of
   0 -> -1
@@ -95,6 +98,7 @@ dzOf = case _ of
 ix :: Array Int -> Int -> Int
 ix a i = runFn2 F.ix a i
 
+-- 向き d へ転がした後の6面
 rollFaces :: Faces -> Int -> Faces
 rollFaces f = case _ of
   0 -> { t: f.s, n: f.t, b: f.n, s: f.b, e: f.e, w: f.w }
@@ -102,6 +106,7 @@ rollFaces f = case _ of
   1 -> { t: f.w, e: f.t, b: f.e, w: f.b, n: f.n, s: f.s }
   _ -> { t: f.e, w: f.t, b: f.w, e: f.b, n: f.n, s: f.s }
 
+-- 上の目と奥の目だけで、向きは1つに決まる
 keyOf :: Faces -> Int
 keyOf f = f.t * 10 + f.n
 
@@ -110,6 +115,7 @@ orient :: Array Faces
 orient = go [ base ] (Set.singleton (keyOf base)) [ base ]
   where
   base = { t: 1, b: 6, s: 2, n: 5, e: 3, w: 4 }
+  -- 1つの向きから四方へ転がして、まだ無い向きを足していく。全部で 24 通りになる
   go acc seen queue = case A.uncons queue of
     Nothing -> acc
     Just { head: f, tail: rest } ->
@@ -121,12 +127,15 @@ orient = go [ base ] (Set.singleton (keyOf base)) [ base ]
         r = foldl step { acc, seen, q: rest } [ 0, 1, 2, 3 ]
       in go r.acc r.seen r.q
 
+-- 向き → 番号
 orientIdx :: Map.Map Int Int
 orientIdx = Map.fromFoldable (A.mapWithIndex (\i f -> Tuple (keyOf f) i) orient)
 
+-- 上の目 t・奥の目 n の向きの番号
 orientOf :: Int -> Int -> Maybe Int
 orientOf t n = Map.lookup (t * 10 + n) orientIdx
 
+-- JavaScript 用（無ければ null）
 orientOfJs :: Int -> Int -> Nullable Int
 orientOfJs t n = toNullable (orientOf t n)
 
@@ -138,15 +147,19 @@ roll = map (\f -> map (\d -> fromMaybe 0 (Map.lookup (keyOf (rollFaces f d)) ori
 rollFlat :: Array Int
 rollFlat = A.concat roll
 
+-- 向き o を d へ転がした後
 rollTo :: Int -> Int -> Int
 rollTo o d = runFn2 F.ix rollFlat (o * 4 + d)
 
+-- 向き → 上の目
 topFace :: Array Int
 topFace = map _.t orient
 
+-- サイコロ i の上の目
 topOf :: Fn2 State Int Int
 topOf = mkFn2 \st i -> runFn2 F.ix topFace (runFn2 F.ix st.o i)
 
+-- 盤の広さ・始まりの場所・サイコロ [x, z, 向き] から、始まりの状態を作る
 makeState :: Int -> Array Int -> Array (Array Int) -> State
 makeState size start dice =
   foldl place empty (A.mapWithIndex Tuple dice)
@@ -161,15 +174,18 @@ makeState size start dice =
     , x: zeros, z: zeros, o: zeros, s: zeros, ch: zeros
     , sunk: 0, maxChain: 0, ones: 0, moved: false
     }
+  -- cell には「サイコロの番号＋1」を入れる（0 は空き）
   place st (Tuple i d) =
     let
       dx = ix d 0
       dz = ix d 1
     in st { cell = runFn3 F.set1 st.cell (dz * size + dx) (i + 1), x = runFn3 F.set1 st.x i dx, z = runFn3 F.set1 st.z i dz, o = runFn3 F.set1 st.o i (ix d 2) }
 
+-- 盤の中か
 inB :: Fn3 State Int Int Boolean
 inB = mkFn3 \st x z -> x >= 0 && z >= 0 && x < st.size && z < st.size
 
+-- マスのサイコロの番号（無ければ -1）
 dieAt :: Fn3 State Int Int Int
 dieAt = mkFn3 \st x z -> if x >= 0 && z >= 0 && x < st.size && z < st.size then runFn2 F.ix st.cell (z * st.size + x) - 1 else -1
 
@@ -196,6 +212,7 @@ foldNb = mkFn4 \st i f acc ->
 sink :: Fn5 (Array Int) Int Boolean (Array Int) State State
 sink = mkFn5 sink'
 
+-- サイコロを沈み中（s = 1）にして連鎖の数 ch を付け、沈めた数 sunk・最大の連鎖 maxChain・1の目で沈んだ数 ones を足す
 sink' :: Array Int -> Int -> Boolean -> Array Int -> State -> State
 sink' list chain isOne area st0
   | A.null list = st0
@@ -236,6 +253,7 @@ groupOf = mkFn3 \st v i ->
         in go r.seen r.q
   in go [ i ] (i : Nil)
 
+-- サイコロ i が動いた後の、そろい判定
 checkMatch :: Fn2 Int State State
 checkMatch = mkFn2 \i st ->
   if runFn2 F.ix st.s i /= 0 then st
@@ -287,6 +305,7 @@ act s0 = actAt s0 s0.cx s0.cz
 actAt :: State -> Int -> Int -> Int -> Mode -> Int -> Maybe State
 actAt s0 cx cz dir mode dist = runFn6 actAtF s0 cx cz dir mode dist
 
+-- 1手打つ。沈みかけは、次にサイコロを動かした時に消える
 actAtF :: Fn6 State Int Int Int Mode Int (Maybe State)
 actAtF = mkFn6 \s0 cx cz dir mode dist ->
   case runFn6 act0 s0 cx cz dir mode dist of
@@ -311,12 +330,15 @@ vanishFrom s0s acc k =
       vanishFrom s0s vanished (k + 1)
   else vanishFrom s0s acc (k + 1)
 
+-- 沈み中のものがあるか
 anyOne :: Array Int -> Boolean
 anyOne = A.any (_ == 1)
 
+-- JavaScript 用：やり方を名前で渡す
 actJs :: State -> Int -> String -> Int -> Nullable State
 actJs s0 dir mode dist = toNullable (act s0 dir (parseMode mode) dist)
 
+-- JavaScript 用：立っている場所も渡す
 actAtJs :: State -> Int -> Int -> Int -> String -> Int -> Nullable State
 actAtJs s0 cx cz dir mode dist = runFn6 actAtFnJs s0 cx cz dir mode dist
 
@@ -330,6 +352,7 @@ actAtModeFnJs = mkFn6 \s0 cx cz dir mode dist -> case runFn6 act0 s0 cx cz dir m
   Just t -> notNull (runFn2 finish s0 t)
   Nothing -> null
 
+-- 「降りる・押す」か
 isSpecial :: Mode -> Boolean
 isSpecial = case _ of
   Special -> true
@@ -339,6 +362,7 @@ isSpecial = case _ of
 rollN :: Int -> Int -> Int -> Int
 rollN o dir k = if k <= 0 then o else rollN (rollTo o dir) dir (k - 1)
 
+-- 生き物だけが動く
 walkTo :: Fn3 Int Int State State
 walkTo = mkFn3 \x z st -> st { cx = x, cz = z, moved = false }
 
@@ -355,6 +379,7 @@ moveTo = mkFn7 \i o tx tz cx cz st ->
     , moved = true
     }
 
+-- 消える前の1手。できなければ Nothing
 act0 :: Fn6 State Int Int Int Mode Int (Maybe State)
 act0 = mkFn6 \s0 cx cz dir mode dist ->
   let
@@ -366,6 +391,7 @@ act0 = mkFn6 \s0 cx cz dir mode dist ->
   in
     case mode of
       Flip
+        -- サイコロの上にいない → 1マス押す／沈み中 → できない／そのほか → サイコロごと跳ぶ
         | here < 0 -> runFn5 push s0 cx cz dir true
         | runFn2 F.ix s0.s here /= 0 -> Nothing
         | otherwise ->
@@ -429,6 +455,7 @@ slideLen s0 x z dx dz k =
   in
     if runFn3 inB s0 bx bz && runFn3 dieAt s0 bx bz < 0 then slideLen s0 x z dx dz (k + 1) else k
 
+-- 難しさごとに使える動き
 movesets :: { basic :: Array Move, hop :: Array Move, jump :: Array Move, all :: Array Move }
 movesets =
   { basic: [ m "normal" 2 ]
@@ -450,6 +477,7 @@ diceKey st = go "" 0
 letters :: Array String
 letters = map (\k -> maybe "?" SCU.singleton (fromCharCode (65 + k))) (A.range 0 71)
 
+-- サイコロの並びを表す文字（同じ盤面を見分ける）
 cellKey :: Fn2 State Int String
 cellKey = mkFn2 \st c ->
   if c == 0 then "."
@@ -461,5 +489,6 @@ cellKey = mkFn2 \st c ->
     in
       if sv /= 0 then letter <> show (runFn2 F.ix st.ch d) else letter
 
+-- 全部沈んだか
 allSunk :: State -> Boolean
 allSunk st = all (_ /= 0) st.s

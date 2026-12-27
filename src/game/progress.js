@@ -13,6 +13,7 @@ export const tickClock = (clock, dt) => PS.tick({ size: N, players: creatures.le
 // 湧き上がる場所 { x, z }（見つからなければ null）
 // マスが埋まっているか（湧き上がる場所を探す時の条件）
 const occupied = (x) => (z) => !!at(x, z);
+// 湧き上がる場所を選ぶ。計算は PureScript で、乱数の続きを受け渡す
 export function spawnSpot() {
   const walkers = creatures.map((c) => {
     const m = c.anim && c.anim.type === 'move';
@@ -26,11 +27,11 @@ export function spawnSpot() {
 // 沈むサイコロ・湧き上がるサイコロの高さを進める
 export const sinkStep = (d, dt, puzzle, puzzleVanish) =>
   PS.sinkStep({ puzzle, vanish: !!d.vanish, sinkTime: settings.sinkTime ?? SINK_TIME, puzzleVanish })(dt)(d.h);
-export const riseStep = (d, dt) => PS.riseStep(settings.riseTime ?? RISE_TIME)(dt)(d.h);
+export const riseStep = (d, dt) => PS.riseStep(settings.riseTime ?? RISE_TIME)(dt)(d.h); // 湧き上がりを dt 進めた高さ
 
 // 盤面の埋まり具合（0〜1）と、終わる理由（'fill' | 'time' | ''）
 export const boardFill = () => PS.boardFill(grid);
-export const endReason = (fill, elapsed) => PS.endReason({ fill, endFill: endFill(), time: settings.time, elapsed });
+export const endReason = (fill, elapsed) => PS.endReason({ fill, endFill: endFill(), time: settings.time, elapsed }); // 試合を終える理由（時間切れ・盤面がいっぱい）。まだなら空
 
 // カウントダウン：{ readyT, go, show }
 export const countdown = (step, dt, readyT) => PS.countdown(step)(dt)(readyT);

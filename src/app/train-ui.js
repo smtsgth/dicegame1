@@ -13,30 +13,32 @@ import { bestInfo, levelName, loadBest, loadBrain, loadDefault, mimicKind, reset
 
 // 学習の成績のグラフ：自己対戦の平均得点（橙）と、通常CPUとの対戦の得点（他CPU対戦中は直近60試合の移動平均）を描く
 function drawChart() {
+  // 学習の進みのグラフ
   const cv = $('trainchart'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
   g.clearRect(0, 0, W, H);
   g.fillStyle = '#f4f7fc'; g.fillRect(0, 0, W, H);
-  const line = (vals, col) => {
+  const line = (vals, col) => { // 1本の折れ線
     if (vals.length < 2) return;
     const mx = Math.max(...vals, 1), n = vals.length;
     g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
     vals.forEach((v, i) => { const x = 8 + (W - 16) * i / (n - 1), y = H - 8 - (H - 16) * v / mx; i ? g.lineTo(x, y) : g.moveTo(x, y); });
     g.stroke();
   };
-  const sm = (a, k = 8) => a.map((_, i) => { const s = a.slice(Math.max(0, i - k + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; });
+  const sm = (a, k = 8) => a.map((_, i) => { const s = a.slice(Math.max(0, i - k + 1), i + 1); return s.reduce((x, y) => x + y, 0) / s.length; }); // ならした値（直前 k 個の平均）
   line(sm(trainer.hist), '#ff8a00');                       // 自己対戦の平均得点
   // 通常のCPUと対戦した時のニューラルの得点
   const useLive = trainer.opp.mode === 'cpu' && trainer.live.length > 1;
   line(useLive ? sm(trainer.live, 4) : trainer.evals.map((e) => e.nn), '#2a7de1');
 }
-const MIMIC_NAMES = { imitate: 'まね（ふつうのCPU）', dagger: 'まね（自分の局面を直してもらう）', distill: 'まね（先読みの動き）' };
+const MIMIC_NAMES = { imitate: 'まね（ふつうのCPU）', dagger: 'まね（自分の局面を直してもらう）', distill: 'まね（先読みの動き）' }; // まねの段階の名前
 // ニューラルと相手の平均得点。k：記録の中の、相手の得点の名前
 const scorePair = (list, k) => {
-  const avg = (key) => fmtN(list.reduce((a, b) => a + b[key], 0) / list.length);
+  const avg = (key) => fmtN(list.reduce((a, b) => a + b[key], 0) / list.length); // 一覧の中の値 key の平均
   return `ニューラル <b>${avg('nn')}</b> ／ 相手 <b>${avg(k)}</b>`;
 };
 // 学習の様子の文：状態・段階と回数・ベスト・強さの測定か、学習中の対戦の成績。live：他のCPUとの対戦で学習していて、記録がある
 function statHtml(live) {
+  // 下の表：段階・試合数・更新・直近の強さ・いちばん良かった重み
   const { phase, opp, recent, status, running } = trainer, evals = trainer.evals.slice(-3), best = bestInfo();
   const stage = phase === 'imitate' ? MIMIC_NAMES[mimicKind()] : opp.mode === 'cpu' ? `他のCPU「${levelName()}」と対戦` : '自己対戦';
   const rows = [status || (running ? '' : '待機中'), `段階：<b>${stage}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b>`];
@@ -93,10 +95,12 @@ function bindTraining() {
   $('trainbtn').addEventListener('click', () => {
     audio.init(); audio.sfx('ui'); renderTrain(); $('trainpanel').classList.remove('hidden');
     G.panelOpen = true; // 窓が開いている間は後ろの描画を止める
+    // 重みを読み終わったら、もう一度描き直す
     loadBrain().then(renderTrain);
   });
   $('trainclose').addEventListener('click', () => { $('trainpanel').classList.add('hidden'); G.panelOpen = false; });
   $('trainstart').addEventListener('click', async () => {
+    // 動いていれば止め、止まっていればタイトル画面でだけ始める
     if (trainer.running) { stopTraining(); renderTrain(); return; }
     if (G.state !== 'title') return;
     audio.sfx('ui'); await startTraining(); renderTrain();

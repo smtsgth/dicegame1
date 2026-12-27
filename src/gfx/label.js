@@ -7,12 +7,15 @@ export function makeLabel(text, color) {
   c.width = 256; c.height = 72;
   const g = c.getContext('2d');
   const font = 'bold 40px "MofuMaru","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI",sans-serif';
+  // 書体が読み込まれる前と後で同じものを描き直せるよう、関数にしておく
   const draw = () => {
     g.clearRect(0, 0, 256, 72);
     g.font = font;
+    // 文字の幅に合わせた角丸の帯（長い名前は 240 まで）
     const w = Math.min(240, g.measureText(text).width + 36);
     g.fillStyle = color;
     g.beginPath(); g.roundRect((256 - w) / 2, 8, w, 54, 27); g.fill();
+    // 白い文字に、うすい黒のふち
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.25)';
     g.strokeText(text, 128, 36); g.fillText(text, 128, 36);

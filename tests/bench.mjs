@@ -7,10 +7,11 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { openGame, ROOT } from './lib.mjs';
 
-const FILE = join(ROOT, 'tests/golden/bench.json');
-const SAVE = process.argv.includes('--save');
+const FILE = join(ROOT, 'tests/golden/bench.json'); // 前に測った記録
+const SAVE = process.argv.includes('--save'); // 今回の結果を記録に残すか
 const REPEAT = 3; // 3回測って一番速いもの（ほかの処理によるぶれを減らす）
 
+// 測る場面：人数・盤の広さ・CPU の強さ
 const CASES = [
   { name: 'ふつう・6人・20マス', seed: 11, level: 'normal', sec: 40, settings: { players: 6, control: 'watch', size: 20, dens: 40, time: 0 } },
   { name: 'おに・6人・24マス', seed: 12, level: 'oni', sec: 40, settings: { players: 6, control: 'watch', size: 24, dens: 40, time: 0 } },
@@ -21,15 +22,18 @@ const CASES = [
 const { page, errors, close } = await openGame();
 const out = {};
 for (const c of CASES) {
+  // 同じ場面を REPEAT 回測って、いちばん速かった回を使う（ほかの仕事の影響を除く）
   let best = null;
   for (let k = 0; k < REPEAT; k++) {
     const r = await page.evaluate(({ c }) => {
+      // 設定を初期値に戻してから、場面の設定を当てる
       const g = window.__game;
       for (const key of Object.keys(g.settings)) if (!(key in window.__defaults)) delete g.settings[key];
       Object.assign(g.settings, JSON.parse(JSON.stringify(window.__defaults)));
       const el = document.getElementById('ailevel'); el.value = c.level; el.dispatchEvent(new Event('change'));
       Object.assign(g.settings, { countdown: 0, ...c.settings });
       g.seed(c.seed); g.startGame(); g.setState('play');
+      // CPU の思考・進める計算・描く時間を分けて測る
       const n0 = g.psStats.think, m0 = g.psStats.ms;
       let upd = 0, draw = 0, drawN = 0;
       const frames = c.sec * 30;
@@ -53,6 +57,7 @@ const fmt = (v, b) => (b ? `${v.toFixed(2)}（${b.toFixed(2)} の ${Math.round((
 console.log('| 場面 | ゲームを進める ms/フレーム | CPU 1回の思考 ms | 描く ms/フレーム | サイコロの数 |');
 console.log('|---|---|---|---|---|');
 for (const [name, r] of Object.entries(out)) {
+  // 記録と比べた割合
   const b = base && base[name];
   console.log(`| ${name} | ${fmt(r.updateMs, b?.updateMs)} | ${fmt(r.thinkMs, b?.thinkMs)} | ${fmt(r.drawMs, b?.drawMs)} | ${r.dice} |`);
 }

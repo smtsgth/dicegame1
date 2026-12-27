@@ -5,10 +5,10 @@ import { $, audio, saveSettings } from './core.js';
 import { toast } from './messages.js';
 import { bgmSel, songIsOpen, syncSetSong } from './set-song.js';
 
-let songQueuePos = Math.floor(Math.random() * SONGS.length);
+let songQueuePos = Math.floor(Math.random() * SONGS.length); // 「おまかせ」で次に流す曲（始まりは毎回ちがう）
 // 聞いた曲の順番（前の曲へ戻るため。シャッフルでも聞いた順に戻る）
 const songHist = [];
-let songBack = false;
+let songBack = false; // 「前の曲」で戻っている時の印（聞いた順の記録に足さない）
 audio.onSongChange = (i, title) => {
   if (!songBack && songHist[songHist.length - 1] !== i) { songHist.push(i); if (songHist.length > 50) songHist.shift(); }
   songBack = false;

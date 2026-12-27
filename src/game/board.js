@@ -11,16 +11,16 @@ import { randomQuat, topValue } from './orient.js';
 // ほかのファイルが import で受け取るのは live binding なので、resetBoard で差し替えても最新が読める
 // （ただし分割代入で値を取り出すと、その時点のものに固まるので、名前空間 import（* as board）で読むこと）
 export let N = 24;
-export let grid = [];
-export let dice = new Set();
-export let creatures = [];
+export let grid = []; // マスごとの積み。下から順の配列
+export let dice = new Set(); // 盤にある全部のサイコロ（持っているものも）
+export let creatures = []; // 生き物。並びの番号が id
 // 盤面を作り直す（広さ N、空のマス・サイコロなし）
 export function resetBoard(size = N) { N = size; grid = Array.from({ length: N * N }, () => []); dice = new Set(); }
-export function setCreatures(list) { creatures = list; }
+export function setCreatures(list) { creatures = list; } // 生き物をまとめて入れ替える
 
 // マス (x,z) の列の番号
 export const idx = (x, z) => z * N + x;
-export const inBounds = (x, z) => x >= 0 && z >= 0 && x < N && z < N;
+export const inBounds = (x, z) => x >= 0 && z >= 0 && x < N && z < N; // 盤の中のマスか
 export const EMPTY = []; // 盤の外を読んだ時に返す、空の列（書き換えない）
 // マスの列（盤の外なら空の列）
 export const colAt = (x, z) => (inBounds(x, z) ? grid[idx(x, z)] : EMPTY);
@@ -36,7 +36,7 @@ export function placeDie(d, x, z) { const c = grid[idx(x, z)]; d.x = x; d.z = z;
 export function liftDie(d) { const c = grid[idx(d.x, d.z)]; const i = c.indexOf(d); if (i >= 0) c.splice(i, 1); }
 // マス番号 → 3D の世界の座標（盤の中心が原点）
 export const worldX = (x) => x - N / 2 + 0.5;
-export const worldZ = (z) => z - N / 2 + 0.5;
+export const worldZ = (z) => z - N / 2 + 0.5; // マス → 3D の z（盤の真ん中が 0）
 // (x,z) にいる生き物（except は数えない。自分以外がいるかを調べる時に使う）
 export const creatureAt = (x, z, except) => creatures.find((c) => c !== except && c.x === x && c.z === z) || null;
 // (x,z) の足場の高さ：いちばん上のサイコロの上面（無ければ床の 0）。沈み・湧きで h が変わるぶんも含む

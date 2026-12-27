@@ -15,11 +15,12 @@ import { eachMove, goalsOf, solve, walkable } from './puzzle-solve.js';
 //   4. 呼んだ側が pad（puzzle-check.js）で、小さい盤面を 8×8 の中に置き直し、答えが同じ手順で通ることを確かめる
 // ALL：お題を「盤面のサイコロを全部消す」だけにする（サイコロの目は、全部消せる組み合わせになりやすいように選ぶ）
 let ALL = false;
-export const setAll = (v) => { ALL = !!v; for (const L of LEVELS) L.ok = ALL ? (g) => g === 'all' : L.ok0; };
+export const setAll = (v) => { ALL = !!v; for (const L of LEVELS) L.ok = ALL ? (g) => g === 'all' : L.ok0; }; // 「全部消す」だけを目標にする（公開用の問題を作るとき）
 
 // 難易度は10段階。同じ難易度の問題はみな同じ広さの盤面（N）にする（問題を切り替えても盤面を作り直さない）
 // 難易度の定義は data/puzzle-levels.js。ok(g)：お題 g をこの難易度に出してよいか
 const inRange = (g, name, r) => !!r && g.startsWith(name) && Number(g.slice(name.length)) >= r[0] && Number(g.slice(name.length)) <= r[1];
+// ok：この目標 g を、その難しさで使ってよいか
 export const LEVELS = GEN_LEVELS.map((L) => ({ ...L, ok: (g) => g === 'all' || inRange(g, 'clear', L.ok.clear) || inRange(g, 'chain', L.ok.chain) }));
 for (const L of LEVELS) L.ok0 = L.ok;
 
@@ -91,6 +92,7 @@ function pickMove(S, moves) {
 // 深いお題（いちばん上の難易度）：探索しきれないので、サイコロを動かす手をいくつか選んで進め（消える手を優先）、
 // 最後にできたお題を出す。ただし それより少ない手数（幅優先で確かめる）でできるものは出さない。手数の上限 = 見つけた手順の長さ
 function walkGen(B, L) {
+  // でたらめに len 手動かし、途中でできたことを「目標の候補」として、かかった手数と一緒に覚える
   const moves = MOVESETS[L.moves], len = ri(L.depth[0], L.depth[1]), found = {};
   let S = makeState(B.N, B.start, B.dice), path = '';
   for (let step = 1; step <= len && !allSunk(S); step++) {
@@ -99,7 +101,8 @@ function walkGen(B, L) {
     if (T.sunk > S.sunk) for (const g of goalsOf(T)) found[g] ??= { depth: step, path };
     S = T;
   }
-  const drop = (bad) => { for (const g of Object.keys(found)) if (bad(g)) delete found[g]; };
+  const drop = (bad) => { for (const g of Object.keys(found)) if (bad(g)) delete found[g]; }; // 条件に合わない候補を外す
+  // 難しさの範囲に合わない目標と、早くできすぎた目標を外す
   drop((g) => !L.ok(g) || found[g].depth < L.depth[0]);
   if (!Object.keys(found).length) return null;
   // もっと少ない手数でできてしまうお題は外す
@@ -119,6 +122,7 @@ function goalWeight(g, found, L, B) {
 }
 // 解けたお題の中から、出すものを1つ選ぶ [お題, { depth, path }, 重み]
 function pickGoal(found, L, B) {
+  // 候補に重みを付けて、くじ引きで1つ選ぶ（手数の多いものほど当たりやすい）
   const cand = [];
   for (const [g, f] of Object.entries(found)) {
     if (f.depth < L.depth[0] || f.depth > L.depth[1] || !L.ok(g)) continue;
@@ -128,12 +132,14 @@ function pickGoal(found, L, B) {
   if (ALL) { const c = cand.find((x) => x[0] === 'all'); return c || null; }
   if (!cand.length) return null;
   let r = rnd() * cand.reduce((a, c) => a + c[2], 0);
+  // 0〜合計 の乱数から順に重みを引き、0 を切った所が当たり
   for (const c of cand) { r -= c[2]; if (r <= 0) return c; }
   return cand[cand.length - 1];
 }
 
 // 1 問つくる（作れなければ null）。小さい盤面で解いてから 8×8 の中に置く
 export function generateOne(L) {
+  // 盤を作る → 解き方を探す → 目標を選ぶ。どこかで駄目ならやり直してもらう（null）
   const B = randomBoard(L); if (!B) return null;
   const { found, overflow } = L.walk ? { found: walkGen(B, L) || {}, overflow: false } : solve(B, L);
   if (overflow) return null;
