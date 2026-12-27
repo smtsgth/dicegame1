@@ -1,5 +1,5 @@
 // 右上の地図：盤面と生き物の顔を描く。大きさの切り替え（小・大・非表示）もここ
-import { DIE_FACE, GROUND, MAP_MODES, PIP_CELLS } from '../data/display.js';
+import { DIE_FACE, GROUND, MAP_INK, MAP_MODES, PIP_CELLS } from '../data/display.js';
 import { PIP_COLORS } from '../game/constants.js';
 import { settings } from '../game/settings.js';
 import { N, creatures, grid } from '../game/board.js';
@@ -66,7 +66,7 @@ function drawMapCells(x0, z0, x1, z1, pad, cs) {
       mlg.fillRect(x0p + 0.5, z0p + 0.5, cs - 1, cs - 1);
     }
     if (col.length > 1) { // 積んである所は濃い枠（段数ぶん太く）
-      mlg.strokeStyle = pips ? '#56607e' : '#fff'; mlg.lineWidth = col.length - 0.5;
+      mlg.strokeStyle = pips ? MAP_INK.stack : MAP_INK.stackSmall; mlg.lineWidth = col.length - 0.5;
       mlg.strokeRect(x0p + 1, z0p + 1, cs - 2, cs - 2);
     }
   }
@@ -163,7 +163,7 @@ function drawMapCreatures(W, pad, cs) {
     const img = mapIcon(c);
     mmg.save();
     mmg.beginPath(); mmg.arc(px, py, R, 0, Math.PI * 2);
-    mmg.fillStyle = img ? '#f1f5fb' : c.slotColor; mmg.fill();
+    mmg.fillStyle = img ? MAP_INK.face : c.slotColor; mmg.fill();
     if (img) {
       mmg.clip();
       const D = R * 2, low = SPECIES[c.species]?.id === 'mochi'; // モチは顔が低いので上へずらす（表のアイコンと同じ）
@@ -172,7 +172,7 @@ function drawMapCreatures(W, pad, cs) {
     mmg.restore();
     mmg.lineWidth = 2; mmg.strokeStyle = c.slotColor;
     mmg.beginPath(); mmg.arc(px, py, R, 0, Math.PI * 2); mmg.stroke();
-    if (c === G.human) { mmg.lineWidth = 1.5; mmg.strokeStyle = '#fff'; mmg.beginPath(); mmg.arc(px, py, R + 1.75, 0, Math.PI * 2); mmg.stroke(); }
+    if (c === G.human) { mmg.lineWidth = 1.5; mmg.strokeStyle = MAP_INK.you; mmg.beginPath(); mmg.arc(px, py, R + 1.75, 0, Math.PI * 2); mmg.stroke(); }
   }
 }
 // 地図を描き直す（盤面の絵・向き・生き物が前と同じなら何もしない）

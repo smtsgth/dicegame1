@@ -1,6 +1,7 @@
 // 生き物選びと CPU 設定の 3D プレビュー（小さな描画窓が 2 つ）。描くのは main.js のループ
 import * as THREE from '../../vendor/three.module.min.js';
 import { buildCreature } from '../creatures.js';
+import { canvasTexture } from '../gfx/canvas-texture.js';
 import { createPortrait } from '../gfx/portrait.js';
 import { speciesIcon } from './icons.js';
 import { $ } from './core.js';
@@ -22,9 +23,7 @@ export const { renderer: aiPvRenderer, scene: aiPvScene } = createPortrait({ can
 export let aiPvMesh = null, aiPvQ = null; // 今見せている生き物・「おまかせ」の ? の札
 // 「おまかせ」の時に出す ? の札（いつもカメラの方を向く）
 function questionSprite() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'); g.fillStyle = '#ffe27a'; g.font = 'bold 100px "MofuMaru", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const t = canvasTexture(128, 128, (g) => { g.fillStyle = '#ffe27a'; g.font = 'bold 100px "MofuMaru", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70); });
   const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); q.position.y = 0.45; q.scale.setScalar(0.8);
   return q;
 }

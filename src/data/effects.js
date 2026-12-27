@@ -20,3 +20,26 @@ export const CHAIN_RING = 0xffe27a, FIREWORK_COLORS = [0xffe27a, 0xff7aa8, 0x7ad
 export const CHAIN_FLASH = { big: 'rgba(255,230,120,.55)', small: 'rgba(255,255,255,.4)' };
 // サイコロが湧く時の光の柱の色
 export const SPAWN_BEAM = 0xcfe8ff;
+
+// ---- 光の絵（作るのは ../gfx/fx-textures.js。白で描き、色は出す時に付ける） ----
+// stops：[中心（柱は下）からの割合, 不透明度]。間はなめらかにつなぐ
+export const GLOW_STOPS = [[0, 1], [0.25, 0.55], [1, 0]]; // 丸い光
+export const BEAM_TEX = { stops: [[0, 1], [0.5, 0.35], [1, 0]], lines: { count: 14, alpha: [0.15, 0.25], width: [2, 4] } }; // 光の柱と、縦の筋（[最低, 乱数で足す幅]）
+// 十字のきらめき：真ん中の玉の半径と、重ねる細長い光 [太さ, 長さ, 角度]
+export const STAR_TEX = { core: 22, rays: [[5, 62, 0], [5, 62, Math.PI / 2], [3, 36, Math.PI / 4], [3, 36, -Math.PI / 4]] };
+
+// ---- 粒の動き（[最低, 乱数で足す幅]） ----
+// 紙吹雪・かけら：gravity 重さ／drag 空気で遅くなる強さ／maxFall 落ちる速さの上限／sway 左右のゆれの幅／life 続く秒／scale 大きさ
+export const BITS = { gravity: 6, drag: 1.8, maxFall: 1.6, sway: 0.6, up: [4, 4], out: [1.5, 3], spin: [6, 10], life: [2.5, 1], scale: [0.8, 0.8] };
+export const DUST = { life: 0.45, out: 1.2, up: [0.4, 0.4], from: 0.25, drag: 5 }; // 土ぼこり：続く秒・外へ・上への速さ・出る所の半径・遅くなる強さ
+
+// ---- サイコロが消える時の演出（出すのは ../app/match.js。連鎖が1つ増えるごとに大きくする量は chain） ----
+export const CLEAR_FX = {
+  // 1個あたりの光の粒：全体 total 個をサイコロの数で分け、min〜max に収める。calm は演出を「控えめ」にした時
+  sparks: { total: 260, min: 4, max: 16, speed: 3, chain: 0.5, size: 0.4 }, calmSparks: { total: 80, min: 2, max: 6, speed: 2, chain: 0, size: 0.3 },
+  beam: { height: 2.5, chainHeight: 0.8, life: 0.9, chainLife: 0.1, radius: 0.62 }, // 光の柱
+  star: { size: 1.3, chain: 0.15, life: 0.45, delay: 45 }, // 十字のきらめき。delay：隣のサイコロとの時間のずれ（ミリ秒）
+  confetti: { count: 40, chain: 15, spread: 0.1, from: 3 }, // 連鎖の紙吹雪：from 連鎖から
+  big: { dice: 6, confetti: 30, shake: 0.1 }, // 連鎖でなくても、この数以上を一度に消したら紙吹雪と揺れ
+  fireworks: { max: 6, gap: 180, height: 4, chain: 0.5 }, // 花火：数の上限・打ち上げの間（ミリ秒）・高さ
+};

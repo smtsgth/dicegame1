@@ -72,12 +72,14 @@ function materials(c, { fur, rough, feet }) {
 // 表の部品 part（と、その子）を作って parent に付ける
 const UP = new THREE.Vector3(0, 1, 0);
 function addPart(parent, part, matOf) {
+  // at 位置・scale 伸び縮み・rot 回転・dir 向ける方向・shadow 影を落とすか・parts この部品に付く子の部品
   const { at = [0, 0, 0], scale, rot, dir, shadow = true, parts = [] } = part;
   const o = new THREE.Mesh(makeGeometry(part.geo), matOf(part.mat));
   o.position.set(...at); o.castShadow = shadow;
   if (scale) o.scale.set(...scale);
   if (rot) o.rotation.set(...rot);
   if (dir) o.quaternion.setFromUnitVectors(UP, new THREE.Vector3(...dir)); // 上を向いた円すいを、dir の向きへ回す
+  // 子は親の中の位置で置かれ、親と一緒に動く
   for (const child of parts) addPart(o, child, matOf);
   parent.add(o);
 }

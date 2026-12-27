@@ -37,6 +37,7 @@ const toW = (v) => Object.fromEntries(keys.map((k, i) => [k, Number(v[i].toFixed
 const gauss = () => Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(2 * Math.PI * Math.random()); // 平均 0・ばらつき 1 の乱数（正規分布）
 const score = (r) => r.nn - 0.5 * r.cpu; // 比べる値：自分の点から、相手の平均の半分を引く
 
+// mean 今の案の真ん中・std 係数ごとの広がり・history 世代ごとの記録・g0 始める世代
 let mean = keys.map((k) => startW[k]), std = std0.slice(), history = [], g0 = 0;
 // 前の続きから（--resume）
 if (a.resume && existsSync(a.out)) {
@@ -44,6 +45,7 @@ if (a.resume && existsSync(a.out)) {
   mean = keys.map((k) => o.mean[k] ?? startW[k]); std = keys.map((k, i) => o.std[k] ?? std0[i]); history = o.history; g0 = history.length;
   console.log(`${a.out} の ${g0} 世代の続きから`);
 }
+// 試合を並列に回す係
 const pool = await createPool({ ...(a.net && { net: a.net }), ...(a.workers && { workers: Number(a.workers) }) });
 // 上位の重み（順位が上ほど大きい）
 const lw = Array.from({ length: elite }, (_, i) => Math.log(elite + 0.5) - Math.log(i + 1)), lws = lw.reduce((s, x) => s + x, 0);
@@ -67,10 +69,12 @@ for (let g = g0; g < gens; g++) {
 if (!history.length) { console.log('調整する世代がありません'); await pool.close(); process.exit(1); }
 // 最後の 6 世代の平均（1 世代ぶんの平均より、ばらつきが小さい）を、今の係数と比べる
 const last = history.slice(-6).map((h) => h.mean);
+// found 調整した係数（有効数字4桁）、vseeds 確かめる試合の種（調整に使った種と重ならない番号）
 const found = Object.fromEntries(keys.map((k) => [k, Number((last.reduce((s, m) => s + m[k], 0) / last.length).toPrecision(4))]));
 const vseeds = Array.from({ length: Number(a.validate) }, (_, i) => 400000 + i);
 // 調整に使った試合では良く見えすぎるので、別の試合で確かめる
 console.log(`\n調整に使っていない種の ${vseeds.length} 試合で、今の係数と比べます`);
+// now 今の係数・tuned 調整した係数 の成績。d NN の得点の差、sc 比べる値の差
 const now = await pool.evaluate(cfg, vseeds), tuned = await pool.evaluate({ ...cfg, w: found }, vseeds);
 const d = pairedDiff(now, tuned), sc = pairedDiff(now, tuned, (x) => x[0] - 0.5 * x[1]);
 const show = (name, r) => console.log(`  ${name}  NN ${Math.round(r.nn)}  CPU平均 ${Math.round(r.cpu)}  1位 ${r.wins}/${r.n}`);

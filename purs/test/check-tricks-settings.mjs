@@ -107,6 +107,7 @@ function oldNormalize(saved) {
   const snap = (v, unit, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) / unit) * unit)); // 刻み unit にそろえて、範囲に収める
   settings.partVol = { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100, ...(settings.partVol || {}) };
   if (!settings.defV2) { Object.assign(settings, { maxStack: 3, players: 4, spawn: 2000, riseTime: RISE_TIME, sinkTime: SINK_TIME }); settings.defV2 = true; }
+  // 段数や距離の設定は整数に、時間と倍率は刻みにそろえて、どれも範囲に収める
   settings.maxStack = Math.max(1, Math.min(10, Math.round(settings.maxStack ?? 3)));
   settings.climb = Math.max(1, Math.min(10, Math.round(settings.climb ?? 3)));
   settings.pushMax = Math.max(1, Math.min(10, Math.round(settings.pushMax ?? 3)));
@@ -117,6 +118,7 @@ function oldNormalize(saved) {
   settings.chainRate = snap(settings.chainRate ?? 1, 0.25, 0, 50);
   {
     const def = () => ({ preset: settings.ai in AI_LEVELS ? settings.ai : 'normal', ...AI_LEVELS[settings.ai in AI_LEVELS ? settings.ai : 'normal'], auto: [...AUTO_DEFAULT], off: [...OFF_DEFAULT] });
+    // CPU の席：足りない分は最後の席の写しで埋め、項目の無いところを強さの段階の値で補う
     if (!Array.isArray(settings.aiSlots)) settings.aiSlots = [];
     while (settings.aiSlots.length < MAX_PLAYERS) settings.aiSlots.push(settings.aiSlots.length ? { ...settings.aiSlots[settings.aiSlots.length - 1] } : def());
     settings.players = Math.min(MAX_PLAYERS, settings.players);

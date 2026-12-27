@@ -20,8 +20,8 @@ export const MAP_MODES = { small: [180, '地図：小'], large: [300, '地図：
 export const GROUND = ['#7cc07a', '#6fb46e'];
 // サイコロの目 1〜6 の点の位置（3×3 マスの左上から 0〜8）
 export const PIP_CELLS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-// サイコロの面：地の色・すき間（ふちの影になる）の色と、目 1〜6 の点の位置（0〜1。左上から）
-export const DIE_FACE = { ivory: '#fbf7ee', gap: '#c9c1b2' };
+// サイコロの面：地の色・すき間（ふちの影になる）の色、ふちへ向けて暗くする色 [真ん中, ふち]、点の光、点の半径（面の幅を 1 として、1の目・ほか）と、目 1〜6 の点の位置（0〜1。左上から）
+export const DIE_FACE = { ivory: '#fbf7ee', gap: '#c9c1b2', shade: ['rgba(255,255,255,0)', 'rgba(160,150,130,.25)'], shine: 'rgba(255,255,255,.35)', pip: { one: 0.15, other: 0.085 } };
 export const PIP_SPOTS = {
   1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]],
   4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
@@ -40,3 +40,10 @@ export const PORTRAIT_LIGHT = { top: 0xffffff, ground: 0x8899aa, sky: 1.8, sun: 
 export const MARKER_COLORS = { flip: 0xff8fd0, jump: 0x7fd4ff, shift: 0xffb35a, move: 0xffffff };
 // 学習のグラフの色：背景・自己対戦の得点・CPU と対戦した得点
 export const CHART = { back: '#f4f7fc', self: '#ff8a00', cpu: '#2a7de1' };
+// 地図の線の色：積んだサイコロの枠（目を描く時・目の色で塗る時）と、生き物の顔の下地・あなたの外側の輪
+export const MAP_INK = { stack: '#56607e', stackSmall: '#fff', face: '#f1f5fb', you: '#fff' };
+// 名札：絵の大きさ（ピクセル）・文字・帯の高さと左右の余白・文字のふち・3D の中での大きさ
+export const NAME_TAG = {
+  size: [256, 72], font: 'bold 40px "MofuMaru","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI",sans-serif',
+  band: 54, pad: 36, maxWidth: 240, text: '#fff', edge: ['rgba(0,0,0,.25)', 6], scale: [1.1, 0.31],
+};

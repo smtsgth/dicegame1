@@ -9,13 +9,16 @@ resetTestRandom();
 // 時計：同じ速さで長く進めて、経った時間・レベル・貯まり・湧いた数がずっと同じか
 for (let g = 0; g < 300; g++) {
   const N = 4 + ri(97), players = 1 + ri(6), spawn = [0, 50, 100, 250, 2000, 5000][ri(6)] + ri(100);
+  // e・lv・st 見本の経った時間・レベル・湧きの貯まり、clock PureScript の同じもの
   let e = 0, lv = 1, st = 0;
   let clock = { elapsed: 0, level: 1, spawnTimer: 0 };
   for (let f = 0; f < 3000; f++) {
+    // 1コマの長さは、端末の速さの違いをまねてばらつかせる
     const dt = [1 / 60, 1 / 30, 1 / 144, 0.1][ri(4)] * (0.5 + rnd());
     e += dt; lv = 1 + Math.floor(e / 45);
     const rate = (0.25 + (lv - 1) * 0.08 + N * N * 0.00012 + (players - 1) * 0.08) * (spawn / 100);
     st += dt * rate;
+    // 貯まりが 1 になるごとに1個湧く
     let n = 0; while (st >= 1) { st -= 1; n++; }
     const r = P.tick({ size: N, players, spawn })(dt)(clock);
     clock = r.clock;

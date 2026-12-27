@@ -12,11 +12,13 @@ import { netFromB64 } from '../src/game/weights-io.js';
 import { DEFAULT_NET } from './nn-pool.mjs';
 
 const { values: a } = parseArgs({ options: { cfg: { type: 'string', multiple: true }, games: { type: 'string', default: '6' }, every: { type: 'string', default: '4' } } });
+// w ゲームで使っている幅。--cfg を書かなければ、この幅で 2〜4 手を測る
 const w = searchCfg.width;
 const cfgs = (a.cfg || [`2:${w}`, `3:${w}`, `4:${w}`]).map((c) => c.split(':').map(Number)); // [深さ, 幅] の一覧
 setBrain(netFromB64(JSON.parse(readFileSync(DEFAULT_NET, 'utf8')).st));
 // 考えるたびに呼ばれる所（brain.probe）で、設定ごとの時間を測る。every 回に1回だけ
 const times = cfgs.map(() => []), every = Number(a.every);
+// n 考えた回数
 let n = 0;
 brain.probe = (c) => {
   if (n++ % every) return;

@@ -12,10 +12,11 @@ import { closeSub, partOpen, subOpen, togglePart } from './pause-panel.js';
 import { pzUndo } from './puzzle-mode.js';
 import { rotateCam, tiltCam, toggleCamFix, zoom } from './camera.js';
 import { clearOneShot, held, mods, screenToWorldDir } from './input-state.js';
+import { MOVE_KEYS, PANEL_KEYS, PAUSE_KEYS, PLAY_KEYS, RESUME_KEYS, VIEW_STEP, ZOOM_KEYS } from '../data/keys.js';
 import { KEYS } from '../data/storage-keys.js';
 import { loadStr, saveStr } from '../game/storage.js';
 
-window.addEventListener('wheel', (e) => { if (G.state !== 'title') zoom(Math.sign(e.deltaY) * 1.5); }, { passive: true });
+window.addEventListener('wheel', (e) => { if (G.state !== 'title') zoom(Math.sign(e.deltaY) * VIEW_STEP.wheel); }, { passive: true });
 // いま押している修飾キー（Shift・Space・X・K）や釦のトグルから、動きのやり方を決める。
 // 優先：持つ/置く(K) → サイコロごと(X) → 跳ぶ(Space) → 押す・降りる(Shift) → 歩く
 function humanMode() {
@@ -36,30 +37,26 @@ export function humanAct(screenDir) {
   if (ok) clearOneShot();
 }
 // ---- キーボード ----
-const KEYMAP = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
-// 一時停止中のキー
-const PAUSE_KEYS = {
-  KeyC: () => { if (!G.tut && !G.pz) $('pauseaibtn').click(); }, KeyV: togglePart, KeyD: () => $('pdicebtn').click(),
-  KeyN: nextSong, ArrowRight: nextSong, KeyB: prevSong, ArrowLeft: prevSong, KeyS: toggleShuffle, KeyM: toggleMute, KeyT: toTitle,
+// キーの割り当ては data/keys.js（キー → することの名前）。ここは、名前 → 中身の表
+// 遊んでいる間・一時停止中のどちらでも同じこと
+const DO_BOTH = { nextSong, prevSong, mute: toggleMute };
+// 遊んでいる間（動きのキーは下の moveKey で扱う）
+const DO_PLAY = {
+  ...DO_BOTH,
+  // 視点：90度ずつ回す・少しだけ回す・見下ろす角度・正面にそろえる・固定・近づく・離れる
+  turnLeft: () => rotateCam(-1), turnRight: () => rotateCam(1),
+  nudgeLeft: () => { cam.yawTarget += VIEW_STEP.nudge; }, nudgeRight: () => { cam.yawTarget -= VIEW_STEP.nudge; },
+  tiltUp: () => tiltCam(VIEW_STEP.tilt), tiltDown: () => tiltCam(-VIEW_STEP.tilt),
+  front: () => { cam.pitchAdj = 0; cam.yawTarget = Math.round(cam.yawTarget / (Math.PI / 2)) * (Math.PI / 2); },
+  fixCamera: toggleCamFix, zoomIn: () => zoom(-VIEW_STEP.pad), zoomOut: () => zoom(VIEW_STEP.pad),
+  nextCreature: (e) => { e.preventDefault(); G.followIdx = (G.followIdx + 1) % creatures.length; }, // カメラが追う生き物を次へ
+  pause: togglePause, map: () => cycleMap(), compass: toggleCompass, help: () => toggleHelp(),
+  undo: (e) => { if (G.pz) { e.preventDefault(); pzUndo(); } }, // お題解きの1手戻し
 };
-// 一時停止から戻るキー
-const RESUME_KEYS = ['KeyP', 'Escape', 'Enter', 'Space'];
-// 遊んでいる間のキー（動きのキーは下の keydown で扱う）
-const undo = (e) => { if (G.pz) { e.preventDefault(); pzUndo(); } };
-// Q・E 視点を回す／R・F 見下ろす角度／Z・C 少しだけ回す。ほかは右の処理のとおり
-const PLAY_KEYS = {
-  KeyQ: () => rotateCam(-1), KeyE: () => rotateCam(1), KeyR: () => tiltCam(0.12), KeyF: () => tiltCam(-0.12),
-  KeyZ: () => { cam.yawTarget += Math.PI / 12; }, KeyC: () => { cam.yawTarget -= Math.PI / 12; },
-  KeyV: () => { cam.pitchAdj = 0; cam.yawTarget = Math.round(cam.yawTarget / (Math.PI / 2)) * (Math.PI / 2); }, // 視点を正面にそろえる
-  KeyG: toggleCamFix, Tab: (e) => { e.preventDefault(); G.followIdx = (G.followIdx + 1) % creatures.length; },
-  KeyP: togglePause, Escape: togglePause, KeyU: undo, Backspace: undo,
-  KeyN: nextSong, KeyB: prevSong, KeyM: toggleMute, KeyL: () => cycleMap(), Digit1: toggleCompass, KeyH: () => toggleHelp(),
-  NumpadAdd: () => zoom(-2), NumpadSubtract: () => zoom(2),
-};
-// お題解き・チュートリアルの間だけのキー：上の窓の釦を押したのと同じ
-const PANEL_KEYS = {
-  pz: { KeyT: 'pzretry', KeyO: 'pzans', KeyI: 'pzmenu', Comma: 'pzprev', Period: 'pznext' },
-  tut: { KeyT: 'tuttry', KeyO: 'tutdemo', Period: () => ($('tutskip').hidden ? 'tutnext' : 'tutskip') }, // できた後は「次のレッスン」に替わる
+// 一時停止中
+const DO_PAUSE = {
+  ...DO_BOTH, shuffle: toggleShuffle, title: toTitle, parts: togglePart,
+  cpu: () => { if (!G.tut && !G.pz) $('pauseaibtn').click(); }, dice: () => $('pdicebtn').click(), // CPU の設定・サイコロの速さの窓
 };
 // やめる（Y）は、押し間違いでやめてしまわないように確認の窓を出す。窓が出ている間は、もう一度 Y でやめ、Esc で続ける（ほかのキーは効かない）
 const askOpen = () => !$('askquit').classList.contains('hidden'); // 「やめますか」の窓が出ているか
@@ -78,14 +75,13 @@ function askKey(e) {
 $('askquitno').addEventListener('click', () => askQuit(false));
 // 「はい」なら、上の窓の「やめる」と同じ処理へ
 $('askquityes').addEventListener('click', () => { $('askquit').classList.add('hidden'); $(G.pz ? 'pzquit' : 'tutquit').click(); });
-const ZOOM_KEYS = { '+': -2, '=': -2, '-': 2 }; // 配列によって場所の違うキーは、出る文字で見分ける
 // 一時停止中：開いている窓があれば、Esc でその窓を閉じるのが先
 function pauseKey(e) {
   if (!$('aipanel').classList.contains('hidden')) { if (e.code === 'Escape') $('aiclose').click(); return; } // CPU設定を開いている間
   if (subOpen()) { if (e.code === 'Escape') { e.preventDefault(); closeSub(); } return; } // サイコロの速さの窓を開いている間
   if (e.code === 'Escape' && partOpen()) { e.preventDefault(); togglePart(); return; } // 声部ごとの音量の小窓
   if (RESUME_KEYS.includes(e.code)) { e.preventDefault(); togglePause(); return; }
-  if (document.activeElement?.type !== 'range') PAUSE_KEYS[e.code]?.(e); // 音量のつまみを動かしている間は矢印で曲を変えない
+  if (document.activeElement?.type !== 'range') DO_PAUSE[PAUSE_KEYS[e.code]]?.(e); // 音量のつまみを動かしている間は矢印で曲を変えない
 }
 // 動きのキー：Shift・Space・X・K は押している間のやり方、J は空中技、方向キーで動く。動きのキーなら true
 function moveKey(e) {
@@ -96,9 +92,9 @@ function moveKey(e) {
   else if (e.code === 'KeyK') { if (!e.repeat) { mods.grabHeld = true; mods.grabUsed = false; } }
   // J：その場で空中技（Shift+J：大技）
   else if (e.code === 'KeyJ') { if (!e.repeat) humanTrick(e.shiftKey || mods.shiftToggle); }
-  else if (e.code in KEYMAP) {
+  else if (e.code in MOVE_KEYS) {
     e.preventDefault();
-    const d = KEYMAP[e.code];
+    const d = MOVE_KEYS[e.code];
     if (!held.has(d)) { held.set(d, performance.now()); humanAct(d); }
   } else return false;
   return true;
@@ -110,9 +106,8 @@ function panelKey(e) {
   if (!keys || !(e.code in keys || e.code === 'KeyY')) return false;
   if (e.repeat || !$('pzlist').classList.contains('hidden')) return true; // 一覧を開いている間は効かない
   if (e.code === 'KeyY') { askQuit(true); return true; }
-  // 押す釦が場面で変わるものは、関数で決める
-  const k = keys[e.code], b = $(typeof k === 'function' ? k() : k);
-  if (!b.hidden) b.click();
+  // 並べてある釦のうち、見えているものを押す
+  keys[e.code].map($).find((b) => !b.hidden)?.click();
   return true;
 }
 window.addEventListener('keydown', (e) => {
@@ -123,7 +118,7 @@ window.addEventListener('keydown', (e) => {
   if (G.state === 'pause') { pauseKey(e); return; }
   if (askOpen()) { askKey(e); return; }
   if (moveKey(e) || panelKey(e)) return;
-  if (PLAY_KEYS[e.code]) PLAY_KEYS[e.code](e); else if (e.key in ZOOM_KEYS) zoom(ZOOM_KEYS[e.key]);
+  if (PLAY_KEYS[e.code]) DO_PLAY[PLAY_KEYS[e.code]](e); else if (e.key in ZOOM_KEYS) zoom(ZOOM_KEYS[e.key]);
 });
 window.addEventListener('keyup', (e) => {
   // 離したキーを「押していない」に戻す
@@ -132,7 +127,7 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'KeyX') mods.flipHeld = false;
   // K は、押しながら方向を押せばその向きを、すぐ離せば今向いている方を持つ
   if (e.code === 'KeyK') { if (mods.grabHeld && !mods.grabUsed && G.human) act(G.human, G.human.facing, e.shiftKey || mods.shiftToggle ? 'place' : 'grab'); mods.grabHeld = false; }
-  if (e.code in KEYMAP) held.delete(KEYMAP[e.code]);
+  if (e.code in MOVE_KEYS) held.delete(MOVE_KEYS[e.code]);
 });
 // 別の窓へ移ったときは、離したことが届かないので全部忘れる
 window.addEventListener('blur', () => { held.clear(); mods.shiftHeld = mods.spaceHeld = mods.flipHeld = mods.grabHeld = false; });

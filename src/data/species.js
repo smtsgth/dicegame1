@@ -1,3 +1,4 @@
+// 並び順は設定・記録に番号で残るので、足す時は最後に
 // 生き物の種類（11種類 × 5色）の一覧。形を作る部分は ../creatures.js
 // id 識別名／ab 能力値 [ころがし, あるき, ジャンプ]（1〜10 の10段階。10 がいちばん速い）／name 名前／colors 5色／colorNames 色の名前。roll・walk・jump（時間の倍率）は ../creatures.js が ab から計算して足す
 export const SPECIES = [

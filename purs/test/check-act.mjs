@@ -151,16 +151,19 @@ for (let b = 0; b < BOARDS; b++) {
   // 盤面の生き物それぞれの立場で試す
   for (const c of W.creatures) {
     const v = view(W, c);
+    // サイコロを持っていない時と持っている時の両方で、4方向 × 動きの種類 × 1マス・2マス を全部試す
     for (const held of [false, true]) {
       const actor = { x: c.x, z: c.z, held };
       const cc = { ...c, held: held ? {} : null };
       for (let dir = 0; dir < 4; dir++) {
         for (const mode of MODES) for (const dist of [1, 2]) {
+          // want 見本の答え・got PureScript の答え。kinds は、どの動きが何回出たか（試す中身が偏っていないかを見る）
           const want = key(reference(W, cc, dir, mode, dist));
           const got = key(Act.decide(v)(actor)(dir)(mode)(dist));
           checks++; kinds[JSON.parse(want).kind] = (kinds[JSON.parse(want).kind] || 0) + 1;
           if (want !== got && fails++ < 5) console.log('NG', b, mode, dir, dist, held, want, got);
         }
+        // 持ち上げる・投げる・置く も同じように比べる。[見本, PureScript] の組
         const g = [JSON.stringify(refGrab(W, c, dir)), JSON.stringify(Act.grabbable(v)(actor)(dir)?.id ?? null)];
         const t = [key(refThrow(W, c, dir)), key(Act.throwTarget(v)(actor)(dir))];
         const p = [key(refPlace(W, c, dir)), key(Act.placeTarget(v)(actor)(dir))];

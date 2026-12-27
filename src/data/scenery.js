@@ -52,8 +52,17 @@ export const TREES = {
 };
 // 木の皮の絵：下地の色
 export const BARK = { birch: '#e8e4da', pine: '#5a3e2a', broad: '#5e4632' };
-// 葉の絵：葉1枚の色合い（hsl の h）と、大きさの倍率。needle は針葉樹の小枝（stem 枝の色）
-export const LEAVES = {
-  broad: { hue: [85, 125], scale: 1 }, birch: { hue: [70, 95], scale: 0.8 }, // 白樺は黄緑寄りで、少し小さい
-  needle: { stem: '#3d2a18', hue: [115, 150], sat: [35, 55], light: [18, 34] },
+// 木の皮のすじ：count 本の四角を散らす。w・h 幅と高さ、kinds 色 rgb と濃さ alpha（2つあれば半分ずつ）
+export const BARK_MARKS = {
+  birch: { count: 70, w: [6, 30], h: [1.5, 4], kinds: [{ rgb: '30,28,25', alpha: [0.5, 0.9] }] }, // 黒い横すじ
+  rough: { count: 160, w: [2, 7], h: [30, 120], kinds: [{ rgb: '25,18,12', alpha: [0.3, 0.7] }, { rgb: '140,115,85', alpha: [0.15, 0.35] }] }, // 暗い溝と明るい縦すじ
+};
+// 葉の絵：葉1枚の色合い（hsl の h）と、大きさの倍率
+export const LEAVES = { broad: { hue: [85, 125], scale: 1 }, birch: { hue: [70, 95], scale: 0.8 } }; // 白樺は黄緑寄りで、少し小さい
+// 広葉樹の葉の房：count 枚を半径 spread の円に散らす。w 幅・h 高さ（幅の何倍か）、dark・lit 葉の左と右の [彩度の幅, 明るさのずれ]
+export const LEAF_TUFT = { count: 46, spread: 100, w: [9, 15], h: [1.7, 2.2], light: [22, 46], dark: [[40, 60], -8], lit: [[45, 65], 6], vein: 'rgba(30,50,20,.5)' };
+// 針葉樹の小枝：twigs 本の枝（stem 枝の色、len 長さ、off 真ん中からのずれ）に、leaves 本ずつ細い葉を付ける（open 枝との角度）
+export const NEEDLE = {
+  twigs: 9, stem: '#3d2a18', len: [80, 120], off: [-30, 30],
+  leaves: 110, open: [0.4, 1.0], leafLen: [14, 26], width: [2.4, 3.6], hue: [115, 150], sat: [35, 55], light: [18, 34],
 };

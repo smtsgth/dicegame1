@@ -1,6 +1,6 @@
 // 演出効果：光の粒、紙吹雪、衝撃波リング、土ぼこり
 import * as THREE from '../vendor/three.module.min.js';
-import { CONFETTI_COLORS, DUST_COLOR, FIREWORK, HOMING, MAX_BITS, MAX_SPARKS, POOL_CAP, SHARD_COLORS } from './data/effects.js';
+import { BITS, CONFETTI_COLORS, DUST, DUST_COLOR, FIREWORK, HOMING, MAX_BITS, MAX_SPARKS, POOL_CAP, SHARD_COLORS } from './data/effects.js';
 import { beamTexture, glowTexture, starTexture } from './gfx/fx-textures.js';
 import { SPARK_FRAG, SPARK_VERT, addInstanceAlpha } from './gfx/shaders.js';
 
@@ -53,6 +53,8 @@ class Pool {
   }
 }
 
+// [最低, 足す幅] から、毎回ちがう値を1つ決める
+const ranged = ([min, extra]) => min + Math.random() * extra;
 // 属性の先頭 len 個だけを GPU へ送る
 function sendRange(attr, len) {
   attr.clearUpdateRanges();
@@ -202,16 +204,16 @@ export class FX {
       // 上限なら古いものから捨てる
       if (this.bits.length >= MAX_BITS) this.bits.shift();
       const th = Math.random() * Math.PI * 2;
-      const sp = (1.5 + Math.random() * 3) * spread;
+      const sp = ranged(BITS.out) * spread;
       this.bits.push({
         // 真上へ高く、横へは小さく飛ばす
         p: new THREE.Vector3(pos.x, pos.y, pos.z),
-        v: new THREE.Vector3(Math.cos(th) * sp * 0.6, 4 + Math.random() * 4 * spread, Math.sin(th) * sp * 0.6),
+        v: new THREE.Vector3(Math.cos(th) * sp * 0.6, BITS.up[0] + Math.random() * BITS.up[1] * spread, Math.sin(th) * sp * 0.6),
         // 回る軸・今の角度・回る速さ
         axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
-        ang: Math.random() * 6, spin: 6 + Math.random() * 10,
+        ang: Math.random() * 6, spin: ranged(BITS.spin),
         color: new THREE.Color(colors[Math.floor(Math.random() * colors.length)]),
-        life: 2.5 + Math.random(), scale: 0.8 + Math.random() * 0.8,
+        life: ranged(BITS.life), scale: ranged(BITS.scale),
       });
     }
   }
@@ -225,8 +227,8 @@ export class FX {
   dust(pos, n = 6) {
     for (let i = 0; i < n; i++) {
       const th = (i / n) * Math.PI * 2 + Math.random() * 0.5;
-      const p = new THREE.Vector3(pos.x + Math.cos(th) * 0.25, pos.y + 0.05, pos.z + Math.sin(th) * 0.25);
-      this.dusts.push({ p, v: new THREE.Vector3(Math.cos(th) * 1.2, 0.4 + Math.random() * 0.4, Math.sin(th) * 1.2), life: 0.45, max: 0.45 });
+      const p = new THREE.Vector3(pos.x + Math.cos(th) * DUST.from, pos.y + 0.05, pos.z + Math.sin(th) * DUST.from);
+      this.dusts.push({ p, v: new THREE.Vector3(Math.cos(th) * DUST.out, ranged(DUST.up), Math.sin(th) * DUST.out), life: DUST.life, max: DUST.life });
     }
   }
 
@@ -316,19 +318,19 @@ export class FX {
   // 紙吹雪
   _updateBits(dt) {
     let bi = 0;
-    const bits = this.bits, eBit = Math.exp(-1.8 * dt);
+    const bits = this.bits, eBit = Math.exp(-BITS.drag * dt);
     let wb = 0;
     for (let i = 0; i < bits.length; i++) {
       const b = bits[i];
       b.life -= dt;
       if (b.life <= 0) continue;
       // 重さで落ち、空気で遅くなる（eBit：1コマぶんの減り方）
-      b.v.y -= 6 * dt;
+      b.v.y -= BITS.gravity * dt;
       b.v.multiplyScalar(eBit);
-      if (b.v.y < -1.6) b.v.y = -1.6; // ひらひら落ちる
+      if (b.v.y < -BITS.maxFall) b.v.y = -BITS.maxFall; // ひらひら落ちる
       b.p.addScaledVector(b.v, dt);
       // 左右にゆれながら落ち、床に着いたら止まる
-      b.p.x += Math.sin(b.life * 5 + b.ang) * dt * 0.6;
+      b.p.x += Math.sin(b.life * 5 + b.ang) * dt * BITS.sway;
       if (b.p.y < 0.02) { b.p.y = 0.02; b.v.set(0, 0, 0); }
       b.ang += b.spin * dt;
       this._q.setFromAxisAngle(b.axis, b.ang);
@@ -392,7 +394,7 @@ export class FX {
   // 土ぼこり。半透明なので、奥から順に描く（1つずつ描いていた時と同じ重なり方に）
   _updateDusts(dt) {
     // 土ぼこり：進みながら空気の抵抗で遅くなる
-    const eDust = Math.exp(-5 * dt);
+    const eDust = Math.exp(-DUST.drag * dt);
     this.dusts = this._age(this.dusts, dt, (d) => { d.p.addScaledVector(d.v, dt); d.v.multiplyScalar(eDust); });
     // 透けるものは奥から順に描かないと、重なりがおかしくなる
     if (this.camera) {

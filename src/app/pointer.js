@@ -102,9 +102,11 @@ export function updateMarker() {
   if (!G.human || G.state !== 'play' || !hover.on || ptr.dragging) return;
   const dir = pointerDir(hover.x, hover.y);
   if (dir < 0) return;
+  // 行き先のマスを求める（k：何マス先か）。盤の外なら出さない
   const { color, far } = markerKind(), k = far ? 2 : 1;
   const tx = G.human.x + DIRS[dir][0] * k, tz = G.human.z + DIRS[dir][1] * k;
   if (!inBounds(tx, tz)) return;
+  // そのマスのいちばん上の面から、少しだけ浮かせて置く
   marker.position.set(worldX(tx), surfaceY(tx, tz) + 0.02, worldZ(tz));
   marker.material.color.set(color);
   marker.visible = true;
