@@ -123,8 +123,7 @@ button.rst:disabled { opacity: .4; cursor: default; }
 /* タイトルの題名：左右に生き物、まわりに星とサイコロの飾り */
 .ttlbar { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 8px; }
 .ttlbar h1 { position: relative; margin: 0; text-align: center; line-height: 1.15; }
-#title .ttlbar h1 { background: linear-gradient(90deg, var(--accent), var(--pink) 55%, #7a6cff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 2px 0 var(--accent-shade)); }
-#title .ttlbar h1 small { -webkit-text-fill-color: transparent; color: transparent; }
+#title .ttlbar h1 { white-space: nowrap; background: linear-gradient(90deg, var(--accent), var(--pink) 55%, #7a6cff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 2px 0 var(--accent-shade)); }
 .ttlspark { display: inline-block; margin-right: 6px; font-size: .6em; vertical-align: .35em; -webkit-text-fill-color: #ffc83d; animation: ttlspin 3s ease-in-out infinite; }
 .ttlspark.r { margin: 0 0 0 6px; animation-delay: 1.2s; }
 .ttlside { display: flex; gap: 2px; flex: 0 1 auto; }
@@ -132,6 +131,9 @@ button.rst:disabled { opacity: .4; cursor: default; }
 @keyframes ttlhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @keyframes ttlspin { 0%, 100% { transform: scale(.8) rotate(0); opacity: .7; } 50% { transform: scale(1.15) rotate(25deg); opacity: 1; } }
 @media (max-width: 640px) { .ttlside img { width: 34px; height: 34px; } .ttlside img:nth-child(n+3) { display: none; } }
+/* 狭いスマートフォン：題名を少し小さくし、もっと狭ければ両わきの生き物を1匹ずつにして、1行に収める */
+@media (max-width: 430px) { #title .ttlbar h1 { font-size: 30px; } }
+@media (max-width: 360px) { .ttlside img:nth-child(n+2) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ttlside img, .ttlspark { animation: none; } }
 
 .seg.locked { opacity: .5; pointer-events: none; }

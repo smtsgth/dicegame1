@@ -2,7 +2,7 @@
   "name": "dicegame1",
   "private": true,
   "type": "module",
-  "description": "コロコロダイス × モフ（ブラウザで遊ぶ 3D サイコロパズル）のテストと検査用",
+  "description": "ころxモフ（ブラウザで遊ぶ 3D サイコロパズル）のテストと検査用",
   "scripts": {
     "test": "node tests/run.mjs",
     "test:smoke": "node tests/smoke.mjs",
