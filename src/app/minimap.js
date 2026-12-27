@@ -1,5 +1,5 @@
 // 右上の地図：盤面と生き物の顔を描く。大きさの切り替え（小・大・非表示）もここ
-import { GROUND, MAP_MODES, PIP_CELLS } from '../data/display.js';
+import { DIE_FACE, GROUND, MAP_MODES, PIP_CELLS } from '../data/display.js';
 import { PIP_COLORS } from '../game/constants.js';
 import { settings } from '../game/settings.js';
 import { N, creatures, grid } from '../game/board.js';
@@ -53,7 +53,7 @@ function drawMapCells(x0, z0, x1, z1, pad, cs) {
     mlg.globalAlpha = d.state === 'sinking' ? 0.35 + d.h * 0.4 : d.state === 'rising' ? 0.45 : 1;
     const x0p = pad + x * cs, z0p = pad + z * cs;
     if (pips) {
-      mlg.fillStyle = '#fbf7ee';
+      mlg.fillStyle = DIE_FACE.ivory;
       mlg.fillRect(x0p + 0.5, z0p + 0.5, cs - 1, cs - 1);
       mlg.fillStyle = PIP_COLORS[d.top];
       // 3×3 の升目 k（0〜8）のうち、目が入る所に点を打つ

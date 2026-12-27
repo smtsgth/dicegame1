@@ -6,18 +6,18 @@ import { at, creatures, surfaceY, worldX, worldZ } from '../game/board.js';
 import { startTricks } from '../game/tricks.js';
 import { ease } from '../game/ease.js';
 import { G } from './state.js';
-import { audio, fx, scene } from './core.js';
+import { audio, fx } from './core.js';
 import { diePose } from './die-pose.js';
 import { popup } from './messages.js';
 import { ghostY } from './puzzle-board.js';
 import { rep, recAct } from './replay.js';
+import { hideSoul, poseSoul } from './soul.js';
 
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(); // 使い回す計算用の入れ物
 
 // 生き物・サイコロの見た目の足元の高さ（いるサイコロの上面。お題で消えかけのサイコロも含む）
 const visY = (x, z) => (at(x, z) ? surfaceY(x, z) : ghostY(x, z)); // 見た目の足元（お題の消えかけのサイコロも含む）
 
-// 難しさ L で技を続けて決める（L が上がるほど続ける数も増える）。n を渡すと続ける数はそれで
 // 自分の生き物が好きな時に出す空中技（J：Lv.2〜4、Shift+J：大技 Lv.7〜9）。動いている間・持っている間・技の最中は出せない
 export function humanTrick(big = false) {
   const c = G.human;
@@ -29,7 +29,7 @@ export function humanTrick(big = false) {
   recAct('t', big);
   return true;
 }
-const _tq = new THREE.Quaternion(), _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tc = new THREE.Vector3(); // 空中技の回転の計算用
+const _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tc = new THREE.Vector3(); // 空中技の回転の計算用
 const TRICK_CENTER = 0.42; // 回る中心（体のまん中）の高さ
 // 今の技の高さ・回転を足す。終わったら null
 function applyTrick(c) {
@@ -55,37 +55,6 @@ function applyTrick(c) {
     t -= 0.12;
   }
   return null;
-}
-
-// 魂（解けなかったときに体から抜けて昇っていく）
-let soul = null;
-// 魂（白いおばけ）の3D を作る。解けなかったお題で、倒れた生き物から抜けて昇っていく
-function makeSoul() {
-  // 気絶したときに頭から出る、しずく形のたましい
-  const g = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), mat); head.position.y = 0.12; g.add(head);
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.42, 14), mat); tail.rotation.x = Math.PI; tail.position.y = -0.16; g.add(tail);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x5a6a90, transparent: true, opacity: 0.8, depthWrite: false });
-  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), eyeMat); e.position.set(sx * 0.07, 0.16, 0.18); g.add(e); }
-  g.userData.mats = [mat, eyeMat];
-  g.visible = false; scene.add(g);
-  return g;
-}
-// 魂の位置と透明度を、倒れてからの時間 c.faint.t に合わせて決める
-function poseSoul(c) {
-  if (!soul) soul = makeSoul();
-  const t = c.faint.t - 0.45; // 倒れてから少しして抜け出す
-  if (t < 0) { soul.visible = false; return; }
-  // 2.2 秒かけて昇り、終わりへ向けて薄くなる
-  const k = Math.min(1, t / 2.2);
-  soul.visible = k < 1;
-  const p = _tc.set(0, TRICK_CENTER, 0).applyQuaternion(c.mesh.quaternion).add(c.mesh.position); // 倒れた体のまん中から
-  soul.position.set(p.x + Math.sin(t * 4) * 0.2 * k, p.y + 0.2 + k * 2.0, p.z);
-  soul.rotation.set(0, c.yawS + Math.sin(t * 3) * 0.3, Math.sin(t * 4) * 0.25);
-  soul.scale.setScalar(1.0 + k * 0.7);
-  const op = 0.92 * (k < 0.12 ? k / 0.12 : 1 - Math.max(0, (k - 0.65) / 0.35));
-  for (const m of soul.userData.mats) m.opacity = op;
 }
 
 // 歩く・跳ぶ動き a の途中の位置。hop：跳ねの大きさ（体の伸び縮みに使う）
@@ -123,6 +92,20 @@ function creatureSpot(c, dt, a, body) {
   return spot;
 }
 
+// 仰向けに倒れる（足元を軸に後ろへ）。体が床に埋まらないよう少し持ち上げ、着いたら小さく弾む
+function poseFaint(c, px, py, pz) {
+  const k = Math.min(1, c.faint.t / 0.35), e = k * k * (3 - 2 * k);
+  const bounce = c.faint.t > 0.35 && c.faint.t < 0.6 ? Math.sin((c.faint.t - 0.35) / 0.25 * Math.PI) * 0.08 : 0;
+  c.mesh.quaternion.setFromEuler(_te.set(-Math.PI / 2 * e, c.yawS, 0));
+  c.mesh.position.set(px, py + 0.32 * e + bounce, pz);
+  poseSoul(c, _tc.set(0, TRICK_CENTER, 0).applyQuaternion(c.mesh.quaternion).add(c.mesh.position)); // 魂は、倒れた体のまん中から
+}
+// 空中技の回転 tr：体のまん中を中心に回るよう、回した分だけ位置をずらす
+function poseTrick(c, tr, px, py, pz) {
+  c.mesh.quaternion.setFromEuler(_te.set(tr.rx, c.yawS + tr.ry, tr.rz));
+  _tc.set(0, TRICK_CENTER, 0).applyQuaternion(c.mesh.quaternion);
+  c.mesh.position.set(px - _tc.x, py + tr.y + TRICK_CENTER - _tc.y, pz - _tc.z);
+}
 // 生き物の位置・向き・弾み・空中技の回転・持っているサイコロを決めて、モデルに反映する
 // clockT：始まってからの秒数（呼吸の動きに使う）
 export function poseCreature(c, dt, clockT) {
@@ -137,28 +120,15 @@ export function poseCreature(c, dt, clockT) {
   c.yawS += dy * Math.min(1, dt * 18);
   c.baseY = py;
   const tr = applyTrick(c);
-  if (c.faint) {
-    // 仰向けに倒れる（足元を軸に後ろへ）。体が床に埋まらないよう少し持ち上げる
-    const k = Math.min(1, c.faint.t / 0.35), e = k * k * (3 - 2 * k);
-    const bounce = c.faint.t > 0.35 && c.faint.t < 0.6 ? Math.sin((c.faint.t - 0.35) / 0.25 * Math.PI) * 0.08 : 0;
-    _te.set(-Math.PI / 2 * e, c.yawS, 0); _tq.setFromEuler(_te);
-    c.mesh.quaternion.copy(_tq);
-    c.mesh.position.set(px, py + 0.32 * e + bounce, pz);
-    poseSoul(c);
-  } else if (tr) {
-    // 体のまん中を中心に回るよう、回した分だけ位置をずらす
-    _te.set(tr.rx, c.yawS + tr.ry, tr.rz);
-    _tq.setFromEuler(_te);
-    _tc.set(0, TRICK_CENTER, 0).applyQuaternion(_tq);
-    c.mesh.position.set(px, py + tr.y + TRICK_CENTER - _tc.y, pz);
-    c.mesh.position.x -= _tc.x; c.mesh.position.z -= _tc.z;
-    c.mesh.quaternion.copy(_tq);
+  if (c.faint) poseFaint(c, px, py, pz);
+  else if (tr) {
+    poseTrick(c, tr, px, py, pz);
     if (tr.squash > 0) squish = Math.max(squish, tr.squash * 0.8);
   } else {
     c.mesh.position.set(px, py, pz);
     c.mesh.rotation.set(0, c.yawS, 0);
   }
-  if (!c.faint && soul && soul.visible && c === creatures[0]) soul.visible = false;
+  if (!c.faint && c === creatures[0]) hideSoul();
   // 息をするように、少しだけ伸び縮みする
   const breath = 1 + Math.sin(clockT * 3 + c.id) * 0.03;
   body.scale.set(1 + squish * 0.08, breath * (1 - squish * 0.1), 1 + squish * 0.08);

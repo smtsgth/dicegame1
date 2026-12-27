@@ -146,7 +146,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 ## ファイル構成
 
 - `src/main.js` 入口（部品を読み込み、タイトル画面を出して、毎フレーム ゲームを進めて描く。テスト用の `window.__game`）
-- `src/app/` 画面とゲームの流れの部品（もとは `src/main.js`）（`train.js` ニューラルネットCPUの対戦学習（試合は Web Worker の群れで並列に回し、使えなければメインスレッドで回す）、`selfplay.js` 1 試合を最後まで回して記録を返す部分、`selfplay-worker.js` その Worker、`learner-worker.js` 重みを更新する Worker（学んでいる間に次の試合を回す）、`weights.js` 重みの置き場（端末の保存は safetensors を base64 にしたもの。前の版の JSON は読み込み時に書き換える。保存枠・ベスト・ファイル・対戦相手の選び方。`train.js` はこれを再エクスポートし、学習の流れだけを持つ）、`arena.js` 保存した重みどうしの対抗戦、`../game/weights-io.js` 重みのファイル（safetensors）の書き出し・読み込み（`../game/base64.js` 文字列にして保存する時の変換）、`replay.js` 試合の記録と再生（乱数の状態・経過時間・操作で完全に再現）、`replay-ui.js` 成績の画面・リプレイの再生・共有リンク、`replay-store.js` 成績とリプレイの保存と圧縮、`ghost.js` 前の自分の動きを見せるゴースト、`records.js` 得点の成績の決まり（残す件・順位・通算）、`packing.js` 試合の記録を受け渡し用の配列にする部分、画面の描画は `render.js`（1 コマの流れ）・`dice-mesh.js`（サイコロ）・`creature-pose.js`（生き物の置き方と空中技）・`camera.js`（視点）、入力は `input.js`（キーボードと画面の釦）・`pointer.js`（マウス・タッチ）・`input-state.js`（押しているキーと釦の状態）、表示は `hud.js`（点数表・時計）・`minimap.js`（地図）・`compass.js`（足元の目）・`messages.js`（ポップアップとお知らせ）、`train-ui.js` その窓の UI、`seg.js` 選ぶ項目のボタン化、`preview.js` 生き物選びと CPU 設定の 3D プレビュー、`ai-panel.js` CPU の細かい設定の窓）
+- `src/app/` 画面とゲームの流れの部品（もとは `src/main.js`）（`train-chart.js` 学習のグラフ・`soul.js` お題を解けなかった時の魂・`train.js` ニューラルネットCPUの対戦学習（試合は Web Worker の群れで並列に回し、使えなければメインスレッドで回す）、`selfplay.js` 1 試合を最後まで回して記録を返す部分、`selfplay-worker.js` その Worker、`learner-worker.js` 重みを更新する Worker（学んでいる間に次の試合を回す）、`weights.js` 重みの置き場（端末の保存は safetensors を base64 にしたもの。前の版の JSON は読み込み時に書き換える。保存枠・ベスト・ファイル・対戦相手の選び方。`train.js` はこれを再エクスポートし、学習の流れだけを持つ）、`arena.js` 保存した重みどうしの対抗戦、`../game/weights-io.js` 重みのファイル（safetensors）の書き出し・読み込み（`../game/base64.js` 文字列にして保存する時の変換）、`replay.js` 試合の記録と再生（乱数の状態・経過時間・操作で完全に再現）、`replay-ui.js` 成績の画面・リプレイの再生・共有リンク、`replay-store.js` 成績とリプレイの保存と圧縮、`ghost.js` 前の自分の動きを見せるゴースト、`records.js` 得点の成績の決まり（残す件・順位・通算）、`packing.js` 試合の記録を受け渡し用の配列にする部分、画面の描画は `render.js`（1 コマの流れ）・`dice-mesh.js`（サイコロ）・`creature-pose.js`（生き物の置き方と空中技）・`camera.js`（視点）、入力は `input.js`（キーボードと画面の釦）・`pointer.js`（マウス・タッチ）・`input-state.js`（押しているキーと釦の状態）、表示は `hud.js`（点数表・時計）・`minimap.js`（地図）・`compass.js`（足元の目）・`messages.js`（ポップアップとお知らせ）、`train-ui.js` その窓の UI、`seg.js` 選ぶ項目のボタン化、`preview.js` 生き物選びと CPU 設定の 3D プレビュー、`ai-panel.js` CPU の細かい設定の窓）
   - `state.js` 複数の部品が書き換える状態（いまの場面・操作中の生き物・時計・チュートリアル/お題の状態など）をまとめたオブジェクト `G`。ほかの値は持ち主の部品だけが書き換え、ほかは import して読む
   - `core.js` 描画の土台（レンダラー・シーン・カメラ・光・演出・音・サイコロの形と材質・視点・画質）
   - `build.js` 盤面を作る・サイコロを取り除く
@@ -177,10 +177,10 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）
   - `puzzle-levels.js` お題の難易度・お題の間の設定・自動作成の難易度
   - `nn-weights.js` ニューラルCPUの先読みが使う評価の係数
-  - `display.js` 画質・景色の細かさ・地図・サイコロの目の並び
+  - `display.js` 画質・景色の細かさ・地図・サイコロの目の並び・光と霧・目印やグラフの色
 - `assets/` 音・絵・字体・重みのファイル：`inst/`・`piano/`・`se/`（録音の mp3）、`font/`（字体）、`nn/`（標準の重み）、`icons/`（絵。色つきの絵は 1 枚ずつの SVG、文字の色に合わせて塗る釦・キー・マウスの絵は `ui.svg` にまとめ、`src/app/icon-sprite.js` が画面に差し込む）
 - `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・端末への保存の読み書き（`storage.js`）・設定の窓口（`settings.js`。初期値と保存値の移行は PureScript）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技の窓口（`tricks.js`。技を作るのは PureScript）・お題の文と答えの読み方（`puzzle-data.js`）・お題の専用ソルバーと自動作成（`puzzle-gen.js`、ルールシミュレーターの窓口は `puzzle-sim.js`）
-- `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・演出の光の絵（`fx-textures.js`）・GPU で動くシェーダー（`shaders.js`）
+- `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・演出の光の絵（`fx-textures.js`）・GPU で動くシェーダー（`shaders.js`）・盤の床と台（`board-base.js`）・生き物を1体だけ写す小さな画面（`portrait.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` / `scripts/pad-puzzles.mjs` 問題の生成・まとめ・8×8 への広げ（`node scripts/gen-puzzles.mjs`）。ルールシミュレーターは PureScript 版（`purs/src/PuzzleSim.purs`。窓口は `scripts/puzzle-sim.mjs`。先に `cd purs && npm run build`）
 - `src/creatures.js` 生き物のモデルの組み立て（種類の一覧は `src/data/species.js`、形は `src/data/creature-shapes.js`）（能力値 ころがし・あるき・ジャンプ は1〜10の10段階）
