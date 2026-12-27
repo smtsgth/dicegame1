@@ -71,7 +71,7 @@ export function drawMapBoard(W, pad, cs) {
   const size = `${W},${N}`;
   const nt = Math.ceil(N / MT);
   // 大きさが変わったときは全部塗り直す
-  let all = size !== mmSize;
+  const all = size !== mmSize;
   if (all) {
     mmSize = size; mmLayer.width = mmLayer.height = W;
     mmCodes = new Float64Array(N * N).fill(-1); mmTiles = new Uint8Array(nt * nt);

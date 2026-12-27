@@ -7,10 +7,10 @@
 /* CPU の番号のタブと、強さのプリセット */
 #aitabs, #aipresets { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
 #aitabs .sp small { display: block; font-size: 10px; opacity: .8; }
-#aipanel #aipresets .custom { font-size: 13px; padding: 5px 9px; border-radius: 9px; border: 1px dashed #c9d3e3; color: #7a86a6; }
+#aipanel #aipresets .custom { font-size: 13px; padding: 5px 9px; border-radius: 9px; border: 1px dashed var(--line-tag); color: var(--ink-sub); }
 
 /* キャラクターと色：左に立体の見本と能力値、右に一覧（狭い画面は縦に並べる） */
-.aiwrap { display: flex; gap: 10px; align-items: center; border-radius: 12px; padding: 8px; margin-bottom: 10px; background: #f4f7fc; border: 1px solid #e3e9f3; }
+.aiwrap { display: flex; gap: 10px; align-items: center; border-radius: 12px; padding: 8px; margin-bottom: 10px; background: var(--face); border: 1px solid var(--line-face); }
 .aipv { flex: none; width: 190px; text-align: center; } /* 幅を決めて、能力値が出ても右の一覧が動かないようにする */
 #aipreview { width: 120px; height: 120px; flex: none; }
 #aistats { margin: 4px 0 0; }
@@ -25,22 +25,22 @@
 
 /* ニューラル：切り替えの釦と、使う重み・先読み・併用の選択 */
 #ainn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 8px 0; }
-#ainn .tg { font: inherit; font-weight: bold; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: #4a5578; cursor: pointer; }
+#ainn .tg { font: inherit; font-weight: bold; font-size: 14px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--ink-btn); cursor: pointer; }
 .nnw { flex: 1 1 100%; }
 .nnwlist { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .nnwlist .sp { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 10px; cursor: pointer; }
 .nnwlist + .aichead { margin-top: 12px; }
 /* 説明を出す「？」 */
-.tipq { width: 20px; height: 20px; margin-left: 6px; padding: 0; border: 1px solid #c9d3e3; border-radius: 50%; background: #fff; color: var(--orange); font: bold 12px/1 system-ui, sans-serif; cursor: help; vertical-align: 1px; flex: none; }
+.tipq { width: 20px; height: 20px; margin-left: 6px; padding: 0; border: 1px solid var(--line-tag); border-radius: 50%; background: #fff; color: var(--orange); font: bold 12px/1 system-ui, sans-serif; cursor: help; vertical-align: 1px; flex: none; }
 
 /* 設定の保存（8組）。番号を選んで、共通の釦で保存・呼出 */
 #aisaves { margin: 0 0 12px; }
-#aisaves .ttl { font-size: 13px; font-weight: 700; color: #6a7696; margin-bottom: 6px; }
+#aisaves .ttl { font-size: 13px; font-weight: 700; color: var(--ink-note); margin-bottom: 6px; }
 #aisaves .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 @media (max-width: 520px) { #aisaves .grid { grid-template-columns: repeat(2, 1fr); } }
-#aisaves .sv { font: inherit; text-align: center; white-space: nowrap; overflow: hidden; background: #f4f7fc; border: 2px solid #e3e9f3; border-radius: 10px; padding: 5px 7px; cursor: pointer; color: var(--ink2); }
+#aisaves .sv { font: inherit; text-align: center; white-space: nowrap; overflow: hidden; background: var(--face); border: 2px solid var(--line-face); border-radius: 10px; padding: 5px 7px; cursor: pointer; color: var(--ink2); }
 #aisaves .sv.has { background: #fff8e0; border-color: #ffe08a; }
-#aisaves .sv.on { border-color: #ff9a1f; box-shadow: 0 0 0 2px rgba(255,154,31,.25); }
+#aisaves .sv.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255,154,31,.25); }
 #aisaves .sv:hover { background: var(--btn); }
 #aisaves .sv.flash { animation: svflash .6s; }
 @keyframes svflash { 0% { background: var(--gold); } 100% { } }
@@ -48,11 +48,11 @@
 #aisaves .sv:not(.has) .nm { font-weight: 400; color: #9aa4bd; }
 #aisaves .bt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: center; margin-top: 8px; }
 #aisaves .bt button { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--btn); color: var(--ink2); cursor: pointer; }
-#aisaves .bt button:hover:not(:disabled) { background: var(--gold); border-color: #ffbf20; }
+#aisaves .bt button:hover:not(:disabled) { background: var(--gold); border-color: var(--gold-line); }
 #aisaves .bt button:disabled { opacity: .4; cursor: default; }
-#aisaves .svname { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: #6a7696; }
-#aisaves .svname input { font: inherit; font-weight: 700; width: 9em; padding: 5px 8px; border-radius: 8px; border: 1px solid #dbe3ef; background: #fff; color: var(--ink); }
-#aisaves .svname input:disabled { background: #f4f7fc; }
+#aisaves .svname { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: var(--ink-note); }
+#aisaves .svname input { font: inherit; font-weight: 700; width: 9em; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line-input); background: #fff; color: var(--ink); }
+#aisaves .svname input:disabled { background: var(--face); }
 
 /* 項目のつまみ：左右の位置を揃える（見出しは上、つまみは下）。上の段は名前と値、下の段に釦（無効・初期値・×1.0・自動） */
 #aisliders { text-align: left; }
@@ -65,12 +65,12 @@
 #aisliders .abtns:empty { display: none; }
 #aisliders button.rst { margin-left: 4px; }
 #aisliders .x1 { font: inherit; font-size: 11px; font-weight: 700; padding: 0 7px; margin-left: 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--ink2); cursor: pointer; line-height: 1.6; }
-#aisliders .x1:hover:not(:disabled) { background: var(--gold); border-color: #ffbf20; }
+#aisliders .x1:hover:not(:disabled) { background: var(--gold); border-color: var(--gold-line); }
 #aisliders .x1:disabled { opacity: .4; cursor: default; }
 /* 押して切り替える釦：する・しないの項目（.chkb）と「無効」（.offb） */
-#aisliders .tg { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: #4a5578; transition: background .12s; }
+#aisliders .tg { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: var(--ink-btn); transition: background .12s; }
 #aisliders .tg:hover { background: var(--btn); }
-#aisliders .tg.on, #ainn .tg.on { background: #ffd04d; border-color: #ffbf20; color: var(--brown); }
+#aisliders .tg.on, #ainn .tg.on { background: var(--gold2); border-color: var(--gold-line); color: var(--brown); }
 #aisliders .tg.chkb { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; font-weight: bold; text-align: left; }
 #aisliders .tg.chkb::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #c3cbdb; }
 #aisliders .tg.chkb.on::before { background: var(--brown); }
@@ -83,10 +83,10 @@
 
 /* 説明の吹き出し（src/app/ai-tip.js） */
 #aitip { position: fixed; z-index: 40; max-width: min(320px, 90vw); padding: 8px 11px; border-radius: 10px; background: #fffbea; color: var(--ink2);
-  border: 2px solid #ffb347; box-shadow: 0 4px 14px rgba(0,0,0,.25); font-size: 13px; line-height: 1.5; text-align: left; pointer-events: none; }
+  border: 2px solid var(--accent-tip); box-shadow: 0 4px 14px rgba(0,0,0,.25); font-size: 13px; line-height: 1.5; text-align: left; pointer-events: none; }
 #aitip[hidden] { display: none; }
 #aitip small { color: #7a8099; }
 #aitip ul { margin: 6px 0; padding: 0; list-style: none; }
 #aitip li { margin: 4px 0; padding: 5px 8px; border-radius: 8px; background: rgba(120,140,190,.12); }
-#aitip::after { content: ''; position: absolute; left: var(--ax, 50%); top: 100%; transform: translateX(-50%); border: 8px solid transparent; border-top-color: #ffb347; }
-#aitip.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #ffb347; }
+#aitip::after { content: ''; position: absolute; left: var(--ax, 50%); top: 100%; transform: translateX(-50%); border: 8px solid transparent; border-top-color: var(--accent-tip); }
+#aitip.below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--accent-tip); }

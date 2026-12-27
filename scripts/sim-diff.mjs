@@ -1,5 +1,5 @@
 // 先読みのシミュレーター（src/game/nn-sim.js）と、実際のゲームの動きを突き合わせる。
-// 使い方：node scripts/sim-diff.mjs [盤面の数]
+// 使い方：node scripts/sim-diff.mjs [盤面の数]。食い違いが1つでもあれば、終了コード 1 で終わる（npm test でも、少ない盤面で流す）
 import { openGame } from '../tests/lib.mjs';
 
 const { page: p, errors, close } = await openGame();
@@ -13,17 +13,34 @@ const r = await p.evaluate(async (T) => {
   Object.assign(settings, GAME, { sinkTime: 1000, riseTime: 1000, spawn: 0 });
   settings.aiSlots = Array.from({ length: 4 }, () => ({ preset: 'normal', nn: false, nnw: '', species: -1, color: -1 }));
   const settle = (c) => { let quiet = 0; for (let i = 0; i < 200 && quiet < 3; i++) { update(1 / 30); let busy = !!c.anim; for (const d of board.dice) if (d.anim) busy = true; quiet = busy ? 0 : quiet + 1; } }; // 動きが全部止まるまで進める（3コマ続けて静かなら終わり）
-  const setup = (seed) => { seedRandom(seed); setupBoard(settings.size, settings.dens / 100, makeSetups()); initSession(); G.state = 'play'; for (const k of board.creatures) k.scripted = true; return board.creatures[0]; }; // 種 seed の局面を作り、CPU が勝手に動かないようにする
   const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // 種を渡せる乱数
-  const stat = {}, ex = {}; const NAMES = ['歩く/転がす', '降りる/押す', '2マス跳ぶ', '1マス跳ぶ', 'サイコロごと2', 'サイコロごと1', '持つ/投げる', '置く'];
+  // 局面の作り方：盤面ごとに制限を変え、ばらまいたサイコロの上にも積む（段差・積める段数・押せる数の制限に当たる手が出るように）
+  const LIMITS = [{ climb: 1, maxStack: 3, pushMax: 1, jump1H: 2, throwMax: 3 }, { climb: 2, maxStack: 4, pushMax: 2, jump1H: 2, throwMax: 5 }, { climb: 1, maxStack: 2, pushMax: 3, jump1H: 1, throwMax: 2 }, {}];
+  const usual = Object.fromEntries(Object.keys(LIMITS[0]).map((k) => [k, settings[k]])); // ふだんの制限（{} の盤面で使う）
+  const pile = (rg) => { for (const d of [...board.dice]) if (rg() < 0.6) for (let k = 1 + ((rg() * 3) | 0); k > 0 && board.grid[d.z * board.N + d.x].length < Math.min(4, settings.maxStack); k--) if (!board.creatureAt(d.x, d.z)) board.createDie(d.x, d.z); };
+  const drop = (d) => { board.liftDie(d); board.dice.delete(d); }; // サイコロを盤面から取り除く
+  // 生き物 c の4方向の隣に 1〜4 段の列を置き、その向こうを空ける（床の上から、押せる数・登れる段数の、ちょうど境目を試すため）
+  const ring = (c) => {
+    for (const d of [...board.grid[c.z * board.N + c.x]]) drop(d); // 始めは自分のサイコロの上にいるので、床に降ろす
+    for (const [dir, [dx, dz]] of [[0, -1], [1, 0], [0, 1], [-1, 0]].entries()) {
+      const at = (k) => [c.x + dx * k, c.z + dz * k], [x, z] = at(1), [fx, fz] = at(2);
+      if (board.inBounds(fx, fz)) for (const d of [...board.grid[fz * board.N + fx]]) drop(d);
+      if (!board.inBounds(x, z) || board.creatureAt(x, z)) continue;
+      for (const d of [...board.grid[z * board.N + x]]) drop(d);
+      for (let k = Math.min(dir + 1, settings.maxStack); k > 0; k--) board.createDie(x, z);
+    }
+  };
+  const setup = (seed, floor) => { Object.assign(settings, usual, LIMITS[seed % LIMITS.length], { size: 8, dens: 45 }); seedRandom(seed); setupBoard(settings.size, settings.dens / 100, makeSetups()); pile(mulberry(seed)); if (floor) ring(board.creatures[0]); initSession(); G.state = 'play'; for (const k of board.creatures) k.scripted = true; return board.creatures[0]; }; // 種 seed の局面を作り、CPU が勝手に動かないようにする
+  const stat = {}, ex = {}; let bad = 0; // 行動ごとの数・違いの例・違いの合計
+  const NAMES = ['歩く/転がす', '降りる/押す', '2マス跳ぶ', '1マス跳ぶ', 'サイコロごと2', 'サイコロごと1', '持つ/投げる', '置く'];
   const bump = (j, k) => { stat[j] = stat[j] || { both: 0, simOnly: 0, realOnly: 0, none: 0, pos: 0, dice: 0, sink: 0 }; stat[j][k]++; }; // 手 j の、結果の種類 k を1つ数える
-  const note = (j, s) => { ex[j] = ex[j] || []; if (ex[j].length < 3) ex[j].push(s); }; // 手 j の違いの例を3つまで残す
+  const note = (j, s) => { bad++; ex[j] = ex[j] || []; if (ex[j].length < 3) ex[j].push(s); }; // 手 j の違いを数え、例を3つまで残す
   for (let t = 0; t < T; t++) {
-    // prefix 手だけでたらめに進めた局面で、32 通りの手を全部試す
-    const seed = 100 + t, prefix = 1 + (t % 9), rg = mulberry(seed * 7 + 1);
+    // prefix 手だけでたらめに進めた局面（0 手なら床の上から。押す手は床の上でしか出ない）で、32 通りの手を全部試す
+    const seed = 100 + t, prefix = [0, 3, 6, 1, 8][t % 5], rg = mulberry(seed * 7 + 1);
     const picks = Array.from({ length: prefix }, () => [rg(), rg()]);
     for (let a = 0; a < 32; a++) {
-      const c = setup(seed);
+      const c = setup(seed, prefix === 0);
       // 同じ手順で、いろいろな盤面（登った・持っている・消え始め）をつくる
       for (const [u] of picks) { const m = new Uint8Array(OUT); observe(c, undefined, m); const ok = [...m.keys()].filter((k) => m[k]); if (!ok.length) break; const k = ok[(u * ok.length) | 0]; act(c, (k / 8) | 0, SIM.MV[k % 8][0], SIM.MV[k % 8][1]); settle(c); }
       const mask = new Uint8Array(OUT); observe(c, undefined, mask);
@@ -37,7 +54,6 @@ const r = await p.evaluate(async (T) => {
       if (!(sim && real)) { if (sim !== real && !(j === 6 && c.held)) { const nx = c.x + [0, 1, 0, -1][dir], nz = c.z + [-1, 0, 1, 0][dir]; note(j, `${sim ? '模擬だけできる' : '実際だけできる'} dir${dir} N=${board.N} 自分(${c.x},${c.z}) 高さ${board.grid[c.z * board.N + c.x].length} 持つ=${!!c.held} 隣(${nx},${nz}) 高さ${board.inBounds(nx, nz) ? board.grid[nz * board.N + nx].length : 'はみ出し'} 生き物=${!!board.creatureAt(nx, nz, c)} 2マス先の高さ${board.inBounds(nx * 2 - c.x, nz * 2 - c.z) ? board.grid[(nz * 2 - c.z) * board.N + nx * 2 - c.x].length : 'はみ出し'}`); } continue; }
       const ok = act(c, dir, SIM.MV[j][0], SIM.MV[j][1]); settle(c);
       if (!ok) { note(j, '実際は動けなかった'); continue; }
-      const idNow = new Map(); let m2 = 0; // 動いた後の実際のサイコロ（番号は動かす前のものを引き継ぐ）
       const pos = c.x === S1.cx && c.z === S1.cz;
       const rs = new Map(); for (const [d, id] of idOf) rs.set(id, d); if (heldDie) rs.set(heldId, heldDie);
       let diceOK = true, sinkOK = true, why = '';
@@ -51,6 +67,7 @@ const r = await p.evaluate(async (T) => {
         if (held !== rheld) { diceOK = false; why = `持つ ${id}`; break; }
         if (held) continue;
         if (at !== cell(d) && !(S1.s[id] === 2)) { diceOK = false; why = `置き場所 ${id}: 模擬 ${at} 実際 ${cell(d)}`; break; }
+        if (id === heldId && j === 6) continue; // 投げたサイコロの目は、ゲームでも乱数で決まる（目によって沈むかも変わる）ので、置き場所だけを比べる
         if (SIM.ORIENT[S1.o[id]].t !== d.top && S1.s[id] !== 2) { diceOK = false; why = `目 ${id}: 模擬 ${SIM.ORIENT[S1.o[id]].t} 実際 ${d.top}`; break; }
         if ((S1.s[id] === 1) !== (d.state === 'sinking')) { sinkOK = false; why = why || `沈み ${id}: 模擬 ${S1.s[id]} 実際 ${d.state}`; }
       }
@@ -60,9 +77,13 @@ const r = await p.evaluate(async (T) => {
       if (sinkOK) bump(j, 'sink'); else note(j, why);
     }
   }
-  return { stat, ex, NAMES };
+  return { stat, ex, NAMES, bad };
 }, T);
 // 行動ごとの一致した数と、食い違いの例を出す
 for (const j of Object.keys(r.stat)) { const s = r.stat[j]; console.log(r.NAMES[j].padEnd(10), JSON.stringify(s)); for (const e of r.ex[j] || []) console.log('    ', e); }
 for (const e of errors) console.log('ERR', e);
 await close();
+// 比べた数が 0 の行動があれば、確かめたことにならないので失敗にする
+const rows = r.NAMES.map((_, j) => r.stat[j]?.both ?? 0), fails = r.bad + errors.length + rows.filter((n) => !n).length;
+console.log(JSON.stringify({ test: 'sim-diff', boards: T, compared: rows.reduce((a, b) => a + b, 0), fails }));
+process.exit(fails ? 1 : 0);

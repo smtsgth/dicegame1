@@ -76,11 +76,11 @@
 
 /* ---- 選ぶ項目のボタンの並び（src/app/seg.js。元の select は隠す） ---- */
 select.segsrc { display: none; }
-.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin-top: 4px; border-radius: 12px; background: #e9eef6; }
-.seg button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: #4a5578;
+.seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin-top: 4px; border-radius: 12px; background: var(--face-seg); }
+.seg button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-btn);
   font: inherit; font-size: 14px; font-weight: bold; cursor: pointer; white-space: nowrap; transition: background .12s, color .12s; }
 .seg button:hover { background: rgba(255,255,255,.7); }
-.seg button.on { background: #ffd04d; color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+.seg button.on { background: var(--gold2); color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
 /* 一時停止の「サイコロの速さ・画面」窓：見出しの右（入らなければ下）にボタンの並び */
 .subpanel .psegs { display: flex; flex-direction: column; gap: 8px; margin: 0 auto 16px; max-width: 520px; }
 .subpanel .psegrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; color: var(--ink2); }
@@ -110,20 +110,20 @@ select.segsrc { display: none; }
 
 /* 初期値に戻す釦（湧き上がる速さ・消える速さ） */
 button.rst { font: inherit; font-size: 11px; font-weight: 700; padding: 0 8px; margin-left: 4px; line-height: 1.7; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--ink2); cursor: pointer; white-space: nowrap; flex: none; }
-button.rst:hover:not(:disabled) { background: var(--gold); border-color: #ffbf20; }
+button.rst:hover:not(:disabled) { background: var(--gold); border-color: var(--gold-line); }
 button.rst:disabled { opacity: .4; cursor: default; }
 
 #trainpanel { z-index: 30; }
 #trainpanel .panel { max-width: 560px; }
 #trainstat { text-align: left; font-size: 14px; line-height: 1.7; color: var(--ink2); margin: 8px 0; }
-#trainchart { width: 100%; max-width: 520px; height: auto; border-radius: 10px; border: 1px solid #e3e9f3; }
+#trainchart { width: 100%; max-width: 520px; height: auto; border-radius: 10px; border: 1px solid var(--line-face); }
 .trainbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
 .trainbtns .big { margin: 0; flex: 1 1 40%; }
 
 /* タイトルの題名：左右に生き物、まわりに星とサイコロの飾り */
 .ttlbar { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 8px; }
 .ttlbar h1 { position: relative; margin: 0; text-align: center; line-height: 1.15; }
-#title .ttlbar h1 { background: linear-gradient(90deg, #ff9a1f, #ff6f9a 55%, #7a6cff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 2px 0 #ffe2b0); }
+#title .ttlbar h1 { background: linear-gradient(90deg, var(--accent), var(--pink) 55%, #7a6cff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 2px 0 var(--accent-shade)); }
 #title .ttlbar h1 small { -webkit-text-fill-color: transparent; color: transparent; }
 .ttlspark { display: inline-block; margin-right: 6px; font-size: .6em; vertical-align: .35em; -webkit-text-fill-color: #ffc83d; animation: ttlspin 3s ease-in-out infinite; }
 .ttlspark.r { margin: 0 0 0 6px; animation-delay: 1.2s; }
@@ -140,34 +140,34 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #trainsaves { text-align: left; margin: 8px 0; }
 #trainsaves .pickhead { margin-bottom: 4px; }
 .saverow { display: flex; gap: 6px; }
-.saverow input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid #dbe3ef; background: #f4f7fc; color: var(--ink); }
+.saverow input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line-input); background: var(--face); color: var(--ink); }
 #savelist { max-height: 150px; overflow-y: auto; margin-top: 6px; }
 .saveitem { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--chip); font-size: 13px; }
 .saveitem .sn { min-width:0; flex: 1 1 auto; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.saveitem .si { color: #7a86a6; font-size: 12px; }
+.saveitem .si { color: var(--ink-sub); font-size: 12px; }
 .saveitem small.si { display: block; font-weight: normal; white-space: normal; }
 #rectabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
 #replaylist .saveitem .sn { text-align: left; white-space: normal; }
 #replaylist .sp { flex: none; max-width: none; }
 .saveitem .mini:disabled { opacity: .45; }
 .saveitem .sp { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#trainparval, #traingamesval { color: #c26a00; font-weight: bold; }
+#trainparval, #traingamesval { color: var(--value); font-weight: bold; }
 #arena { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--chip); text-align: center; }
 .arenarow { display: block; font-size: 13px; margin: 8px 0; }
 .arenatab { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-.arenatab th { color: #7a86a6; font-weight: normal; text-align: left; padding: 3px 4px; }
+.arenatab th { color: var(--ink-sub); font-weight: normal; text-align: left; padding: 3px 4px; }
 .arenatab td { padding: 3px 4px; position: relative; text-align: left; }
 .arenatab td i { position: absolute; left: 4px; top: 4px; bottom: 4px; background: #ffe2a3; border-radius: 4px; z-index: 0; }
 .arenatab td b { position: relative; z-index: 1; padding-left: 4px; }
 #ghostscore { position: fixed; left: 12px; bottom: 60px; z-index: 5; background: rgba(255,255,255,.85); color: #5a4a9a; font-weight: bold; padding: 4px 10px; border-radius: 10px; font-size: 14px; pointer-events: none; }
 .big[hidden] { display: none; }
-#arenapick, #saveslots { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin: 4px 0 8px; border-radius: 12px; background: #e9eef6; }
-#arenapick button, #saveslots button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: #4a5578; font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; }
+#arenapick, #saveslots { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin: 4px 0 8px; border-radius: 12px; background: var(--face-seg); }
+#arenapick button, #saveslots button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-btn); font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; }
 #arenapick button:hover, #saveslots button:hover { background: rgba(255,255,255,.7); }
-#arenapick button.on, #saveslots button.on { background: #ffd04d; color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+#arenapick button.on, #saveslots button.on { background: var(--gold2); color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
 #trainlevel + .seg { display: grid; grid-template-columns: 1fr 1fr; }
-.lvnote { display: block; font-size: 12px; color: #7a86a6 !important; font-weight: normal !important; margin-top: 6px; line-height: 1.5; text-align: center; }
-#pzgen .settings label span { color: #c26a00; font-weight: bold; }
+.lvnote { display: block; font-size: 12px; color: var(--ink-sub) !important; font-weight: normal !important; margin-top: 6px; line-height: 1.5; text-align: center; }
+#pzgen .settings label span { color: var(--value); font-weight: bold; }
 #trainslotrow { display: block; margin-top: 6px; }
 #trainslotrow[hidden] { display: none; }
 #trainlevel + .seg button:last-child:nth-child(odd) { grid-column: 1 / -1; }
