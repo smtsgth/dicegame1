@@ -1,6 +1,6 @@
 // お題の「解いた」印と、自動で作ったお題（自作）の保存
 import { PUZZLES } from '../data/puzzles.js';
-import { PZ_STORE } from '../data/puzzle-levels.js';
+import { PZ_LEVELS, PZ_STORE } from '../data/puzzle-levels.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
 
 const done = loadJSON(PZ_STORE, {}); // 段階のキー → 解いたお題の番号の配列
@@ -25,4 +25,12 @@ export function addCustom(P) { PUZZLES.cu.push(P); saveJSON(CUSTOM_KEY, PUZZLES.
 export function clearCustom() {
   PUZZLES.cu = []; done.cu = [];
   saveJSON(CUSTOM_KEY, PUZZLES.cu); saveJSON(PZ_STORE, done);
+}
+// お題 (lv, i) の前（dir=-1）・次（dir=1）の問題：[段階, 番号]（無ければ null）
+export function pzNeighbor(lv, i, dir) {
+  if (PUZZLES[lv][i + dir]) return [lv, i + dir];
+  let li = PZ_LEVELS.findIndex((l) => l[0] === lv);
+  do { li += dir; } while (li >= 0 && li < PZ_LEVELS.length && !PUZZLES[PZ_LEVELS[li][0]].length); // 問題のない段階は飛ばす
+  if (li < 0 || li >= PZ_LEVELS.length) return null;
+  const k = PZ_LEVELS[li][0]; return [k, dir > 0 ? 0 : PUZZLES[k].length - 1];
 }

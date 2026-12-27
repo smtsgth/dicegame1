@@ -12,7 +12,7 @@ const res = await page.evaluate(async (ALL) => {
   const out = { tried: 0, fails: [] };
   const busy = () => [...g.dice()].some((d) => d.anim) || !!g.creatures[0].anim;
   const run = (n) => { for (let i = 0; i < n; i++) g.step(1 / 30); };
-  const { LEVELS, setSeed } = await import('/src/game/puzzle-gen.js'), { generatePlanned } = await import('/src/game/puzzle-plan-gen.js');
+  const { LEVELS } = await import('/src/game/puzzle-gen.js'), { setSeed } = await import('/src/game/puzzle-rand.js'), { generatePlanned } = await import('/src/game/puzzle-plan-gen.js');
   setSeed(3); g.PUZZLES.cu = [];
   for (const [m, c, k] of [[20, 0, 0], [0, 20, 0], [0, 0, 20], [20, 10, 11], [8, 3, 2]]) for (const n of [1, 6, 10]) g.PUZZLES.cu.push(generatePlanned(LEVELS[n - 1], { m, c, k }));
   for (const lv of Object.keys(g.PUZZLES)) {

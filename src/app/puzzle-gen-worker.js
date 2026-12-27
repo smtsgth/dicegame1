@@ -1,5 +1,7 @@
 // お題を自動で作る Web Worker：難しさ・問題数・条件（plan：手数 m・連鎖数 c・本数 k。0 は無効）を受け取り、専用ソルバーで解けることを確かめた問題を 1 問ずつ返す
-import { LEVELS, generateOne, pad, setAll, setSeed } from '../game/puzzle-gen.js';
+import { pad } from '../game/puzzle-check.js';
+import { LEVELS, generateOne, setAll } from '../game/puzzle-gen.js';
+import { setSeed } from '../game/puzzle-rand.js';
 import { generatePlanned, hasPlan } from '../game/puzzle-plan-gen.js';
 
 onmessage = (e) => {

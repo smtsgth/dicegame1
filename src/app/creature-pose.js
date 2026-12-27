@@ -9,7 +9,7 @@ import { G } from './state.js';
 import { audio, fx, scene } from './core.js';
 import { diePose } from './die-pose.js';
 import { popup } from './messages.js';
-import { ghostY } from './puzzle-mode.js';
+import { ghostY } from './puzzle-board.js';
 import { rep, recAct } from './replay.js';
 
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
