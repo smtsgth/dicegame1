@@ -162,7 +162,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `special-mode.js` チュートリアルとお題に共通の、専用の設定への入れ替えと画面の切り替え（`key-caps.js` 「いま押すキー」の案内）
   - `puzzle-mode.js` お題解きの進め方（`puzzle-board.js` 盤面と1手前へ戻す写し、`puzzle-panel.js` 上の窓、`puzzle-list.js` 一覧の窓、`puzzle-gen-ui.js` 自動作成の操作、`puzzle-store.js` 解いた印と自作のお題の保存）
   - `title.js` タイトル画面の釦・題名の飾り・音の提供元の小窓（`title-scene.js` 背景の生き物たち）
-  - `settings-ui.js` 設定の窓のつまみ・選択、生き物選び
+  - `settings-ui.js` 設定の窓のつまみ・選択、生き物選び。`options.js` 設定をシグナルとして読み書きする窓口（`change` で変えると、読んでいる表示と保存が追従する）、`signal.js` シグナルの仕組み
   - `ai-panel.js` CPU の細かい設定の窓（`ai-summary.js` CPU の数と設定の要約、`ai-slot.js` CPU 1 体ぶんの設定の作り方、`ai-saves.js` 8 組の保存枠、`ai-tip.js` つまみの説明の吹き出し）
 - 盤面を進める部分は画面から切り離してある：`update.js`・`actions.js`・`match.js`・`setup.js`（盤面の中身）・`session.js`（試合の用意）・`die-pose.js` は DOM を読み込まず、光・音・HUD・入力・チュートリアル・お題は `view.js` の出口越しに呼ぶ（何も差し込まなければ何もしない）。画面のあるアプリでは `wire.js` が本物を差し込む。そのため Node や Web Worker でもそのまま動く（`tests/headless.mjs` が、Node だけでブラウザと同じ盤面になることを確かめる）
 - `src/css/` 見た目：`game.css`（ゲーム中の表示）・`screens.css`（タイトルなどの窓）・`mobile-settings.css`（スマートフォン向けと設定の細かい部分）・`cpu-panel.css`（CPU の窓）。この順に読み込む（重なったときは後のものが勝つ）
@@ -256,6 +256,7 @@ npm test             # まとめて流す（2分ほど）
 - `tests/bench.mjs` 速さの計測（`npm run bench`）。同じ展開で、1フレームあたりのゲームを進める時間・CPU の1回の思考・描く時間を測り、保存した結果（`tests/golden/bench.json`、`npm run bench:save`）と比べる。テストのブラウザは GPU を使わないので描く時間は実際より遅い。同じ環境での前後の比較用
 - `tests/nn-sim.mjs` ニューラルCPUの先読み用シミュレーターの決まり（床の段だけが沈む・沈みは時間で進む・相手が 1 手で取れる分）
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
+- `tests/signal.mjs` 設定画面のシグナル（`src/app/signal.js`）の決まり
 - `tests/imports.mjs` `src/` のファイルの読み込みが輪になっていないか、読む先があるか
 - `tests/lib.mjs` テストの道具（ブラウザで開く・乱数を固定して進める）
 - `tests/snapshot.mjs`・`tests/hash.mjs` 盤面を比べるための形にする道具と、短い指紋（ブラウザのテストと画面なしのテストで共通）

@@ -9,9 +9,10 @@ import { fixDist } from './camera.js';
 import { held } from './input-state.js';
 import { avatar, fmtTime } from './hud.js';
 import { bigText } from './messages.js';
-import { startGameMusic, syncShuffleBtn } from './music.js';
+import { startGameMusic } from './music.js';
+import { refreshOptions } from './options.js';
 import { leaveSpecial, showPlay } from './special-mode.js';
-import { closePart, closeSub, pauseShot, syncPauseVol } from './pause-panel.js';
+import { closePart, closeSub, pauseShot } from './pause-panel.js';
 import { songIsOpen } from './set-song.js';
 import { setupTitleScene } from './title-scene.js';
 import { randomState, setRandomState } from '../game/rng.js';
@@ -78,7 +79,7 @@ export function endGame(reason) {
 // 一時停止の切り替え（止める時は、その場面を再開ボタンの絵にする）
 export function togglePause() {
   if (G.state === 'play') {
-    pauseShot(); syncPauseVol(); syncShuffleBtn(); held.clear();
+    pauseShot(); refreshOptions(); held.clear();
     G.state = 'pause'; $('pause').classList.remove('hidden');
     const special = !!(G.tut || G.pz); // チュートリアル・お題では、CPU とサイコロの速さは決まっている
     $('pauseaibtn').classList.toggle('hidden', special || !creatures.some((c) => c.isAI));
@@ -88,7 +89,7 @@ export function togglePause() {
 // タイトルへ戻る：チュートリアル・お題・記録を終わらせて、画面を切り替える
 export function toTitle() {
   recAbort(); if (rep.play && rep.onEnd) rep.onEnd(); if (rep.onStart) rep.onStart(0);
-  leaveSpecial();
+  leaveSpecial(); refreshOptions(); // 預かっていた設定が戻ったので、表示も合わせる
   G.state = 'title';
   for (const id of ['over', 'pause', 'hud', 'dicepanel']) $(id).classList.add('hidden'); closePart();
   $('title').classList.remove('hidden');

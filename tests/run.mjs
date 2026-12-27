@@ -10,6 +10,7 @@ import { ROOT } from './lib.mjs';
 // [見出し, ファイル, 引数…]
 const RUNS = [
   ['読み込みが輪になっていないか（Node だけで動く）', 'tests/imports.mjs'],
+  ['設定画面のシグナルの決まり（Node だけで動く）', 'tests/signal.mjs'],
   ['画面の流れ', 'tests/smoke.mjs'],
   ['得点の成績の決まり（Node だけで動く）', 'tests/records.mjs'],
   ['再現（乱数を固定した CPU どうしのゲーム）', 'tests/replay.mjs'],

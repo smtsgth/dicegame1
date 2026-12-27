@@ -7,17 +7,17 @@ import { makeLabel } from '../gfx/label.js';
 import { SPECIES, buildCreature } from '../creatures.js';
 import { G } from './state.js';
 import { aiPreviewSet, spIcon } from './preview.js';
-import { $, audio, saveSettings, scene } from './core.js';
+import { $, audio, scene } from './core.js';
 import { toast } from './messages.js';
 import { renderAiSaves, initAiSaves } from './ai-saves.js';
 import { copySlot, isDefault, listOf, presetSlot, setDefault, setListed } from './ai-slot.js';
 import './ai-tip.js';
 import { abilityHtml, btnHtml, swatchHtml } from './html.js';
-import { cpuCount, setMinCpu, syncAiSummary } from './ai-summary.js';
+import { cpuCount, setMinCpu } from './ai-summary.js';
 import { nnSlotHtml } from './nn-slot-ui.js';
 import { initTrainUi } from './train-ui.js';
 import { trainer, setOpp } from './weights.js';
-import { syncSetSummary } from './settings-ui.js';
+import { change } from './options.js';
 
 // ---- CPU の細かい設定 ----
 let aiTab = 0;
@@ -100,7 +100,7 @@ function openAiPanel(min = 0, opp = trainer.opp) {
 function closeAiPanel() {
   if (trainer.onChange) trainer.onChange();
   $('aipanel').classList.add('hidden');
-  saveSettings(); syncAiSummary(); syncSetSummary();
+  change({ aiSlots: settings.aiSlots }); // この窓では枠の中身を直接書き換えているので、閉じる時にまとめて知らせる
 }
 $('aibtn').addEventListener('click', () => { audio.init(); openAiPanel(); });
 $('pauseaibtn').addEventListener('click', () => openAiPanel()); // 一時停止中。閉じたら、いま遊んでいる CPU にすぐ反映する
@@ -185,7 +185,7 @@ $('aisliders').addEventListener('input', (e) => {
 // 選んでいるCPUの全項目を初期値（「ふつう」）に戻す（キャラクターと色はそのまま）
 $('aireset').addEventListener('click', () => {
   settings.aiSlots[aiTab] = presetSlot('normal', curSlot());
-  audio.sfx('ui'); renderAiPanel(); syncAiSummary();
+  audio.sfx('ui'); renderAiPanel();
 });
 $('aicopy').addEventListener('click', () => {
   const src = curSlot();
