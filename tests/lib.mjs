@@ -41,7 +41,8 @@ export async function openGame({ storage = null } = {}) {
 // 乱数を固定してゲームを始め、frames フレーム（1/30 秒ずつ）進めて、盤面のまとめを返す
 //   opts.settings：始める前に settings へ入れる値。opts.level：CPU の強さ（ailevel の選択）
 export async function replay(page, { seed = 1, settings = {}, level = null, frames = 30 * 30, every = 0 } = {}) {
-  return page.evaluate(({ seed, settings, level, frames, every }) => {
+  return page.evaluate(async ({ seed, settings, level, frames, every }) => {
+    const { boardSnap } = await import('/tests/snapshot.mjs');
     const g = window.__game;
     // 設定は開いた時の値に戻してから（前のテストの設定を持ち越さない）
     for (const k of Object.keys(g.settings)) if (!(k in window.__defaults)) delete g.settings[k];
@@ -50,16 +51,7 @@ export async function replay(page, { seed = 1, settings = {}, level = null, fram
     Object.assign(g.settings, { countdown: 0, ...settings });
     g.seed(seed); // ゲームの乱数（見た目や音の乱数とは別）を固定する
     g.startGame(); g.setState('play');
-    // サイコロの番号は前の画面（タイトルのデモなど）の続きから振られるので、このゲームの最初の番号を 0 とする
-    const base = Math.min(...[...g.dice()].map((d) => d.id), Infinity);
-    const id = (d) => (d ? d.id - base : -1);
-    // 今の盤面を、比べるための形に（小数は4けたに丸める）
-    const snap = () => {
-      const r = (v) => Math.round(v * 1e4) / 1e4;
-      const dice = [...g.dice()].map((d) => [id(d), d.x, d.z, d.lv, d.state, d.top, r(d.h), d.chain || 0]).sort((a, b) => a[0] - b[0]);
-      const cs = g.creatures.map((c) => [c.x, c.z, c.score, c.maxChain, c.cleared, id(c.held)]);
-      return { t: r(g.elapsed), fill: r(g.fill), dice, creatures: cs };
-    };
+    const snap = boardSnap({ dice: () => g.dice(), creatures: () => g.creatures, elapsed: () => g.elapsed, fill: () => g.fill });
     const marks = [];
     for (let i = 1; i <= frames; i++) {
       g.step(1 / 30);
@@ -68,10 +60,4 @@ export async function replay(page, { seed = 1, settings = {}, level = null, fram
     const end = snap();
     return { end, marks, state: g.state, think: g.psStats.think, aiErrors: g.psStats.errors };
   }, { seed, settings, level, frames, every });
-}
-
-// 文字列の短い指紋（同じかどうかを見る用）
-export async function hash(text) {
-  const { createHash } = await import('node:crypto');
-  return createHash('sha1').update(text).digest('hex').slice(0, 16);
 }

@@ -21,7 +21,7 @@ export function setCreatures(list) { creatures = list; } // 生き物をまと�
 // マス (x,z) の列の番号
 export const idx = (x, z) => z * N + x;
 export const inBounds = (x, z) => x >= 0 && z >= 0 && x < N && z < N; // 盤の中のマスか
-export const EMPTY = []; // 盤の外を読んだ時に返す、空の列（書き換えない）
+const EMPTY = []; // 盤の外を読んだ時に返す、空の列（書き換えない）
 // マスの列（盤の外なら空の列）
 export const colAt = (x, z) => (inBounds(x, z) ? grid[idx(x, z)] : EMPTY);
 // その列の一番上のサイコロ

@@ -1,22 +1,9 @@
 // ゲームの進行（purs/src/Progress.purs）のテスト：もとの JavaScript（src/main.js の update・spawnDie。コミット 84a93ec まで）と
 // 同じ値になるか、乱数の入力で比べる（時計は長い時間続けて、湧き上がる場所は盤面と乱数の種を変えて）
 import * as P from '../output/Progress/index.js';
+import { finish, rand, rnd, rng, same } from './tools.mjs';
 import { ri, resetTestRandom } from './world.mjs';
 
-// ゲームと同じ xorshift32
-let rs = 1;
-// 見本と同じ xorshift32 の乱数
-const rand = () => { let s = rs; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rs = s; return (s >>> 0) / 4294967296; };
-// 0〜1 の乱数
-const rnd = () => ri(1 << 30) / (1 << 30);
-
-let checks = 0, fails = 0; // 比べた数・違った数
-// 見本の値 want と PureScript の値 got が同じか確かめる
-const same = (name, want, got) => {
-  checks++;
-  const a = JSON.stringify(want), b = JSON.stringify(got);
-  if (a !== b && fails++ < 8) console.log('NG', name, a, b);
-};
 resetTestRandom();
 
 // 時計：同じ速さで長く進めて、経った時間・レベル・貯まり・湧いた数がずっと同じか
@@ -42,7 +29,7 @@ for (let g = 0; g < 20000; g++) {
   const occ = Array.from({ length: N * N }, () => rnd() < fill);
   const walkers = Array.from({ length: ri(7) }, () => { const m = rnd() < 0.5; return { x: ri(N), z: ri(N), moving: m, fx: m ? ri(N) : 0, fz: m ? ri(N) : 0 }; });
   const seed = (1 + ri(0x7ffffffe)) | 0;
-  rs = seed;
+  rng.s = seed;
   let want = null;
   for (let tries = 0; tries < 40; tries++) {
     const x = Math.floor(rand() * N), z = Math.floor(rand() * N);
@@ -51,7 +38,7 @@ for (let g = 0; g < 20000; g++) {
     want = { x, z }; break;
   }
   const r = P.spawnSpot({ size: N, occupied: (x) => (z) => occ[z * N + x], walkers })(seed);
-  same('spawn', { want, seed: rs }, { want: r.spot, seed: r.seed });
+  same('spawn', { want, seed: rng.s }, { want: r.spot, seed: r.seed });
 }
 
 // 沈む・湧き上がる
@@ -97,12 +84,11 @@ for (let g = 0; g < 3000; g++) {
 // CPU の考える間隔
 for (let g = 0; g < 50000; g++) {
   const delay = rnd() * 2, dt = rnd() * 0.1, t = rnd() * 0.3 - 0.1, seed = (1 + ri(0x7ffffffe)) | 0;
-  rs = seed;
+  rng.s = seed;
   let tt = t - dt, think = false;
   if (tt <= 0) { tt = delay * (0.7 + rand() * 0.6); think = true; }
   const r = P.thinkTimer(delay)(dt)(t)(seed);
-  same('think', { tt, think, seed: rs }, { tt: r.t, think: r.think, seed: r.seed });
+  same('think', { tt, think, seed: rng.s }, { tt: r.t, think: r.think, seed: r.seed });
 }
 
-console.log(JSON.stringify({ test: 'progress', checks, fails }));
-process.exit(fails ? 1 : 0);
+finish('progress');

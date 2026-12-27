@@ -24,51 +24,49 @@ export function act(c, dir, mode = 'normal', dist = 2) {
   if (ok && G.tut) view.tutRecord(c);
   return ok;
 }
-// 生き物だけが動く行動：動きの種類・所要時間（決めなければ歩く速さ）・音と大きさ
-const STEPS = {
-  walk: { kind: 'walk' },
-  step: { kind: 'walk', se: 'step', vol: 0.7 },
-  hop: { kind: 'hop', dur: (c) => HOP_TIME / (c.jumpSpd || 1), se: 'hop' },
-  climb: { kind: 'climb', dur: (c) => (c.walkT ?? WALK_TIME) * 1.2, se: 'climb' },
-  jump1: { kind: 'jump1', dur: (c) => c.jumpT * 0.8, se: 'jump' },
+// 生き物 c のいる所の音の大きさ（遠いほど小さい）
+const hearVol = (c) => volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
+// 音を鳴らす
+const sfx = (name, vol) => view.audio.sfx(name, vol);
+// 生き物だけが動く行動。kind 動きの種類、se 音、vol 音の大きさ、dur 所要時間（決めなければ歩く速さ）
+const stepTo = (kind, se = '', vol = 1, dur = null) => (c, a, { vol: v }) => { startMove(c, a.x, a.z, kind, dur?.(c)); if (se) sfx(se, v * vol); return true; };
+// 決まった行動（decideAct の kind）ごとの動かし方と音。a は決まった行動、o は { here 足元のサイコロ, dir 向き, vol 音の大きさ }。動けたら true
+const DO = {
+  none: () => false,
+  bump: (c, a, { vol }) => { sfx('bump', vol * 0.6); return false; },
+  walk: stepTo('walk'),
+  step: stepTo('walk', 'step', 0.7),
+  hop: stepTo('hop', 'hop', 1, (c) => HOP_TIME / (c.jumpSpd || 1)),
+  climb: stepTo('climb', 'climb', 1, (c) => (c.walkT ?? WALK_TIME) * 1.2),
+  jump1: stepTo('jump1', 'jump', 1, (c) => c.jumpT * 0.8),
+  jump(c, a, { vol }) { // 2マス跳ぶ：高い所を越えるときは、弧を高くして時間も延ばす
+    const arcMin = jumpArcMin(c, c.x, c.z, a.x, a.z);
+    startMove(c, a.x, a.z, 'jump', c.jumpT * (arcMin > 1.1 ? Math.min(1.5, Math.sqrt(arcMin / 1.1)) : 1));
+    c.anim.arcMin = arcMin;
+    sfx('jump', vol);
+    return true;
+  },
+  flip(c, a, { here, dir, vol }) { // サイコロごと跳ぶ。跳び先にサイコロがあればその上に積み、無ければ rolls 回転がって着地
+    startFlip(c, here, dir, a.x, a.z, a.rolls);
+    sfx('jump', vol); sfx('roll', vol * 0.7);
+    return true;
+  },
+  roll(c, a, { here, dir, vol }) { startRoll(c, here, dir); sfx('roll', vol); return true; },
+  push(c, a, { dir, vol }) { // 押し飛ばし：列をまるごと dist マス滑らせる（下から順に動かすと同じ段に積まれる）
+    for (const d of [...colAt(a.x, a.z)]) startSlide(c, d, dir, a.dist);
+    startMove(c, a.x, a.z, 'walk', c.walkT); sfx('push', vol);
+    return true;
+  },
+  grab: (c, a, { dir }) => grabDie(c, dir),
+  throw: (c, a, { dir }) => throwDie(c, dir),
+  place: (c, a, { dir }) => placeHeld(c, dir), // Shift+K：持っていればそっと置く
 };
-// 実際に動かす部分。何が起きるかは decideAct（PureScript）が決め、ここはその kind ごとに、生き物・サイコロのアニメーションと音を始める
+// 実際に動かす部分。何が起きるかは decideAct（src/game/rules.js の窓口から PureScript）が決め、ここは上の表のとおりに動きと音を始める
 export function actRaw(c, dir, mode = 'normal', dist = 2) {
   if (G.state !== 'play' || c.anim || c.tricks || c.faint) return false; // 技を決めている間・倒れている間は動かない
   c.facing = dir;
-  const here = at(c.x, c.z), vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
-
-  // できるか・何をするかは PureScript（src/game/rules.js の decideAct）。ここでは決まった行動を動かし、音を鳴らす
-  const a = decideAct(c, dir, mode, dist), step = STEPS[a.kind];
-  if (step) {
-    startMove(c, a.x, a.z, step.kind, step.dur?.(c));
-    if (step.se) view.audio.sfx(step.se, vol * (step.vol ?? 1));
-    return true;
-  }
-  switch (a.kind) {
-    case 'none': return false;
-    case 'bump': view.audio.sfx('bump', vol * 0.6); return false;
-    case 'grab': return grabDie(c, dir);
-    case 'throw': return throwDie(c, dir);
-    case 'place': return placeHeld(c, dir); // Shift+K：持っていればそっと置く
-    case 'flip': // サイコロごと跳ぶ。跳び先にサイコロがあればその上に積み、無ければ rolls 回転がって着地
-      startFlip(c, here, dir, a.x, a.z, a.rolls);
-      view.audio.sfx('jump', vol); view.audio.sfx('roll', vol * 0.7);
-      return true;
-    case 'jump': {
-      const arcMin = jumpArcMin(c, c.x, c.z, a.x, a.z);
-      startMove(c, a.x, a.z, 'jump', c.jumpT * (arcMin > 1.1 ? Math.min(1.5, Math.sqrt(arcMin / 1.1)) : 1));
-      c.anim.arcMin = arcMin;
-      view.audio.sfx('jump', vol);
-      return true;
-    }
-    case 'roll': startRoll(c, here, dir); view.audio.sfx('roll', vol); return true;
-    case 'push': // 押し飛ばし：列をまるごと dist マス滑らせる（下から順に動かすと同じ段に積まれる）
-      for (const d of [...colAt(a.x, a.z)]) startSlide(c, d, dir, a.dist);
-      startMove(c, a.x, a.z, 'walk', c.walkT); view.audio.sfx('push', vol);
-      return true;
-  }
-  return false;
+  const o = { here: at(c.x, c.z), dir, vol: hearVol(c) }, a = decideAct(c, dir, mode, dist);
+  return DO[a.kind](c, a, o);
 }
 
 // ---- サイコロを持ち上げる・投げる ----
@@ -79,9 +77,9 @@ const diePos = (d) => new THREE.Vector3(worldX(d.x), d.lv + 0.5, worldZ(d.z));
 const rollAxis = ([dx, dz]) => new THREE.Vector3(dz, 0, -dx);
 // 手の動作の始まり：dir を向く。できない時（ok でない）はぶつかる音だけ鳴らして false。戻り値は音の大きさ
 function reach(c, dir, ok) {
-  const vol = volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);
+  const vol = hearVol(c);
   c.facing = dir;
-  if (!ok) { view.audio.sfx('bump', vol * 0.6); return false; }
+  if (!ok) { sfx('bump', vol * 0.6); return false; }
   return { vol };
 }
 // 持っているサイコロを離して (tx,tz) の列の上へ移し、そこへ動く動きの元（始まりと終わりの位置・向き・軸）を作る
@@ -100,7 +98,7 @@ function grabDie(c, dir) {
   d.anim = { type: 'held', t: 0, dur: 0.22, p0, by: c };
   d.owner = c.id; c.held = d;
   const below = at(x, z); if (below && G.state === 'play') checkMatch(below); // 下のサイコロが顔を出す
-  view.audio.sfx('climb', r.vol);
+  sfx('climb', r.vol);
   return true;
 }
 // 持っているサイコロを隣のマスへそっと置く（向きはそのまま＝上の目は変わらない）。サイコロがあればその上に積む
@@ -109,7 +107,7 @@ function placeHeld(c, dir) {
   const r = reach(c, dir, placeTarget(c, dir)); if (!r) return false;
   const [dx, dz] = DIRS[dir];
   d.anim = { ...release(c, c.x + dx, c.z + dz, dir), dur: 0.28, angle: 0, arc: 0.25, soft: true };
-  view.audio.sfx('hop', r.vol);
+  sfx('hop', r.vol);
   return true;
 }
 // 持っているサイコロを投げる。落ちる所は throwTarget（遠くまで空いていれば遠く）。出る目は回る数とひねりでランダム（nn-sim.js の先読みは、この6通りの平均で読む）
@@ -121,7 +119,7 @@ function throwDie(c, dir) {
   const arc = Math.max(0.8 + 0.12 * k, T.top + 0.9 - Math.min(a.p0.y, a.p1.y)); // 遠くへ投げるほど高く
   const quarter = () => Math.floor(rand() * 4), angle = (2 + quarter()) * Math.PI / 2;
   d.anim = { ...a, dur: 0.3 + 0.07 * k, angle, arc, twAxis: new THREE.Vector3(dx, 0, dz), twist: quarter() * Math.PI / 2 }; // 横向きのひねりも入れて、6つの目のどれも出るように
-  view.audio.sfx('jump', r.vol);
+  sfx('jump', r.vol);
   return true;
 }
 

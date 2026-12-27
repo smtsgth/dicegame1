@@ -6,6 +6,26 @@ import { loadJSON, saveJSON } from './storage.js';
 
 // PureScript の Maybe に渡すため、undefined も null にそろえる
 const num = (v) => (v == null ? null : v); // undefined も null として渡す
+const AI_DELAY_MAX = 2; // CPU の「考える時間」の上限（秒）
+// CPU の枠：人数の上限まで（足りない分は最後の枠の写し、1つも無ければ設定の強さのプリセット）
+function fixSlots(s) {
+  const slotOf = (o) => ({ preset: o.preset, ...o.level, auto: [...o.auto], off: [...o.off] });
+  const slots = Array.isArray(s.aiSlots) ? s.aiSlots.map((sl) => ({ ...sl })) : [];
+  while (slots.length < MAX_PLAYERS) slots.push(slots.length ? { ...slots[slots.length - 1] } : slotOf(PS.defaultSlot(String(s.ai))));
+  for (const sl of slots) fixSlot(sl, !s.aiAutoOff, !s.aiOffV1);
+  return slots;
+}
+// 前の版で保存した枠を、今の項目に合わせる。頻度・割合の項目の「自動」は無効に、初期値の「無効」を、
+// 前の保存値にも一度だけ当てる（resetAuto・resetOff）。配列でなければ初期値に
+function fixSlot(sl, resetAuto, resetOff) {
+  delete sl.chainOne; // なくした項目「連鎖に1つずつ繋ぐ」
+  if (typeof sl.delay === 'number' && sl.delay > AI_DELAY_MAX) sl.delay = AI_DELAY_MAX; // 考える時間の上限（前は 20 秒まで）
+  // 新しく増えたCPU設定の項目は、プリセットの値で補う
+  const add = PS.slotMissing(typeof sl.preset === 'string' ? sl.preset : null)(Object.keys(sl).filter((k) => sl[k] !== undefined));
+  for (const { key, v } of [...add.nums, ...add.bools]) sl[key] = v;
+  if (resetAuto || !Array.isArray(sl.auto)) sl.auto = [...PS.autoDefault];
+  if (resetOff || !Array.isArray(sl.off)) sl.off = [...PS.offDefault];
+}
 // 保存値（saved）を初期値に重ね、移行して、ゲームが使う設定のオブジェクトを返す（saved は書き換えない）
 export function normalizeSettings(saved) {
   const def = PS.defaultSettings;
@@ -22,27 +42,10 @@ export function normalizeSettings(saved) {
   s.partVol = { ...def.partVol, ...(s.partVol || {}) };
   s.defV2 = true;
   Object.assign(s, m);
-  // CPU の枠：人数の上限まで（足りない分は最後の枠の写し、1つも無ければ設定の強さのプリセット）
-  const slotOf = (o) => ({ preset: o.preset, ...o.level, auto: [...o.auto], off: [...o.off] });
-  const slots = Array.isArray(s.aiSlots) ? s.aiSlots.map((sl) => ({ ...sl })) : [];
-  while (slots.length < MAX_PLAYERS) slots.push(slots.length ? { ...slots[slots.length - 1] } : slotOf(PS.defaultSlot(String(s.ai))));
-  for (const sl of slots) {
-    delete sl.chainOne; // なくした項目「連鎖に1つずつ繋ぐ」
-    if (typeof sl.delay === 'number' && sl.delay > AI_DELAY_MAX) sl.delay = AI_DELAY_MAX; // 考える時間の上限（前は 20 秒まで）
-    // 新しく増えたCPU設定の項目は、プリセットの値で補う
-    const add = PS.slotMissing(typeof sl.preset === 'string' ? sl.preset : null)(Object.keys(sl).filter((k) => sl[k] !== undefined));
-    for (const { key, v } of add.nums) sl[key] = v;
-    for (const { key, v } of add.bools) sl[key] = v;
-    // 頻度・割合の項目の「自動」は無効に・初期値の「無効」を、前の保存値にも一度だけ当てる。配列でなければ初期値に
-    if (!s.aiAutoOff || !Array.isArray(sl.auto)) sl.auto = [...PS.autoDefault];
-    if (!s.aiOffV1 || !Array.isArray(sl.off)) sl.off = [...PS.offDefault];
-  }
-  s.aiSlots = slots;
+  s.aiSlots = fixSlots(s);
   s.aiAutoOff = true; s.aiOffV1 = true;
   return s;
 }
-
-const AI_DELAY_MAX = 2; // CPU の「考える時間」の上限（秒）
 
 // 起動時に端末の保存値を読み、初期値に重ねて settings を作る（壊れていれば初期値）
 export const settings = normalizeSettings(loadJSON('korokoro-settings', {}));

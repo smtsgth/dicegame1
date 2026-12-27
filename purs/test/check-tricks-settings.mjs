@@ -4,25 +4,12 @@ import * as T from '../output/Tricks/index.js';
 import { normalizeSettings } from '../../src/game/settings.js';
 import { AUTO_DEFAULT, OFF_DEFAULT, AI_LEVELS, AI_PARAM_DEFS } from '../../src/ai.js';
 import { MAX_PLAYERS, RISE_TIME, SINK_TIME } from '../../src/game/constants.js';
+import { finish, rand, rnd, rng, same } from './tools.mjs';
 import { ri, resetTestRandom } from './world.mjs';
 
-let checks = 0, fails = 0; // 比べた数・違った数
-// キーの並びによらず比べる
-const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
-// 見本と PureScript の結果が同じか確かめる
-const same = (name, want, got) => {
-  checks++;
-  const a = JSON.stringify(canon(want)), b = JSON.stringify(canon(got));
-  if (a !== b && fails++ < 8) console.log('NG', name, '\n  もと', a, '\n  今  ', b);
-};
 resetTestRandom();
-// 0〜1 の乱数
-const rnd = () => ri(1 << 30) / (1 << 30);
 
 // ---- 空中技：もとの JavaScript ----
-let rs = 1;
-// 見本と同じ xorshift32 の乱数
-const rand = () => { let s = rs; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rs = s; return (s >>> 0) / 4294967296; };
 // もとの JavaScript の書き方のまま（この下も）。PureScript の答えと比べる見本
 const TAU = Math.PI * 2;
 const TRICK_STYLE = {
@@ -83,10 +70,10 @@ for (let g = 0; g < 200000; g++) {
   const L = ri(4) ? ri(14) - 1 : rnd() * 12 - 1; // 範囲の外・小数も
   const n = ri(3) ? undefined : ri(4);
   const seed = 1 + ri(0x7ffffffe);
-  rs = seed;
+  rng.s = seed;
   const want = oldStart(id, L, n);
   const got = T.startTricks({ species: id, lv: L, n: n === undefined ? null : n })(seed);
-  same(`技 ${id} L=${L} n=${n}`, { seq: want.seq, total: want.total, seed: rs }, { seq: got.tricks, total: got.total, seed: got.seed });
+  same(`技 ${id} L=${L} n=${n}`, { seq: want.seq, total: want.total, seed: rng.s }, { seq: got.tricks, total: got.total, seed: got.seed });
   for (const t of want.seq) names.add(t.name);
   // 時間の進み：決め終える時が同じか
   let t0 = -0.15;
@@ -173,5 +160,4 @@ for (let g = 0; g < 30000; g++) {
 // 空の保存値（初めて遊ぶ時）
 same('設定 空', oldNormalize({}), normalizeSettings({}));
 
-console.log(JSON.stringify({ test: 'tricks-settings', checks, trickNames: names.size, fails }));
-process.exit(fails ? 1 : 0);
+finish('tricks-settings', { trickNames: names.size });

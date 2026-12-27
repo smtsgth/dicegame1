@@ -23,28 +23,32 @@ export function toSafetensors(net, meta = {}) {
   return out;
 }
 
+// 始めの8バイトがヘッダの長さ、続いてヘッダ（JSON）、その後ろに数が並ぶ。戻り値：[ヘッダ, 数の始まる位置]
+function readHeader(bytes, dv) {
+  const hl = Number(dv.getBigUint64(0, true));
+  if (!(hl > 0) || 8 + hl > bytes.length) throw new Error('safetensors のファイルではありません');
+  try { return [JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + hl))), 8 + hl]; } catch (e) { throw new Error('safetensors のヘッダを読めません'); }
+}
+// テンソルの説明 t が、このゲームの name・shape と合うかを確かめる。room：数の部分の長さ（バイト）
+function checkTensor(t, name, shape, room) {
+  if (!t) throw new Error(`テンソル ${name} がありません`);
+  if (t.dtype !== 'F32') throw new Error(`${name} は float32 ではありません`);
+  if (t.shape.length !== shape.length || t.shape.some((v, i) => v !== shape[i])) throw new Error(`${name} の形が違います（この CPU は ${shape.join('×')}、ファイルは ${t.shape.join('×')}）`);
+  const [a, b] = t.data_offsets;
+  if (b - a !== count(shape) * 4 || b > room) throw new Error(`${name} のデータが足りません`);
+}
 // bytes：Uint8Array。戻り値：{ net, meta }。形が合わない・壊れているときは Error（日本語の理由つき）
 export function fromSafetensors(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 16) throw new Error('ファイルが小さすぎます');
-  // 始めの8バイトがヘッダの長さ、続いてヘッダ（JSON）、その後ろに数が並ぶ
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const hl = Number(dv.getBigUint64(0, true));
-  if (!(hl > 0) || 8 + hl > bytes.length) throw new Error('safetensors のファイルではありません');
-  let header; try { header = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + hl))); } catch (e) { throw new Error('safetensors のヘッダを読めません'); }
-  // 名前・形・型が、このゲームのものと同じかを1つずつ確かめながら読む
-  const base = 8 + hl, p = new Float32Array(TENSORS.reduce((a, [, s]) => a + count(s), 0));
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), [header, base] = readHeader(bytes, dv);
+  const p = new Float32Array(TENSORS.reduce((a, [, s]) => a + count(s), 0));
   let k = 0;
   for (const [name, shape] of TENSORS) {
-    const t = header[name];
-    if (!t) throw new Error(`テンソル ${name} がありません`);
-    if (t.dtype !== 'F32') throw new Error(`${name} は float32 ではありません`);
-    if (t.shape.length !== shape.length || t.shape.some((v, i) => v !== shape[i])) throw new Error(`${name} の形が違います（この CPU は ${shape.join('×')}、ファイルは ${t.shape.join('×')}）`);
-    const [a, b] = t.data_offsets;
-    if (b - a !== count(shape) * 4 || base + b > bytes.length) throw new Error(`${name} のデータが足りません`);
-    for (let i = 0, n = count(shape); i < n; i++) p[k++] = dv.getFloat32(base + a + i * 4, true);
+    const t = header[name]; checkTensor(t, name, shape, bytes.length - base);
+    for (let i = 0, n = count(shape), at = base + t.data_offsets[0]; i < n; i++) p[k++] = dv.getFloat32(at + i * 4, true);
   }
   // 壊れた値が1つでもあると、CPU の動きがおかしくなる
-  for (const v of p) if (!Number.isFinite(v)) throw new Error('数でない値が入っています');
+  if (!p.every(Number.isFinite)) throw new Error('数でない値が入っています');
   return { net: new Net(p), meta: header.__metadata__ || {} };
 }
 
