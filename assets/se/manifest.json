@@ -143,11 +143,6 @@
    "rms": 0.00104,
    "src": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav"
   },
-  "frameopen": {
-   "file": "se-frameopen.mp3",
-   "rms": 0.0068,
-   "src": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav"
-  },
   "shaker": {
    "file": "se-shaker.mp3",
    "rms": 0.00289,

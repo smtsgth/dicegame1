@@ -11,12 +11,14 @@
 import json, math, os, subprocess, sys
 import numpy as np
 
+# WORK 録音を取ってくる場所、OUT・SE_OUT 書き出す先、SR 1秒の標本の数
 WORK = sys.argv[1] if len(sys.argv) > 1 else '/tmp/inst-work'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'assets', 'inst')
 SE_OUT = os.path.join(ROOT, 'assets', 'se')
 SR = 44100
 
+# 録音の出どころ
 REPOS = {
     'vsco': 'https://github.com/sgossner/VSCO-2-CE',
     'vcsl': 'https://github.com/sgossner/VCSL',
@@ -26,10 +28,12 @@ TONEJS = 'https://raw.githubusercontent.com/nbrosowsky/tonejs-instruments/master
 
 # 音名から MIDI の高さ。ライブラリによってオクターブの数え方が違う（sci：C4＝60、yam：C3＝60）
 PC = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
+# 音名（例 A#3）を MIDI の番号に
 def note(n, conv):
     pc = PC[n[0]] + (1 if n[1:2] in ('#', 's') else 0)
     o = int(n[2:] if n[1:2] in ('#', 's') else n[1:])
     return 12 * (o + (1 if conv == 'sci' else 2)) + pc
+# 書き方を決めた名前から、音ごとのファイルの一覧を作る
 def src(repo, pat, notes, conv):
     return [(repo, pat % n, note(n, conv)) for n in notes]
 
@@ -70,14 +74,15 @@ SE = [
     ('bongo', 'vcsl', MS + 'Bongos/BongoH_HitMuted1_v1_rr1_Mid.wav', 0.3),
     ('frame', 'vcsl', MS + 'Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav', 0.6),
     ('framesoft', 'vcsl', MS + 'Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav', 0.5),
-    ('frameopen', 'vcsl', MS + 'Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav', 1.2),
     ('shaker', 'vcsl', IS + 'Shaker, Small/Mid_ShakerDouble_Up_rr1.wav', 0.6),
     ('belltree', 'vcsl', IS + 'Bell Tree/Stroke/BellTree_Stroke_1_Mid.wav', 2.0),
     ('chimes', 'vcsl', IS + 'Mark Trees/Legacy/windchimes_desc1.wav', 3.0),
 ]
 
+# 太鼓の1音：(名前, 秒数, [マイク, ファイル, 混ぜる大きさ])
 def kit(name, length, parts):
     return (name, length, parts)
+# virtuosity_drums の、マイクごとのファイルの場所
 def vd(mic, path):
     return ('Samples/%s/%s' % (mic, path.replace('MIC', mic)))
 # 太鼓：近くのマイク（バスドラム・スネアだけ）と、上のマイク（左右）、部屋のマイク（左右）を混ぜて1つの音にする
@@ -94,9 +99,11 @@ DRUMS = [
     kit('crash', 2.6, [('oh', 'crash/MIC_crash_crash_vl2_rr1.flac', 1.0), ('room', 'crash/MIC_crash_crash_vl2_rr1.flac', 0.35)]),
 ]
 
+# コマンドを動かす（失敗したら止まる）
 def sh(*a, **k):
     return subprocess.run(a, check=True, **k)
 
+# 必要なファイルだけを取り出す（倉庫の全部は落とさない）
 def fetch_repo_file(repo, path):
     d = os.path.join(WORK, repo)
     if not os.path.isdir(d):
@@ -106,6 +113,7 @@ def fetch_repo_file(repo, path):
         sh('git', '-C', d, 'checkout', 'HEAD', '--', path)
     return p
 
+# 録音1つを用意して、置き場所を返す
 def fetch(src):
     repo, path = src[0], src[1]
     if repo == 'tonejs':
@@ -116,15 +124,18 @@ def fetch(src):
         return p
     return fetch_repo_file(repo, path)
 
+# どの形式でも、ch チャンネル・SR の数の列にして読む
 def load(path, ch):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', str(ch), '-ar', str(SR), '-f', 'f32le', '-'], check=True, capture_output=True).stdout
     return np.frombuffer(raw, dtype=np.float32).reshape(-1, ch).copy()
 
+# 音の始まり。いちばん大きい所の frac 倍を初めて超えた位置
 def onset(x, frac=0.03):
     a = np.abs(x).max(axis=1)
     i = int(np.argmax(a > a.max() * frac))
     return max(0, i - int(0.003 * SR))  # 立ち上がりの直前から
 
+# 音の高さを測る：波を少しずつずらして自分と比べ、いちばん重なるずれが1周期
 def pitch(x):
     # 鳴り始めて少し後（0.15〜0.65 秒）の基音を、自己相関で測る（倍音の山に引っぱられないように細かく探す）
     m = x.mean(axis=1)
@@ -143,11 +154,13 @@ def pitch(x):
     i = lo + int(np.argmax(seg > thr))
     while i + 1 < hi and ac[i + 1] > ac[i]:
         i += 1
+    # 標本の間にある本当の山を、前後3点の放物線で求める
     y0, y1, y2 = ac[i - 1], ac[i], ac[i + 1]
     d = 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2) if (y0 - 2 * y1 + y2) != 0 else 0
     d = max(-0.5, min(0.5, d))
     return 69 + 12 * math.log2(SR / (i + d) / 440)
 
+# 終わりをなめらかに消してから mp3 にする
 def encode(x, path, length, kbps):
     n = min(len(x), int(length * SR))
     x = x[:n].copy()
@@ -157,11 +170,13 @@ def encode(x, path, length, kbps):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libmp3lame', '-b:a', '%dk' % kbps, path],
                    input=x.astype(np.float32).tobytes(), check=True)
 
+# 音の大きさ（鳴らすときに楽器どうしをそろえるため）
 def level(x):
     # 鳴り始め 0.4 秒の大きさ（左右それぞれの2乗平均）
     s = x[: int(0.4 * SR)]
     return float(np.sqrt((s ** 2).mean()))
 
+# 音の高さのある楽器：決めた音ごとに切り出して書き出し、高さと大きさを記録する
 def pitched(table, out):
     res = {}
     for name, d in table.items():
@@ -183,6 +198,7 @@ def pitched(table, out):
         res[name] = rows
     return res
 
+# 楽器と太鼓を作って manifest.json に書く
 def build_inst():
     os.makedirs(OUT, exist_ok=True)
     man = {'inst': pitched(INST, OUT), 'drums': {}}
@@ -191,6 +207,7 @@ def build_inst():
         for mic, path, g in parts:
             p = fetch_repo_file('vd', vd(mic, path))
             x = load(p, 2) * g
+            # 長さの違う録音は、短い方に 0 を足してから混ぜる
             mix = x if mix is None else (np.pad(mix, ((0, max(0, len(x) - len(mix))), (0, 0))) + np.pad(x, ((0, max(0, len(mix) - len(x))), (0, 0))))
         mix = mix[onset(mix):]
         fn = 'drum-%s.mp3' % name
@@ -200,6 +217,7 @@ def build_inst():
     with open(os.path.join(OUT, 'manifest.json'), 'w') as f:
         json.dump(man, f, ensure_ascii=False, indent=1)
 
+# 効果音を作って manifest.json に書く
 def build_se():
     os.makedirs(SE_OUT, exist_ok=True)
     man = {'inst': pitched(SE_INST, SE_OUT), 'se': {}}
@@ -215,6 +233,7 @@ def build_se():
     with open(os.path.join(SE_OUT, 'manifest.json'), 'w') as f:
         json.dump(man, f, ensure_ascii=False, indent=1)
 
+# 作業の場所と、作るもの（all・inst・se）は引数で選ぶ
 def main():
     os.makedirs(WORK, exist_ok=True)
     what = sys.argv[2] if len(sys.argv) > 2 else 'all'
