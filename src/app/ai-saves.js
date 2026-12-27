@@ -16,7 +16,8 @@ const loadAiSaves = () => {
   const a = loadJSON(KEYS.aiSaves); // 無い・壊れていたら空
   return Array.isArray(a) ? Array.from({ length: AI_SAVE_N }, (_, i) => a[i] || null) : Array(AI_SAVE_N).fill(null);
 };
-let aiSaves = loadAiSaves(), aiSaveSel = 0, aiSaveFlash = -1; // 保存した組・選んでいる枠・光らせる枠
+const aiSaves = loadAiSaves(); // 保存した組
+let aiSaveSel = 0, aiSaveFlash = -1; // 選んでいる枠・光らせる枠
 // 保存日時を「月/日 時:分」の文字に
 const saveDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 // 保存枠の名前（無ければ「設定N」）

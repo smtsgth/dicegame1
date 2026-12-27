@@ -20,6 +20,7 @@ const RUNS = [
   ['お題の自動作成（Node だけで作れて、同じ種なら同じ問題）', 'tests/puzzlegen.mjs'],
   ['ニューラルCPUの測定・調整の道具（Node だけで動く）', 'tests/nn-tools.mjs'],
   ['ニューラルCPUの先読み用シミュレーターの決まり（Node だけで動く）', 'tests/nn-sim.mjs'],
+  ['ニューラルCPUの先読みと、本物のゲームの動きが同じか', 'scripts/sim-diff.mjs', '20'],
 ];
 const hasPurs = existsSync(join(ROOT, 'purs/output/AI/index.js')); // PureScript のテストは、ビルドしたもの（purs/output）がある時だけ
 // PureScript の答えを、記録や JavaScript の実装と比べるもの

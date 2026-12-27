@@ -168,7 +168,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `settings-ui.js` 設定の窓のつまみ・選択、生き物選び。`options.js` 設定をシグナルとして読み書きする窓口（`change` で変えると、読んでいる表示と保存が追従する）、`signal.js` シグナルの仕組み
   - `ai-panel.js` CPU の細かい設定の窓（`ai-summary.js` CPU の数と設定の要約、`ai-slot.js` CPU 1 体ぶんの設定の作り方、`ai-saves.js` 8 組の保存枠、`ai-tip.js` つまみの説明の吹き出し）
 - 盤面を進める部分は画面から切り離してある：`update.js`・`actions.js`・`match.js`・`setup.js`（盤面の中身）・`session.js`（試合の用意）・`die-pose.js` は DOM を読み込まず、光・音・HUD・入力・チュートリアル・お題は `view.js` の出口越しに呼ぶ（何も差し込まなければ何もしない）。画面のあるアプリでは `wire.js` が本物を差し込む。そのため Node や Web Worker でもそのまま動く（`tests/headless.mjs` が、Node だけでブラウザと同じ盤面になることを確かめる）
-- `src/css/` 見た目：`game.css`（ゲーム中の表示）・`screens.css`（タイトルなどの窓）・`mobile-settings.css`（スマートフォン向けと設定の細かい部分）・`cpu-panel.css`（CPU の窓）。この順に読み込む（重なったときは後のものが勝つ）
+- `src/css/` 見た目：`colors.css`（何度も使う色の名前。配色を変えるときはここ）・`game.css`（ゲーム中の表示）・`screens.css`（タイトルなどの窓）・`mobile-settings.css`（スマートフォン向けと設定の細かい部分）・`cpu-panel.css`（CPU の窓）。この順に読み込む（重なったときは後のものが勝つ）
 - `src/game/nn.js`（重みと前向きの計算は `nn-net.js`、入力は `nn-observe.js`、学習は `nn-learn.js`）ニューラルネットワーク（観測 → 行動の選び方）と、その学習（REINFORCE + Adam）。見えるのは周りの 7×7 マス・持っているサイコロ・行動ごとの手がかり（動かしたサイコロが先でどれだけ同じ目につながるか、サイコロに近づくか）。行動は 32 個（歩く・降りる・跳ぶ・サイコロごと跳ぶ・持つ/投げる・置く × 4 方向）で、ふつうの CPU と同じ動きができる。基礎の学習は 3 段（ふつうのCPUの動きを見る → ニューラルが動いた局面をふつうのCPUに直してもらう → 先読みが選んだ動きを写す）で、そのあと自己対戦・他のCPUとの対戦で育てる。`scripts/sim-diff.mjs` は先読みのシミュレーターと実際のゲームを突き合わせる検査（できるかの食い違い・動いた後の位置・サイコロの置き場所と目・沈むかを、いろいろな盤面で1手ずつ比べる）。`src/game/nn-sim.js` は先読み用のシミュレーター（積んだ列・持つ・投げる・置くまで写したルール。手にかかる時間と、沈み中のサイコロが消えるまでの時間も数えるので、沈んでいる間に何手か打って連鎖を繋ぐ手も読む。盤面の良さは、実際に遊ばせて得点が高くなるよう重みを調整）。`src/game/nn-search.js` は先読み（いまの盤面を先読み用のシミュレーターに写し、各手で良い盤面を 24 個まで残して（ビームサーチ）数手先まで動かし、サイコロが消える・つながる動きを探す。一番よい手が複数あれば重みの好みで選び、見つからなければ重みの方策どおり。CPU の設定で「併用」をオンにした CPU は、見つからない時に、重みの代わりに通常の CPU の考え方（`cpu.js`）でその席の強さ・性格の設定を使って考える）。ほかの生き物が次の 1 手で取れる分は少し引いて評価する（取られそうな塊を残さず、相手が取れる塊は先に取る）。先読みの手数（標準は 2 手）と併用（標準はオフ）は CPU ごとに「使う重み」の下で選べる。強さの測定と重み対抗戦の先読みは学習の窓で選ぶ（学ぶ試合には使わない）。併用は、重みを学ぶ・比べる試合では使わない。先読みが 4 手以上の時は、盤面の良さに深い先読み用の重み（`src/data/nn-weights.js` の `DEEP_W`）を使う。古い形の重みは使えないので、保存枠は別の場所に取っておく。標準の重みは `assets/nn/default.json`（safetensors を base64 にした文字列 `st`）
 - `src/data/` 決まった値のデータファイル（ブラウザ・Web Worker・Node のどれからも同じように読めて注釈も書けるよう、JavaScript の形。計算の処理は置かない）
   - `songs.js` 曲：音階・ドラムのパターン・20 曲の定義・声部の名前とつり合い
@@ -250,8 +250,9 @@ Three.js（MIT License）は `vendor/` に同梱しているので、オフラ�
 ブラウザ（Playwright の Chromium）でゲームを開いて確かめます。サーバーを立てる必要はありません。
 
 ```sh
-npm install          # 初回だけ（Playwright）。ブラウザが無ければ npx playwright install chromium
+npm install          # 初回だけ（Playwright と ESLint）。ブラウザが無ければ npx playwright install chromium
 npm test             # まとめて流す（2分ほど）
+npm run lint         # 書き方の検査（ESLint。決まりは eslint.config.mjs）
 # Playwright のブラウザを入れられない環境では、入っている Chrome を使う：CHROME_PATH=/usr/bin/google-chrome npm test
 ```
 
@@ -260,6 +261,7 @@ npm test             # まとめて流す（2分ほど）
 - `tests/puzzles.mjs` お題 2,000問を答えどおりに打って、すべてクリアになるか（`--quick` で 200問）
 - `tests/bench.mjs` 速さの計測（`npm run bench`）。同じ展開で、1フレームあたりのゲームを進める時間・CPU の1回の思考・描く時間を測り、保存した結果（`tests/golden/bench.json`、`npm run bench:save`）と比べる。テストのブラウザは GPU を使わないので描く時間は実際より遅い。同じ環境での前後の比較用
 - `tests/nn-sim.mjs` ニューラルCPUの先読み用シミュレーターの決まり（床の段だけが沈む・沈みは時間で進む・相手が 1 手で取れる分）
+- `scripts/sim-diff.mjs` その先読み用シミュレーターと本物のゲームで同じ手を打ち、結果が同じか比べる（ルールを `Act.purs` だけ直してずれるのを防ぐ。`npm test` では 20 盤面、引数で数を変えられる）
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
 - `tests/signal.mjs` 設定画面のシグナル（`src/app/signal.js`）の決まり
 - `tests/imports.mjs` `src/` のファイルの読み込みが輪になっていないか、読む先があるか

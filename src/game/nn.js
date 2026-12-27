@@ -30,7 +30,7 @@ export const brain = { net: null, record: null, watch: null, teach: null, pick: 
 export const setBrain = (net) => { brain.net = net; }; // 使う重みを入れ替える
 export const nets = new Map(); // 名前を付けて保存した重み（id → Net）。CPU ごとに選べる
 // 思考のたびに作らない作業用の置き場（観測・できる印・確率）
-let bx = new Float32Array(XN), bm = new Uint8Array(OUT), bp = new Float32Array(OUT);
+const bx = new Float32Array(XN), bm = new Uint8Array(OUT), bp = new Float32Array(OUT);
 
 // 選んだ行動を、学習用に記録する（観測・印は使い回すので写しを渡す）
 const note = (c, x, mask, a) => { if (brain.record) brain.record(c, Float32Array.from(x), Uint8Array.from(mask), a); };

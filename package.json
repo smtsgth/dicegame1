@@ -2,17 +2,20 @@
   "name": "dicegame1",
   "private": true,
   "type": "module",
-  "description": "コロコロダイス × モフ（ブラウザで遊ぶ 3D サイコロパズル）のテスト用",
+  "description": "コロコロダイス × モフ（ブラウザで遊ぶ 3D サイコロパズル）のテストと検査用",
   "scripts": {
     "test": "node tests/run.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:replay": "node tests/replay.mjs",
     "test:puzzles": "node tests/puzzles.mjs",
     "replay:update": "node tests/replay.mjs --update",
+    "lint": "eslint .",
     "bench": "node tests/bench.mjs",
     "bench:save": "node tests/bench.mjs --save"
   },
   "devDependencies": {
+    "eslint": "9.39.5",
+    "globals": "17.15.1",
     "playwright": "1.63.0"
   }
 }
