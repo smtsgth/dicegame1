@@ -13,6 +13,8 @@ export const FLIP_TIME = 0.46 / ACT_SPEED;     // サイコロごとジャンプ
 
 // 方向 0〜3 ＝ 奥（-z）・右（+x）・手前（+z）・左（-x）の、x と z の増分
 export const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+// 同じ表を x と z に分けたもの（たくさん調べる先読み用）
+export const DX = DIRS.map((d) => d[0]), DZ = DIRS.map((d) => d[1]);
 // サイコロの目の色（1〜6）
 export const PIP_COLORS = { 1: '#e2403a', 2: '#f08a24', 3: '#d7b20f', 4: '#3aa856', 5: '#2f7fd6', 6: '#8a4fd0' };
 export const MAX_PLAYERS = 32; // 同時に遊べる生き物の上限（人間＋CPU）

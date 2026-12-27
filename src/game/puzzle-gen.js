@@ -5,7 +5,8 @@ import { GEN_LEVELS } from '../data/puzzle-levels.js';
 import { makeState, MOVESETS, allSunk, ORIENT } from './puzzle-sim.js';
 import { diceText } from './puzzle-data.js';
 import { pick, ri, rnd, shuffle } from './puzzle-rand.js';
-import { DIRS4, eachMove, goalsOf, solve, walkable } from './puzzle-solve.js';
+import { DIRS } from './constants.js';
+import { eachMove, goalsOf, solve, walkable } from './puzzle-solve.js';
 
 // ■ 作り方の流れ（generateOne）
 //   1. randomBoard：難易度 L の範囲でサイコロの数・位置・向きを乱数で決める（最初からそろっている形は捨てる）
@@ -55,7 +56,7 @@ export function alreadyMatched(dice) {
   return dice.some(([x, z, o]) => {
     const v = ORIENT[o].t; if (v === 1 || seen.has(x + ',' + z)) return false;
     const group = [[x, z]]; seen.add(x + ',' + z); // 塊のマス。前から順に、隣の同じ目を後ろへ足していく
-    for (const [a, b] of group) for (const [dx, dz] of DIRS4) {
+    for (const [a, b] of group) for (const [dx, dz] of DIRS) {
       const k = (a + dx) + ',' + (b + dz);
       if (!seen.has(k) && topAt.get(k) === v) { seen.add(k); group.push([a + dx, b + dz]); }
     }

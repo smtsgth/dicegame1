@@ -1,28 +1,12 @@
 /* 選ぶ画面の見た目：タイトル・設定・学習・お題一覧・一時停止・リプレイ・終了の各窓（白基調の半透明の窓）。ゲーム中の表示は game.css、CPU の窓は cpu-panel.css */
-/* ---- 最初の選ぶ画面（白基調） ---- */
-#title, #aipanel, #pzlist, #setpanel, #trainpanel, #replaypanel { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
-#title .panel, #aipanel .panel, #pzlist .panel, #setpanel .panel, #trainpanel .panel, #replaypanel .panel { background: rgba(255,255,255,.97); color: #2c3550;
-  box-shadow: 0 12px 40px rgba(60,80,120,.25), 0 0 0 1px rgba(40,60,100,.06); }
-#title h1 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; } #title h1 small { color: #ff6f9a; }
-#title .lead { color: #3a4566; }
-#title #picker { background: #f4f7fc; border: 1px solid #e3e9f3; }
-#title .pickhead { color: #7a86a6; }
-#title #pickname { color: #2c3550; }
-#title .sw, #aipanel .sw { border-color: rgba(40,60,100,.15); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-#title .sw.on, #aipanel .sw.on { border-color: #ff9a1f; }
-#title .sp, #aipanel .sp, #pzlist .sp, #replaypanel .sp { background: #eef2f8; color: #3a4566; border: 1px solid #dfe6f1; }
-#title .sp:hover, #aipanel .sp:hover, #replaypanel .sp:hover { background: #e3eaf5; }
-#title .sp.on, #aipanel .sp.on, #pzlist .sp.on, #replaypanel .sp.on { background: #ffcf4a; color: #3a2a00; border-color: #ffbf20; }
-#title .settings label, #aipanel .settings label, #setpanel .settings label { color: #3a4566; }
-#title .settings label span, #aipanel .settings label span, #setpanel .settings label span { color: #ff8a00; }
-#title .settings select, #aipanel .settings select, #setpanel .settings select { background: #f4f7fc; border: 1px solid #dbe3ef; color: #2c3550; }
+/* 窓・釦・説明の基本の色は game.css（.overlay・.panel・.sp・.mini・.big・.note・.settings） */
 #title input[type=range], #aipanel input[type=range], #setpanel input[type=range] { accent-color: #ff9a1f; }
-#title .mini, #aipanel .big.alt, #pzlist .big.alt, #setpanel .mini, #trainpanel .big.alt, #replaypanel .mini, #replaypanel .big.alt { background: #e3eaf5; color: #3a4566; }
 #trainpanel h2 { color: #ff9a1f; text-shadow: 0 2px 0 #ffe2b0; }
-#trainpanel .big:not(.alt) { background: #ffcf4a; color: #3a2a00; }
 #trainpanel .big:disabled { opacity: .45; }
-#title .note, #pzlist .note, #aipanel .note, #aipanel .aichead, #setpanel .note, #trainpanel .note, #replaypanel .note { color: #6a7696; }
-#title .settings .hint, #setpanel .settings .hint { display: block; font-size: 11px; color: #8a94b0; margin-top: 2px; }
+#aipanel .aichead { color: #6a7696; }
+.settings .hint { display: block; font-size: 11px; color: #8a94b0; margin-top: 2px; }
+/* 遊んでいる途中・終わった時に出る窓は、影を少し濃く */
+#pause .panel, .subpanel .panel, #over .panel { box-shadow: 0 10px 40px rgba(30,40,70,.25); }
 
 /* 人数が多いときは順位表を詰める */
 #board.many .row { font-size: 12px; line-height: 1.38; gap: 6px; }
@@ -34,23 +18,23 @@
 .sp .ic.q { font-size: 26px; line-height: 40px; font-weight: bold; color: #f0b400; text-align: center; }
 #board .more { font-size: 11px; color: #9fb3d9; text-align: center; line-height: 1.3; }
 
-.settings .albl { display: block; font-size: 14px; color: #3a4566; }
+.settings .albl { display: block; font-size: 14px; color: var(--ink2); }
 .settings .albl label.auto { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; padding: 0 6px; border-radius: 8px; background: #eef3ff; cursor: pointer; }
 .settings .albl label.auto input { margin: 0; }
 .settings .albl input[type=range]:disabled { opacity: .45; }
-.settings .albl .val { color: #ff8a00; font-weight: bold; }
+.settings .albl .val { color: var(--orange); font-weight: bold; }
 
 /* チュートリアル */
 /* 上の窓（お題解きと共通） */
 #tutpanel, #pzpanel { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); width: min(560px, 94vw); z-index: 20;
-  background: rgba(255,255,255,.94); color: #2c3550; border-radius: 16px; padding: 10px 14px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  background: rgba(255,255,255,.94); color: var(--ink); border-radius: 16px; padding: 10px 14px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
 #tutpanel.hidden, #pzpanel.hidden { display: none; }
 .tuthead { display: flex; align-items: center; gap: 8px; }
 .tutbtns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 #tutpanel { display: flex; flex-direction: column; box-sizing: border-box; } /* 高さは tutorial-mode.js で決める。釦はいつも一番下 */
 #tutpanel .tutbtns { margin-top: auto; }
 #tutphase { font-size: 18px; font-weight: bold; color: #2d6cc0; white-space: nowrap; } /* タイトルの「チュートリアル」の釦の文字と同じ */
-#tutlesson { flex: 1; min-width: 0; font: inherit; font-size: 17px; font-weight: bold; padding: 5px 8px; border-radius: 8px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; }
+#tutlesson { flex: 1; min-width: 0; font: inherit; font-size: 17px; font-weight: bold; padding: 5px 8px; border-radius: 8px; border: 1px solid #dbe3ef; background: #f4f7fc; color: var(--ink); }
 #tutcap { margin: 8px 2px; font-size: 15px; font-weight: bold; line-height: 1.6; min-height: 3.2em; }
 #tutlesson option { font: inherit; }
 @media (max-width: 480px) { /* レッスン選びは2段目に、幅いっぱい */
@@ -79,20 +63,20 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 
 /* お題解き */
 #pzpanel .sp1 { flex: 1; }
-#pzname { font-weight: 900; font-size: 20px; color: #ff8a00; font-variant-numeric: tabular-nums; }
+#pzname { font-weight: 900; font-size: 20px; color: var(--orange); font-variant-numeric: tabular-nums; }
 #pzgoal { margin: 6px 2px 2px; font-size: 18px; font-weight: 900; }
 /* 箇条書きの説明 */
 .pts { list-style: none; padding: 0; text-align: left; }
 .pts li { position: relative; padding-left: 1.1em; line-height: 1.6; }
 .pts li::before { content: '・'; position: absolute; left: 0; }
 #pzlist .pts { width: fit-content; max-width: 100%; margin: 4px auto 10px; }
-#pzlist .pts b { color: #3a4566; }
+#pzlist .pts b { color: var(--ink2); }
 #pzmsg .pts { margin: 0; }
 #pzcond { margin: 0 2px 2px; font-size: 15px; font-weight: bold; }
 #pzcond:empty { display: none; }
 #pzcond li.ok { color: #1f9d55; }
 #pzmoves { margin: 2px; font-size: 14px; }
-#pzmoves b { color: #ff8a00; font-size: 20px; }
+#pzmoves b { color: var(--orange); font-size: 20px; }
 #pzmoves b.zero { color: #e0405a; }
 #pzmsg { margin: 2px 2px 8px; font-size: 13px; color: #6b7590; min-height: 63px; } /* 説明3行分。一言に替わっても窓の高さ（盤面の見える大きさ）を変えない */
 #pzmsg.ok { color: #1f9d55; font-weight: bold; font-size: 15px; }
@@ -100,7 +84,7 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pzpanel .pznav { display: flex; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(58,69,102,.15); }
 #pzpanel .pznav .sp1 { flex: 1; }
 /* 上の窓の釦：タイトル画面の釦と同じ白基調（色は縁と文字で見分ける）。右の小さな枠は押すキー */
-.keybtn { --bc: #c3cee0; --tc: #3a4566; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 12px; cursor: pointer; white-space: nowrap;
+.keybtn { --bc: #c3cee0; --tc: var(--ink2); display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: bold; padding: 6px 12px; border-radius: 12px; cursor: pointer; white-space: nowrap;
   background: #fff; border: 2px solid var(--bc); border-bottom-width: 4px; color: var(--tc); box-shadow: 0 3px 10px rgba(30,40,70,.12); }
 .keybtn.gold { --bc: #ffbf20; --tc: #b06a00; }
 .keybtn.blue { --bc: #7fb6ff; --tc: #2d6cc0; }
@@ -108,7 +92,7 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 .keybtn.violet { --bc: #c3a6ff; --tc: #6a4bc0; }
 .keybtn:hover:not(:disabled) { background: #fffaf0; }
 .keybtn[hidden] { display: none; }
-.keybtn kbd { min-width: 1.6em; padding: 0 5px; font: bold 12px/1.5 system-ui, sans-serif; text-align: center; border-radius: 5px; background: #f4f7fc; color: #3a4566; border: 1px solid #c3cee0; border-bottom-width: 2px; }
+.keybtn kbd { min-width: 1.6em; padding: 0 5px; font: bold 12px/1.5 system-ui, sans-serif; text-align: center; border-radius: 5px; background: #f4f7fc; color: var(--ink2); border: 1px solid #c3cee0; border-bottom-width: 2px; }
 @media (pointer: coarse) { .keybtn kbd { display: none; } .keybtn { padding: 6px 9px; font-size: 13px; } #pzname { font-size: 18px; } }
 @media (max-height: 500px) { .keybtn { padding: 2px 9px; border-bottom-width: 3px; } } /* 横向きのスマートフォンでは、盤面が隠れないよう低くする */
 #askquit .panel { max-width: 470px; text-align: center; }
@@ -124,7 +108,7 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pztabs .sp { padding: 6px 4px; font-size: 15px; }
 #pztabs .sp small { display: block; font-size: 11px; opacity: .8; white-space: nowrap; }
 #pzgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; max-height: 52vh; overflow-y: auto; padding: 4px; margin-bottom: 12px; }
-.pzb { font: inherit; font-weight: bold; font-size: 15px; padding: 6px 0 4px; border-radius: 10px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; cursor: pointer; }
+.pzb { font: inherit; font-weight: bold; font-size: 15px; padding: 6px 0 4px; border-radius: 10px; border: 1px solid #dbe3ef; background: #f4f7fc; color: var(--ink); cursor: pointer; }
 .pzb small { display: block; font-size: 10px; font-weight: normal; color: #8a93ab; }
 .pzb.done { background: #dff5e6; border-color: #8fd6a6; }
 .pzb.done::after { content: '✔'; display: block; font-size: 10px; color: #1f9d55; line-height: 1; }
@@ -133,16 +117,13 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #tutcap br + .who { margin-top: 4px; }
 #tutcap b.ok { color: #1f9d55; }
 /* 画面上のプレイヤー表示・画面下の操作説明：白基調 */
-#board { background: rgba(255,255,255,.93); color: #2c3550; box-shadow: 0 4px 14px rgba(30,40,70,.18); }
+#board { background: rgba(255,255,255,.93); color: var(--ink); box-shadow: 0 4px 14px rgba(30,40,70,.18); }
 #board .row.me { background: #fff3c4; }
 #board .rk, #board .lv, #board .more, #board .ai { color: #8a93ab; }
 #board .sc { color: #e08a00; }
-#help { background: rgba(255,255,255,.72); color: #3a4566; box-shadow: 0 3px 12px rgba(30,40,70,.16); }
+#help { background: rgba(255,255,255,.72); color: var(--ink2); box-shadow: 0 3px 12px rgba(30,40,70,.16); }
 /* 一時停止の窓：白基調・曲名を大きく */
-#pause { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
-#pause .panel { background: rgba(255,255,255,.97); color: #2c3550; box-shadow: 0 10px 40px rgba(30,40,70,.25); }
-#pause .big.alt { background: #e3eaf5; color: #3a4566; }
-#pausesong { font-size: 30px; font-weight: 900; color: #2c3550; margin: 14px 0 12px; padding: 12px 16px; border-radius: 14px;
+#pausesong { font-size: 30px; font-weight: 900; color: var(--ink); margin: 14px 0 12px; padding: 12px 16px; border-radius: 14px;
   background: linear-gradient(#fffef6, #fff3c8); border: 2px solid #ffd36a; cursor: ns-resize; user-select: none; line-height: 1.3; }
 #pausesong small { display: block; font-size: 20px; font-weight: bold; color: #c08a10; margin-bottom: 2px; }
 #pause .songbtns, #pause .pausebtns { display: flex; gap: 14px; justify-content: center; align-items: center; }
@@ -152,16 +133,16 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pause .ibtn:hover { transform: scale(1.07); }
 #pause .ibtn:active { transform: scale(.95); }
 #pause .ibtn svg { width: 30px; height: 30px; fill: currentColor; }
-#pause .ibtn.alt { background: #e3eaf5; color: #3a4566; }
-#pause .ibtn.go { width: 76px; height: 76px; background: #ffd04d; color: #3a2a00; }
+#pause .ibtn.alt { background: var(--btn); color: var(--ink2); }
+#pause .ibtn.go { width: 76px; height: 76px; background: #ffd04d; color: var(--brown); }
 #pause .ibtn.go svg { width: 36px; height: 36px; }
 #pause .ibtn kbd { position: absolute; right: -4px; bottom: -4px; margin: 0; }
 #pause .pvols { display: flex; flex-direction: column; gap: 6px; margin: 0 auto 14px; max-width: 340px; }
-#pause .pvols label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #3a4566; }
+#pause .pvols label { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink2); }
 #pause .pvols label > :first-child { margin-left: 0; }
 #pause .pvols b { width: 5.6em; flex: none; white-space: nowrap; text-align: left; font-weight: normal; }
 #pause .pvols input { flex: 1; }
-#pause .pvols span { width: 4.2em; flex: none; white-space: nowrap; text-align: right; font-weight: bold; color: #ff8a00; }
+#pause .pvols span { width: 4.2em; flex: none; white-space: nowrap; text-align: right; font-weight: bold; color: var(--orange); }
 #pause .pvolrow { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 auto 14px; max-width: 400px; }
 #pause .pvolrow .pvols { flex: 1; margin: 0; }
 /* 声部ごとの音量のボタン：BGM のつまみの右に小さく（効果音の行は同じ幅をあけて、つまみの長さをそろえる） */
@@ -171,23 +152,24 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #pause .ibtn.small { width: 46px; height: 46px; flex: none; }
 #pause .ibtn.small svg { width: 24px; height: 24px; }
 /* 一時停止から開く小窓（声部ごとの音量・サイコロの速さ） */
-.subpanel { z-index: 22; background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
-.subpanel .panel { max-width: 580px; background: rgba(255,255,255,.97); color: #2c3550; box-shadow: 0 10px 40px rgba(30,40,70,.25); }
-.sidepanel { position: fixed; z-index: 2; border: 1px solid #dfe6f1; width: 270px; padding: 12px 14px 4px; border-radius: 16px; background: rgba(255,255,255,.97); color: #2c3550;
+.subpanel { z-index: 22; }
+.subpanel .panel { max-width: 580px; }
+.sidepanel { position: fixed; z-index: 2; border: 1px solid var(--line); width: 270px; padding: 12px 14px 4px; border-radius: 16px; background: rgba(255,255,255,.97); color: var(--ink);
   box-shadow: 0 12px 40px rgba(30,40,70,.35); text-align: center; }
 .sidepanel h3 { margin: 0; font-size: 16px; }
-.sidepanel .sideclose { position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #eef2f8; color: #3a4566; font-size: 18px; line-height: 1; cursor: pointer; }
-.sidepanel .sideclose:hover { background: #e3eaf5; }
-.subpanel .note, .sidepanel .note { font-size: 12px; color: #8a93ab; margin: 6px 0 14px; }
+/* 右上の閉じる丸い釦 */
+.sideclose { position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--chip); color: var(--ink2); font-size: 18px; line-height: 1; cursor: pointer; }
+.sideclose:hover { background: var(--btn); }
+.subpanel .note, .sidepanel .note, #pause .note { font-size: 12px; color: #8a93ab; margin: 6px 0 14px; }
 /* 一時停止の「サイコロの速さ・画面」窓のスライダー：どの行も同じマス目（見出し・−・つまみ・＋・値・初期値）で並べ、長さと位置をそろえる */
 .subpanel { --lab: 7.6em; --gap: 10px; --pm: 24px; }
 .subpanel .pvols { display: flex; flex-direction: column; gap: 8px; margin: 0 auto 16px; max-width: 520px; font-size: 14px; }
-.subpanel .pvols label { display: grid; grid-template-columns: var(--lab) var(--pm) minmax(0, 1fr) var(--pm) 4.6em 3.2em; align-items: center; gap: 2px var(--gap); color: #3a4566; }
+.subpanel .pvols label { display: grid; grid-template-columns: var(--lab) var(--pm) minmax(0, 1fr) var(--pm) 4.6em 3.2em; align-items: center; gap: 2px var(--gap); color: var(--ink2); }
 .subpanel .pvols b { white-space: nowrap; text-align: left; font-weight: normal; }
 .subpanel .pvols input { width: 100%; min-width: 0; margin: 0; }
-.subpanel .pvols span { white-space: nowrap; text-align: right; font-weight: bold; color: #ff8a00; }
-.subpanel .pvols .pm { width: var(--pm); height: var(--pm); padding: 0; border-radius: 6px; border: 1px solid #dfe6f1; background: #eef2f8; color: #3a4566; cursor: pointer; font-size: 14px; line-height: 1; }
-.subpanel .pvols .pm:hover { background: #e3eaf5; }
+.subpanel .pvols span { white-space: nowrap; text-align: right; font-weight: bold; color: var(--orange); }
+.subpanel .pvols .pm { width: var(--pm); height: var(--pm); padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--chip); color: var(--ink2); cursor: pointer; font-size: 14px; line-height: 1; }
+.subpanel .pvols .pm:hover { background: var(--btn); }
 .subpanel .pvols .rst { margin: 0; padding: 0; text-align: center; }
 .subpanel .phint { display: block; margin: -4px 0 2px calc(var(--lab) + var(--pm) + 2 * var(--gap)); color: #8a93ab; text-align: left; }
 .subpanel .phint > * { font-size: 11px; }
@@ -204,9 +186,8 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
   .subpanel .pvols input + .pm { grid-area: 2 / 4; justify-self: end; }
   .subpanel .phint { margin-left: 0; }
 }
-#pause .note { font-size: 12px; color: #8a93ab; margin: 6px 0 14px; }
 #pause kbd { display: inline-block; margin-left: 8px; padding: 1px 6px; font: bold 12px/1.4 system-ui, sans-serif; border-radius: 5px;
-  background: rgba(255,255,255,.75); border: 1px solid rgba(0,0,0,.2); border-bottom-width: 2px; vertical-align: 2px; color: #3a4566; }
+  background: rgba(255,255,255,.75); border: 1px solid rgba(0,0,0,.2); border-bottom-width: 2px; vertical-align: 2px; color: var(--ink2); }
 /* 右上の地図：クリックで大きさ・非表示を切り替え */
 #minimap { pointer-events: auto; cursor: pointer; }
 #minimap.hidden { display: none; }
@@ -215,24 +196,22 @@ body.tutorial #topcenter, body.tutorial #minimap, body.tutorial #mapbtn { displa
 #mapbtn.hidden { display: none; }
 body.maplarge #songtoast { top: 324px; }
 /* 時間切れ（終わり）の窓：白基調 */
-#over { background: rgba(236,242,250,.55); backdrop-filter: blur(6px); }
-#over .panel { background: rgba(255,255,255,.97); color: #2c3550; box-shadow: 0 10px 40px rgba(30,40,70,.25); width: auto; max-width: min(920px, 96vw); }
-/* 終わりの窓：題と表の行を折り返さない（そのぶん窓を広げる） */
-#over #overtitle { white-space: nowrap; }
-#over #ranking td, #over #ranking th { white-space: nowrap; }
-#over .big.alt { background: #e3eaf5; color: #3a4566; }
-#over #ranking th { color: #8a93ab; }
-#over #ranking td { border-top-color: #e3e8f2; }
-#over #ranking tr.me td { background: #fff3c4; }
-#over #ranking tr:nth-child(2) td:first-child { color: #e08a00; }
-#over #fdetail { color: #6b7590; font-weight: 700; }
-/* 順位の表：得点・名前の窓と同じ顔のアイコン・得点の字。ほかの字も太く */
-#over #ranking td { font-weight: 700; }
-#over #ranking th { font-weight: 700; }
-#over #ranking td.who { display: flex; align-items: center; gap: 8px; }
-#over #ranking .av { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #f1f5fb; box-shadow: 0 0 0 2px var(--c); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
-#over #ranking .av img { width: 30px; height: 30px; margin-top: 4px; }
-#over #ranking td.sc { font-weight: bold; color: #e08a00; font-size: 15px; font-variant-numeric: tabular-nums; }
+#over .panel { width: auto; max-width: min(920px, 96vw); }
+/* 題と表の行を折り返さない（そのぶん窓を広げる） */
+#overtitle { white-space: nowrap; }
+#fdetail { color: #6b7590; font-weight: 700; }
+/* 順位の表：得点・名前の窓と同じ顔のアイコン・得点の字 */
+#ranking { margin: 8px auto; border-collapse: collapse; font-size: 14px; }
+#ranking th, #ranking td { white-space: nowrap; font-weight: 700; }
+#ranking th { color: #8a93ab; font-size: 12px; padding: 2px 8px; }
+#ranking td { padding: 5px 8px; border-top: 1px solid #e3e8f2; text-align: left; }
+#ranking td.num { text-align: right; font-variant-numeric: tabular-nums; }
+#ranking tr.me td { background: #fff3c4; }
+#ranking tr:nth-child(2) td:first-child { color: #e08a00; }
+#ranking td.who { display: flex; align-items: center; gap: 8px; }
+#ranking .av { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #f1f5fb; box-shadow: 0 0 0 2px var(--c); overflow: hidden; display: inline-flex; align-items: center; justify-content: center; }
+#ranking .av img { width: 30px; height: 30px; margin-top: 4px; }
+#ranking td.sc { color: #e08a00; font-size: 15px; }
 /* 成績・リプレイの窓：大きさは固定で、一覧だけを送る */
 #replaypanel .panel { display: flex; flex-direction: column; box-sizing: border-box; height: min(640px, 94vh); height: min(640px, 94dvh); overflow: hidden; }
 #replaypanel h2 { margin: 0 0 10px; font-size: 18px; font-weight: bold; color: #c23d72; } /* タイトルの釦の文字と同じ */
@@ -251,7 +230,7 @@ body.maplarge #songtoast { top: 324px; }
 #pause .ibtn.hidden { display: none; }
 #pause .pausebtns { margin-bottom: 26px; align-items: flex-start; gap: 40px; } /* 下のボタンの名前（サイコロの速さ・CPU設定など）がくっつかないように */
 #pause .pausebtns .ibtn.alt { margin-top: 10px; }
-#pause .ibtn .lbl { position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: bold; color: #3a4566; }
+#pause .ibtn .lbl { position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 13px; font-weight: bold; color: var(--ink2); }
 #pause .ibtn.go { width: 84px; height: 84px; }
 #pause .ibtn.go svg.rollico { width: 56px; height: 56px; }
 #pause .ptitle { margin: 0 0 8px; font: 900 44px/1.15 "MofuMaru", "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", "Varela Round", "Nunito", system-ui, sans-serif; letter-spacing: .12em; padding-left: .12em; }
@@ -270,28 +249,28 @@ body.maplarge #songtoast { top: 324px; }
 .abstats em { font-style: normal; font-weight: bold; color: #b06a00; min-width: 1.4em; text-align: left; }
 #partvols { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 #partvols .pv { display: flex; align-items: center; gap: 8px; font-size: .9em; }
-#partvols .pv b { min-width: 3.2em; text-align: right; color: #ff8a00; font-weight: 600; }
+#partvols .pv b { min-width: 3.2em; text-align: right; color: var(--orange); font-weight: 600; }
 /* 設定の「音」：BGM（曲名とボタン）を真ん中に、その下の左に BGM・効果音の音量、右に声部ごとの音量 */
 .settings .sgroup .sbgm { grid-column: 1 / -1; width: min(420px, 100%); justify-self: center; display: flex; flex-direction: column; gap: 8px; }
-.settings .sgroup .sbgm > .hint { text-align: center; margin-top: -4px; white-space: nowrap; }
+.settings .sgroup .sbgm > .hint { text-align: center; white-space: nowrap; }
 .settings .sgroup .sbgm > label { text-align: center; }
 .settings .sgroup .scol { align-self: start; }
-.settings .sgroup .spart { min-width: 0; font-size: 14px; color: #3a4566; }
+.settings .sgroup .spart { min-width: 0; font-size: 14px; color: var(--ink2); }
 .settings .sgroup .sparthead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .settings .sgroup .sparthead .mini { font-size: 12px; padding: 4px 9px; margin: 0; }
 #partvols .pv { gap: 6px; }
 #partvols .pvn { width: 5.6em; flex: none; white-space: nowrap; }
-#partvols .pic { display: inline-flex; flex: none; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 7px; background: #eef2f8; font-style: normal; }
-#partvols .pv1 { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #e3eaf5; color: #3a4566; font-size: 13px; line-height: 1; cursor: pointer; }
+#partvols .pic { display: inline-flex; flex: none; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 7px; background: var(--chip); font-style: normal; }
+#partvols .pv1 { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--btn); color: var(--ink2); font-size: 13px; line-height: 1; cursor: pointer; }
 #partvols .pv1:disabled { opacity: .35; cursor: default; }
 
 #pause .ibtn.go .lbl { top: calc(100% - 3px); }
-#pause .ibtn.on, #setpanel .ibtn.on { background: #ffd04d; color: #3a2a00; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #ffb300; }
+#pause .ibtn.on, #setpanel .ibtn.on { background: #ffd04d; color: var(--brown); box-shadow: 0 0 0 3px #fff, 0 0 0 5px #ffb300; }
 #resumeshot, #pause .playbadge { display: none; }
 #resumebtn.shot { padding: 0; box-shadow: 0 0 0 4px #ffd04d, 0 4px 12px rgba(30,40,70,.3); }
 #resumebtn.shot .rollico { display: none; }
 #resumebtn.shot #resumeshot { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-#resumebtn.shot .playbadge { display: flex; position: absolute; left: -4px; bottom: -4px; width: 30px; height: 30px; border-radius: 50%; background: #ffd04d; color: #3a2a00; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
+#resumebtn.shot .playbadge { display: flex; position: absolute; left: -4px; bottom: -4px; width: 30px; height: 30px; border-radius: 50%; background: #ffd04d; color: var(--brown); align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
 #resumebtn.shot .playbadge svg { width: 16px; height: 16px; margin-left: 2px; }
 /* 声部ごとの音量の小窓は細めに（一時停止の窓の右側に重ねても、ボタンを隠しにくいように） */
 #pause .sidepanel .note { margin: 4px 22px 10px; }
@@ -302,14 +281,14 @@ body.maplarge #songtoast { top: 324px; }
 #partpanel { width: 350px; padding-top: 8px; }
 #partpanel .sidehead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 #partpanel .sidehead .sideclose { position: static; }
-#partpanel .pv1 { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #eef2f8; color: #3a4566; font-size: 13px; line-height: 1; cursor: pointer; }
-#partpanel .pv1:hover { background: #e3eaf5; }
+#partpanel .pv1 { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--chip); color: var(--ink2); font-size: 13px; line-height: 1; cursor: pointer; }
+#partpanel .pv1:hover { background: var(--btn); }
 #partpanel .pv1:disabled { opacity: .35; cursor: default; }
-#partpanel #partreset { font-size: 12px; padding: 5px 10px; background: #e3eaf5; color: #3a4566; }
+#partpanel #partreset { font-size: 12px; padding: 5px 10px; background: var(--btn); color: var(--ink2); }
 #pause .sidepanel .pvols input { min-width: 0; width: 0; }
 #pause .sidepanel .pvols span { width: 3.2em; }
 /* タイトルの設定：同じ種類の設定をひとまとめにして見出しを付ける */
-.settings .sgroup { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; padding: 8px 12px 12px; border: 1px solid #dfe6f1; border-radius: 12px; background: rgba(244,247,252,.6); min-width: 0; }
+.settings .sgroup { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(244,247,252,.6); min-width: 0; }
 @media (max-width: 480px) { .settings .sgroup { grid-template-columns: minmax(0, 1fr); } }
 .settings .sgroup .scol { display: flex; flex-direction: column; gap: 8px; min-width: 0; } /* BGM と効果音を同じ列にそろえる */
 /* 設定の BGM：一時停止中と同じ見た目の曲名と、前・次・シャッフルのボタン（少し小さめ） */
@@ -318,27 +297,27 @@ body.maplarge #songtoast { top: 324px; }
 #setsongwrap::after { content: '▾'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 16px; color: #c08a10; pointer-events: none; }
 #setpanel .settings #setsongwrap select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font-size: 16px; }
 #setsongwrap:focus-within #setsong { box-shadow: 0 0 0 3px rgba(255,180,0,.35); }
-#setsong { display: block; font-size: 18px; font-weight: 900; color: #2c3550; padding: 8px 30px; border-radius: 12px; text-align: center;
+#setsong { display: block; font-size: 18px; font-weight: 900; color: var(--orange); padding: 8px 30px; border-radius: 12px; text-align: center;
   background: linear-gradient(#fffef6, #fff3c8); border: 2px solid #ffd36a; cursor: ns-resize; user-select: none; line-height: 1.3; }
 #setsong small { display: block; font-size: 13px; font-weight: bold; color: #c08a10; margin-bottom: 1px; }
 #setpanel .songbtns { display: flex; gap: 12px; justify-content: center; align-items: center; }
 #setpanel .ibtn { position: relative; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-  box-shadow: 0 3px 10px rgba(30,40,70,.15); transition: transform .1s; background: #e3eaf5; color: #3a4566; }
+  box-shadow: 0 3px 10px rgba(30,40,70,.15); transition: transform .1s; background: var(--btn); color: var(--ink2); }
 #setpanel .ibtn:hover { transform: scale(1.07); }
 #setpanel .ibtn:active { transform: scale(.95); }
 #setpanel .ibtn svg { width: 22px; height: 22px; fill: currentColor; }
 
-.settings .sgroup legend { padding: 0 6px; font-size: 13px; font-weight: bold; color: #ff8a00; }
+.settings .sgroup legend { padding: 0 6px; font-size: 13px; font-weight: bold; color: var(--orange); }
 /* タイトル：右側は「いまの設定」のまとめと、設定の窓を開くボタン */
 #setsum { background: #f4f7fc; border: 1px solid #e3e9f3; border-radius: 14px; padding: 10px 16px 16px; display: flex; flex-direction: column; }
 #setsumlist { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 8px 0 14px; font-size: 14px; }
 #setsumlist dt { color: #7a86a6; }
-#setsumlist dd { margin: 0; color: #2c3550; font-weight: bold; }
+#setsumlist dd { margin: 0; color: var(--ink); font-weight: bold; }
 #setsum #setbtn { margin-top: auto; align-self: center; }
-#title #setbtn { background: #fff; border: 2px solid #c9d3e3; border-bottom-width: 4px; color: #3a4566; }
+#title #setbtn { background: #fff; border: 2px solid #c9d3e3; border-bottom-width: 4px; color: var(--ink2); }
 #setpanel { z-index: 15; }
 #setpanel .panel { text-align: left; }
-#setpanel h2 { text-align: center; color: #2c3550; margin-top: 0; }
+#setpanel h2 { text-align: center; color: var(--ink); margin-top: 0; }
 #setpanel #setclose { display: block; margin: 14px auto 0; }
 /* タイトルの一番下：使っている素材のクレジット */
 /* 音の提供元：タイトルの右下の ♪ アイコンから小窓で開く */
@@ -347,13 +326,13 @@ body.maplarge #songtoast { top: 324px; }
 #creditbtn svg { width: 16px; height: 16px; fill: currentColor; }
 #creditbtn .fontico { margin-left: -3px; }
 #creditbtn .lbl { position: static; }
-#creditpanel { z-index: 16; background: rgba(236,242,250,.45); backdrop-filter: blur(4px); }
-#creditpanel .panel { position: relative; width: auto; max-width: min(820px, 96vw); padding: 16px 48px 18px 22px; background: rgba(255,255,255,.98); color: #2c3550; text-align: left; }
+#creditpanel { z-index: 16; --veil: .45; --blur: blur(4px); }
+#creditpanel .panel { position: relative; width: auto; max-width: min(820px, 96vw); padding: 16px 48px 18px 22px; background: rgba(255,255,255,.98); box-shadow: 0 10px 40px rgba(0,0,0,.45); text-align: left; }
 #creditpanel h3 { margin: 0 0 6px; font-size: 17px; }
-#creditpanel .note { color: #6a7696; font-size: 12px; margin: 0 0 12px; text-align: left; }
+#creditpanel .note { font-size: 12px; margin: 0 0 12px; text-align: left; }
 #creditpanel .credits { display: grid; grid-template-columns: auto auto; gap: 6px 16px; align-items: center; margin: 0; font-size: 13px; line-height: 1.5; white-space: nowrap; }
 #creditpanel .credits dt { color: #5a6688; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
 #creditpanel .credits .ic { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: 8px; background: #f1f5fb; font-size: 16px; }
 #creditpanel .credits dd { margin: 0; }
 #creditpanel a { color: #3d6bd1; }
-#creditpanel .sideclose { position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: #eef2f8; color: #3a4566; font-size: 18px; line-height: 1; cursor: pointer; }
+#creditpanel .sideclose { top: 8px; right: 10px; }

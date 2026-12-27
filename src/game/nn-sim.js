@@ -17,11 +17,10 @@
 // ■ 使い方：act(S, 方向, やり方) が新しい盤面を返す（S は書き換えない）。value(S, w) で良さを数にする。
 // ■ ゲーム本体との一致は scripts/sim-diff.mjs で確かめられる（実際のゲームと同じ手を打って、位置・サイコロ・沈みを比べる）。
 //   投げた後の上の面だけはゲームでもランダムなので、act の引数 top で出た目を指定する。
-import { ACT_SPEED, FLIP_TIME, JUMP_TIME, ROLL_TIME, SINK_TIME, SLIDE_TIME, WALK_TIME } from './constants.js';
+import { ACT_SPEED, DX, DZ, FLIP_TIME, JUMP_TIME, ROLL_TIME, SINK_TIME, SLIDE_TIME, WALK_TIME } from './constants.js';
 export { DEEP_DEPTH, DEEP_W, DEFAULT_W } from '../data/nn-weights.js';
 import { settings } from './settings.js';
 
-const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
 const UNIT = 1.05; // 一度に登れる高さの単位（Act.purs の climbUnit）
 
 // サイコロの向きは 24 通り。上の目 t・奥の目 n（ほかに下 b・手前 s・右 e・左 w）の組で決まる。

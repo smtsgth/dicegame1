@@ -1,4 +1,5 @@
 // ニューラルネットワークの入力：まわりの盤面と行動ごとの手がかりを数にする（observe）、行動の番号。全体の説明は nn.js
+import { DX, DZ } from './constants.js';
 import { N, grid, inBounds, creatureAt, dice } from './board.js';
 import { F, IN, NF, OUT, R, W, XN } from './nn-net.js';
 import { faces } from './orient.js';
@@ -41,7 +42,6 @@ const scratchMask = new Uint8Array(OUT); // mask を渡されなかった時の�
 // 「その行動でサイコロを動かしたら、動かした先で同じ目がどれだけつながるか」を、行動ごとに5つの数にして x の後ろに並べる。
 // 隠れ層を通らず、行動の点に直接足されるので、少ない学習でも「そろう手」が選びやすい。
 // （topDie 一番上のサイコロ／idleTop 止まっているか／seen・stk は塊をたどる作業用の置き場）
-const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0];
 const topDie = (x, z) => { if (!inBounds(x, z)) return null; const col = grid[z * N + x]; return col.length ? col[col.length - 1] : null; };
 const idleTop = (d) => d && d.state === 'normal' && !d.anim;
 const seen = new Uint8Array(4096), stk = new Int16Array(4096);

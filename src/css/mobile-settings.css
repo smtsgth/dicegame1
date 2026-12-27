@@ -10,15 +10,15 @@
   #board .av img.low { margin-top: -4px; }
   #board .ai { font-size: 9px; }
   #over .panel { padding: 14px 14px; }
-  #over #overtitle { font-size: 22px; margin: 0 0 4px; }
-  #over #ranking { font-size: 13px; margin: 4px auto; }
-  #over #ranking td, #over #ranking th { padding: 3px 5px; }
-  #over #ranking th { font-size: 11px; }
-  #over #ranking td.sc { font-size: 14px; }
-  #over #ranking td.who { gap: 5px; }
-  #over #ranking .av { width: 20px; height: 20px; }
-  #over #ranking .av img { width: 25px; height: 25px; margin-top: 3px; }
-  #over #ranking .av img.low { margin-top: -5px; }
+  #overtitle { font-size: 22px; margin: 0 0 4px; }
+  #ranking { font-size: 13px; margin: 4px auto; }
+  #ranking td, #ranking th { padding: 3px 5px; }
+  #ranking th { font-size: 11px; }
+  #ranking td.sc { font-size: 14px; }
+  #ranking td.who { gap: 5px; }
+  #ranking .av { width: 20px; height: 20px; }
+  #ranking .av img { width: 25px; height: 25px; margin-top: 3px; }
+  #ranking .av img.low { margin-top: -5px; }
   #over .big { padding: 8px 18px; font-size: 15px; }
 }
 /* 縦長：上の真ん中（時間・埋まり具合）を一番上の全幅に置き、名前・得点の窓と地図はその下に */
@@ -37,8 +37,8 @@
   #compass.net { grid-template-rows: repeat(4, 34px); }
   #compass .cface { width: 34px; height: 34px; padding: 4px; }
   #compasslbl { font-size: 9px; bottom: 3px; }
-  #over #ranking td, #over #ranking th { padding: 2px 6px; }
-  #over #fdetail { margin: 4px 0; }
+  #ranking td, #ranking th { padding: 2px 6px; }
+  #fdetail { margin: 4px 0; }
 }
 
 /* 縦向きのスマートフォン：足元の目は、操作の釦と重ならないように十字の釦の真上へ。展開図は底の目を右に付けて、高さを変えない */
@@ -63,16 +63,12 @@
 /* スマートフォン・タブレットと Firefox では、動き続ける 3D の上のぼかし（backdrop-filter）が毎コマ全画面で重くなるので、
    ぼかしを止めて少し濃い地にする */
 @media (pointer: coarse) {
-  .overlay, #title, #aipanel, #pzlist, #setpanel, #replaypanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
-  .overlay { background: rgba(12,16,28,.62); }
-  #title, #aipanel, #pzlist, #setpanel, #replaypanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
-  #creditpanel { background: rgba(236,242,250,.66); }
+  :root { --veil: .72; --blur: none; }
+  #creditpanel { --veil: .66; --blur: none; }
 }
 @supports (-moz-appearance: none) {
-  .overlay, #title, #aipanel, #pzlist, #setpanel, #replaypanel, #pause, .subpanel, #over, #creditpanel { backdrop-filter: none; }
-  .overlay { background: rgba(12,16,28,.62); }
-  #title, #aipanel, #pzlist, #setpanel, #replaypanel, #pause, .subpanel, #over { background: rgba(236,242,250,.72); }
-  #creditpanel { background: rgba(236,242,250,.66); }
+  :root { --veil: .72; --blur: none; }
+  #creditpanel { --veil: .66; --blur: none; }
 }
 
 /* ---- 選ぶ項目のボタンの並び（src/app/seg.js。元の select は隠す） ---- */
@@ -81,14 +77,14 @@ select.segsrc { display: none; }
 .seg button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: #4a5578;
   font: inherit; font-size: 14px; font-weight: bold; cursor: pointer; white-space: nowrap; transition: background .12s, color .12s; }
 .seg button:hover { background: rgba(255,255,255,.7); }
-.seg button.on { background: #ffd04d; color: #3a2a00; box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+.seg button.on { background: #ffd04d; color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
 /* 一時停止の「サイコロの速さ・画面」窓：見出しの右（入らなければ下）にボタンの並び */
 .subpanel .psegs { display: flex; flex-direction: column; gap: 8px; margin: 0 auto 16px; max-width: 520px; }
-.subpanel .psegrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; color: #3a4566; }
+.subpanel .psegrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 14px; color: var(--ink2); }
 .subpanel .psegrow > b { min-width: 7.6em; flex: none; white-space: nowrap; text-align: left; font-weight: normal; }
 .subpanel .psegrow .seg { flex: 1 1 14em; margin-top: 0; }
 .subpanel .psegrow .seg button { font-size: 13px; padding: 6px 8px; }
-.subpanel .psubh { margin: 4px auto 8px; max-width: 520px; text-align: left; font-size: 15px; color: #ff8a00; }
+.subpanel .psubh { margin: 4px auto 8px; max-width: 520px; text-align: left; font-size: 15px; color: var(--orange); }
 /* 一時停止の窓の下のボタン：狭い画面でも丸のまま（縮めて楕円にしない）。入らないときは小さく・間を詰める */
 #pause .pausebtns .ibtn { flex: none; }
 @media (max-width: 480px) {
@@ -110,13 +106,13 @@ select.segsrc { display: none; }
 .seg button:disabled { cursor: default; opacity: 1; }
 
 /* 初期値に戻す釦（湧き上がる速さ・消える速さ） */
-button.rst { font: inherit; font-size: 11px; font-weight: 700; padding: 0 8px; margin-left: 4px; line-height: 1.7; border-radius: 8px; border: 1px solid #dfe6f1; background: #eef2f8; color: #3a4566; cursor: pointer; white-space: nowrap; flex: none; }
-button.rst:hover:not(:disabled) { background: #ffcf4a; border-color: #ffbf20; }
+button.rst { font: inherit; font-size: 11px; font-weight: 700; padding: 0 8px; margin-left: 4px; line-height: 1.7; border-radius: 8px; border: 1px solid var(--line); background: var(--chip); color: var(--ink2); cursor: pointer; white-space: nowrap; flex: none; }
+button.rst:hover:not(:disabled) { background: var(--gold); border-color: #ffbf20; }
 button.rst:disabled { opacity: .4; cursor: default; }
 
 #trainpanel { z-index: 30; }
 #trainpanel .panel { max-width: 560px; }
-#trainstat { text-align: left; font-size: 14px; line-height: 1.7; color: #3a4566; margin: 8px 0; }
+#trainstat { text-align: left; font-size: 14px; line-height: 1.7; color: var(--ink2); margin: 8px 0; }
 #trainchart { width: 100%; max-width: 520px; height: auto; border-radius: 10px; border: 1px solid #e3e9f3; }
 .trainbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
 .trainbtns .big { margin: 0; flex: 1 1 40%; }
@@ -141,9 +137,9 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #trainsaves { text-align: left; margin: 8px 0; }
 #trainsaves .pickhead { margin-bottom: 4px; }
 .saverow { display: flex; gap: 6px; }
-.saverow input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid #dbe3ef; background: #f4f7fc; color: #2c3550; }
+.saverow input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid #dbe3ef; background: #f4f7fc; color: var(--ink); }
 #savelist { max-height: 150px; overflow-y: auto; margin-top: 6px; }
-.saveitem { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid #eef2f8; font-size: 13px; }
+.saveitem { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--chip); font-size: 13px; }
 .saveitem .sn { min-width:0; flex: 1 1 auto; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saveitem .si { color: #7a86a6; font-size: 12px; }
 .saveitem small.si { display: block; font-weight: normal; white-space: normal; }
@@ -153,7 +149,7 @@ button.rst:disabled { opacity: .4; cursor: default; }
 .saveitem .mini:disabled { opacity: .45; }
 .saveitem .sp { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #trainparval, #traingamesval { color: #c26a00; font-weight: bold; }
-#arena { margin-top: 10px; padding-top: 8px; border-top: 1px solid #eef2f8; text-align: center; }
+#arena { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--chip); text-align: center; }
 .arenarow { display: block; font-size: 13px; margin: 8px 0; }
 .arenatab { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
 .arenatab th { color: #7a86a6; font-weight: normal; text-align: left; padding: 3px 4px; }
@@ -165,7 +161,7 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #arenapick, #saveslots { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin: 4px 0 8px; border-radius: 12px; background: #e9eef6; }
 #arenapick button, #saveslots button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: #4a5578; font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; }
 #arenapick button:hover, #saveslots button:hover { background: rgba(255,255,255,.7); }
-#arenapick button.on, #saveslots button.on { background: #ffd04d; color: #3a2a00; box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+#arenapick button.on, #saveslots button.on { background: #ffd04d; color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
 #trainlevel + .seg { display: grid; grid-template-columns: 1fr 1fr; }
 .lvnote { display: block; font-size: 12px; color: #7a86a6 !important; font-weight: normal !important; margin-top: 6px; line-height: 1.5; text-align: center; }
 #pzgen .settings label span { color: #c26a00; font-weight: bold; }
