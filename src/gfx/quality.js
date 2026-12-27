@@ -1,6 +1,6 @@
 // 画質（自動のときはフレームの重さを見て解像度を上げ下げする）
 import * as THREE from '../../vendor/three.module.min.js';
-import { QUALITY } from '../data/display.js';
+import { AUTO_RES, QUALITY } from '../data/display.js';
 import { settings } from '../game/settings.js';
 
 // スマートフォン・タブレット（指で触る画面）で「自動」のときは、景色（草・花・木）を減らし、影も粗くして始める
@@ -59,19 +59,19 @@ export function createQuality(renderer, scene, sun) {
   // いちばん下げた解像度でも重い時：影を粗くし、それでもとても重ければ影を消す（画質か影を選び直すと戻る）
   function lighten(ms) {
     if (++dynRes.slow < 2) return;
-    if (sun.shadow.mapSize.x > 1024) { shadow.size(1024); dynRes.slow = 0; }
-    else if (ms > 30 && dynRes.slow >= 4) shadow.enable(false);
+    if (sun.shadow.mapSize.x > AUTO_RES.shadow) { shadow.size(AUTO_RES.shadow); dynRes.slow = 0; }
+    else if (ms > AUTO_RES.noShadow && dynRes.slow >= 4) shadow.enable(false);
   }
   // 平均フレーム時間 ms から、次の解像度を決める
   function nextPR(ms) {
-    if (ms > 22) {
-      const pr = Math.max(MIN_PR, dynRes.pr * (ms > 45 ? 0.65 : 0.85));
+    if (ms > AUTO_RES.slow) {
+      const pr = Math.max(MIN_PR, dynRes.pr * (ms > AUTO_RES.awful ? AUTO_RES.drop : AUTO_RES.down));
       if (pr === dynRes.pr) lighten(ms);
       return pr;
     }
-    if (ms >= 14) return dynRes.pr;
+    if (ms >= AUTO_RES.fine) return dynRes.pr;
     dynRes.slow = 0;
-    return Math.min(maxPR(), dynRes.pr * 1.1);
+    return Math.min(maxPR(), dynRes.pr * AUTO_RES.up);
   }
   // 自動：0.5秒ごとに平均フレーム時間を見て、重ければ解像度を下げ、余裕があれば戻す
   // とても重いときは大きく下げ、いちばん下げても重ければ影も粗くする
@@ -80,7 +80,7 @@ export function createQuality(renderer, scene, sun) {
     if (realDt > 1) return; // 別のタブから戻ったときなど
     // 0.5 秒ごとに平均の描く時間を見て、倍率を決め直す
     dynRes.frames++; dynRes.time += realDt;
-    if (dynRes.time < 0.5) return;
+    if (dynRes.time < AUTO_RES.every) return;
     const ms = (dynRes.time / dynRes.frames) * 1000;
     dynRes.frames = 0; dynRes.time = 0;
     // 変えた直後は落ち着くまで様子を見る

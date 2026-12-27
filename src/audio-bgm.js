@@ -113,10 +113,8 @@ export class Bgm {
     const hum = () => 0.88 + Math.random() * 0.24;
     const acc = s % 4 === 0 ? 1 : 0.8;
     if (dp.k[s] === 'x') this._kick(B, t, hum() * (s === 0 ? 1 : 0.9));
-    if (dp.s[s] === 'x' || fill) {
-      if (drums === 'bossa' && !fill) this._rim(B, t, hum());
-      else this._snare(B, t, hum() * (fill ? 0.7 + 0.3 * ((s % 4) / 3) : 1));
-    }
+    if (fill) this._snare(B, t, hum() * (0.7 + 0.3 * ((s % 4) / 3))); // おかず：だんだん強く連打
+    else if (dp.s[s] === 'x') this[drums === 'bossa' ? '_rim' : '_snare'](B, t, hum()); // ボサノバは、ふちを叩く
     if (dp.h[s] === 'x' || dp.h[s] === 'o') this._hat(B, t, dp.h[s] === 'o', hum() * acc);
     if (crash) this._crash(B, t, 1);
   }

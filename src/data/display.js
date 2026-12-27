@@ -33,6 +33,8 @@ export const BASE_COLORS = [0x74ba72, 0x5e9a55, 0x7a5a3c];
 
 // 世界の光と霧。sky 空からの光 [上の色, 地面からの照り返し, 強さ]／sun 太陽の強さ／fog 遠くを溶かす霧 [色, 始まる距離, 見えなくなる距離]
 export const WORLD = { back: 0x9fd4f0, fog: [0xcfe6ee, 60, 165], sky: [0xfff6e8, 0x6a7a99, 1.4], sun: 2.0 };
+// 太陽：from 注目点から見た位置／shadow 影を描く範囲（カメラの距離×per を min〜max に収める）
+export const SUN = { from: [12, 25, 8], shadow: { per: 1.3, min: 12, max: 40 } };
 // 生き物を1体だけ写す小さな画面の光：上の色・照り返し・それぞれの強さ・斜め前の光の位置
 export const PORTRAIT_LIGHT = { top: 0xffffff, ground: 0x8899aa, sky: 1.8, sun: 1.6, from: [2, 3, 3] };
 
@@ -47,3 +49,6 @@ export const NAME_TAG = {
   size: [256, 72], font: 'bold 40px "MofuMaru","Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI",sans-serif',
   band: 54, pad: 36, maxWidth: 240, text: '#fff', edge: ['rgba(0,0,0,.25)', 6], scale: [1.1, 0.31],
 };
+// 画質「自動」の調整（1コマの時間 ms はミリ秒）：every この秒ごとに見る／slow・awful これより遅ければ解像度を down・drop 倍に下げる
+//   fine これより速ければ up 倍に戻す／shadow いちばん下げても重い時の影の細かさ／noShadow それでもこれより遅ければ影を消す
+export const AUTO_RES = { every: 0.5, slow: 22, awful: 45, down: 0.85, drop: 0.65, fine: 14, up: 1.1, shadow: 1024, noShadow: 30 };

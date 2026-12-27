@@ -146,11 +146,12 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 ## ファイル構成
 
 - `src/main.js` 入口（部品を読み込み、タイトル画面を出して、毎フレーム ゲームを進めて描く。テスト用の `window.__game`）
-- `src/app/` 画面とゲームの流れの部品（もとは `src/main.js`）（`train-chart.js` 学習のグラフ・`camera-fit.js` 盤面が画面に収まる距離の計算・`soul.js` お題を解けなかった時の魂・`train.js` ニューラルネットCPUの対戦学習（試合は Web Worker の群れで並列に回し、使えなければメインスレッドで回す）、`selfplay.js` 1 試合を最後まで回して記録を返す部分、`selfplay-worker.js` その Worker、`learner-worker.js` 重みを更新する Worker（学んでいる間に次の試合を回す）、`weights.js` 重みの置き場（端末の保存は safetensors を base64 にしたもの。前の版の JSON は読み込み時に書き換える。保存枠・ベスト・ファイル・対戦相手の選び方。`train.js` はこれを再エクスポートし、学習の流れだけを持つ）、`arena.js` 保存した重みどうしの対抗戦、`../game/weights-io.js` 重みのファイル（safetensors）の書き出し・読み込み（`../game/base64.js` 文字列にして保存する時の変換）、`replay.js` 試合の記録と再生（乱数の状態・経過時間・操作で完全に再現）、`replay-ui.js` 成績の画面・リプレイの再生・共有リンク、`replay-store.js` 成績とリプレイの保存と圧縮、`ghost.js` 前の自分の動きを見せるゴースト、`records.js` 得点の成績の決まり（残す件・順位・通算）、`packing.js` 試合の記録を受け渡し用の配列にする部分、画面の描画は `render.js`（1 コマの流れ）・`dice-mesh.js`（サイコロ）・`creature-pose.js`（生き物の置き方と空中技）・`camera.js`（視点）、入力は `input.js`（キーボードと画面の釦）・`pointer.js`（マウス・タッチ）・`input-state.js`（押しているキーと釦の状態）、表示は `hud.js`（点数表・時計）・`minimap.js`（地図）・`compass.js`（足元の目）・`messages.js`（ポップアップとお知らせ）、`train-ui.js` その窓の UI、`seg.js` 選ぶ項目のボタン化、`preview.js` 生き物選びと CPU 設定の 3D プレビュー、`ai-panel.js` CPU の細かい設定の窓）
+- `src/app/` 画面とゲームの流れの部品（もとは `src/main.js`）（`train-chart.js` 学習のグラフ・`camera-fit.js` 盤面が画面に収まる距離の計算・`soul.js` お題を解けなかった時の魂・`train.js` ニューラルネットCPUの対戦学習（試合は Web Worker の群れで並列に回し、使えなければメインスレッドで回す）、`selfplay.js` 1 試合を最後まで回して記録を返す部分、`selfplay-worker.js` その Worker、`learner-worker.js` 重みを更新する Worker（学んでいる間に次の試合を回す）、`weights.js` 重みの置き場（端末の保存は safetensors を base64 にしたもの。前の版の JSON は読み込み時に書き換える。保存枠・ベスト・ファイル・対戦相手の選び方。`train.js` はこれを再エクスポートし、学習の流れだけを持つ）、`arena.js` 保存した重みどうしの対抗戦、`../game/weights-io.js` 重みのファイル（safetensors）の書き出し・読み込み（`../game/base64.js` 文字列にして保存する時の変換）、`replay.js` 試合の記録と再生（乱数の状態・経過時間・操作で完全に再現）、`replay-ui.js` 成績の画面・リプレイの再生・共有リンク、`replay-store.js` 成績とリプレイの保存と圧縮、`ghost.js` 前の自分の動きを見せるゴースト、`records.js` 得点の成績の決まり（残す件・順位・通算）、`packing.js` 試合の記録を受け渡し用の配列にする部分、画面の描画は `render.js`（1 コマの流れ）・`dice-mesh.js`（サイコロ）・`creature-pose.js`（生き物の置き方と空中技）・`camera.js`（視点）、入力は `input.js`（キーボードと画面の釦）・`pointer.js`（マウス・タッチ）・`input-state.js`（押しているキーと釦の状態）、表示は `hud.js`（点数表・時計）・`minimap.js`（地図。盤面の絵は `minimap-board.js`）・`compass.js`（足元の目）・`messages.js`（ポップアップとお知らせ）、`train-ui.js` その窓の UI、`seg.js` 選ぶ項目のボタン化、`preview.js` 生き物選びと CPU 設定の 3D プレビュー、`ai-panel.js` CPU の細かい設定の窓）
   - `state.js` 複数の部品が書き換える状態（いまの場面・操作中の生き物・時計・チュートリアル/お題の状態など）をまとめたオブジェクト `G`。ほかの値は持ち主の部品だけが書き換え、ほかは import して読む
   - `core.js` 描画の土台（レンダラー・シーン・カメラ・光・演出・音・サイコロの形と材質・視点・画質）
   - `build.js` 盤面を作る・サイコロを取り除く
   - `match.js` そろった目を沈める（判定は `Rules.purs`。ここでは沈め始め・得点・演出）
+  - `die-moves.js` サイコロの動きの始まり（転がす・跳ぶ・滑る）。`carry.js` 持ち上げる・置く・投げる
   - `actions.js` 生き物の行動（判定は `Act.purs`。ここでは動き・音）
   - `update.js` 1フレームぶんゲームを進める（進行は `Progress.purs`）
   - `render.js` 描画（サイコロ・生き物・空中技・魂）
@@ -171,7 +172,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `songs.js` 曲：音階・ドラムのパターン・20 曲の定義・声部の名前とつり合い
   - `sounds.js` 音の鳴らし方：効果音の譜面・大きさ・間引き、録音の楽器の大きさ。`synth.js` 合成の楽器と太鼓の作り方（倍音の並び・音色・ピアノの響き）。`mixer.js` 音の通り道の設定値（圧縮器・響き・音割れ防止）
   - `species.js` 生き物の種類（名前・色・能力値）。`creature-shapes.js` 生き物の形（どの部品をどこに付けるか）
-  - `scenery.js` 盤の外の景色の色・大きさ・数。`effects.js` 演出の数・色・粒の動き・光の絵。`motion.js` 生き物の見た目の動き（跳ねる高さ・倒れ方・魂）。`camera.js` 視点の距離・角度・速さ。`keys.js` キーの割り当て
+  - `scenery.js` 盤の外の景色の色・大きさ・数。`effects.js` 演出の数・色・粒の動き・光の絵。`moves.js` サイコロの動きの時間と高さ。`motion.js` 生き物の見た目の動き（跳ねる高さ・倒れ方・魂）。`camera.js` 視点の距離・角度・速さ。`keys.js` キーの割り当て
   - `texts.js` 画面に出す決まった文。`storage-keys.js` 端末の保存場所で使う名前
   - `lessons.js` チュートリアルのレッスン（お手本の動きと課題）と、その間の設定
   - `puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）

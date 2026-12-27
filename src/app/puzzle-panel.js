@@ -20,29 +20,37 @@ function pzMessage() {
 const RULES = listHtml(PUZZLE_RULES); // はじめに出す説明
 // 付いている条件と、いまの数
 const condHtml = (P) => pzConds(P, G.pz).map((c) => `<li${c.now >= c.need ? ' class="ok"' : ''}>${c.text}（いま ${c.now}${c.unit}）</li>`).join('');
-// お題の名前・目標・手数・手順の表示を更新する
-export function pzUI() {
-  // 上の窓の文字と釦を、今の様子に合わせる
-  const P = G.pz.P, [, name, sub] = PZ_LEVELS.find((l) => l[0] === G.pz.lv);
-  $('pzname').textContent = `${name} ${sub} No.${G.pz.i + 1}\u00a0/\u00a0${PUZZLES[G.pz.lv].length}${pzIsDone(G.pz.lv, G.pz.i) ? ' ✔' : ''}`;
-  $('pzgoal').textContent = pzGoalText(P);
-  $('pzcond').innerHTML = condHtml(P);
-  $('pzmoves').innerHTML = G.pz.phase === 'demo' ? `👀 お手本（答え）を見せています` :
-    `サイコロを動かせる回数　残り <b class="${P.m - G.pz.moves <= 0 ? 'zero' : ''}">${Math.max(0, P.m - G.pz.moves)}</b> / ${P.m} 回`;
-  const msg = pzMessage();
-  // 知らせることがあればそれを、無ければ回数の数え方の説明を出す
-  if (msg || G.pz.phase === 'demo') $('pzmsg').textContent = msg; else $('pzmsg').innerHTML = RULES;
-  $('pzmsg').className = G.pz.solved ? 'ok' : G.pz.failed ? 'ng' : '';
-  $('pzundo').hidden = G.pz.phase !== 'try';
-  // 戻せる手が無ければ「1手戻す」は押せない
-  $('pzundo').disabled = !G.pz.history.length;
-  label('pzretry').textContent = G.pz.phase === 'try' ? 'やり直す' : '自分でやる';
-  // 次に押してほしい釦を光らせる
-  $('pzretry').classList.toggle('glow', G.pz.phase === 'demo' && G.pz.demoDone || G.pz.failed);
-  label('pzans').textContent = G.pz.phase === 'demo' ? 'もう一度見る' : '答えを見る';
-  // 前後の問題（段階の端では隣の段階へ。最初・最後の問題では押せない／一覧へ）
-  const nx = pzNeighbor(G.pz.lv, G.pz.i, 1), pv = pzNeighbor(G.pz.lv, G.pz.i, -1);
-  label('pznext').textContent = !nx ? '一覧へ' : nx[0] !== G.pz.lv ? '次の段階へ ▶' : '次の問題 ▶';
-  $('pznext').classList.toggle('glow', G.pz.solved);
-  $('pzprev').disabled = !pv;
+// 残りの回数の表示。お手本の間は、その知らせ
+function movesHtml({ phase, moves, P }) {
+  if (phase === 'demo') return '👀 お手本（答え）を見せています';
+  const left = Math.max(0, P.m - moves);
+  return `サイコロを動かせる回数　残り <b class="${left ? '' : 'zero'}">${left}</b> / ${P.m} 回`;
 }
+// 上の窓の文字を、今の様子に合わせる：お題の名前・目標・条件・残りの回数・一言
+function showTexts(pz) {
+  const [, name, sub] = PZ_LEVELS.find((l) => l[0] === pz.lv);
+  $('pzname').textContent = `${name} ${sub} No.${pz.i + 1}\u00a0/\u00a0${PUZZLES[pz.lv].length}${pzIsDone(pz.lv, pz.i) ? ' ✔' : ''}`;
+  $('pzgoal').textContent = pzGoalText(pz.P);
+  $('pzcond').innerHTML = condHtml(pz.P);
+  $('pzmoves').innerHTML = movesHtml(pz);
+  // 知らせることがあればそれを、無ければ回数の数え方の説明を出す
+  const msg = pzMessage();
+  if (msg || pz.phase === 'demo') $('pzmsg').textContent = msg; else $('pzmsg').innerHTML = RULES;
+  $('pzmsg').className = pz.solved ? 'ok' : pz.failed ? 'ng' : '';
+}
+// 釦の文字・押せるかどうか・光らせるもの（次に押してほしい釦）を、今の様子に合わせる
+function showButtons(pz) {
+  const demo = pz.phase === 'demo', trying = pz.phase === 'try';
+  $('pzundo').hidden = !trying;
+  $('pzundo').disabled = !pz.history.length; // 戻せる手が無ければ「1手戻す」は押せない
+  label('pzretry').textContent = trying ? 'やり直す' : '自分でやる';
+  $('pzretry').classList.toggle('glow', !!((demo && pz.demoDone) || pz.failed));
+  label('pzans').textContent = demo ? 'もう一度見る' : '答えを見る';
+  // 前後の問題（段階の端では隣の段階へ。最初・最後の問題では押せない／一覧へ）
+  const next = pzNeighbor(pz.lv, pz.i, 1);
+  label('pznext').textContent = !next ? '一覧へ' : next[0] !== pz.lv ? '次の段階へ ▶' : '次の問題 ▶';
+  $('pznext').classList.toggle('glow', !!pz.solved);
+  $('pzprev').disabled = !pzNeighbor(pz.lv, pz.i, -1);
+}
+// お題の窓を今の様子に合わせる（1手ごと・状態が変わるたびに呼ぶ）
+export function pzUI() { showTexts(G.pz); showButtons(G.pz); }

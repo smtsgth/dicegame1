@@ -117,6 +117,14 @@ function makeHooks(kind, { trajs, shown }) {
   return NO_HOOKS;
 }
 
+// 用意した試合を、時間切れ（over）まで、または上限のコマ数まで進める（1コマ＝1/30秒）。
+// 記録の差し込み口 hooks と「ためし」の大きさ explore は、この試合の間だけ付けて、終わったら戻す
+function runMatch(hooks, explore) {
+  const before = brain.explore;
+  Object.assign(brain, hooks, { explore });
+  for (let steps = 0; steps < MAX_STEPS && G.state !== 'over'; steps++) { tickNo++; update(1 / 30); }
+  Object.assign(brain, NO_HOOKS, { explore: before });
+}
 // 1試合を最後まで回して、記録を返す。
 //   seed：乱数の種（0なら固定しない）／depth：測る試合の先読みの手数／ddepth：distill の先読みの手数
 //   nnLevel：ニューラルの席だけ、考える時間などの設定をこの強さにする（無指定なら level と同じ。scripts/nn-eval.mjs が使う）
@@ -132,16 +140,7 @@ export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, see
   const perCreature = () => board.creatures.map(() => []); // 生き物の数だけの空の一覧
   // trajs：生き物ごとの行動の記録（self・cpu）／shown：正解つきの局面（まね・dagger・distill）
   const log = { trajs: perCreature(), shown: [] };
-  // 試合の間だけ「ためし」を変え、終わったら戻す
-  const explore0 = brain.explore;
-  Object.assign(brain, makeHooks(kind, log), { explore: exploreOf(kind) });
-  // 試合を進める：1コマ＝1/30秒。時間切れ（over）まで、または上限まで
-  for (let steps = 0; steps < MAX_STEPS; steps++) {
-    tickNo++;
-    update(1 / 30);
-    if (G.state === 'over') break;
-  }
-  Object.assign(brain, NO_HOOKS, { explore: explore0 });
+  runMatch(makeHooks(kind, log), exploreOf(kind));
   if (kind === 'duel') for (let i = 0; i < ws.length; i++) nets.delete('duel' + i);
   const scores = board.creatures.map((c) => c.score);
   const ph = SHAPE * phi(), shaped = scores.map((s) => s + ph); // 最後の盤面の「そろいかけ」の分。最後の行動の価値に足す
