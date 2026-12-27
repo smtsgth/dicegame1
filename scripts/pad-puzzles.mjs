@@ -3,7 +3,7 @@
 // お題を達成できる所を選ぶ。どこに置いても通らない問題は、予備の問題（同じ難易度・同じく 8×8 で通るもの）と入れ替える。
 import fs from 'fs';
 // ルールシミュレーターは PureScript（purs/src/PuzzleSim.purs。窓口は scripts/puzzle-sim.mjs）。先に cd purs && npm run build でビルドしておく
-import { MIN_N, pad } from '../src/game/puzzle-gen.js';
+import { MIN_N, pad } from '../src/game/puzzle-check.js';
 import { PUZZLES } from '../src/data/puzzles.js';
 import { byMoves, puzzleFile, puzzleKey } from './puzzle-file.mjs';
 

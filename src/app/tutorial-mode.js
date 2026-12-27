@@ -95,18 +95,19 @@ function tutReplay() { tutPlace(0); G.tut.step = 0; G.tut.wait = 1.0; G.tut.cap 
 function tutRetry() { tutPlace(1); G.tut.cleared = false; held.clear(); tutUI(); }
 const FIRST_CAP = 'お手本を見てみよう', NEXT_LABEL = '次のレッスン ▶';
 const TUT_NEXT_DELAY = 3.2; // できてから次のレッスンへ進むまで（秒）
-// 毎フレーム：できた後は少し見せて次のレッスンへ／それ以外は、お手本の手を1手ずつ自動で見せ（キーの案内つき）、終わったら最初から繰り返す
+// できた後：「できた！」を出し、秒を数えて次のレッスンへ。次へ移ったら true
+function tutDone(dt) {
+  G.tut.doneT += dt;
+  if (!G.tut.shown && G.tut.doneT >= 0.7) { G.tut.shown = true; bigText('できた！', 2.5); audio.sfx('win', 0.8); tutUI(); }
+  if (!G.tut.shown || G.tut.i + 1 >= LESSONS.length) return false;
+  const left = Math.ceil(TUT_NEXT_DELAY - G.tut.doneT);
+  if (left !== G.tut.left) { G.tut.left = left; tutUI(); }
+  if (G.tut.doneT < TUT_NEXT_DELAY) return false;
+  tutSetup(G.tut.i + 1); return true;
+}
+// 毎フレーム：できた後は少し見せて次のレッスンへ。その間も、お手本の手を1手ずつ自動で見せ（キーの案内つき）、終わったら最初から繰り返す
 export function tutUpdate(dt) {
-  if (G.tut.cleared) {
-    // できた！ → 少し見せてから自動で次のレッスンへ
-    G.tut.doneT += dt;
-    if (!G.tut.shown && G.tut.doneT >= 0.7) { G.tut.shown = true; bigText('できた！', 2.5); audio.sfx('win', 0.8); tutUI(); }
-    if (G.tut.shown && G.tut.i + 1 < LESSONS.length) {
-      const left = Math.ceil(TUT_NEXT_DELAY - G.tut.doneT);
-      if (left !== G.tut.left) { G.tut.left = left; tutUI(); }
-      if (G.tut.doneT >= TUT_NEXT_DELAY) { tutSetup(G.tut.i + 1); return; }
-    }
-  }
+  if (G.tut.cleared && tutDone(dt)) return;
   const c = creatures[0];
   if (c.anim || [...dice].some((d) => d.anim && tutSide(d.x) === 0)) return;
   G.tut.wait -= dt;

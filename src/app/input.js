@@ -96,20 +96,22 @@ function moveKey(e) {
   } else return false;
   return true;
 }
+// お題解き・チュートリアルの窓の釦のキー。そのキーなら true
+function panelKey(e) {
+  const keys = PANEL_KEYS[G.pz ? 'pz' : G.tut ? 'tut' : ''];
+  if (!keys || !(e.code in keys || e.code === 'KeyY')) return false;
+  if (e.repeat || !$('pzlist').classList.contains('hidden')) return true; // 一覧を開いている間は効かない
+  if (e.code === 'KeyY') { askQuit(true); return true; }
+  const k = keys[e.code], b = $(typeof k === 'function' ? k() : k);
+  if (!b.hidden) b.click();
+  return true;
+}
 window.addEventListener('keydown', (e) => {
   audio.init();
   if (G.state === 'title') return;
   if (G.state === 'pause') { pauseKey(e); return; }
   if (askOpen()) { askKey(e); return; }
-  if (moveKey(e)) return;
-  const keys = PANEL_KEYS[G.pz ? 'pz' : G.tut ? 'tut' : ''];
-  if (keys && (e.code in keys || e.code === 'KeyY')) {
-    if (e.repeat || !$('pzlist').classList.contains('hidden')) return;
-    if (e.code === 'KeyY') { askQuit(true); return; }
-    const k = keys[e.code], b = $(typeof k === 'function' ? k() : k);
-    if (!b.hidden) b.click();
-    return;
-  }
+  if (moveKey(e) || panelKey(e)) return;
   if (PLAY_KEYS[e.code]) PLAY_KEYS[e.code](e); else if (e.key in ZOOM_KEYS) zoom(ZOOM_KEYS[e.key]);
 });
 window.addEventListener('keyup', (e) => {

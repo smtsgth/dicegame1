@@ -39,6 +39,17 @@ export function startGame() {
   if (!G.training) startGameMusic();
 }
 
+// 結果の見出し：勝った時はそれを、そうでなければ終わり方と自分の順位
+function resultTitle(reason, sorted, win) {
+  if (win) return 'あなたの勝ち！🎉';
+  const how = reason === 'time' ? 'タイムアップ！' : '盤面がいっぱい！';
+  return creatures.length > 1 && G.human ? `${how}　あなたは ${sorted.indexOf(G.human) + 1} 位` : how;
+}
+// 順位表。名前の前に、得点・名前の窓と同じ生き物の顔（輪は 1P〜 の色）。得点の字も同じ
+const rankingHtml = (sorted) => '<tr><th></th><th>なまえ</th><th>スコア</th><th>最大チェイン</th><th>消した数</th></tr>' +
+  sorted.map((c, i) => `<tr class="${c === G.human ? 'me' : ''}"><td>${i + 1}</td>
+      <td class="who"><span class="av" style="--c:${c.slotColor}">${avatar(c)}</span>${c.name}</td>
+      <td class="num sc">${c.score.toLocaleString()}</td><td class="num">${c.maxChain}</td><td class="num">${c.cleared}</td></tr>`).join('');
 // 試合を終える：結果の窓（順位・成績）を作って出す。reason は 'time'（時間切れ）か 'fill'（盤面が埋まった）。学習中は何も出さない
 export function endGame(reason) {
   G.state = 'over';
@@ -49,15 +60,8 @@ export function endGame(reason) {
   const rec = recFinish(); if (rec && rep.onFinish) rep.onFinish(rec); // 学習中は結果の窓を出さない（train.js が盤面を読む）
   const sorted = [...creatures].sort((a, b) => b.score - a.score);
   const win = G.human && sorted[0] === G.human && creatures.length > 1;
-  let title = reason === 'time' ? 'タイムアップ！' : '盤面がいっぱい！';
-  if (win) title = 'あなたの勝ち！🎉';
-  else if (creatures.length > 1 && G.human) title += `　あなたは ${sorted.indexOf(G.human) + 1} 位`;
-  $('overtitle').textContent = title;
-  // 名前の前に、得点・名前の窓と同じ生き物の顔（輪は 1P〜 の色）。得点の字も同じ
-  $('ranking').innerHTML = '<tr><th></th><th>なまえ</th><th>スコア</th><th>最大チェイン</th><th>消した数</th></tr>' +
-    sorted.map((c, i) => `<tr class="${c === G.human ? 'me' : ''}"><td>${i + 1}</td>
-      <td class="who"><span class="av" style="--c:${c.slotColor}">${avatar(c)}</span>${c.name}</td>
-      <td class="num sc">${c.score.toLocaleString()}</td><td class="num">${c.maxChain}</td><td class="num">${c.cleared}</td></tr>`).join('');
+  $('overtitle').textContent = resultTitle(reason, sorted, win);
+  $('ranking').innerHTML = rankingHtml(sorted);
   const changed = want && want.some((s, i) => creatures[i]?.score !== s);
   $('fdetail').textContent = `${N}×${N}　${fmtTime(G.elapsed)}${changed ? '　※ゲームの更新で、記録した時と違う展開になりました' : ''}`;
   $('over').classList.remove('hidden');

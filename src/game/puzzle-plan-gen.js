@@ -1,5 +1,5 @@
 // お題の自動作成（条件つき）：手数・連鎖数・連鎖の本数を決めて、その通りに解ける問題を組み立てる。
-// 20手ともなると幅優先探索（puzzle-gen.js）では調べきれないので、先に答えの手順を決め、それに合うサイコロを1つずつ足していく。
+// 20手ともなると幅優先探索（puzzle-solve.js）では調べきれないので、先に答えの手順を決め、それに合うサイコロを1つずつ足していく。
 //
 // ■ 作り方の流れ（generatePlanned）
 //   1. makePlan：何本の連鎖を、それぞれ何連鎖させるか・消す前の下準備を何手入れるかを決める
@@ -8,18 +8,16 @@
 //   4. pathOf：歩く道も含めた答えの文字にする
 // 用語：1本 = 消え始めてから、続きが途切れるまで（1回で終わっても1本）
 import { makeState, actAt, allSunk, MOVESETS, ORIENT, orientOf } from './puzzle-sim.js';
-import { DIRS4, alreadyMatched, pathOf, ri, rnd, solve } from './puzzle-gen.js';
+import { BY_TOP, alreadyMatched, boardText } from './puzzle-gen.js';
+import { pick, ri, rnd, shuffle } from './puzzle-rand.js';
+import { DIRS4, pathOf, solve } from './puzzle-solve.js';
 
-export const PLAN_MAX = 20; // 手数・連鎖数・本数の上限
 // 条件 { m 手数, c 連鎖数, k 本数 }（0 は無効）に最低いる手数。1手で進むのは「1本始める」か「1つ繋げる」のどちらかだけ
 export const planMin = ({ c, k }) => Math.max(1, c) + Math.max(1, k) - 1;
 export const hasPlan = (o) => !!o && (o.m > 0 || o.c > 0 || o.k > 0);
 
-const pick = (list) => list[ri(0, list.length - 1)];
-const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = ri(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // 向き o を方向 d へ1回転がした後の向き（TURN[o][d]）
 const TURN = ORIENT.map((f) => [orientOf(f.s, f.t), orientOf(f.w, f.n), orientOf(f.n, f.b), orientOf(f.e, f.n)]);
-const BY_TOP = [0, 1, 2, 3, 4, 5, 6].map((v) => ORIENT.map((f, o) => o).filter((o) => ORIENT[o].t === v)); // 上の目 → 向きの一覧
 
 // 連鎖の割り振り：[{ len 連鎖数, prep 下準備の手数 }…]。余った手は、新しい連鎖・連鎖の続き・下準備に散らす
 function makePlan({ m, c, k }, lv) {
@@ -143,7 +141,7 @@ export function generatePlanned(L, o) {
   const start = rnd() < 0.5 ? pick(W.dice).slice(0, 2) : [f % N, Math.floor(f / N)], m = W.acts.length;
   // 手数だけを決めた短い問題は、もっと少ない手数で全部消せないことも確かめる（調べきれない時は、そのまま出す）
   if (!o.c && !o.k && m > 1 && m <= 4 && solve({ N, start, dice: W.dice }, { ...L, moves, depth: [99, m - 1], maxNodes: 1500 }).found.all) return null;
-  const P = { N, s: start, d: W.dice.map(([x, z, t]) => `${x}${z}${ORIENT[t].t}${ORIENT[t].n}`).join(' '), g: 'all', m };
+  const P = { N, s: start, d: boardText(W.dice), g: 'all', m };
   if (o.c > 1) P.c = o.c;
   if (o.k > 0) P.k = o.k;
   P.a = pathOf(makeState(N, start, W.dice), W.acts.map((s) => s.a), MOVESETS[moves]).trim();

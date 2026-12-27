@@ -10,7 +10,8 @@ import { humanAct } from './input.js';
 import { mouseAct, ptr } from './pointer.js';
 import { endGame } from './flow.js';
 import { tutEvent, tutRecord, tutUpdate } from './tutorial-mode.js';
-import { diceBusy, pzAct, pzUpdate, pzVanish } from './puzzle-mode.js';
+import { diceBusy, pzVanish } from './puzzle-board.js';
+import { pzAct, pzUpdate } from './puzzle-mode.js';
 import { view } from './view.js';
 import { rep, replayInject } from './replay.js';
 

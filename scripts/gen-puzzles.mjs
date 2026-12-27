@@ -3,7 +3,8 @@
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 難易度ごとの手数の範囲に入るものを選ぶ。答え（最短手順）も一緒に保存する。
 // ルールシミュレーターは PureScript（purs/src/PuzzleSim.purs。窓口は scripts/puzzle-sim.mjs）。先に cd purs && npm run build でビルドしておく
-import { LEVELS, generateOne, pad, setAll, setSeed } from '../src/game/puzzle-gen.js';
+import { LEVELS, generateOne, setAll } from '../src/game/puzzle-gen.js';
+import { setSeed } from '../src/game/puzzle-rand.js';
 import { byMoves } from './puzzle-file.mjs';
 
 setSeed(Number(process.env.SEED || 20261209));

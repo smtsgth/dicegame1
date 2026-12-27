@@ -85,7 +85,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   | ハリコ | 前方の宙返り、側転 |
 - 自動作成の条件：手数（1〜20）・連鎖数（2〜20チェイン）・連鎖の本数（1〜20本。消え始めてから続きが途切れるまでが1本）を決められる。どれも無効にでき、無効のものは難しさに合わせて決まる。連鎖数と本数は目標になり（盤面を全部消すことに加えて達成する）、上の窓に「いまの数」が出る。手数が足りない組み合わせ（最低 連鎖数＋本数−1手）は作れない
   - 作り方は `src/game/puzzle-plan-gen.js`：先に答えの手順を決め、それに合うサイコロを逆向きにたどって足し、そのたびに答えを最初から打ち直して確かめる。盤面は数に合わせて 8×8〜10×10。決めた手数で解けることは確かめてあるが、もっと少ない手数で解けることもある。Lv.1〜3 でも飛び降り・押しを使う
-- お題の自動作成：お題解きの画面の「自作」タブで、難しさ（Lv.1〜10）と問題数を決めて「つくる」。専用ソルバー（`src/game/puzzle-gen.js`。幅優先探索で最短手数と答えを求め、8×8 に置いて答えが通ることまで確かめる）を Web Worker（`puzzle-gen-worker.js`）で回し、できた問題は端末に保存して（100 問まで）ほかの段階と同じように遊べる。ルールシミュレーター（`src/game/puzzle-sim.js`）はブラウザと Node で共通で、`scripts/gen-puzzles.mjs`・`scripts/pad-puzzles.mjs` も同じソルバーを使う（`tests/puzzlegen.mjs` が、同じ種なら同じ問題になることなどを確かめる）
+- お題の自動作成：お題解きの画面の「自作」タブで、難しさ（Lv.1〜10）と問題数を決めて「つくる」。専用ソルバー（`src/game/puzzle-solve.js`。盤面を作って問題を選ぶのは `puzzle-gen.js`、答えの確かめは `puzzle-check.js`、乱数は `puzzle-rand.js`。幅優先探索で最短手数と答えを求め、8×8 に置いて答えが通ることまで確かめる）を Web Worker（`puzzle-gen-worker.js`）で回し、できた問題は端末に保存して（100 問まで）ほかの段階と同じように遊べる。ルールシミュレーター（`src/game/puzzle-sim.js`）はブラウザと Node で共通で、`scripts/gen-puzzles.mjs`・`scripts/pad-puzzles.mjs` も同じソルバーを使う（`tests/puzzlegen.mjs` が、同じ種なら同じ問題になることなどを確かめる）
 - 問題は `scripts/gen-puzzles.mjs` が作る。ランダムな盤面を PureScript のルールシミュレーター（`purs/src/PuzzleSim.purs`。ゲームと同じルール）で幅優先探索し、最短手数を求めて難易度ごとに振り分けたもの。`scripts/pad-puzzles.mjs` で 8×8 の盤面に広げている（答えの手順がそのまま通る置き場所を選び、どこでも通らない問題は作り直した問題と入れ替え）。全問、ゲーム本体で答えの手順を再生して解けることを確かめている
 
 ## 設定（タイトル画面）
@@ -160,7 +160,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `flow.js` ゲームの開始と終わり・一時停止・タイトルへ戻る（`pause-panel.js` 一時停止の窓と、音量・速さの小窓）
   - `tutorial-mode.js` チュートリアル
   - `special-mode.js` チュートリアルとお題に共通の、専用の設定への入れ替えと画面の切り替え（`key-caps.js` 「いま押すキー」の案内）
-  - `puzzle-mode.js` お題解き（`puzzle-list.js` 一覧の窓と自動作成、`puzzle-store.js` 解いた印と自作のお題の保存）
+  - `puzzle-mode.js` お題解きの進め方（`puzzle-board.js` 盤面と1手前へ戻す写し、`puzzle-panel.js` 上の窓、`puzzle-list.js` 一覧の窓、`puzzle-gen-ui.js` 自動作成の操作、`puzzle-store.js` 解いた印と自作のお題の保存）
   - `title.js` タイトル画面の釦・題名の飾り・音の提供元の小窓（`title-scene.js` 背景の生き物たち）
   - `settings-ui.js` 設定の窓のつまみ・選択、生き物選び
   - `ai-panel.js` CPU の細かい設定の窓（`ai-summary.js` CPU の数と設定の要約、`ai-slot.js` CPU 1 体ぶんの設定の作り方、`ai-saves.js` 8 組の保存枠、`ai-tip.js` つまみの説明の吹き出し）
