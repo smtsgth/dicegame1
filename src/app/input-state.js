@@ -2,6 +2,7 @@
 import { $, camQuadrant } from './core.js';
 
 export const held = new Map(); // 押している方向 → 押し始めた時刻
+// 一緒に押すキーと、画面の釦で切り替えたやり方
 export const mods = {
   grabHeld: false, grabUsed: false, // K を押している／押している間に方向を使った
   shiftHeld: false, spaceHeld: false, flipHeld: false, // Shift・Space・X を押している

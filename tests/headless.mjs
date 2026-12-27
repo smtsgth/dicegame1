@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { boardSnap } from './snapshot.mjs';
 import { hash } from './hash.mjs';
 
+// ゲームの部分を読む。どれか1つでも画面（document など）に触れると、ここで失敗する
 const { settings } = await import('../src/game/settings.js');
 const { AI_LEVELS, AUTO_DEFAULT, OFF_DEFAULT } = await import('../src/ai.js');
 const { seedRandom } = await import('../src/game/rng.js');
@@ -19,7 +20,7 @@ const golden = JSON.parse(readFileSync(new URL('./golden/replay.json', import.me
 // 各シナリオの前に設定を初期値へ戻すための控え
 const DEFAULTS = JSON.parse(JSON.stringify(settings));
 
-let fails = 0;
+let fails = 0; // 違った場面の数
 for (const sc of SCENARIOS) {
   const t0 = Date.now();
   for (const k of Object.keys(settings)) if (!(k in DEFAULTS)) delete settings[k];
@@ -34,6 +35,7 @@ for (const sc of SCENARIOS) {
   const marks = [], frames = sc.sec * 30;
   for (let i = 1; i <= frames; i++) { update(1 / 30); if (i % 150 === 0) marks.push(hash(JSON.stringify(snap()))); } // 5秒（150 コマ）ごとの盤面を、短い印にして残す
   const end = hash(JSON.stringify(snap()));
+  // 正解と比べて、違えば最初に違った時刻を出す
   const g = golden[sc.name];
   const bad = marks.findIndex((h, k) => h !== g.marks[k]); // 最初に違った所
   const ok = bad < 0 && end === g.end;

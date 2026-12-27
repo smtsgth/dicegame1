@@ -30,6 +30,7 @@ function spread(samples) {
 function entropy(pr) { let e = 0; for (let k = 0; k < OUT; k++) if (pr[k] > 1e-9) e -= pr[k] * Math.log(pr[k]); return e; }
 
 export class Learner {
+  // lr 1回に動かす大きさ・beta 動きを散らばらせる強さ・clip 勾配（直す向きと量）の上限
   constructor(net, { lr = 0.003, beta = 0.01, clip = 5 } = {}) {
     this.net = net; this.lr = lr; this.beta = beta; this.clip = clip;
     const n = net.p.length;

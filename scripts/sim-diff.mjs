@@ -46,6 +46,7 @@ const r = await p.evaluate(async (T) => {
         if (before.has(id)) continue;
         // 模擬の置き場所
         let at = null; for (let i = 0; i < S1.cols.length; i++) { const k = S1.cols[i].indexOf(id); if (k >= 0) { at = `${i % S1.N},${(i / S1.N) | 0},${k}`; break; } }
+        // 持っているか・置き場所・上の目・沈んでいるかを、順に比べる（番号 2 は消えたサイコロなので比べない）
         const held = S1.held === id, rheld = c.held === d;
         if (held !== rheld) { diceOK = false; why = `持つ ${id}`; break; }
         if (held) continue;
@@ -60,6 +61,7 @@ const r = await p.evaluate(async (T) => {
   }
   return { stat, ex, NAMES };
 }, T);
+// 行動ごとの一致した数と、食い違いの例を出す
 for (const j of Object.keys(r.stat)) { const s = r.stat[j]; console.log(r.NAMES[j].padEnd(10), JSON.stringify(s)); for (const e of r.ex[j] || []) console.log('    ', e); }
 for (const e of errors) console.log('ERR', e);
 await close();

@@ -6,6 +6,7 @@ import { DIRS } from './constants.js';
 
 // 手の文字：方向（DIRCH）とやり方（MODECH：「やり方,距離」→ 文字。読み方の表 PZ_KEY の逆引き）
 const DIRCH = 'urdl'; // ↑→↓←
+// 動き方と距離 → 答えの文字（PZ_KEY の逆引き）
 const MODECH = Object.fromEntries(Object.entries(PZ_KEY).map(([ch, [mode, dist]]) => [`${mode},${dist}`, ch]));
 
 // 今の位置から、サイコロを動かさずに行ける所（と、そこまでの道順）

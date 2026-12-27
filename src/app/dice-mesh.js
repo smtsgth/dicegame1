@@ -7,6 +7,7 @@ import { G } from './state.js';
 import { diceGeo, diceMat, fx, scene } from './core.js';
 import { diePose } from './die-pose.js';
 
+// 使い回す入れ物（毎コマ作ると、片付けで画面が止まりやすくなる）
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
 const _col = new THREE.Color(), _white = new THREE.Color(1, 1, 1); // 色の計算用・まっ白
 const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)])); // 目の色を three.js の色にしたもの

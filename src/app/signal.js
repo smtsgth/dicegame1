@@ -40,6 +40,7 @@ export function signal(value) {
 export function effect(fn) {
   // 前に読んだ値とのつながりを切る（条件によって読む値が変わっても、古い値では動かない）
   const forget = () => { for (const readers of run.sources) readers.delete(run); run.sources.clear(); };
+  // 本体：読んでいた値とのつながりを切り、fn を動かしながら付け直す（読む値が変わっても正しく追える）
   function run() {
     forget();
     const outer = running; running = run;

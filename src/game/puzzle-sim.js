@@ -14,6 +14,7 @@ export const makeState = (N, start, dice) => P.makeState(N)(start)(dice);
 const MODE = Object.fromEntries(['normal', 'special', 'jump', 'flip'].map((m) => [m, P.parseMode(m)]));
 // やり方の名前は番号に直して渡す（文字の比較を減らす）
 const actFn = P.actAtModeFnJs;
+// 手を打った後の盤面を返す（S は書き換えない）。打てない手なら null
 export const act = (S, dir, mode = 'normal', dist = 2) => actFn(S, S.cx, S.cz, dir, MODE[mode] ?? P.parseMode(mode), dist);
 // 生き物が (cx, cz) にいるとして手を打つ（{ ...S, cx, cz } を作らずに済む）
 export const actAt = (S, cx, cz, dir, mode = 'normal', dist = 2) => actFn(S, cx, cz, dir, MODE[mode] ?? P.parseMode(mode), dist);

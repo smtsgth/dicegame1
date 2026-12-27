@@ -20,7 +20,7 @@ const CASES = [
 ];
 
 const { page, errors, close } = await openGame();
-const out = {};
+const out = {}; // 場面の名前 → 測った値
 for (const c of CASES) {
   // 同じ場面を REPEAT 回測って、いちばん速かった回を使う（ほかの仕事の影響を除く）
   let best = null;
@@ -44,6 +44,7 @@ for (const c of CASES) {
       const thinks = g.psStats.think - n0;
       return { updateMs: upd / frames, thinkMs: thinks ? (g.psStats.ms - m0) / thinks : 0, thinksPerSec: thinks / c.sec, drawMs: draw / drawN, dice: g.dice().size };
     }, { c });
+    // 進める時間が最も短い回を残す。描く時間は、それとは別に最も短い値
     if (!best || r.updateMs < best.updateMs) best = { ...r, drawMs: best ? Math.min(best.drawMs, r.drawMs) : r.drawMs };
     else best.drawMs = Math.min(best.drawMs, r.drawMs);
   }
@@ -51,6 +52,7 @@ for (const c of CASES) {
 }
 await close();
 
+// 前に --save で残した値（無ければ比べない）
 const base = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')).results : null;
 // 計測値 v を、前の記録 b との割合つきで表示する
 const fmt = (v, b) => (b ? `${v.toFixed(2)}（${b.toFixed(2)} の ${Math.round((v / b) * 100)}%）` : v.toFixed(2));

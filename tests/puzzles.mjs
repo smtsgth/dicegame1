@@ -6,7 +6,8 @@ import { openGame } from './lib.mjs';
 
 const ALL = !process.argv.includes('--quick'); // --quick なら 10 問に1問
 const { page, errors, close } = await openGame();
-const t0 = Date.now();
+const t0 = Date.now(); // 始めた時刻（かかった秒を出す）
+// ページの中で、段階ごとに全部のお題を解く
 const res = await page.evaluate(async (ALL) => {
   const g = window.__game;
   const out = { tried: 0, fails: [] };
@@ -16,6 +17,7 @@ const res = await page.evaluate(async (ALL) => {
   // 条件つきの自動作成（手数・連鎖・本数）でも作って、一緒に確かめる
   setSeed(3); g.PUZZLES.cu = [];
   for (const [m, c, k] of [[20, 0, 0], [0, 20, 0], [0, 0, 20], [20, 10, 11], [8, 3, 2]]) for (const n of [1, 6, 10]) g.PUZZLES.cu.push(generatePlanned(LEVELS[n - 1], { m, c, k }));
+  // lv：段階（自作は cu）
   for (const lv of Object.keys(g.PUZZLES)) {
     const list = g.PUZZLES[lv];
     for (let i = 0; i < list.length; i += ALL || lv === 'cu' ? 1 : 10) {
@@ -41,6 +43,7 @@ const res = await page.evaluate(async (ALL) => {
   return out;
 }, ALL);
 await close();
+// 結果：解けなかったお題は 20 件まで名前を出す
 for (const f of res.fails.slice(0, 20)) console.log('NG ', f);
 if (errors.length) console.log('NG  ページのエラー', errors.slice(0, 3));
 const fails = res.fails.length + (errors.length ? 1 : 0);

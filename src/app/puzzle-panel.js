@@ -1,6 +1,7 @@
 // お題解きの上の窓：目標・条件・残りの回数・一言・釦の出し方
 import { PZ_LEVELS } from '../data/puzzle-levels.js';
 import { PUZZLES } from '../data/puzzles.js';
+import { PUZZLE_RULES } from '../data/texts.js';
 import { pzConds, pzGoalText } from '../game/puzzle-data.js';
 import { G } from './state.js';
 import { $ } from './core.js';
@@ -16,7 +17,7 @@ function pzMessage() {
   if (pz.failed) return `${pz.moves < pz.P.m ? '条件を満たす前に全部消えた' : '回数を使い切った'}……${pz.retryT > 0 ? 'まもなくやり直し（「1手もどす」で続きから）' : '「1手もどす」か「やり直す」で'}`;
   return '';
 }
-const RULES = listHtml(['<b>回数に入る</b>　転がす・押す・サイコロごと跳ぶ', '<b>回数に入らない</b>　歩く・跳ぶ・飛び降りる', '沈んだサイコロは、次にサイコロを動かすと消える']); // はじめに出す説明（箇条書き）
+const RULES = listHtml(PUZZLE_RULES); // はじめに出す説明
 // 付いている条件と、いまの数
 const condHtml = (P) => pzConds(P, G.pz).map((c) => `<li${c.now >= c.need ? ' class="ok"' : ''}>${c.text}（いま ${c.now}${c.unit}）</li>`).join('');
 // お題の名前・目標・手数・手順の表示を更新する

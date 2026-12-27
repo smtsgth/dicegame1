@@ -6,6 +6,7 @@ import { change, opt } from './options.js';
 import { effect } from './signal.js';
 
 const volOf = (k) => opt('partVol')[k] ?? 100; // 0〜200%
+// 声部の楽器の絵
 export const partPic = (k) => `<i class="pic" aria-hidden="true">${partIcon(k)}</i>`;
 export const partSlider = (pre, k, attr = '') => `<input id="${pre}_${k}" type="range" min="0" max="200" step="5" value="100"${attr} />`; // 声部1つぶんのつまみ（0〜200%）
 export const partReset = (k) => `<button type="button" class="pv1" data-k="${k}" title="${PART_NAMES[k]}を 100%（そのまま）に戻す" aria-label="${PART_NAMES[k]}を 100% に戻す">↺</button>`; // 声部1つを 100% に戻す釦
@@ -19,6 +20,7 @@ function syncParts(pre) {
 }
 // 箱 box の中のつまみと「100% に戻す」釦（声部ごと・全部＝resetAll）を設定につなぐ（つまみの表示も、設定に追従させる）
 export function bindParts(box, pre, resetAll) {
+  // 声部 keys の音量を v% にする
   const setVols = (keys, v) => change({ partVol: { ...opt('partVol'), ...Object.fromEntries(keys.map((k) => [k, v])) } });
   const reset = (keys) => { setVols(keys, 100); audio.sfx('ui'); }; // 声部 keys を 100% に戻す
   effect(() => syncParts(pre));

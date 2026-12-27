@@ -1,5 +1,6 @@
 // 設定の窓：つまみ・選択の表示と書き込み、生き物選び、タイトルに出す「いまの設定」（CPU の細かい設定は ai-panel.js、3D プレビューは preview.js）
 import { PARTS, PART_NAMES } from '../data/songs.js';
+import { SPAWN_WORDS } from '../data/texts.js';
 import { AI_LEVELS, nnFields } from '../ai.js';
 import { RISE_TIME, SINK_TIME } from '../game/constants.js';
 import { snap } from '../game/settings.js';
@@ -25,7 +26,7 @@ import { setupTitleScene } from './title-scene.js';
 
 // ---- つまみ・選択 ----
 const fmtSec = (t) => `${+t.toFixed(3)}秒`; // 1/8 秒きざみ（例 2.125秒）
-const pct = (v) => `${v}%`;
+const pct = (v) => `${v}%`; // 割合（値がそのまま % のもの）
 // 設定の項目 → 値の書き方（設定の窓・まとめ・一時停止の窓で共通）
 const FORMAT = {
   size: (v) => `${v} × ${v}`, dens: pct, endFill: pct, players: (v) => `${v}人`,
@@ -34,7 +35,7 @@ const FORMAT = {
   maxStack: (v) => (v === 1 ? '積めない' : `${v}段`), pushMax: (v) => `${v}段`, climb: (v) => `${v}段`, jump1H: (v) => `${v}段`, throwMax: (v) => `${v}マス`,
   chainRate: (v) => (v === 0 ? 'なし' : `+${fmtMul(v)}ずつ`), spawn: pct, riseTime: fmtSec, sinkTime: fmtSec, bgmVol: pct, seVol: pct,
 };
-const valueText = (key) => FORMAT[key](opt(key));
+const valueText = (key) => FORMAT[key](opt(key)); // 項目 key の今の値を文字に（effect の中で呼べば、変わった時に描き直される）
 // 変えた時に、ほかの項目も合わせるもの：初期量は終わる量より少なくしておく
 const FOLLOW = {
   dens: (v) => ({ endFill: opt('endFill') < v + 5 ? Math.min(95, v + 5) : opt('endFill') }),
@@ -84,10 +85,6 @@ for (const [id, key] of [['fxlevel', 'fxLevel'], ['onerange', 'oneRange'], ['con
 // ---- 説明の文と「初期値」釦 ----
 // 湧き上がる・消える速さの初期値（「初期値」釦）
 export const RST_DEFAULT = { riseTime: RISE_TIME, sinkTime: SINK_TIME };
-// 湧く速さの感じ：[この % 未満, 言葉]
-const SPAWN_WORDS = [
-  [70, 'のんびり'], [131, 'ふつう'], [201, 'はやい'], [401, 'とてもはやい'], [701, 'すごくはやい'], [1501, 'あふれる！'], [Infinity, 'あっという間に埋まる！'],
-];
 // 連鎖の倍率の例（一時停止の窓でも使う）
 export const chainHint = () => { opt('chainRate'); return `2連鎖 ×${fmtMul(chainMul(2))}・3連鎖 ×${fmtMul(chainMul(3))}・5連鎖 ×${fmtMul(chainMul(5))}`; }; // chainMul は settings を直接読むので、先に opt で覚えさせる
 bindText('chainhint', chainHint);

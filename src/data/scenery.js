@@ -1,0 +1,59 @@
+// 盤の外の景色のデータ：空・地面・草・花・岩・丘・木の、色と大きさと数。作るのは ../scenery.js と ../gfx/scenery-〜.js
+// [小, 大] と書いた値は、その間の乱数（置くたびに変わる）。長さの 1 はサイコロ1マスぶん。画質で変わる数は display.js の SCENERY_LEVELS
+
+export const GROUND_Y = -1.2; // 地面の高さ
+
+// 空の色：真上・水平線の少し上・水平線の下
+export const SKY = { radius: 180, top: 0x4f9be0, mid: 0xa9d6f5, bot: 0xe3f1ea };
+
+// 地面の絵：下地の色に、土と草のむら（spots）・細かい草の筋（strokes）・小石を重ねる
+export const GROUND_TEX = {
+  size: 1024, base: '#4f7a35',
+  spots: { count: 260, r: [20, 110], alpha: 0.35, soil: '120,96,60', soilRate: 0.18, grass: ['70,110,45', '95,135,55'] }, // soilRate：土の色にする割合
+  // 草の筋：割合の上限 upTo までをその色 rgb・濃さ alpha で描く
+  strokes: { count: 26000, len: [3, 11], width: [0.6, 1.6], kinds: [
+    { upTo: 0.3, rgb: '40,70,25', alpha: [0.3, 0.7] }, { upTo: 0.8, rgb: '90,140,55', alpha: [0.3, 0.7] }, { upTo: Infinity, rgb: '160,190,90', alpha: [0.3, 0.6] },
+  ] },
+  pebbles: { count: 500, rgb: [[120, 170], [110, 150], [90, 120]], alpha: 0.6, r: [0.6, 2] },
+};
+export const GROUND_DISC = 170; // 地面の円の半径
+// 遠くの丘：つぶれた球を円く並べる。dist 盤からの距離、flat 縦のつぶし方、sink 地面に埋める深さ
+export const HILLS = { count: 14, color: 0x5f8f4a, dist: [110, 140], radius: [20, 38], flat: [0.25, 0.45], sink: 3 };
+
+// 草：根元と先の色、1本ごとの色のずれ（hsl の h・s・l）、風の揺れ
+export const GRASS = {
+  width: 0.06, height: 0.5, root: 0x2c4a1c, tip: 0x9cc45a, wind: 0.12,
+  near: 0.75, nearDist: 10, // 4本に3本は、よく見える盤のすぐ近く（端から 10 マスまで）に生やす
+  tilt: [-0.25, 0.25], wide: [0.8, 1.4], tall: [0.6, 1.5], h: [0.2, 0.3], s: [0.4, 0.6], l: [0.65, 1.0],
+};
+// 花：白・黄・ピンク・紫・橙。y は草の上に出る高さ
+export const FLOWERS = { radius: 0.07, y: 0.42, wind: 0.05, tilt: [-0.3, 0.3], size: [0.7, 1.3], colors: [0xffffff, 0xfff27a, 0xff9ec4, 0xb9a6ff, 0xffb14d] };
+// 岩：横・縦・奥行きの伸び縮みと、地面に埋める割合
+export const ROCKS = { color: 0x8d8a82, size: [0.25, 1.1], sx: [0.8, 1.5], sy: [0.5, 0.9], sz: [0.8, 1.4], lift: 0.2 };
+
+// ---- 木 ----
+// どの木も s（大きさの倍率）を掛けて使う。葉のかたまり（cluster）は { r 半径, n 葉の板の枚数, size 板の大きさ }
+export const TREES = {
+  // 大きさ：盤から離れるほど大きく（min から、dist マスごとに 1 ずつ、max まで）、さらに vary の幅でばらつかせる
+  scale: { min: 0.7, max: 1.4, dist: 30, vary: [0.85, 1.15] },
+  thin: { below: 0.95, rate: 0.75 }, // 盤に近い小さな木（below 倍より小さいもの）は、この割合で間引く
+  mix: [[0.45, 'broad'], [0.75, 'pine'], [1, 'birch']], // 種類の割合（乱数がこの値より小さければその木）
+  // 広葉樹：幹のてっぺんに大きな葉のかたまり、途中から出た枝（4〜6本）の先にも
+  broad: {
+    height: [2.6, 3.6], lean: [-0.1, 0.1], trunk: 0.22, crown: { up: 0.6, r: 1.5, n: 70, size: 1.0 },
+    branches: { min: 4, extra: 3, turn: [-0.3, 0.3], from: [0.5, 0.85], rise: [0.5, 1.1], len: [1.2, 1.9], thick: 0.09, leaf: { r: [1.0, 1.4], n: 45, size: 0.9 } },
+  },
+  // 白樺：少し傾いた細い幹に沿って、小さな葉のかたまりを 7 つと、てっぺんに1つ
+  birch: { height: [4, 5.5], lean: [-0.15, 0.15], trunk: 0.13, clumps: { count: 7, at: [0.4, 0.95], off: [-0.6, 0.6], r: [0.75, 1.05], n: 44, size: 0.75 }, crown: { r: 0.9, n: 40, size: 0.75 } },
+  // 針葉樹：まっすぐな幹に、下ほど広い 10 段の葉
+  pine: { height: [5.5, 7.5], trunk: 0.2, trunkTop: 0.92, tiers: 10, leafSize: [0.9, 1.3] },
+  bush: { up: 0.45, r: 0.8, n: 34, size: 0.75, scale: [0.7, 1.3] },
+  leafWind: 0.05,
+};
+// 木の皮の絵：下地の色
+export const BARK = { birch: '#e8e4da', pine: '#5a3e2a', broad: '#5e4632' };
+// 葉の絵：葉1枚の色合い（hsl の h）と、大きさの倍率。needle は針葉樹の小枝（stem 枝の色）
+export const LEAVES = {
+  broad: { hue: [85, 125], scale: 1 }, birch: { hue: [70, 95], scale: 0.8 }, // 白樺は黄緑寄りで、少し小さい
+  needle: { stem: '#3d2a18', hue: [115, 150], sat: [35, 55], light: [18, 34] },
+};

@@ -12,6 +12,7 @@ import { closeSub, partOpen, subOpen, togglePart } from './pause-panel.js';
 import { pzUndo } from './puzzle-mode.js';
 import { rotateCam, tiltCam, toggleCamFix, zoom } from './camera.js';
 import { clearOneShot, held, mods, screenToWorldDir } from './input-state.js';
+import { KEYS } from '../data/storage-keys.js';
 import { loadStr, saveStr } from '../game/storage.js';
 
 window.addEventListener('wheel', (e) => { if (G.state !== 'title') zoom(Math.sign(e.deltaY) * 1.5); }, { passive: true });
@@ -41,9 +42,11 @@ const PAUSE_KEYS = {
   KeyC: () => { if (!G.tut && !G.pz) $('pauseaibtn').click(); }, KeyV: togglePart, KeyD: () => $('pdicebtn').click(),
   KeyN: nextSong, ArrowRight: nextSong, KeyB: prevSong, ArrowLeft: prevSong, KeyS: toggleShuffle, KeyM: toggleMute, KeyT: toTitle,
 };
+// 一時停止から戻るキー
 const RESUME_KEYS = ['KeyP', 'Escape', 'Enter', 'Space'];
 // 遊んでいる間のキー（動きのキーは下の keydown で扱う）
 const undo = (e) => { if (G.pz) { e.preventDefault(); pzUndo(); } };
+// Q・E 視点を回す／R・F 見下ろす角度／Z・C 少しだけ回す。ほかは右の処理のとおり
 const PLAY_KEYS = {
   KeyQ: () => rotateCam(-1), KeyE: () => rotateCam(1), KeyR: () => tiltCam(0.12), KeyF: () => tiltCam(-0.12),
   KeyZ: () => { cam.yawTarget += Math.PI / 12; }, KeyC: () => { cam.yawTarget -= Math.PI / 12; },
@@ -138,6 +141,7 @@ window.addEventListener('pointerdown', () => audio.init());
 // 画面の十字釦：押している間は動き続け、離すか指が外れたら止まる
 document.querySelectorAll('#pad [data-dir]').forEach((b) => {
   const d = Number(b.dataset.dir);
+  // 押した時刻を覚えて1歩動く（押し続けている間の動きは、時刻を見て humanControl が続ける）
   const down = (e) => { e.preventDefault(); held.set(d, performance.now()); humanAct(d); };
   const up = (e) => { e.preventDefault(); held.delete(d); };
   b.addEventListener('pointerdown', down);
@@ -153,14 +157,13 @@ onPress('trickbtn', () => humanTrick(mods.shiftToggle));
 onPress('rotL', () => rotateCam(-1)); onPress('rotR', () => rotateCam(1));
 onPress('camfixbtn', () => toggleCamFix()); onPress('pausebtn', () => togglePause());
 // 下の操作説明を出す／しまう（H キー・右下の釦）。どちらにしたかは覚えておく
-const HELP_KEY = 'korokoro-help';
 // 操作説明の表示・非表示
 function setHelp(on) {
   document.body.classList.toggle('nohelp', !on);
   $('helpbtn').textContent = on ? '⌨ しまう' : '⌨ 操作説明';
-  saveStr(HELP_KEY, on ? '1' : '0'); // 保存できなくても表示は切り替わる
+  saveStr(KEYS.help, on ? '1' : '0'); // 保存できなくても表示は切り替わる
 }
 // 操作説明の切り替え
 function toggleHelp() { setHelp(document.body.classList.contains('nohelp')); }
 $('helpbtn').addEventListener('click', (e) => { toggleHelp(); e.currentTarget.blur(); });
-setHelp(loadStr(HELP_KEY) !== '0');
+setHelp(loadStr(KEYS.help) !== '0');

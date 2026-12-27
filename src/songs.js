@@ -15,11 +15,12 @@ export const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // ---------------------------------------------------------------------------
 // 自動作曲
 // ---------------------------------------------------------------------------
+// 1小節のリズム [{ s 始まり, len 長さ }…]（16分音符の数で）を作る。spb：1小節の 16 分音符の数、density：音の多さ、cadence：曲の終わりの小節か
 function genRhythm(rng, spb, density, cadence) {
   const on = [];
   // 曲の終わりの小節は、少なく打って最後の音を伸ばす
   if (cadence) {
-    on.push(0); if (rng() < 0.6) on.push(spb === 12 ? 4 : 4); on.push(spb === 12 ? 8 : 8);
+    on.push(0); if (rng() < 0.6) on.push(4); on.push(8);
   } else {
     for (let s = 0; s < spb; s++) {
       // 拍の頭ほど鳴りやすい
@@ -48,12 +49,14 @@ function genMelody(rng, chords, spb, density, penta) {
     return m === 3 || m === 6 ? d + (rng() < 0.5 ? 1 : -1) : d;
   };
   for (let b = 0; b < chords.length; b++) {
+    // 最後の小節だけは、終わりらしいリズムにする
     const last = b === chords.length - 1;
     const rhythm = last ? genRhythm(rng, spb, density, true) : b % 2 === 0 ? rA : rB;
     const c = chords[b];
     rhythm.forEach((r, i) => {
       // 拍の頭は、いまの和音の音から近いものを選ぶ
       const strong = r.s % 4 === 0;
+      // 音を選ぶ：最後の音／和音の音／となりの音
       if (last && i === rhythm.length - 1) {
         // 終止は和音の根音へ
         let best = c + 7, bd = 99;
@@ -82,6 +85,7 @@ export function genSong(def) {
   // 種が同じなら、いつも同じ曲になる
   const rng = mulberry32(def.seed * 7919);
   const spb = (def.beats || 4) * 4; // 1小節の 16 分音符の数
+  // 4小節の1区切り：コード進行 prog と、始まる位置から引ける旋律
   const sec = (prog) => {
     const mel = genMelody(rng, prog, spb, def.density, def.penta);
     const map = new Map();

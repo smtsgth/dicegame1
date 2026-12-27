@@ -24,6 +24,7 @@ export const line = (move, mind, modes, think, explore, seed) => JSON.stringify(
   Object.entries(modes).sort(), think, explore, seed]);
 
 let fails = 0, thinks = 0, moves = 0, tPS = 0; // 違った数・考えた回数・手が出た回数・かかった時間
+// 始めた時刻
 const t0 = Date.now();
 for (let r = 0; r < RUNS; r++) {
   const { G, me } = makeWorld();
@@ -42,9 +43,11 @@ for (let r = 0; r < RUNS; r++) {
     if (res.move) moves++;
     const mind = P.mindJs(ctx);
     lines.push(line(res.move, mind, Object.fromEntries(P.modesJs(ctx).map((o) => [o.key, o.n])), ctx.stats.think, ctx.stats.explore, ctx.seed));
+    // 次に行くつもりのマスへ動かして、続きを考えさせる
     const nx = mind.next;
     if (nx && G.inBounds(nx[0], nx[1]) && !G.creatureAt(nx[0], nx[1], me)) { me.x = nx[0]; me.z = nx[1]; }
   }
+  // 速さを測るだけの時は比べない。記録し直す時は書き込み、ふだんは記録と比べる
   if (bench) continue;
   const text = lines.join('\n');
   if (RECORD) { golden.hashes[r] = hash(text); if (r in golden.full) golden.full[r] = text; continue; }

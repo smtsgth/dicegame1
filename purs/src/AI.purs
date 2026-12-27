@@ -1215,6 +1215,7 @@ whim w c here p = do
   g1 <- if p.randWalk then (\mv -> maybe [] (\x -> [ [ x ] ]) mv) <$> explore w c here else pure []
   let
     sc = runFn2 w.surface c.x c.z
+    -- 1マスジャンプ（a）と、サイコロの上からの2マスジャンプ（b）のうち、届く高さのもの
     jumps = do
       dir <- A.range 0 3
       let
@@ -1225,11 +1226,13 @@ whim w c here p = do
         a = if not (blocked w x1 z1) && runFn2 w.surface x1 z1 - sc <= w.jumpH then [ { dir, mode: "jump", dist: Just 1 } ] else []
         b = if isJust here && not (blocked w x2 z2) && runFn2 w.surface x2 z2 - sc <= w.climbH then [ { dir, mode: "jump", dist: Just 2 } ] else []
       a <> b
+    -- 床にいる時だけ：端まで滑らせる／1マスだけ押す
     pushes = if isNothing here then A.concatMap (\dir -> [ { dir, mode: "special", dist: Nothing }, { dir, mode: "flip", dist: Just 1 } ]) (pushDirs w c.x c.z) else []
     fl = flipCands w c here [ 1, 2 ]
     groups = g1 <> nonEmpty p.randJump jumps <> nonEmpty p.randPush pushes <> nonEmpty p.randFlip fl
   if A.null groups then explore w c here
   else do
+    -- 動きの種類を1つ選び、その中から手を1つ選ぶ（手の多い種類にかたよらない）
     gi <- pickIndex (A.length groups)
     let g = fromMaybe [] (A.index groups gi)
     i <- pickIndex (A.length g)

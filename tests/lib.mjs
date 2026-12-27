@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// このリポジトリのフォルダ
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // playwright はこのリポジトリに入れていなければ、NODE_PATH の場所から使う
 const require = createRequire(join(ROOT, 'package.json'));
@@ -22,10 +23,12 @@ export async function openGame({ storage = null } = {}) {
     const t = m.text();
     if ((m.type() === 'error' || m.type() === 'warning') && !t.includes('GL Driver') && !t.includes('GPU stall')) errors.push(`[${m.type()}] ${t}`);
   });
+  // http://game.local/ への通信を横取りして、リポジトリのファイルを返す
   await page.route('http://game.local/**', (r) => {
     let f = decodeURIComponent(new URL(r.request().url()).pathname);
     if (f === '/') f = '/index.html';
     const fp = join(ROOT, f);
+    // リポジトリの外は読ませない
     if (!fp.startsWith(ROOT) || !existsSync(fp)) return r.fulfill({ status: 404, body: 'not found' });
     r.fulfill({ status: 200, contentType: TYPES[extname(fp)] || 'application/octet-stream', body: readFileSync(fp) });
   });
@@ -52,6 +55,7 @@ export async function replay(page, { seed = 1, settings = {}, level = null, fram
     g.seed(seed); // ゲームの乱数（見た目や音の乱数とは別）を固定する
     g.startGame(); g.setState('play');
     const snap = boardSnap({ dice: () => g.dice(), creatures: () => g.creatures, elapsed: () => g.elapsed, fill: () => g.fill });
+    // every コマごとに、途中の盤面も残す
     const marks = [];
     for (let i = 1; i <= frames; i++) {
       g.step(1 / 30);

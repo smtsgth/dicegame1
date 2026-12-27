@@ -27,6 +27,7 @@ function reference(W, all, start, S) {
     const v = list[0].top;
     const pts = Math.round(v * list.length * 10 * chainMul(chain) * (isOne ? 2 : 1));
     out.sinks.push({ dice: list.map((d) => d.id), chain, isOne, owner: ownerId ?? null, v, pts });
+    // 1の目以外が沈む時は、となりにある1の目（oneRange が all なら盤の全部）も一緒に沈める
     if (!isOne) {
       const ones = new Set(), stack = [];
       const add = (n) => { if (get(n).state === 'normal' && !n.anim && n.lv === 0 && n.top === 1 && !ones.has(n)) { ones.add(n); stack.push(n); } };
@@ -35,14 +36,17 @@ function reference(W, all, start, S) {
       if (ones.size) startSinking([...ones], chain, true, [...ones], ownerId);
     }
   }
+  // ここから判定：止まっていて、いちばん上にある1段目のサイコロだけが対象
   const d = start;
   if (!d || d.state !== 'normal' || d.anim || d.lv !== 0 || !isTop(d)) return out;
   const v = d.top;
+  // 1の目：沈んでいるサイコロのとなりなら、一緒に沈む
   if (v === 1) {
     const sink = neighborsOf(d).find((n) => n.state === 'sinking' && !n.anim);
     if (sink) { out.chain = Math.max(1, sink.chain); startSinking([d], Math.max(1, sink.chain), true, [d], d.owner ?? sink.owner); }
     return out;
   }
+  // 2〜6の目：つながった組に沈んでいるものがあれば連鎖、無ければ目の数だけ集まった時に沈む
   const group = floodSameTop(d, v);
   const sinking = group.filter((g) => g.state === 'sinking');
   const normals = group.filter((g) => g.state === 'normal');

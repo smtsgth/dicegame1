@@ -11,7 +11,9 @@ setSeed(Number(process.env.SEED || 20261209));
 setAll(process.env.GOAL === 'all');
 const COUNT = Number(process.env.COUNT || 200); // 難しさごとの問題の数
 
+// 段階 → 作った問題
 const out = {};
+// 始めた時刻（進み具合に、かかった秒を出す）
 const t0 = Date.now();
 // 難しさごとに、ちがう問題が COUNT 問そろうまで作る
 for (const L of LEVELS.filter((l) => !process.env.ONLY || l.key === process.env.ONLY)) {

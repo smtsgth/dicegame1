@@ -8,7 +8,7 @@ import { generatePlanned, planMin } from '../src/game/puzzle-plan-gen.js';
 
 const PER = 4, KEYS = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7'];   // 深い段階は時間がかかるので、速い段階だけ
 setAll(false);
-let made = 0, fails = 0;
+let made = 0, fails = 0; // 作れた問題の数・違反の数
 // 難易度 L の問題を、乱数の種 seed で作る
 const run = (seed, L) => { // 種を決めて PER 問作る
   setSeed(seed); const out = [];
@@ -26,6 +26,7 @@ for (const k of KEYS) {
 }
 // 条件 [手数, 連鎖数, 本数]（0 は無効）。solves（pad の中）が、答えで全部消えて連鎖数・本数も足りるかを見る
 for (const [m, c, k] of [[1, 0, 0], [20, 0, 0], [0, 20, 0], [0, 0, 20], [20, 20, 0], [20, 0, 20], [20, 10, 11], [8, 3, 2], [0, 10, 10]]) {
+  // やさしい・中くらい・難しい段階で、それぞれ試す
   for (const L of [LEVELS[0], LEVELS[4], LEVELS[9]]) {
     const gen = () => { setSeed(11); for (let t = 0; t < 60; t++) { const P = generatePlanned(L, { m, c, k }); if (P) return P; } return null; };
     const P = gen(), ok = !!P && !!pad(P) && (m ? P.m === m : P.m >= planMin({ c, k })) && (P.c || 0) === c && (P.k || 0) === k && JSON.stringify(P) === JSON.stringify(gen());
@@ -33,6 +34,7 @@ for (const [m, c, k] of [[1, 0, 0], [20, 0, 0], [0, 20, 0], [0, 0, 20], [20, 20,
     console.log(`${ok ? 'OK' : 'NG'}  条件 手数${m}・連鎖数${c}・本数${k}  ${L.key}  ${P ? `${P.m}手・${P.N}×${P.N}` : '作れない'}`);
   }
 }
+// 5手では4連鎖・3本は組めないので、作れないのが正しい
 if (generatePlanned(LEVELS[4], { m: 5, c: 4, k: 3 })) { fails++; console.log('NG  手数が足りない条件で問題ができた'); }
 console.log(JSON.stringify({ test: 'puzzlegen', levels: KEYS.length, made, fails }));
 process.exit(fails ? 1 : 0);

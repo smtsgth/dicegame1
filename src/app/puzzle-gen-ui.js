@@ -5,6 +5,7 @@ import { $, audio } from './core.js';
 import { MAX_CUSTOM, addCustom, clearCustom } from './puzzle-store.js';
 
 let onChange; // 自作のお題が増えた・消えた時に呼ぶ関数（puzzle-list.js から受け取る）
+// 起動の時に1度だけ呼ぶ
 export function initPzGen(changed) { onChange = changed; }
 let genW = null; // 作っている係（Worker）。作っていなければ null
 // 自動作成の状態の文字を出す

@@ -9,6 +9,7 @@ import { pzDoneCount, pzIsDone } from './puzzle-store.js';
 
 let pzTab = 'l1'; // 開いている段階のタブ
 let onPick; // 問題を選んだ時に呼ぶ関数（puzzle-mode.js から受け取る）
+// 起動の時に1度だけ呼ぶ
 export function initPzList(pick) { onPick = pick; }
 // 難易度のタブ1つ（名前・説明・解いた数）と、問題の釦1つ
 const tabHtml = ([l, name, sub]) => btnHtml(`${name}<small>${sub}</small><small>${pzDoneCount(l)}/${PUZZLES[l].length}</small>`,

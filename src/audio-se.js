@@ -35,10 +35,7 @@ export class Sfx {
     const t = this.ctx.currentTime + 0.005, S = this.se;
     if (this._sfxSmp(name, t, v, arg1, arg2)) return;
     if (SYN_TUNE[name]) { this[SYN_TUNE[name]](t, v, arg1, arg2); return; }
-    for (const p of SE_SYNTH[name] || []) {
-      const tt = t + (p.at || 0), o = { ...p.o, vol: p.fixed ? p.o.vol : p.o.vol * v };
-      if (p.noise) this.noise(S, tt, p.dur, o); else this.tone(S, p.rand ? p.tone + Math.random() * p.rand : p.tone, tt, p.dur, o);
-    }
+    this.layers(S, SE_SYNTH[name] || [], t, v);
   }
   // ---- 録音の効果音 ----
   // 録音は assets/se/（手で叩くフレームドラム・スリットドラム・ボンゴ・シェイカー・ベルツリー・ウィンドチャイム、

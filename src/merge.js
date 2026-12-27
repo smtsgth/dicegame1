@@ -23,8 +23,7 @@ function mergeGeometries(geos) {
     }
     out.setAttribute(name, new THREE.BufferAttribute(arr, size));
   }
-  // 三角形は頂点の番号で指す（元の形が頂点を共有していればそのまま使う。頂点の計算が1つの頂点につき1回で済む）
-  // 三角形の番号も1本に。後ろの形は、前までの頂点数だけ番号をずらす
+  // 三角形は頂点の番号で指す（元の形が頂点を共有していればそのまま使う。頂点の計算が1つの頂点につき1回で済む）。その番号も1本に。後ろの形は、前までの頂点数だけ番号をずらす
   let nIdx = 0;
   for (const g of geos) nIdx += g.index ? g.index.count : g.attributes.position.count;
   // 頂点が 65535 を超えたら 32 ビットの番号がいる
@@ -55,6 +54,7 @@ export function mergeByMaterial(container, skip = null, { byColor = false } = {}
   const inv = container.matrixWorld.clone().invert();
   const buckets = new Map();
   const victims = []; // まとめ終わったら外す元の形
+  // 子孫を順にたどり、形の写しを組（buckets）に入れていく
   const visit = (o) => {
     if (o === skip) return; // この枝はまとめない（別に動かす部分）
     if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position) {
@@ -80,6 +80,7 @@ export function mergeByMaterial(container, skip = null, { byColor = false } = {}
     for (const ch of keep) { ch.applyMatrix4(v.matrix); v.parent.add(ch); }
     v.parent.remove(v);
   }
+  // 組ごとに1つのメッシュにして、container に戻す
   for (const b of buckets.values()) {
     let mat = [...b.mats][0];
     if (b.mats.size > 1) {
@@ -93,6 +94,7 @@ export function mergeByMaterial(container, skip = null, { byColor = false } = {}
       mat = mat.clone(); mat.color.setRGB(1, 1, 1); mat.vertexColors = true;
     }
     const m = new THREE.Mesh(mergeGeometries(b.geos), mat);
+    // もとの形の写しは、つなぎ終わったので GPU の記憶から外す
     m.castShadow = b.cast; m.receiveShadow = b.receive;
     container.add(m);
     for (const g of b.geos) g.dispose();

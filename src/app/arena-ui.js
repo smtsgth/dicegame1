@@ -9,6 +9,7 @@ import { G } from './state.js';
 import { arenaEntries, oppSpec, trainer } from './weights.js';
 
 const MAX_ENTRIES = 4; // 出られる重みの数（席の数）
+// 選んだ出場者：cur 学習中の重み・cpu ふつうのCPU・ほかは保存枠の id
 const arenaSel = new Set(['cur', 'cpu']);
 let arenaBusy = false; // 対戦を測っている最中か
 // 重み対抗戦の窓：出る重み（2〜4つ）の選択ボタンを作る

@@ -24,8 +24,8 @@ export const DRUMS = {
   none: { k: '', s: '', h: '' },
 };
 
+const BASS_EVEN = [0, 2, 4, 6, 8, 10, 12]; // 下の root8 で根音を刻む所
 // ベースの弾き方。小節の中のステップ（16分音符）→ [和音の何番目の音か（0 根音・1 3度・2 5度）, 長さ（ステップ。0 なら小節いっぱい）, 強さ, 上げる半音]
-const BASS_EVEN = [0, 2, 4, 6, 8, 10, 12]; // root8 で根音を刻む所
 export const BASS = {
   pop: { 0: [0, 6], 6: [0, 2], 8: [2, 4], 12: [0, 3, 0.15, 12] },
   march: { 0: [0, 3], 4: [2, 3], 8: [0, 3], 12: [2, 3] },
@@ -62,6 +62,7 @@ export const SONGS = [
 
 // 声部のキーと、画面に出す名前
 export const PARTS = ['melody', 'piano', 'chords', 'bass', 'drums'];
+// 画面に出す声部の名前
 export const PART_NAMES = { melody: 'メロディ', piano: 'ピアノ', chords: '伴奏の和音', bass: 'ベース', drums: 'ドラム' };
 
 // 曲ごとの声部のつり合い（実際に鳴らして測った音量から決めた倍率。1＝そのまま）

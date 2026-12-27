@@ -1,7 +1,8 @@
-// 効果音と BGM（WebAudio でその場で合成するオリジナル曲 20 曲）。効果音は audio-se.js、BGM は audio-bgm.js、楽器の合成は audio-synth.js。曲のデータは data/songs.js、音の鳴らし方の表は data/sounds.js、曲の自動作成は songs.js
+// 効果音と BGM（WebAudio でその場で合成するオリジナル曲 20 曲）。効果音は audio-se.js、BGM は audio-bgm.js、楽器の合成は audio-synth.js。曲のデータは data/songs.js、音の鳴らし方の表は data/sounds.js、音の通り道の設定値は data/mixer.js、曲の自動作成は songs.js
 import { Bgm } from './audio-bgm.js';
 import { Sfx } from './audio-se.js';
 import { Synth } from './audio-synth.js';
+import { MIXER } from './data/mixer.js';
 import { PARTS, SONG_MIX } from './data/songs.js';
 
 // リバーブ用のインパルス応答（指数で減衰するノイズ）を作る。ctx：音の文脈、secs：長さ、decay：減衰の強さ
@@ -63,8 +64,7 @@ export class AudioSys {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
-    // 音の処理にゆとりを持たせる（0.05 秒の余裕：重い瞬間でも音が途切れにくい。効果音の遅れは気にならない程度）
-    let ctx; try { ctx = new C({ latencyHint: 0.05 }); } catch (e) { ctx = new C(); }
+    let ctx; try { ctx = new C({ latencyHint: MIXER.latency }); } catch (e) { ctx = new C(); }
     this._build((this.ctx = ctx));
   }
 
@@ -85,38 +85,38 @@ export class AudioSys {
   _buildOut(ctx) {
     this.master = ctx.createGain();
     // BGM と効果音は別々に音量をならしてから混ぜる（効果音が鳴っても BGM が押し下げられないように）
-    const comp = (this.bgmComp = compressor(ctx, { threshold: -16, ratio: 4, attack: 0.005, release: 0.2 }));
-    const seComp = (this.seComp = compressor(ctx, { threshold: -14, ratio: 4, attack: 0.003, release: 0.15 }));
+    const comp = (this.bgmComp = compressor(ctx, MIXER.bgmComp));
+    const seComp = (this.seComp = compressor(ctx, MIXER.seComp));
     // 音割れ防止：最後にリミッター（合わせた音が上限近くになった時だけ抑える）と、念のためのやわらかいクリップ
-    const lim = (this.lim = compressor(ctx, { threshold: -2, knee: 0, ratio: 20, attack: 0.002, release: 0.15 }));
-    const clip = shaper(ctx, 1025, (x) => Math.tanh(x * 1.2) / Math.tanh(1.2));
+    const lim = (this.lim = compressor(ctx, MIXER.limiter));
+    const { points, drive } = MIXER.clip, clip = shaper(ctx, points, (x) => Math.tanh(x * drive) / Math.tanh(drive));
     this.master.connect(lim).connect(clip).connect(ctx.destination);
-    this.bgmIn = ctx.createGain(); this.bgmIn.gain.value = 1.2; this.bgmIn.connect(comp).connect(this.master);
+    this.bgmIn = ctx.createGain(); this.bgmIn.gain.value = MIXER.bgmIn; this.bgmIn.connect(comp).connect(this.master);
     // 効果音だけの天井：効果音がいくら重なっても、ここで頭打ちにして BGM 側のリミッターを動かさない
     // （圧縮器は自動で音を持ち上げてしまうので、波形の形で天井を作る：小さい音はそのまま、大きい音だけ丸める）
-    const CEIL = 0.32, KNEE = 0.2;
-    const seLim = (this.seLim = shaper(ctx, 2049, (x) => { const ax = Math.abs(x); return Math.sign(x) * (ax <= KNEE ? ax : KNEE + (CEIL - KNEE) * Math.tanh((ax - KNEE) / (CEIL - KNEE))); }));
-    this.seIn = ctx.createGain(); this.seIn.gain.value = 0.7; this.seIn.connect(seComp).connect(seLim).connect(this.master);
-
+    const { points: n, max, knee } = MIXER.seCeil;
+    const seLim = (this.seLim = shaper(ctx, n, (x) => { const ax = Math.abs(x); return Math.sign(x) * (ax <= knee ? ax : knee + (max - knee) * Math.tanh((ax - knee) / (max - knee))); }));
+    this.seIn = ctx.createGain(); this.seIn.gain.value = MIXER.seIn; this.seIn.connect(seComp).connect(seLim).connect(this.master);
   }
   // 響きと遅れ：効果音・BGM からリバーブへ、リードからディレイへ
   _buildSends(ctx) {
-    this.rev = ctx.createConvolver(); this.rev.buffer = impulse(ctx, 2.4, 2.6);
-    const revOut = ctx.createGain(); revOut.gain.value = 0.5;
+    const { reverb, seSoft: soft, delay } = MIXER;
+    this.rev = ctx.createConvolver(); this.rev.buffer = impulse(ctx, reverb.secs, reverb.decay);
+    const revOut = ctx.createGain(); revOut.gain.value = reverb.out;
     this.rev.connect(revOut).connect(this.master);
 
-    // 効果音はやわらかく：高い所（5kHz より上）をなだらかに削ってから混ぜる
+    // 効果音はやわらかく：高い所をなだらかに削ってから混ぜる
     this.se = ctx.createGain();
-    const seSoft = ctx.createBiquadFilter(); seSoft.type = 'lowpass'; seSoft.frequency.value = 5000; seSoft.Q.value = 0.5;
+    const seSoft = ctx.createBiquadFilter(); seSoft.type = 'lowpass'; seSoft.frequency.value = soft.f; seSoft.Q.value = soft.q;
     this.se.connect(seSoft).connect(this.seIn);
-    const seSend = ctx.createGain(); seSend.gain.value = 0.35; this.se.connect(seSend).connect(this.rev);
+    const seSend = ctx.createGain(); seSend.gain.value = reverb.se; this.se.connect(seSend).connect(this.rev);
 
     this.bgm = ctx.createGain(); this.bgm.connect(this.bgmIn);
-    const bgmSend = ctx.createGain(); bgmSend.gain.value = 0.25; this.bgm.connect(bgmSend).connect(this.rev);
+    const bgmSend = ctx.createGain(); bgmSend.gain.value = reverb.bgm; this.bgm.connect(bgmSend).connect(this.rev);
     // リード用のディレイ
     this.dly = ctx.createDelay(1.0);
-    const fb = ctx.createGain(); fb.gain.value = 0.3;
-    const wet = ctx.createGain(); wet.gain.value = 0.22;
+    const fb = ctx.createGain(); fb.gain.value = delay.feedback;
+    const wet = ctx.createGain(); wet.gain.value = delay.wet;
     this.dly.connect(fb).connect(this.dly);
     this.dly.connect(wet).connect(this.bgm);
     this.leadBus = ctx.createGain();
@@ -125,10 +125,10 @@ export class AudioSys {
   _buildParts(ctx) {
     // 倍音を1つの発振器にまとめる波形の置き場（音を軽くする）、オルガン全体で共有する回転スピーカーの揺れ
     this.waves = {};
-    this.rotary = ctx.createOscillator(); this.rotary.frequency.value = 6; this.rotaryAmt = ctx.createGain(); this.rotaryAmt.gain.value = 0.1;
+    this.rotary = ctx.createOscillator(); this.rotary.frequency.value = MIXER.rotary.rate; this.rotaryAmt = ctx.createGain(); this.rotaryAmt.gain.value = MIXER.rotary.depth;
     this.rotary.connect(this.rotaryAmt); this.rotary.start();
     // 弦楽器のビブラート（全部の弦の音で共有して軽く）
-    this.strLfo = ctx.createOscillator(); this.strLfo.frequency.value = 5.3; this.strVib = ctx.createGain(); this.strVib.gain.value = 7;
+    this.strLfo = ctx.createOscillator(); this.strLfo.frequency.value = MIXER.strings.rate; this.strVib = ctx.createGain(); this.strVib.gain.value = MIXER.strings.depth;
     this.strLfo.connect(this.strVib); this.strLfo.start();
     this.parts = { melody: this.leadBus };
     for (const k of ['drums', 'bass', 'chords', 'piano']) { const g = ctx.createGain(); this.parts[k] = g; }
@@ -140,12 +140,12 @@ export class AudioSys {
     if (!this.ctx) return;
     this.master.gain.value = this.muted ? 0 : 1;
     this.se.gain.value = this.seVol;
-    this.bgm.gain.value = this.bgmVol * 0.55;
+    this.bgm.gain.value = this.bgmVol * MIXER.bgmMax;
     // 声部の音量：曲ごとのつり合い（SONG_MIX）× 設定（partVol、1＝100%）
     const mix = (this.def && SONG_MIX[this.song]) || {};
     for (const k of PARTS) if (this.parts[k]) this.parts[k].gain.value = (mix[k] ?? 1) * (this.partVol[k] ?? 1);
   }
-  setMuted(m) { this.muted = m; this.applyVolume(); }
+  setMuted(m) { this.muted = m; this.applyVolume(); } // 音を全部消す／戻す（設定の音量は変えない）
 
   // ---- 合成の部品 ----
   // 発振器 osc にやわらかいビブラートをかける（少し遅れてかかり始める）
@@ -184,16 +184,25 @@ export class AudioSys {
     (filt ? this._lowpass(osc, t, dur, { filt, q, fenv, fa }) : osc).connect(g).connect(dest);
     osc.start(t); osc.stop(t + dur + 0.05);
   }
+  // 表 list の発振器とノイズを重ねて鳴らす（合成の効果音 SE_SYNTH と太鼓 DRUM_SYNTH の形）。v：大きさ（fixed の音には掛けない）
+  layers(dest, list, t, v) {
+    for (const p of list) {
+      const tt = t + (p.at || 0), o = { ...p.o, vol: p.fixed ? p.o.vol : p.o.vol * v };
+      if (p.noise) this.noise(dest, tt, p.dur, o); else this.tone(dest, p.rand ? p.tone + Math.random() * p.rand : p.tone, tt, p.dur, o);
+    }
+  }
   // ノイズ（シャーッ・ザッ）を鳴らす。フィルタの種類・周波数・掃引を o で指定
   noise(dest, t, dur, o = {}) {
     const ctx = this.ctx;
     const { vol = 0.2, type = 'highpass', f = 5000, q = 1, sweep = 0 } = o;
+    // 用意してある1秒の雑音を流し、フィルタで狙った高さだけ残す
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const bq = ctx.createBiquadFilter(); bq.type = type; bq.frequency.setValueAtTime(f, t); bq.Q.value = q;
     if (sweep) bq.frequency.exponentialRampToValueAtTime(sweep, t + dur);
     const g = ctx.createGain();
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(bq).connect(g).connect(dest);
+    // 毎回ちがう所から流して、同じ音のくり返しに聞こえないように
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
   }
 }

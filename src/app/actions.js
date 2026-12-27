@@ -51,6 +51,7 @@ const DO = {
     sfx('jump', vol); sfx('roll', vol * 0.7);
     return true;
   },
+  // 転がす：足元のサイコロ here を dir へ1マス
   roll(c, a, { here, dir, vol }) { startRoll(c, here, dir); sfx('roll', vol); return true; },
   push(c, a, { dir, vol }) { // 押し飛ばし：列をまるごと dist マス滑らせる（下から順に動かすと同じ段に積まれる）
     for (const d of [...colAt(a.x, a.z)]) startSlide(c, d, dir, a.dist);
@@ -117,6 +118,7 @@ function throwDie(c, dir) {
   const [dx, dz] = DIRS[dir], k = Math.abs(T.x - c.x) + Math.abs(T.z - c.z), a = release(c, T.x, T.z, dir);
   // 間の列や生き物の上を越える高さの弧。くるくる回って落ち、出る目は回った数で変わる
   const arc = Math.max(0.8 + 0.12 * k, T.top + 0.9 - Math.min(a.p0.y, a.p1.y)); // 遠くへ投げるほど高く
+  // 90度回すのを 0〜3 回（乱数）。空中では 2〜5 回ぶん回って、転がった目で落ちる
   const quarter = () => Math.floor(rand() * 4), angle = (2 + quarter()) * Math.PI / 2;
   d.anim = { ...a, dur: 0.3 + 0.07 * k, angle, arc, twAxis: new THREE.Vector3(dx, 0, dz), twist: quarter() * Math.PI / 2 }; // 横向きのひねりも入れて、6つの目のどれも出るように
   sfx('jump', r.vol);
@@ -126,6 +128,7 @@ function throwDie(c, dir) {
 // 跳び越えるマスのいちばん高い所（積んだサイコロの上・そこにいる生き物の頭）
 // 生き物の頭の高さ（跳び越える時の障害物として数える）
 const CREATURE_H = 0.95;
+// マス (x, z) にある物の、いちばん上の高さ（サイコロの上に生き物がいれば、その頭まで）
 const obstacleTop = (x, z, self) => (inBounds(x, z) ? surfaceY(x, z) + (creatureAt(x, z, self) ? CREATURE_H : 0) : 0);
 // 2マス跳ぶとき、間のマスの上を飛び越えるのに要る弧の高さ（生き物の足が間のマスの上にいるあいだ、障害物より上を通る）
 function jumpArcMin(c, fx0, fz0, tx, tz) {

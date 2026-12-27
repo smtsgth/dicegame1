@@ -1,8 +1,9 @@
 // CPU の窓の説明の吹き出し：つまみを動かしている間は項目の説明、ニューラルの見出しの「？」ではその説明
 import { AI_PARAM_DEFS, aiTipText } from '../ai.js';
+import { NN_TIPS } from '../data/texts.js';
 import { $ } from './core.js';
-import { NN_TIPS } from './nn-slot-ui.js';
 
+// 吹き出しの部品（1つを使い回す）
 const aiTip = document.createElement('div'); aiTip.id = 'aitip'; aiTip.hidden = true; aiTip.setAttribute('role', 'tooltip'); document.body.appendChild(aiTip);
 let aiTipTimer = 0, mark = null; // mark：いま説明を出している「？」（つまみの説明の間は null）
 // 吹き出しを、部品 el の上（入らない時は下）に出す。x：指す所の横の位置

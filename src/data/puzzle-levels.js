@@ -9,7 +9,6 @@ PZ_LEVELS.push(['cu', '自作', '自動作成']); // 自動で作ったお題（
 // お題の間だけ使う設定（時間・湧き上がり・カウントダウンなし、積み上げは3段まで、など）。終わると遊ぶ前の設定に戻る
 export const PZ_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, oneRange: 'link', countdown: 0, camFix: true };
 export const PZ_VANISH = 0.7; // 最後まで沈んで消えるまでの秒数
-export const PZ_STORE = 'korokoro-puzzles11'; // 問題を作り直したら番号を上げる（前の問題の「解いた」印を引き継がない）
 // 答えの文字（方向に続く字）→ [やり方, 距離, 押すキーの表示]（s:Shift j:Space J:Shift+Space x:X X:Shift+X）
 export const PZ_KEY = { '': ['normal', 2, ''], s: ['special', 2, 'Shift ＋ '], j: ['jump', 2, 'Space ＋ '], J: ['jump', 1, 'Shift ＋ Space ＋ '], x: ['flip', 2, 'X ＋ '], X: ['flip', 1, 'Shift ＋ X ＋ '] };
 

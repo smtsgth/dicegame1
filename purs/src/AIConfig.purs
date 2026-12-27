@@ -167,11 +167,13 @@ aiParamDefs =
   , { key: "delay", label: "考える時間", kind: RangeItem, min: 0.0, max: 2.0, step: 0.05, fmt: Just (Fixed 2 "" "秒"), tip: Nothing, off: false }
   , { key: "randomness", label: "気まぐれ", kind: RangeItem, min: 0.0, max: 1.0, step: 0.02, fmt: Just (Percent), tip: Nothing, off: true }
   , { key: "whimBurst", label: "気まぐれが続く手数", kind: RangeItem, min: 0.0, max: 20.0, step: 1.0, fmt: Just (Plain "" "手"), tip: Nothing, off: false }
+  -- ---- 何を好むか（手の点数に掛ける重み）
   , { key: "chainLove", label: "チェイン好き", kind: RangeItem, min: 0.0, max: 10.0, step: 0.1, fmt: Just (Percent), tip: Just "沈んでいるサイコロに同じ目を繋げて消す（チェイン）手をどれだけ好むか", off: true }
   , { key: "setup", label: "準備上手", kind: RangeItem, min: 0.0, max: 20.0, step: 0.1, fmt: Just (Percent), tip: Just "同じ目を寄せ集めて、あとで消せるように準備する手をどれだけ好むか", off: true }
   , { key: "oneLove", label: "1の目を連鎖に繋ぐ", kind: RangeItem, min: 0.0, max: 20.0, step: 0.1, fmt: Just (Percent), tip: Just "1の目を連鎖に巻き込んで一緒に消す手をどれだけ好むか", off: true }
   , { key: "bigLove", label: "大きい目の連鎖好き", kind: RangeItem, min: 0.0, max: 20.0, step: 0.1, fmt: Just (Percent), tip: Just "大きい目（5・6）で消す・連鎖する手をどれだけ好むか（小さい目の手は控えめに）", off: true }
   , { key: "chainLong", label: "長連鎖狙い", kind: RangeItem, min: 0.0, max: 30.0, step: 0.1, fmt: Just (Percent), tip: Just "今続いている連鎖を切らさず、長い連鎖を狙う手をどれだけ好むか", off: true }
+  -- ---- どの動きをどのくらい使うか
   , { key: "jump1", label: "1マスジャンプの頻度", kind: RangeItem, min: 0.0, max: 1.0, step: 0.05, fmt: Just (Percent), tip: Nothing, off: true }
   , { key: "jumpFar", label: "2マス跳び越しの頻度", kind: RangeItem, min: 0.0, max: 1.0, step: 0.05, fmt: Just (Percent), tip: Nothing, off: true }
   , { key: "flip1", label: "サイコロごとジャンプの頻度", kind: RangeItem, min: 0.0, max: 1.0, step: 0.05, fmt: Just (Percent), tip: Nothing, off: true }
@@ -186,13 +188,16 @@ aiParamDefs =
   , { key: "pushSeek", label: "押せるサイコロを探しに行く頻度", kind: RangeItem, min: 0.0, max: 1.0, step: 0.05, fmt: Just (Percent), tip: Nothing, off: true }
   , { key: "pushSlide", label: "押し飛ばしで端まで滑らせる割合", kind: RangeItem, min: 0.0, max: 1.0, step: 0.05, fmt: Just (Percent), tip: Nothing, off: true }
   , { key: "grabRate", label: "持ち上げて投げる頻度", kind: RangeItem, min: 0.0, max: 1.0, step: 0.05, fmt: Just (Percent), tip: Nothing, off: true }
+  -- ---- 消した後の空中技
   , { key: "trickRate", label: "空中技の頻度", kind: RangeItem, min: 0.0, max: 1.0, step: 0.05, fmt: Just (Percent), tip: Nothing, off: true }
   , { key: "trickLv", label: "空中技の難しさ", kind: RangeItem, min: 1.0, max: 10.0, step: 1.0, fmt: Just (Plain "Lv." ""), tip: Nothing, off: false }
+  -- ---- 動く速さと、跳ぶ高さ
   , { key: "walkSpeed", label: "歩く速さ", kind: RangeItem, min: 0.5, max: 30.0, step: 0.1, fmt: Just (Fixed 1 "×" ""), tip: Nothing, off: false }
   , { key: "rollSpeed", label: "転がす速さ", kind: RangeItem, min: 0.5, max: 30.0, step: 0.1, fmt: Just (Fixed 1 "×" ""), tip: Nothing, off: false }
   , { key: "jumpSpeed", label: "ジャンプの速さ", kind: RangeItem, min: 0.5, max: 30.0, step: 0.1, fmt: Just (Fixed 1 "×" ""), tip: Nothing, off: false }
   , { key: "jumpArc", label: "ジャンプの高さ（見た目）", kind: RangeItem, min: 0.5, max: 5.0, step: 0.1, fmt: Just (Fixed 1 "×" ""), tip: Nothing, off: false }
   , { key: "flipArc", label: "サイコロごと跳ぶ高さ（見た目）", kind: RangeItem, min: 0.5, max: 5.0, step: 0.1, fmt: Just (Fixed 1 "×" ""), tip: Nothing, off: false }
+  -- ---- 使う・使わないの切り替え
   , { key: "jump", label: "ジャンプを使う", kind: BoolItem, min: 0.0, max: 0.0, step: 0.0, fmt: Nothing, tip: Nothing, off: false }
   , { key: "push", label: "押し飛ばしを使う", kind: BoolItem, min: 0.0, max: 0.0, step: 0.0, fmt: Nothing, tip: Nothing, off: false }
   , { key: "flip", label: "サイコロごとジャンプを使う", kind: BoolItem, min: 0.0, max: 0.0, step: 0.0, fmt: Nothing, tip: Nothing, off: false }

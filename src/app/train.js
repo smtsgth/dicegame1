@@ -9,6 +9,8 @@ import { toTitle } from './flow.js';
 import { playGame } from './selfplay.js';
 import { isMimic, toSamples, transferList } from './packing.js';
 import { changed, ctl, levelName, loadBrain, mean, oppSpec, save, trackBest, trainer } from './weights.js';
+import { KEYS } from '../data/storage-keys.js';
+import { MIMIC_TEXT } from '../data/texts.js';
 import { loadStr, saveStr } from '../game/storage.js';
 
 export * from './weights.js';
@@ -26,21 +28,23 @@ const IMITATE_UPDATES = 900, EVAL_EVERY = 5, EVAL_GAMES = 2;
 // 試合は Web Worker の群れ（並列数ぶん）で同時に回す。1 回の更新ぶん（並列数と 4 の大きい方）の試合を同じ重みで回し終えてから学ぶ。
 // Worker が作れない端末では、メインスレッドで 1 試合ずつ回す。
 // 並列数（同時に回す試合の数）の初期値：コア数 −1（スマホは 2）まで。端末に覚えた値があればそれ
-const PAR_KEY = 'korokoro-nn-par';
 const maxPar = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)); // 並列の上限：CPU の数より1つ少なく（画面のために空ける）、8 まで
 trainer.par = Math.min(maxPar(), /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 2 : maxPar());
 // 前に選んだ並列の数
-const savedPar = +loadStr(PAR_KEY); if (savedPar >= 1) trainer.par = Math.min(savedPar, 8);
+const savedPar = +loadStr(KEYS.nnPar); if (savedPar >= 1) trainer.par = Math.min(savedPar, 8);
 trainer.gpu = 4;   // 1 回の更新に使う試合数（多いほど安定、少ないほど更新が速い）
-const savedGames = +loadStr(PAR_KEY + '-games'); if (savedGames >= 4) trainer.gpu = Math.min(savedGames, 32);
+// 前に選んだ、1回の更新に使う試合数
+const savedGames = +loadStr(KEYS.nnGames); if (savedGames >= 4) trainer.gpu = Math.min(savedGames, 32);
+// 1回の更新に使う試合数を n に近い 4 の倍数（4〜32）にして、端末に残す
 export function setGames(n) {
   trainer.gpu = Math.max(4, Math.min(32, Math.round(n / 4) * 4 || 4));
-  saveStr(PAR_KEY + '-games', String(trainer.gpu));
+  saveStr(KEYS.nnGames, String(trainer.gpu));
   changed();
 }
+// 同時に回す試合の数を n（1〜8）にして、端末に残す。次に学習を始めた時から使う
 export function setPar(n) {
   trainer.par = Math.max(1, Math.min(8, n | 0 || 1));
-  saveStr(PAR_KEY, String(trainer.par));
+  saveStr(KEYS.nnPar, String(trainer.par));
   changed();
 }
 
@@ -119,15 +123,10 @@ const games = (kind, n, my) => (pool.length ? runGames(kind, n) : playInline(kin
 
 // 基礎の学習は 3 段：ふつうのCPUの動きを見る → 自分で動いた局面をふつうのCPUに直してもらう → 先読みが選んだ動きを写す
 export const mimicKind = () => (trainer.updates < IMITATE_UPDATES / 3 ? 'imitate' : trainer.updates < IMITATE_UPDATES * 2 / 3 ? 'dagger' : 'distill');
-// 学習中の文：基礎の学習は段ごと、そのあとは相手ごと
-const MIMIC_TEXT = {
-  imitate: () => `「${levelName()}」のCPUのまねで基礎を学習中…`,
-  dagger: () => `自分で動いた局面を「${levelName()}」のCPUに直してもらいながら学習中…`,
-  distill: () => '先読みで選んだ動きを写して学習中…',
-};
+// 学習中の文：基礎の学習（まね）は段ごと、そのあとは相手ごと。m：いまの仕事（'eval' なら強さの測定）
 function statusText(m) {
   if (m === 'eval') return '強さを測っています…';
-  if (trainer.phase === 'imitate') return MIMIC_TEXT[mimicKind()]();
+  if (trainer.phase === 'imitate') return MIMIC_TEXT[mimicKind()].replace('{level}', levelName());
   return trainer.opp.mode === 'cpu' ? `「${levelName()}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
 }
 
