@@ -23,6 +23,19 @@ try {
   // タイトル
   check('タイトルが出る', await visible('title'));
   check('始めるボタンがある', await visible('startbtn'));
+  // 小さな盤面：矢印でメニューを動き、下へ抜けると生き物選び、上で戻る。選んだものが設定に入る
+  const on = (id) => ev((id) => document.querySelector(`#${id} .stagebtn.on`)?.textContent, id);
+  check('メニューは始めスタートに乗っている', (await on('menustage')) === 'スタート');
+  await page.keyboard.press('ArrowRight');
+  check('矢印キーでとなりの項目へ移る', (await on('menustage')) === 'チュートリアル' && await ev(() => document.activeElement.id === 'tutbtn'));
+  await page.hover('#setbtn');
+  check('マウスを乗せた項目へ移る', (await on('menustage')) === '設定');
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');
+  check('矢印キーで生き物を選べる', (await on('species')) === 'ピョン' && await ev(() => window.__game.settings.species === 1 && document.getElementById('pickname').textContent.startsWith('ピョン')));
+  await page.click('#colors [data-i="2"]');
+  check('色を選べる', await ev(() => window.__game.settings.species === 1 && window.__game.settings.color === 2));
+  await page.click('#species [data-i="0"]');
+  check('押して生き物を選べる（色は1つ目に戻る）', await ev(() => window.__game.settings.species === 0 && window.__game.settings.color === 0));
 
   // 自分で遊ぶゲーム（CPU 3人）
   await ev(() => { const g = window.__game; g.seed(7); Object.assign(g.settings, { players: 4, control: 'human', size: 12, countdown: 0, time: 0 }); });

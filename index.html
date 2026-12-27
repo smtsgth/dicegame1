@@ -103,28 +103,32 @@
   <div class="panel wide">
     <div class="ttlbar"><div class="ttlside" id="ttll"></div><h1><span class="ttlspark">✦</span><span id="ttlname"></span><span class="ttlspark r">✦</span></h1><div class="ttlside" id="ttlr"></div></div>
     <p class="lead">モフを動かしてサイコロを転がそう。上面の目が同じサイコロを <b>目の数以上</b> つなげると沈んで消える！</p>
+    <!-- 選ぶ項目：1〜6 の目のサイコロに1つずつ。選んだサイコロへ、自分の生き物が跳び移る（title-menu.js） -->
+    <nav id="menustage" class="stage" aria-label="メニュー">
+      <canvas aria-hidden="true"></canvas>
+      <button id="startbtn" type="button" class="stagebtn"><b>スタート</b></button>
+      <button id="tutbtn" type="button" class="stagebtn"><b>チュートリアル</b></button>
+      <button id="pzbtn" type="button" class="stagebtn"><b>お題解き</b></button>
+      <button id="replaybtn" type="button" class="stagebtn"><b>成績・リプレイ</b></button>
+      <button id="trainbtn" type="button" class="stagebtn"><b>自己対戦学習</b></button>
+      <button id="setbtn" type="button" class="stagebtn"><b>設定</b></button>
+    </nav>
     <div class="titlegrid">
-    <!-- 生き物選び：見本・名前・能力値・色・種類 -->
+    <!-- 生き物選び：サイコロに乗って並ぶ生き物から選ぶ（picker.js）。横に名前・能力値・色 -->
     <div id="picker">
       <div class="pickhead">あなたの生き物</div>
-      <canvas id="preview" width="160" height="160"></canvas>
-      <div id="pickname"></div>
-      <div id="pickstats" class="abstats"></div>
-      <div id="colors"></div>
-      <div id="species"></div>
+      <div id="species" class="stage" role="group" aria-label="生き物の種類"><canvas aria-hidden="true"></canvas></div>
+      <div id="pickinfo">
+        <div><div id="pickname"></div><div id="colors"></div></div>
+        <div id="pickstats" class="abstats"></div>
+      </div>
     </div>
-    <!-- 今の設定のまとめと、設定の窓を開く釦 -->
+    <!-- 今の設定のまとめ -->
     <div id="setsum">
       <div class="pickhead">いまの設定</div>
       <dl id="setsumlist"></dl>
-      <button id="setbtn" type="button" class="big alt">⚙ 設定</button>
     </div>
     </div>
-    <button id="startbtn" class="big">スタート</button>
-    <button id="tutbtn" class="big alt">チュートリアル</button>
-    <button id="pzbtn" class="big alt">お題解き</button>
-    <button id="replaybtn" class="big alt">成績・リプレイ</button>
-    <button id="trainbtn" class="big alt">自己対戦学習</button>
     <button id="creditbtn" class="ibtn alt small" type="button" title="音源・字体 提供元" aria-label="音源・字体 提供元"><svg aria-hidden="true"><use href="#i-note"/></svg><svg class="fontico" aria-hidden="true"><use href="#i-font"/></svg><span class="lbl">音源・字体 提供元</span></button>
   </div>
 </div>

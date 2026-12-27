@@ -1,20 +1,17 @@
-// 設定の窓：つまみ・選択の表示と書き込み、生き物選び、タイトルに出す「いまの設定」（CPU の細かい設定は ai-panel.js、3D プレビューは preview.js）
+// 設定の窓：つまみ・選択の表示と書き込み、タイトルに出す「いまの設定」（CPU の細かい設定は ai-panel.js、生き物選びは picker.js）
 import { PARTS, PART_NAMES } from '../data/songs.js';
 import { SPAWN_WORDS } from '../data/texts.js';
 import { AI_LEVELS, nnFields } from '../ai.js';
 import { RISE_TIME, SINK_TIME } from '../game/constants.js';
 import { snap } from '../game/settings.js';
 import { chainMul } from '../game/rules.js';
-import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
-import { pickerPreviewSet, spIcon } from './preview.js';
 import { $, COUNT_STEP, applyQuality, audio, maxPR, camera, dynRes, renderer } from './core.js';
 import { fmtMul } from './match.js';
 import { fmtTime } from './hud.js';
 import { setCamFix } from './camera.js';
 import { aiLevel } from './ai-summary.js';
 import { presetSlot } from './ai-slot.js';
-import { abilityHtml, btnHtml, swatchHtml } from './html.js';
 import { change, opt, refreshOptions } from './options.js';
 import { bindParts, partPic, partReset, partSlider } from './part-volume.js';
 import './set-song.js';
@@ -118,28 +115,6 @@ $('partvols').innerHTML = PARTS.map((k) => {
   return `<span class="row2 pv">${partPic(k)}<span class="pvn">${PART_NAMES[k]}</span>${slider}<b id="pvv_${k}">100%</b>${partReset(k)}</span>`;
 }).join('');
 bindParts('partvols', 'pv', 'partresetall');
-
-// ---- 生き物選び（プレビューは preview.js） ----
-effect(() => {
-  // 種類・色・能力値・回る見本を、今の選び方で描く
-  const species = opt('species'), color = opt('color'), sp = SPECIES[species];
-  $('species').innerHTML = SPECIES.map((s, i) => btnHtml(spIcon(i, i === species ? color : 0) + s.name, { cls: 'sp', on: i === species, data: { i } })).join('');
-  $('colors').innerHTML = sp.colors.map((c, i) => swatchHtml(c, sp.colorNames[i], i === color, { i })).join('');
-  $('pickname').textContent = `${sp.name}（${sp.colorNames[color]}）`;
-  $('pickstats').innerHTML = abilityHtml(sp.ab);
-  pickerPreviewSet(species, color);
-});
-// 観戦では自分のキャラクターを使わないので薄くする
-effect(() => { $('picker').classList.toggle('dim', opt('control') !== 'human'); });
-$('species').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  // 種類を変えたら、色は1つ目に戻す
-  change({ species: Number(b.dataset.i), color: 0 }); audio.init(); audio.sfx('ui');
-});
-$('colors').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  change({ color: Number(b.dataset.i) }); audio.sfx('ui');
-});
 
 // 画面の大きさが変わったら、カメラと描く大きさを合わせる
 window.addEventListener('resize', () => {
