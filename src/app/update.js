@@ -1,6 +1,7 @@
 // 1フレームぶんゲームを進める：時計・湧き上がり・サイコロと生き物の動き・CPU の思考・終わる判定
 import * as THREE from '../../vendor/three.module.min.js';
 import { SPAWN_BEAM } from '../data/effects.js';
+import { FALL, LAND_DUST } from '../data/moves.js';
 import { COUNT_STEP, PIP_COLORS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { settings } from '../game/settings.js';
@@ -34,13 +35,13 @@ function landEffects(d, A) {
   const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
   if (A.type === 'roll') view.audio.sfx('rollend', volAt(p, creatures[d.owner]) * 0.8); // 次の面に倒れた「コトン」
   else if (A.type === 'flip' || A.type === 'fall') {
-    view.fx.dust(p, A.soft ? 3 : A.type === 'flip' ? 10 : 6);
+    view.fx.dust(p, LAND_DUST[A.soft ? 'soft' : A.type]);
     const v = volAt(p, creatures[d.owner]) * (A.soft ? 0.5 : 1);
     view.audio.sfx('land', v);
     if (!A.soft) G.shake = Math.max(G.shake, 0.1 * v);
   } else if (A.type === 'slide' && A.dist > 1 && d.lv === 0) {
     p.y = 0.1;
-    view.fx.dust(p, 8); G.shake = Math.max(G.shake, 0.06 * volAt(p));
+    view.fx.dust(p, LAND_DUST.slide); G.shake = Math.max(G.shake, 0.06 * volAt(p));
     view.audio.sfx('land', volAt(p));
   }
 }
@@ -51,7 +52,7 @@ function finishAnim(d) {
   if (A.type === 'roll' || A.type === 'flip') settleTurn(d, A);
   if (A.type === 'roll' && A.fromLv > d.lv) {
     // 積んだ上から転がり落ちた：下まで落とす
-    d.anim = { type: 'fall', t: 0, dur: 0.1 + 0.09 * (A.fromLv - d.lv), y0: A.fromLv + 0.5 };
+    d.anim = { type: 'fall', t: 0, dur: FALL.secs + FALL.perLv * (A.fromLv - d.lv), y0: A.fromLv + 0.5 };
     return;
   }
   landEffects(d, A);
@@ -60,29 +61,36 @@ function finishAnim(d) {
   // お題：サイコロの動きが全部止まったら、その手より前から沈んでいたサイコロはすぐ盤面から外す（見た目は沈みながら消える）
   if (G.pz && !view.diceBusy()) view.pzVanish(false);
 }
-// サイコロの動き・沈み・湧き上がりを 1 コマ進める
-// 状態：anim 動いている最中／sinking 沈み中（h が 0 になったら消す）／rising 湧き上がり中（h が 1 になったら普通になる）
+// 動いている最中のサイコロを進める。終わったら後始末へ
+function stepMoving(d, dt) {
+  const A = d.anim;
+  A.t += dt / A.dur;
+  if (A.t < 1) return;
+  if (A.type === 'held') A.t = 1; else finishAnim(d); // 持っている間はそのまま
+}
+// 沈み中のサイコロを進める。h が 0 になったら消す
+function stepSinking(d, dt) {
+  // お題では、次にサイコロを動かす手が終わるまで沈みかけで残り（チェインを繋げられる）、その後は最後まで沈んで消える
+  const sk = sinkStep(d, dt, !!G.pz, PZ_VANISH);
+  d.h = sk.h;
+  if (!sk.gone) return;
+  // 消える瞬間：かけらと小さなきらめき
+  const p = new THREE.Vector3(worldX(d.x), d.lv + 0.1, worldZ(d.z));
+  if (volAt(p) > 0.05 && settings.fxLevel !== 'calm') { view.fx.shards(p, PIP_COLORS[d.top], 5); view.fx.star(p, PIP_COLORS[d.top], 1.2, 0.35); }
+  if (d.vanish) dice.delete(d); else removeDie(d); // お題で外したサイコロは盤面にもういない
+}
+// 湧き上がり中のサイコロを進める。h が 1 になったら普通のサイコロになる
+function stepRising(d, dt) {
+  const rs = riseStep(d, dt);
+  d.h = rs.h;
+  if (rs.done) { d.state = 'normal'; checkMatch(d); }
+}
+// 全部のサイコロを 1 コマ進める（途中で消える物があるので、写しの上で回す）
 function updateDice(dt) {
   for (const d of [...dice]) {
-    if (d.anim) {
-      d.anim.t += dt / d.anim.dur;
-      if (d.anim.t >= 1 && d.anim.type === 'held') d.anim.t = 1; // 持っている間はそのまま
-      else if (d.anim.t >= 1) finishAnim(d);
-    } else if (d.state === 'sinking') {
-      // お題では、次にサイコロを動かす手が終わるまで沈みかけで残り（チェインを繋げられる）、その後は最後まで沈んで消える
-      const sk = sinkStep(d, dt, !!G.pz, PZ_VANISH);
-      d.h = sk.h;
-      if (sk.gone) {
-        // 消える瞬間：かけらと小さなきらめき
-        const p = new THREE.Vector3(worldX(d.x), d.lv + 0.1, worldZ(d.z));
-        if (volAt(p) > 0.05 && settings.fxLevel !== 'calm') { view.fx.shards(p, PIP_COLORS[d.top], 5); view.fx.star(p, PIP_COLORS[d.top], 1.2, 0.35); }
-        if (d.vanish) dice.delete(d); else removeDie(d); // お題で外したサイコロは盤面にもういない
-      }
-    } else if (d.state === 'rising') {
-      const rs = riseStep(d, dt);
-      d.h = rs.h;
-      if (rs.done) { d.state = 'normal'; checkMatch(d); }
-    }
+    if (d.anim) stepMoving(d, dt);
+    else if (d.state === 'sinking') stepSinking(d, dt);
+    else if (d.state === 'rising') stepRising(d, dt);
   }
 }
 
@@ -96,17 +104,17 @@ function stepAnim(c, dt) {
   c.anim = null;
   if (a.kind !== 'jump' && a.kind !== 'hop') return;
   const p = new THREE.Vector3(worldX(c.x), surfaceY(c.x, c.z), worldZ(c.z)); // 着地
-  view.fx.dust(p, a.kind === 'jump' ? 8 : 5);
+  view.fx.dust(p, LAND_DUST[a.kind]);
   view.audio.sfx('land', volAt(p, c));
+}
+// 消した後の空中技を決める（大きな連鎖では2つ続ける）
+function showTrick(c) {
+  const L = c.trickPending; c.trickPending = 0;
+  startTricks(c, L, L >= 7 && rand() < 0.5 ? 2 : 1);
 }
 // 手の空いた CPU の番：待っている空中技があれば決め、無ければ考えて動く（nn なら nnThink、そうでなければ cpuThink）。空中技の最中は考えない
 function cpuTurn(c, dt) {
-  if (c.trickPending && !c.tricks && !c.held) {
-    // 消した後の空中技（大きな連鎖では2つ続ける）
-    const L = c.trickPending; c.trickPending = 0;
-    startTricks(c, L, L >= 7 && rand() < 0.5 ? 2 : 1);
-    return;
-  }
+  if (c.trickPending && !c.tricks && !c.held) { showTrick(c); return; }
   if (c.tricks || !thinkTick(c, dt)) return;
   const mv = c.ai.nn ? nnThink(c) : cpuThink(c); if (!mv) return;
   if (brain.watch && !c.ai.nn) brain.watch(c, mv);

@@ -19,11 +19,12 @@ const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(); // 使い回�
 // 生き物・サイコロの見た目の足元の高さ（いるサイコロの上面。お題で消えかけのサイコロも含む）
 const visY = (x, z) => (at(x, z) ? surfaceY(x, z) : ghostY(x, z)); // 見た目の足元（お題の消えかけのサイコロも含む）
 
+// 手が空いているか（動いている・技の最中・持っている・倒れている のどれでもない）
+const isFree = (c) => !(c.anim || c.tricks || c.held || c.faint);
 // 自分の生き物が好きな時に出す空中技（J：Lv.2〜4、Shift+J：大技 Lv.7〜9）。動いている間・持っている間・技の最中は出せない
 export function humanTrick(big = false) {
   const c = G.human;
-  if (rep.play && !rep.driving) return false;
-  if (!c || G.state !== 'play' || G.tut || c.anim || c.tricks || c.held || c.faint) return false;
+  if ((rep.play && !rep.driving) || G.state !== 'play' || G.tut || !c || !isFree(c)) return false;
   // 技の難しさ：大きく消したほど難しく、少しばらつかせる
   const L = (big ? 8 : 3) + Math.floor(rand() * 3) - 1;
   startTricks(c, L, big ? 2 : 1);
@@ -31,27 +32,33 @@ export function humanTrick(big = false) {
   return true;
 }
 const _te = new THREE.Euler(0, 0, 0, 'YXZ'), _tc = new THREE.Vector3(); // 空中技の回転の計算用
-// 今の技の高さ・回転を足す。終わったら null
+const STILL = { y: 0, rx: 0, ry: 0, rz: 0, squash: 0 }; // 技の合間：体は動かさない
+// 技 tr の途中（k：進み 0〜1）の高さと回転。踏み切り・着地はゆっくり、空中ですばやく回る
+function trickPose({ h, rx = 0, ry = 0, rz = 0 }, k) {
+  const e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
+  return { y: Math.sin(Math.PI * k) * h, rx: rx * e, ry: ry * e, rz: rz * e, squash: k > TRICK.land ? (1 - k) * 10 : 0 };
+}
+// i 番目の技の始まり：音と、技の名前（1回だけ）
+function announceTrick(c, i) {
+  if (c.trickShown >= i) return;
+  c.trickShown = i; audio.sfx('jump', 0.8);
+  const { x, y, z } = c.mesh.position;
+  popup(_tc.set(x, y + TRICK.name, z), `${c.tricks[i].name}！`, 'chain', c.slotColor);
+}
+// i 番目の技の着地：音と土ぼこり（1回だけ）
+function landTrick(c, i) {
+  if (c.trickLanded === i) return;
+  c.trickLanded = i; audio.sfx('land', 0.5); fx.dust(_tc.copy(c.mesh.position), 6);
+}
+// 今の技の高さ・回転 { y, rx, ry, rz, squash 着地の縮み }。技をしていない・終わった時は null
 function applyTrick(c) {
-  if (!c.tricks || !c.tricks.length) return null;
-  // 続けてする技のうち、今の時間に当たるもの
+  // 続けてする技のうち、今の時間に当たるものを探す。1つの技は「跳んで回る（dur 秒）→ 着地してひと呼吸（TRICK.rest 秒）」
   let t = c.trickT;
-  for (let i = 0; i < c.tricks.length; i++) {
-    const tr = c.tricks[i];
-    if (t < 0) return { y: 0, rx: 0, ry: 0, rz: 0, squash: 0 };
-    if (t < tr.dur) {
-      const k = t / tr.dur, e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k); // 踏み切り・着地はゆっくり、空中ですばやく回る
-      if (c.trickShown < i) {
-        c.trickShown = i; audio.sfx('jump', 0.8);
-        popup(_tc.set(c.mesh.position.x, c.mesh.position.y + TRICK.name, c.mesh.position.z), `${tr.name}！`, 'chain', c.slotColor);
-      }
-      return { y: Math.sin(Math.PI * k) * tr.h, rx: (tr.rx || 0) * e, ry: (tr.ry || 0) * e, rz: (tr.rz || 0) * e, squash: k > TRICK.land ? (1 - k) * 10 : 0 };
-    }
+  for (const [i, tr] of (c.tricks || []).entries()) {
+    if (t < 0) return STILL;
+    if (t < tr.dur) { announceTrick(c, i); return trickPose(tr, t / tr.dur); }
     t -= tr.dur;
-    if (t < TRICK.rest) { // 着地してひと呼吸
-      if (c.trickLanded !== i) { c.trickLanded = i; audio.sfx('land', 0.5); fx.dust(_tc.copy(c.mesh.position), 6); }
-      return { y: 0, rx: 0, ry: 0, rz: 0, squash: 1 - t / TRICK.rest };
-    }
+    if (t < TRICK.rest) { landTrick(c, i); return { ...STILL, squash: 1 - t / TRICK.rest }; }
     t -= TRICK.rest;
   }
   return null;

@@ -62,25 +62,25 @@ function pzSetup(lv, i, phase = 'try') {
 // お題での動き：サイコロが止まってから1手を打ち、手数を数える。戻せるように前の状態も覚える
 export function pzAct(c, dir, mode, dist) {
   if (diceBusy()) return false; // サイコロが止まってから次の手
-  const before = G.pz.phase === 'try' ? pzSnapshot() : null;
-  const ok = actRaw(c, dir, mode, dist);
-  if (!ok) return false;
+  const trying = G.pz.phase === 'try', before = trying ? pzSnapshot() : null;
+  if (!actRaw(c, dir, mode, dist)) return false;
   // サイコロを動かした手だけを、回数に数える
-  const moved = (c.anim && c.anim.type === 'ride') || diceBusy();
-  if (!moved) return true;
+  if (c.anim?.type !== 'ride' && !diceBusy()) return true;
   G.pz.dm++;
   for (const d of [...dice]) if (d.vanish) dice.delete(d); // 次の手が始まったら、消えかけのサイコロは消し切る
-  if (G.pz.phase === 'try') {
-    if (G.pz.solved || G.pz.moves >= G.pz.P.m) {
-      // もう動かせない：元に戻す
-      pzRestore(before); audio.sfx('bump', 0.6);
-      toast(G.pz.solved ? 'クリア済み！次の問題へ' : 'もう動かせない（もどす・やり直し）');
-      return false;
-    }
-    G.pz.history.push(before);
-    G.pz.moves++;
-    pzUI();
+  return !trying || pzCount(before);
+}
+// 自分で解いている時の1手を数える。もう動かせなければ、手の前の盤面 before に戻して false
+function pzCount(before) {
+  const { solved, moves, P, history } = G.pz;
+  if (solved || moves >= P.m) {
+    pzRestore(before); audio.sfx('bump', 0.6);
+    toast(solved ? 'クリア済み！次の問題へ' : 'もう動かせない（もどす・やり直し）');
+    return false;
   }
+  history.push(before);
+  G.pz.moves++;
+  pzUI();
   return true;
 }
 const PZ_AUTO_NEXT = 3.2; // クリアしてから次の問題へ進むまでの秒数

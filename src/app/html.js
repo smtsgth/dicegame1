@@ -2,8 +2,9 @@
 export const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // 釦の HTML。cls 見た目の class／on 選ばれているか／data 押された時に見る値 { 名前: 値 }／title 説明／pressed 押し込みの状態（読み上げ用）／disabled 押せない／style
 export function btnHtml(html, { cls = '', on = false, data = {}, title = '', pressed, disabled = false, style = '' } = {}) {
+  const attr = (name, v) => (v ? ` ${name}="${esc(v)}"` : ''); // 空なら付けない
   const attrs = Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')
-    + (pressed === undefined ? '' : ` aria-pressed="${!!pressed}"`) + (title && ` title="${esc(title)}"`) + (style && ` style="${style}"`) + (disabled ? ' disabled' : '');
+    + (pressed === undefined ? '' : attr('aria-pressed', String(!!pressed))) + attr('title', title) + attr('style', style) + (disabled ? ' disabled' : '');
   return `<button type="button" class="${[cls, on && 'on'].filter(Boolean).join(' ')}"${attrs}>${html}</button>`;
 }
 // 色を選ぶ丸い釦（c：0xRRGGBB）

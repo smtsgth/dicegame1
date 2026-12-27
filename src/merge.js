@@ -3,39 +3,37 @@ import * as THREE from '../vendor/three.module.min.js';
 
 const ATTRS = ['position', 'normal', 'uv']; // まとめた形に残す頂点の情報（位置・法線・絵の座標）
 
-// 同じ材質の形（ジオメトリ）をひとつにまとめる。位置・法線・UV（あれば色）を連結する
-function mergeGeometries(geos) {
-  // 頂点の数を合わせる
-  let total = 0;
-  for (const g of geos) total += g.attributes.position.count;
-  const out = new THREE.BufferGeometry();
-  const names = geos[0].attributes.color ? [...ATTRS, 'color'] : ATTRS;
-  // 情報の種類ごとに、全部の形の値を1本の配列へ順につなぐ
-  for (const name of names) {
-    const size = name === 'uv' ? 2 : 3;
-    const arr = new Float32Array(total * size);
-    let off = 0;
-    for (const g of geos) {
-      const a = g.attributes[name];
-      // その情報を持たない形の分は 0 のまま飛ばす
-      if (a) arr.set(a.array.subarray(0, a.count * size), off);
-      off += g.attributes.position.count * size;
-    }
-    out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+const vertsOf = (g) => g.attributes.position.count; // 形の頂点の数
+const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
+// 頂点の情報 name を、全部の形ぶん1本の配列へ順につなぐ。total：頂点の数の合計
+function joinAttr(geos, name, total) {
+  const size = name === 'uv' ? 2 : 3, arr = new Float32Array(total * size);
+  let off = 0;
+  for (const g of geos) {
+    const a = g.attributes[name];
+    if (a) arr.set(a.array.subarray(0, a.count * size), off); // その情報を持たない形の分は 0 のまま
+    off += vertsOf(g) * size;
   }
-  // 三角形は頂点の番号で指す（元の形が頂点を共有していればそのまま使う。頂点の計算が1つの頂点につき1回で済む）。その番号も1本に。後ろの形は、前までの頂点数だけ番号をずらす
-  let nIdx = 0;
-  for (const g of geos) nIdx += g.index ? g.index.count : g.attributes.position.count;
-  // 頂点が 65535 を超えたら 32 ビットの番号がいる
-  const idx = total > 65535 ? new Uint32Array(nIdx) : new Uint16Array(nIdx);
+  return new THREE.BufferAttribute(arr, size);
+}
+// 三角形を指す頂点の番号も1本につなぐ。後ろの形は、前までの頂点の数だけ番号をずらす
+// （元の形が頂点を共有していればそのまま使うので、頂点の計算が1つの頂点につき1回で済む）
+function joinIndex(geos, total) {
+  const n = sum(geos, (g) => (g.index ? g.index.count : vertsOf(g)));
+  const idx = total > 65535 ? new Uint32Array(n) : new Uint16Array(n); // 頂点が 65535 を超えたら 32 ビットの番号がいる
   let at = 0, base = 0;
   for (const g of geos) {
-    if (g.index) for (let i = 0; i < g.index.count; i++) idx[at++] = g.index.array[i] + base;
-    // 番号を持たない形は、頂点が並んだ順の三角形
-    else for (let i = 0; i < g.attributes.position.count; i++) idx[at++] = i + base;
-    base += g.attributes.position.count;
+    const count = g.index ? g.index.count : vertsOf(g);
+    for (let i = 0; i < count; i++) idx[at++] = (g.index ? g.index.array[i] : i) + base; // 番号を持たない形は、頂点が並んだ順の三角形
+    base += vertsOf(g);
   }
-  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return new THREE.BufferAttribute(idx, 1);
+}
+// 同じ材質の形（ジオメトリ）をひとつにまとめる。位置・法線・UV（あれば色）を連結する
+function mergeGeometries(geos) {
+  const total = sum(geos, vertsOf), out = new THREE.BufferGeometry();
+  for (const name of geos[0].attributes.color ? [...ATTRS, 'color'] : ATTRS) out.setAttribute(name, joinAttr(geos, name, total));
+  out.setIndex(joinIndex(geos, total));
   out.computeBoundingSphere();
   return out;
 }

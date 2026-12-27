@@ -154,3 +154,5 @@ export function volAt(pos, owner) {
   const d = Math.hypot(pos.x - view.cam.target.x, pos.z - view.cam.target.z);
   return THREE.MathUtils.clamp(1.15 - d / 18, 0, 1);
 }
+// 生き物 c のいる所の音の大きさ（遠いほど小さい）
+export const hearVol = (c) => volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);

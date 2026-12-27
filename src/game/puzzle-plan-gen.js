@@ -139,6 +139,8 @@ function startSpot(dice, N) {
   const f = pick(floor); // サイコロの上から始める時も引いておく（乱数の順番を変えると、同じ種から違う問題になる）
   return rnd() < 0.5 ? pick(dice).slice(0, 2) : [f % N, Math.floor(f / N)];
 }
+// 手数だけを決めた短い問題（2〜4手）が、もっと少ない手数で全部消せてしまうか（調べきれない時は、消せないとみなす）
+const hasShorter = (P, L, m) => m > 1 && m <= 4 && solve(P, { ...L, depth: [99, m - 1], maxNodes: 1500 }).found.all;
 // 条件つきの問題を1つ作る（作れなければ null）。L：難易度、o：条件 { m, c, k }
 export function generatePlanned(L, o) {
   if (o.m && o.m < planMin(o)) return null;
@@ -149,8 +151,7 @@ export function generatePlanned(L, o) {
   const W = build(plan, N, moves, lv * 0.02);
   if (!W || !allSunk(W.S)) return null;
   const start = startSpot(W.dice, N), m = W.acts.length;
-  // 手数だけを決めた短い問題は、もっと少ない手数で全部消せないことも確かめる（調べきれない時は、そのまま出す）
-  if (!o.c && !o.k && m > 1 && m <= 4 && solve({ N, start, dice: W.dice }, { ...L, moves, depth: [99, m - 1], maxNodes: 1500 }).found.all) return null;
+  if (!o.c && !o.k && hasShorter({ N, start, dice: W.dice }, { ...L, moves }, m)) return null;
   const P = { N, s: start, d: boardText(W.dice), g: 'all', m };
   if (o.c > 1) P.c = o.c;
   if (o.k > 0) P.k = o.k;

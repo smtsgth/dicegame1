@@ -55,16 +55,16 @@ export function nnThink(c, rng = rand) {
   if (!net) return null;
   const x = observe(c, bx, bm), mask = bm;
   if (!mask.some((v) => v)) return null;
-  if (brain.teach) brain.teach(c, x, mask); // 学習用：この局面でふつうのCPUならどうするかを聞く
+  brain.teach?.(c, x, mask); // 学習用：この局面でふつうのCPUならどうするかを聞く
   const p = softmax(net.forward(x).z, mask, bp, brain.explore);
-  if (brain.probe) brain.probe(c);
-  const depth = c.ai?.nnDepth === undefined ? 2 : c.ai.nnDepth | 0; // 決めていなければ 2 手先まで（幅 24 なら、以前の 4 手・幅 8 より速くて強い。3 手以上はさらに強いが、時間が増える）
+  brain.probe?.(c);
+  const { nnDepth = 2, nnMix } = c.ai || {}, depth = nnDepth | 0; // 決めていなければ 2 手先まで（幅 24 なら、以前の 4 手・幅 8 より速くて強い。3 手以上はさらに強いが、時間が増える）
   if (depth > 0) {
     const a = searchPick(c, depth, mask, p);
-    if (a >= 0) { if (brain.pick) brain.pick(c, x, mask, a); note(c, x, mask, a); return ACTIONS[a]; }
+    if (a >= 0) { brain.pick?.(c, x, mask, a); note(c, x, mask, a); return ACTIONS[a]; }
     // 先読みで決まらなかった時（併用）：重みの代わりに、通常の CPU がこの席の強さ・性格の設定で考える（動かないと決めたら null のまま、次の思考まで待つ）。
     // 先読みなし（depth 0）では使わない（いつも通常の CPU と同じ動きになってしまう）
-    if (c.ai?.nnMix) return cpuThink(c);
+    if (nnMix) return cpuThink(c);
   }
   const a = sample(mask, p, rng());
   note(c, x, mask, a);
