@@ -9,22 +9,17 @@
 //   - 開始時より 0.3 以上よくなる手が無ければ null を返す（そのときは先読みせず、重みの方策どおりに動く）。
 import * as board from './board.js';
 import { faces } from './orient.js';
-import { DEEP_DEPTH, DEEP_W, DEFAULT_W, act, hashOf, makeSim, moveTimes, orientId, rivalGain, value as simValue } from './nn-sim.js';
-import { features, valueState } from './nn-value.js';
+import { DEEP_DEPTH, DEEP_W, DEFAULT_W, act, hashOf, makeSim, moveTimes, orientId, rivalGain, value } from './nn-sim.js';
 
 // ---- 読み方の設定 ----
-// 設定：w＝盤面の評価の重み、width＝ビームの幅（各手で残す盤面の数）、beta＝価値関数の混ぜ具合、budget＝時間上限（ミリ秒、0＝なし）
+// 設定：w＝盤面の評価の重み、width＝ビームの幅（各手で残す盤面の数）、budget＝時間上限（ミリ秒、0＝なし）
 //   band＝一番よい手と「ほぼ同じ価値」とみなす幅（nn.js が、この幅に入る手の中から重みの好みで選ぶ）／minGain＝開始時よりこれだけ良くなる手が無ければ、先読みの答えを出さない
 //   gamma＝深い手ほど価値の伸びを割り引く率（1＝割り引かない。1 未満だと、早く得られる手を好む）
 // width 24・band 0 は、300〜400 試合ずつ比べて決めた（幅 8→24 で大きく強くなり、24 より広げても伸びは小さい）。gamma<1 は弱くなったので使わない
 // w は浅い先読み、deepW は DEEP_DEPTH 手以上の先読みで使う評価の係数（nn-sim.js）
 // rival：最初の一手ごとに、ほかの生き物が次の 1 手で取れる分の rival 倍を引く（取られそうな塊を残さず、相手が取れる塊は先に取る。0＝読まない）。
 // 0.25 は、偏りのない 800 試合ずつで比べて決めた：おに相手の 1 位が 39.6%→44.4%、ふつう・つよい相手でも悪くならない。大きくすると弱くなる
-// beta：学習した価値関数をどれだけ足すか（0＝使わない。測ったところ効果が見えなかったので、いまは使わない）
-export const searchCfg = { w: { ...DEFAULT_W }, deepW: { ...DEEP_W }, width: 24, beta: 0, budget: 0, band: 0, minGain: 0.3, gamma: 1, rival: 0.25 };
-const vbuf = new Float32Array(34); // 価値関数に渡す特徴量の置き場（使い回し）
-// 盤面の良さ＝手で決めた評価（nn-sim.js の value）＋ beta × 学習した価値関数。beta が 0 の間は前者だけ
-const value = (S, w) => simValue(S, w) + (valueState.net && searchCfg.beta ? searchCfg.beta * valueState.net.predict(features(S, vbuf)) : 0);
+export const searchCfg = { w: { ...DEFAULT_W }, deepW: { ...DEEP_W }, width: 24, budget: 0, band: 0, minGain: 0.3, gamma: 1, rival: 0.25 };
 // 実際の盤面（board.js）と生き物 c の状態を、nn-sim.js の模擬の盤面に写す。
 //   cols：マスごとの、下から順のサイコロ番号の並び／o：サイコロごとの向き番号／s：沈み具合（0 普通・1 沈み中）／
 //   ch：連鎖の数／occ：ほかの生き物がいるマス（通れない）／held：持っているサイコロ（無ければ -1）／
