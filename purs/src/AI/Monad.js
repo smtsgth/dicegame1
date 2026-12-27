@@ -1,4 +1,4 @@
-// 思考の手順が共有する「覚えておくこと」の箱（AI.purs の AI の中身）。
+// 思考の手順が共有する「覚えておくこと」の箱（Monad.purs の AI の中身）。
 // 考え始めに Ctx から作り、考え終わりに新しい Ctx として取り出す（渡された Ctx は書き換えない）
 export const newBox = (ctx) => ({ seed: ctx.seed, mind: ctx.mind, stats: ctx.stats });
 export const boxCtx = (b) => ({ seed: b.seed, mind: b.mind, stats: b.stats }); // 置き場 → 外へ返す形
