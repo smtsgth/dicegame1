@@ -1,5 +1,6 @@
 // 端末の保存場所（localStorage）で使う名前の一覧。名前を変えると、それまでの保存が読めなくなるので注意
 // 読み書きは ../game/storage.js
+// 名前の頭の korokoro- は、ゲームの前の名前から。変えると、前に保存した設定・成績・重みが読めなくなるので、そのままにする
 export const KEYS = {
   settings: 'korokoro-settings', // 設定
   aiSaves: 'korokoro-aisaves', // CPU設定の保存枠

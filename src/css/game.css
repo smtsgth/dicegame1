@@ -143,7 +143,7 @@ body.nohelp #helpbtn { opacity: .8; }
   box-shadow: 0 12px 40px rgba(60,80,120,.25), 0 0 0 1px rgba(40,60,100,.06); text-align: center; margin: auto; }
 .panel.wide { max-width: 860px; }
 /* 題名・見出し・説明の文 */
-h1 { margin: 0 0 6px; font-size: 34px; color: var(--accent); text-shadow: 0 2px 0 var(--accent-shade); } h1 small { font-size: 20px; color: var(--pink); }
+h1 { margin: 0 0 6px; font-size: 34px; color: var(--accent); text-shadow: 0 2px 0 var(--accent-shade); }
 h2 { margin: 0 0 12px; }
 .lead { color: var(--ink2); line-height: 1.6; margin: 6px 0; }
 /* タイトル画面：左に生き物選び、右に今の設定（狭い画面は縦に並べる） */
