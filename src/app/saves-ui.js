@@ -1,7 +1,8 @@
 // 学習の窓の「保存した重み」：保存枠の一覧・保存・呼び出し・削除・ファイルの書き出しと読み込み
 import { $, audio } from './core.js';
 import { btnHtml, esc, miniBtn } from './html.js';
-import { MAX_SAVES, deleteWeights, exportWeights, importWeights, listSaves, loadWeights, loaded, saveWeights, trainer } from './weights.js';
+import { loaded, trainer } from './train-state.js';
+import { MAX_SAVES, deleteWeights, exportWeights, importWeights, listSaves, loadWeights, saveWeights } from './weight-slots.js';
 
 let onChange; // 重みが変わった時に呼ぶ（学習の窓の表示を作り直す）
 let saveSel = '';   // 保存先の枠（空なら新しい枠）

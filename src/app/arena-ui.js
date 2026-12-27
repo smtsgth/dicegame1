@@ -6,7 +6,9 @@ import { $, audio, saveSettings } from './core.js';
 import { startGame } from './flow.js';
 import { btnHtml, esc, fmtN } from './html.js';
 import { G } from './state.js';
-import { arenaEntries, oppSpec, trainer } from './weights.js';
+import { oppSpec } from './opponent.js';
+import { trainer } from './train-state.js';
+import { arenaEntries } from './weight-slots.js';
 
 const MAX_ENTRIES = 4; // 出られる重みの数（席の数）
 // 選んだ出場者：cur 学習中の重み・cpu ふつうのCPU・ほかは保存枠の id

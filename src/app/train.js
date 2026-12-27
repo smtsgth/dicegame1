@@ -1,6 +1,6 @@
 // ニューラル CPU の対戦学習：画面を描かず、ゲームの中身（update）だけを回して自己対戦し、方策勾配で重みを育てる
 // 4体すべてがニューラル CPU（同じ重みを共有）の自己対戦で学び、ときどき「ふつう」のCPUとも対戦して強さを測る
-// 試合は Web Worker の群れで並列に回し、重みの更新も専用の Worker で行う。重みの置き場・保存枠・ファイルは weights.js
+// 試合は Web Worker の群れで並列に回し、重みの更新も専用の Worker で行う。いまの重みは weights.js、保存枠とファイルは weight-slots.js
 import { brain } from '../game/nn.js';
 import { Learner } from '../game/nn-learn.js';
 import { G } from './state.js';
@@ -8,11 +8,17 @@ import { audio, fx } from './core.js';
 import { toTitle } from './flow.js';
 import { playGame } from './selfplay.js';
 import { isMimic, toSamples, transferList } from './packing.js';
-import { changed, ctl, levelName, loadBrain, mean, oppSpec, save, trackBest, trainer } from './weights.js';
+import { levelName, oppSpec } from './opponent.js';
+import { changed, ctl, mean, trainer } from './train-state.js';
+import { loadBrain } from './weight-slots.js';
+import { save, trackBest } from './weights.js';
 import { KEYS } from '../data/storage-keys.js';
 import { MIMIC_TEXT } from '../data/texts.js';
 import { loadStr, saveStr } from '../game/storage.js';
 
+export * from './opponent.js';
+export * from './train-state.js';
+export * from './weight-slots.js';
 export * from './weights.js';
 // IMITATE_UPDATES：基礎の学習（まね・dagger・distill の 3 段）の更新回数。これを超えたら自己対戦／他CPU対戦へ進む
 // EVAL_EVERY：何回の更新ごとに強さを測るか／EVAL_GAMES：測る試合数

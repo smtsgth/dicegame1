@@ -2,65 +2,11 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { BITS, CONFETTI_COLORS, DUST, DUST_COLOR, FIREWORK, HOMING, MAX_BITS, MAX_SPARKS, POOL_CAP, SHARD_COLORS } from './data/effects.js';
 import { beamTexture, glowTexture, starTexture } from './gfx/fx-textures.js';
-import { SPARK_FRAG, SPARK_VERT, addInstanceAlpha } from './gfx/shaders.js';
-
-// 同じ形・同じ材質の演出をまとめて1回で描く入れ物（インスタンスメッシュ）。毎フレーム begin → put → end
-// 色と不透明度はインスタンスごとに持つ（不透明度はシェーダーに足す）
-class Pool {
-  // geo 形・mat 材質・cap 入る数・renderOrder 重ねる順番
-  constructor(scene, geo, mat, cap, { renderOrder = 0 } = {}) {
-    this.cap = cap;
-    this.mesh = new THREE.InstancedMesh(geo, mat, cap);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.setColorAt(0, new THREE.Color());
-    this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    // インスタンスごとの不透明度：形は入れ物ごとに写しを使う（属性を足すので）
-    this.alpha = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage);
-    this.mesh.geometry = geo.clone();
-    this.mesh.geometry.setAttribute('iAlpha', this.alpha);
-    mat.onBeforeCompile = addInstanceAlpha;
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = renderOrder;
-    this.mesh.count = 0;
-    // 空のときは描かない。ただし土ぼこり（光を受ける半透明）は、隠すとほかの物の描かれ方が数画素だけ変わるので、前と同じく出したままにする
-    this.hideEmpty = mat.blending === THREE.AdditiveBlending;
-    this.mesh.visible = !this.hideEmpty;
-    this.n = 0;
-    this.last = 0; // 前のフレームに使った数（空が続くときは何も送らない）
-    scene.add(this.mesh);
-  }
-  begin() { this.n = 0; } // 1コマの描き始め：数を0に
-  // 1個ぶんの場所・色・濃さを書き足す（上限を超えたら捨てる）
-  put(m, c, a = 1) {
-    if (this.n >= this.cap) return;
-    this.mesh.setMatrixAt(this.n, m);
-    this.mesh.setColorAt(this.n, c);
-    this.alpha.array[this.n] = a;
-    this.n++;
-  }
-  // 1コマの描き終わり：書いた数だけを描き、変わった範囲だけを GPU へ送る
-  end() {
-    const n = this.n;
-    this.mesh.count = n;
-    this.mesh.visible = n > 0 || !this.hideEmpty;
-    // 使っている所だけ GPU へ送る（入れ物全体を毎フレーム送らない）
-    if (n > 0) {
-      sendRange(this.mesh.instanceMatrix, n * 16);
-      sendRange(this.mesh.instanceColor, n * 3);
-      sendRange(this.alpha, n);
-    }
-    this.last = n;
-  }
-}
+import { Pool, sendRange } from './gfx/instance-pool.js';
+import { SPARK_FRAG, SPARK_VERT } from './gfx/shaders.js';
 
 // [最低, 足す幅] から、毎回ちがう値を1つ決める
 const ranged = ([min, extra]) => min + Math.random() * extra;
-// 属性の先頭 len 個だけを GPU へ送る
-function sendRange(attr, len) {
-  attr.clearUpdateRanges();
-  attr.addUpdateRange(0, len);
-  attr.needsUpdate = true;
-}
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); // 地面に寝かせる
 
 // 足し算で重ねる光は、裏と表を描く順で結果が変わらないので、両面を1回で描く（three.js は半透明の両面を2回に分けて描く）

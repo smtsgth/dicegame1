@@ -1,7 +1,7 @@
 // CPU 設定の窓の、ニューラルの部分：使う重み・先読みの手数・通常の CPU の考え方との併用
 import { $, audio } from './core.js';
 import { btnHtml, esc } from './html.js';
-import { listSaves, loadBrain } from './weights.js';
+import { listSaves, loadBrain } from './weight-slots.js';
 
 // 説明の吹き出しを出す「？」
 const tipBtn = (key) => `<button type="button" class="tipq" data-tip="${key}" aria-label="説明">？</button>`;

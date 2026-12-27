@@ -151,6 +151,8 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `core.js` 描画の土台（レンダラー・シーン・カメラ・光・演出・音・サイコロの形と材質・視点・画質）
   - `build.js` 盤面を作る・サイコロを取り除く
   - `match.js` そろった目を沈める（判定は `Rules.purs`。ここでは沈め始め・得点・演出）
+  - 学習の重み：`weights.js` いまの重みとベスト、`weight-slots.js` 名前を付けた保存枠とファイル、`opponent.js` 相手の選び方、`train-state.js` 学習の状態
+  - `ai-rows.js` CPU 設定の項目の行、`ai-live.js` 遊んでいる CPU への反映。`tutorial-board.js` チュートリアルの盤面、`tutorial-panel.js` 上の窓
   - `die-moves.js` サイコロの動きの始まり（転がす・跳ぶ・滑る）。`carry.js` 持ち上げる・置く・投げる
   - `actions.js` 生き物の行動（判定は `Act.purs`。ここでは動き・音）
   - `update.js` 1フレームぶんゲームを進める（進行は `Progress.purs`）
@@ -185,8 +187,8 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` / `scripts/pad-puzzles.mjs` 問題の生成・まとめ・8×8 への広げ（`node scripts/gen-puzzles.mjs`）。ルールシミュレーターは PureScript 版（`purs/src/PuzzleSim.purs`。窓口は `scripts/puzzle-sim.mjs`。先に `cd purs && npm run build`）
 - `src/creatures.js` 生き物のモデルの組み立て（種類の一覧は `src/data/species.js`、形は `src/data/creature-shapes.js`）（能力値 ころがし・あるき・ジャンプ は1〜10の10段階）
-- `src/songs.js` 自動作曲（旋律とリズムの作り方。曲のデータは `src/data/songs.js`）。`src/audio.js` 効果音と BGM 20曲（効果音は `src/audio-se.js`、BGM は `src/audio-bgm.js`、楽器とドラムの合成は `src/audio-synth.js` に分けて、`src/audio.js` の AudioSys にまとめる。録音の読み込みは `src/audio-samples.js`）（WebAudio でその場で自動作曲・演奏するオリジナル曲。各曲3分以上、周ごとに旋律の入れ替え・ドラム抜きの場面・最後の転調で変化。楽器はドラム・ベース・ピアノ・オルガン・ホルン・弦楽器・フルート・マリンバを生の音に近づけた合成音。旋律は曲ごとの楽器（ホルン／フルート／マリンバ）に弦楽器を重ね、伴奏は弦楽器を土台にオルガン・ホルン・ピアノを重ねたやわらかい音使い。最後にリミッターを通して音割れを防ぐ。効果音は同じ音の連打を間引き、同時に鳴る数に上限を設け、効果音だけの天井を設けて、たくさん重なっても BGM が割れたり途切れたりしないようにしている）
-- `src/fx.js` 演出（光の粒・紙吹雪・衝撃波・土ぼこり）
+- `src/songs.js` 自動作曲（旋律とリズムの作り方。曲のデータは `src/data/songs.js`）。`src/audio.js` 効果音と BGM 20曲（効果音は `src/audio-se.js`、BGM は `src/audio-bgm.js`、楽器は `src/audio-synth.js`、ピアノは `src/audio-piano.js`、太鼓は `src/audio-drums.js` に分けて、`src/audio.js` の AudioSys にまとめる。録音の読み込みは `src/audio-samples.js`）（WebAudio でその場で自動作曲・演奏するオリジナル曲。各曲3分以上、周ごとに旋律の入れ替え・ドラム抜きの場面・最後の転調で変化。楽器はドラム・ベース・ピアノ・オルガン・ホルン・弦楽器・フルート・マリンバを生の音に近づけた合成音。旋律は曲ごとの楽器（ホルン／フルート／マリンバ）に弦楽器を重ね、伴奏は弦楽器を土台にオルガン・ホルン・ピアノを重ねたやわらかい音使い。最後にリミッターを通して音割れを防ぐ。効果音は同じ音の連打を間引き、同時に鳴る数に上限を設け、効果音だけの天井を設けて、たくさん重なっても BGM が割れたり途切れたりしないようにしている）
+- `src/fx.js` 演出（光の粒・紙吹雪・衝撃波・土ぼこり。同じ形をまとめて描く入れ物は `src/gfx/instance-pool.js`）
 - `src/scenery.js`（絵は `src/gfx/scenery-tex.js`、まとめ描きは `scenery-mesh.js`、木は `scenery-trees.js`）盤面の外の景色（風にそよぐ草・広葉樹/針葉樹/白樺・茂み・花・岩・空）
 - `src/merge.js` 部品を材質ごとに1つにまとめて描画回数を減らす処理
 - `src/ps.js` PureScript で書いた部分（CPU の思考ルーチン `purs/src/AI.purs` とルール `purs/src/Rules.purs`・`purs/src/Act.purs`・ゲームの進行 `purs/src/Progress.purs`・空中技 `purs/src/Tricks.purs`・設定の移行 `purs/src/Settings.purs`）を入口 `purs/src/Bundle.purs` からひとつにまとめたもの。`cd purs && npm run bundle` で作る
