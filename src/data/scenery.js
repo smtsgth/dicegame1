@@ -23,7 +23,7 @@ export const HILLS = { count: 7, round: 16, rings: 5, color: 0x5f8f4a, dist: [11
 
 // 草：midWidth 真ん中の太さの割合、bend 先の反り、根元と先の色、1本ごとの色のずれ（hsl の h・s・l）、風の揺れ
 export const GRASS = {
-  width: 0.08, height: 0.5, midWidth: 0.55, bend: 0.08, root: 0x2c4a1c, tip: 0x9cc45a, wind: 0.12,
+  width: 0.095, height: 0.5, midWidth: 0.55, bend: 0.08, root: 0x2c4a1c, tip: 0x9cc45a, wind: 0.12,
   near: 0.85, nearDist: 10, // 8割半は、よく見える盤のすぐ近く（端から 10 マスまで）に生やす
   tilt: [-0.25, 0.25], wide: [0.8, 1.4], tall: [0.6, 1.5], h: [0.2, 0.3], s: [0.4, 0.6], l: [0.65, 1.0],
 };
