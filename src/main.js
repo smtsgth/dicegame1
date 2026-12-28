@@ -27,7 +27,7 @@ import { startGame } from './app/flow.js';
 import { startTutorial } from './app/tutorial-mode.js';
 import { pzUndo, startPuzzle } from './app/puzzle-mode.js';
 import './app/settings-ui.js';
-import { setupTitleScene } from './app/title-scene.js';
+import { setupTitleScene } from './app/title-stage.js';
 import './app/title.js';
 import './app/ai-panel.js';
 import { menuTick } from './app/title-menu.js';
@@ -70,9 +70,8 @@ function demoWalk(c, dt) {
     if (at(c.x + dx, c.z + dz) && !creatureAt(c.x + dx, c.z + dz, c)) startMove(c, c.x + dx, c.z + dz, 'walk');
   }
 }
-// タイトル画面の毎フレーム：視点をゆっくり回し、背景の生き物と、メニュー・生き物選びの小さな盤面を動かす
+// タイトル画面の毎フレーム：まわりの生き物と、メニュー・生き物選びのサイコロの上の生き物を動かす
 function titleTick(dt) {
-  cam.yawTarget += dt * 0.15;
   for (const c of creatures) demoWalk(c, dt);
   menuTick(dt); pickTick(dt);
   if (aiPanelOpen()) aiPreviewTick(dt);

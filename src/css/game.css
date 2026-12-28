@@ -146,15 +146,7 @@ body.nohelp #helpbtn { opacity: .8; }
 h1 { margin: 0 0 6px; font-size: 34px; color: var(--accent); text-shadow: 0 2px 0 var(--accent-shade); }
 h2 { margin: 0 0 12px; }
 .lead { color: var(--ink2); line-height: 1.6; margin: 6px 0; }
-/* タイトル画面：左に生き物選び（広く）、右に今の設定（狭い画面は縦に並べる） */
-.titlegrid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; text-align: left; }
-@media (max-width: 720px) { .titlegrid { grid-template-columns: minmax(0, 1fr); } }
-#picker { background: var(--face); border: 1px solid var(--line-face); border-radius: 14px; padding: 10px; text-align: center; transition: opacity .2s; }
-#picker.dim { opacity: .4; pointer-events: none; }
 .pickhead { font-size: 13px; color: var(--ink-sub); }
-#pickname { font-weight: bold; margin-bottom: 2px; }
-#colors { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
-#pickinfo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 28px; margin-top: 6px; }
 /* 色を選ぶ丸い釦 */
 .sw { width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(40,60,100,.15); box-shadow: 0 1px 3px rgba(0,0,0,.12); cursor: pointer; }
 .sw.on { border-color: var(--accent); transform: scale(1.15); }

@@ -1,4 +1,4 @@
-// タイトル画面：始める・やめる・曲の釦、題名の飾り、音の提供元の小窓（設定の窓は settings-ui.js、背景は title-scene.js）
+// タイトル画面：始める・やめる・曲の釦、題名の飾り、音の提供元の小窓（設定の窓は settings-ui.js、盤面は title-stage.js）
 import { APP_NAME } from '../data/app.js';
 import { SPECIES } from '../creatures.js';
 import { G } from './state.js';

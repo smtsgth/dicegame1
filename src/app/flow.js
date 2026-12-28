@@ -14,7 +14,7 @@ import { refreshOptions } from './options.js';
 import { leaveSpecial, showPlay } from './special-mode.js';
 import { closePart, closeSub, pauseShot } from './pause-panel.js';
 import { songIsOpen } from './set-song.js';
-import { setupTitleScene } from './title-scene.js';
+import { setupTitleScene } from './title-stage.js';
 import { randomState, setRandomState } from '../game/rng.js';
 import { rep, recAbort, recBegin, recFinish } from './replay.js';
 
