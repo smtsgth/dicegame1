@@ -1,6 +1,7 @@
 // 入口：画面の部品（src/app/）を読み込み、タイトル画面を出して、毎フレーム ゲームを進めて描く
 // 部品の分け方は README の「ファイル構成」を参照
 // ---- ゲームの決まり（画面に触れない部分） ----
+import { AI_PREVIEW, DEMO_WALK, FRAME_CAP } from './data/display.js';
 import { aiStats } from './ai.js';
 import { DIRS } from './game/constants.js';
 import { seedRandom } from './game/rng.js';
@@ -61,13 +62,13 @@ let testHold = false; // テスト用：true の間は画面の更新ループ�
 const aiPanelOpen = () => !$('aipanel').classList.contains('hidden');
 // CPU 設定の窓の、回る生き物
 function aiPreviewTick(dt) {
-  if (aiPvMesh) aiPvMesh.rotation.y += dt * 0.9;
+  if (aiPvMesh) aiPvMesh.rotation.y += dt * AI_PREVIEW.spin;
   aiPvRenderer.render(aiPvScene, aiPvCam);
 }
 // タイトルの生き物をのんびり歩かせる：止まっていたら、時々となりのサイコロの上へ
 function demoWalk(c, dt) {
   if (c.anim && c.anim.type === 'move') { c.anim.t += dt / c.anim.dur; if (c.anim.t >= 1) c.anim = null; }
-  else if (!c.anim && Math.random() < dt * 0.8) {
+  else if (!c.anim && Math.random() < dt * DEMO_WALK) {
     const dir = Math.floor(Math.random() * 4), [dx, dz] = DIRS[dir];
     c.facing = dir;
     if (at(c.x + dx, c.z + dz) && !creatureAt(c.x + dx, c.z + dz, c)) startMove(c, c.x + dx, c.z + dz, 'walk');
@@ -86,14 +87,14 @@ function loop(now) {
   skipped = covered && !skipped;
   if (skipped) { requestAnimationFrame(loop); return; }
   const realDt = (now - last) / 1000; // 前のコマからの本当の秒数（時計やコマ数の計測に使う）
-  const dt = quantize(Math.min(0.05, realDt)); // 記録できるよう 1/10000 秒に丸める
+  const dt = quantize(Math.min(FRAME_CAP.play, realDt)); // 記録できるよう 1/10000 秒に丸める
   last = now;
   if (G.training || G.panelOpen) { requestAnimationFrame(loop); return; } // 学習中は描かず、ゲームも進めない（学習が自分で進める）
   if (!covered) autoResolution(realDt); // 間を空けて描いている間は、重さを測らない
   if (G.state === 'title') titleTick(dt);
   else if (aiPanelOpen() && aiPvMesh) aiPreviewTick(dt); // 一時停止中のCPU設定
   // リプレイ中は記録のとおりに、ふだんは dt 秒だけ進める
-  if (rep.play) replayAdvance(realDt > 0.1 ? 0.1 : realDt, update);
+  if (rep.play) replayAdvance(Math.min(FRAME_CAP.replay, realDt), update);
   else if (!testHold) { rep.inUpd = true; update(dt); rep.inUpd = false; }
   ghostTick();
   render(dt);

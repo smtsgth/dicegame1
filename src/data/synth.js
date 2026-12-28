@@ -96,7 +96,19 @@ export const PIANO_SYNTH = {
   peak: 0.037, // 音の大きさ
   pan: { oct: 0.22, max: 0.45 }, // 1オクターブごとに左右へ寄せる量と、その上限
   strings: { few: [-0.7, 0.7], many: [-0.8, 0.1, 0.9], manyFrom: 260, vary: 0.4, level: 1.2 }, // 1つの鍵盤の弦の音程のずれ（セント）。manyFrom Hz より上は3本
-  hi: { vol: 0.35, det: [2, 14] }, // 高い倍音の層：大きさと、弦の硬さで高めにずれる幅（セント）
+  hi: { vol: 0.35, det: [2, 14], // 高い倍音の層：大きさと、弦の硬さで高めにずれる幅の下限・上限（セント）
+    stiff: [4, 5], att: 0.002, wait: 0.003, fall: [0.035, 0.06], last: [0.6, 0.2] }, // stiff ずれ [真ん中のド, 1オクターブごとに足す分]／att 立ち上がり・wait 消え始め（秒）／fall 消える速さ [元, 響く長さ×]／last 鳴らす長さ [響く長さ×, 足す秒]
+  long: { at: 440, add: 0.5, max: 1.5 }, // 響く長さ（倍）：at÷周波数＋add を max まで（低い音ほど長い）
+  // 明るさ：始めは周波数の times[0]＋times[1]×強さ 倍（top Hz まで）で、secs の速さで shut 倍（下限・上限。shutTop Hz まで）へ閉じる
+  open: { q: 0.4, times: [5, 4], top: 9000, shut: [1.5, 2.2], shutTop: 2600, wait: 0.02, secs: 0.25 },
+  // 音量：wait 秒後から quick の速さで first 倍へ落ち、then から slow の速さでゆっくり消える。damp 鍵盤を離した時 [終わりの何秒前から, 消える速さ]
+  fall: { att: 0.003, wait: 0.004, first: 0.3, quick: 0.22, then: 0.6, slow: 1.1, damp: [0.1, 0.03] },
+  // 小さな雑音：hammer 弦に当たる「コッ」／board 響板の「トン」／damper 弦を止める「スッ」（from 秒より長い音だけ）
+  feel: {
+    hammer: { secs: 0.025, vol: 0.016, times: [3, 2], top: 4500, q: 0.9 },
+    board: { secs: 0.06, vol: 0.01, f: 320, q: 0.7 },
+    damper: { from: 0.12, secs: 0.05, vol: 0.0025, times: 2, top: 2500, q: 1.2 },
+  },
 };
 // ピアノの響板と胴：level 全体の大きさの戻し／lo・mid 得意な帯域 [Hz, 鋭さ, dB]／hs 丸める高い所 [Hz, dB]
 //   ring 胴鳴り（ごく短い響き）：secs 長さ／fall 減る速さ（秒）／soft こもり具合（小さいほどこもる）／wet 混ぜる量

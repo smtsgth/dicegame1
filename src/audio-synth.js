@@ -1,6 +1,7 @@
 // 楽器の合成と、録音の楽器の鳴らし方（AudioSys に混ぜる部品）。ベース・ホルン・弦・オルガン・フルート・マリンバ・主旋律（ピアノは audio-piano.js、太鼓は audio-drums.js）
 import { CHORDS_TRIM, INST_PLAY, INST_REACH, LEAD_HI_DB, LEAD_HI_FROM, LEAD_HI_TO } from './data/sounds.js';
 import { BASS_PLAY, BASS_TONE, BRASS, FLUTE, LATE_VIB, LEAD, MARIMBA, MARIMBA_BARS, ORGAN, STRINGS, WAVES } from './data/synth.js';
+import { ftom } from './songs.js';
 import { canLoad, loadInstruments, nearest } from './audio-samples.js';
 
 export class Synth {
@@ -90,7 +91,7 @@ export class Synth {
   _smpNote(inst, B, f, t, dur, v, det = 0) {
     const S = this.instSmp && this.instSmp.ready && this.instSmp.inst[inst];
     if (!S) return false;
-    const midi = 69 + 12 * Math.log2(f / 440);
+    const midi = ftom(f);
     if (midi < S.lo - INST_REACH[0] || midi > S.hi + INST_REACH[1]) return false;
     const best = nearest(S.list, midi), ctx = this.ctx, P = INST_PLAY[inst];
     const src = ctx.createBufferSource(); src.buffer = best.buf;
@@ -216,7 +217,7 @@ export class Synth {
   _lead(f, t, dur, v, light = false) {
     const L = this.leadBus, type = this.def.lead;
     // 高い音ほど耳に強く響くので、ミ（E6）より上は 1オクターブにつき LEAD_HI_DB dB 控えめにする（LEAD_HI_TO より上は同じ）
-    const m = 69 + 12 * Math.log2(f / 440);
+    const m = ftom(f);
     if (m > LEAD_HI_FROM) v *= Math.pow(10, (LEAD_HI_DB / 20) * (Math.min(m, LEAD_HI_TO) - LEAD_HI_FROM) / 12);
     if (type === 'bell') this._leadBell(L, f, t, dur, v, light);
     else if (light) this._strings(L, f, t, dur, LEAD.light.v * v, LEAD.light.att, 1); // ハモリは弦楽器だけで

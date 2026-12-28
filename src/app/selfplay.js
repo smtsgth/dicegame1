@@ -87,7 +87,8 @@ const SINK = { eval: false, imitate: false, dagger: false, distill: false, self:
 const mixSeed = (n) => { let z = Math.imul(n | 0, 0x9e3779b1); z ^= z >>> 16; z = Math.imul(z, 0x85ebca6b); z ^= z >>> 13; z = Math.imul(z, 0xc2b2ae35); return (z ^ (z >>> 16)) || 1; };
 
 // 学ぶ試合はばらつきを残し、測る・遊ぶ時は一番よい行動に寄せる（softmax の温度）
-const exploreOf = (kind) => (SINK[kind] ? 1 : kind === 'dagger' ? 0.8 : 0.4);
+const EXPLORE = { learn: 1, dagger: 0.8, best: 0.4 };
+const exploreOf = (kind) => (SINK[kind] ? EXPLORE.learn : kind === 'dagger' ? EXPLORE.dagger : EXPLORE.best);
 // 先読みの手数：先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）。distill は先読みで選んだ動きを写し取る
 const depthOf = (kind, depth, ddepth) => (kind === 'distill' ? ddepth : ['eval', 'duel'].includes(kind) ? depth : 0);
 // 席の設定を作る。対抗戦（duel）では、重みに 'duel0'〜 の名前を付けて席ごとに使わせる

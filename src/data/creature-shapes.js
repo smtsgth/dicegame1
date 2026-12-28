@@ -148,3 +148,6 @@ export const SHAPES = {
     NOSE(0.3, 0.3, 0.035),
   ]),
 };
+// どの生き物にも使う材質と大きさ：dark 目・pink ほお [色, ざらつき]／feet 足（決まった色が無い時に毛の色を暗くする量と、ざらつき）／size 盤の上での大きさの倍率
+export const BODY = { dark: [0x22202a, 0.3], pink: [0xff9fb8, 0.8], feet: { dark: 0.15, rough: 0.7 }, size: 1.15 };
+export const STRAND = { seg: 12, rad: 6, thin: 0.88 }; // 毛束の筒：長さと輪の分け方、先で細くなる割合

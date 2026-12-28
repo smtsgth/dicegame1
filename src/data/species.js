@@ -14,3 +14,5 @@ export const SPECIES = [
   { id: 'dora', ab: [7, 4, 8], name: 'ドラコ', colors: [0x5fbf72, 0xe45a4a, 0x4f8fe0, 0x9a6ad6, 0xe0b43a], colorNames: ['みどり', 'あか', 'あお', 'むらさき', 'きん'] },
   { id: 'hari', ab: [9, 1, 3], name: 'ハリコ', colors: [0x9b7656, 0x7d7f88, 0xd8bf95, 0xd98fa8, 0x5f7fb0], colorNames: ['ちゃいろ', 'グレー', 'クリーム', 'ピンク', 'あお'] },
 ];
+// 能力値（1〜10）から、動きの時間の倍率にする：10 で best 倍、1 下がるごとに per ずつ遅くなる
+export const ABILITY = { best: 0.65, per: 0.075 };

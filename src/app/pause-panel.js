@@ -1,5 +1,6 @@
 // 一時停止の窓：音量・声部ごとの音量・サイコロの速さの小窓と、再開ボタンの絵
 import * as THREE from '../../vendor/three.module.min.js';
+import { PAUSE_SHOT } from '../data/display.js';
 import { PARTS, PART_NAMES } from '../data/songs.js';
 import { creatures } from '../game/board.js';
 import { G } from './state.js';
@@ -56,7 +57,7 @@ $('dicepanel').addEventListener('click', (e) => {
   const k = b.dataset.k;
   stepOption(SLIDERS.find(([, key]) => key === k)[0], k, Number(b.dataset.d));
 });
-const shotCam = new THREE.PerspectiveCamera(38, 1, 0.1, 200); // 「続ける」の後ろに見せる、今の場面を撮るカメラ
+const shotCam = new THREE.PerspectiveCamera(PAUSE_SHOT.fov, 1, 0.1, 200); // 「続ける」の後ろに見せる、今の場面を撮るカメラ
 let shotCv = null; // 撮った絵を描く画面
 // 再開ボタンの絵：止めた瞬間のゲームの1場面を小さく切り取る（名札は写さない。失敗したら絵なし）
 export function pauseShot() {
@@ -64,10 +65,10 @@ export function pauseShot() {
   try {
     const c = G.human || creatures[0];
     const t = c ? c.mesh.position : cam.target;
-    const yaw = cam.yaw + 0.5, el = 0.62, D = 6.2;
+    const { turn, tilt: el, dist: D, up, size, jpeg } = PAUSE_SHOT, yaw = cam.yaw + turn;
     shotCam.position.set(t.x + Math.sin(yaw) * Math.cos(el) * D, t.y + Math.sin(el) * D, t.z + Math.cos(yaw) * Math.cos(el) * D);
-    shotCam.lookAt(t.x, t.y + 0.5, t.z);
-    const pr = renderer.getPixelRatio(), H = window.innerHeight, S = Math.min(180, H, window.innerWidth);
+    shotCam.lookAt(t.x, t.y + up, t.z);
+    const pr = renderer.getPixelRatio(), H = window.innerHeight, S = Math.min(size, H, window.innerWidth);
     renderer.setViewport(0, 0, S, S); renderer.setScissor(0, 0, S, S); renderer.setScissorTest(true);
     const tags = creatures.filter((x) => x.label && x.label.visible); // 名札は写さない
     for (const x of tags) x.label.visible = false;
@@ -76,7 +77,7 @@ export function pauseShot() {
     if (!shotCv) shotCv = document.createElement('canvas');
     const P = Math.round(S * pr); shotCv.width = shotCv.height = P;
     shotCv.getContext('2d').drawImage(renderer.domElement, 0, Math.round((H - S) * pr), P, P, 0, 0, P, P);
-    img.src = shotCv.toDataURL('image/jpeg', 0.9);
+    img.src = shotCv.toDataURL('image/jpeg', jpeg);
     renderer.render(scene, camera);
     $('resumebtn').classList.add('shot');
   } catch (e) { $('resumebtn').classList.remove('shot'); }

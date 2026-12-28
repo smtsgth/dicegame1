@@ -1,6 +1,7 @@
 // ピアノ（AudioSys に混ぜる部品）：録音のピアノと、録音が読めるまでの合成のピアノ
 import { PIANO_GAIN, PIANO_ONSET, PIANO_PLAY } from './data/sounds.js';
 import { PIANO_BODY, PIANO_SYNTH } from './data/synth.js';
+import { ftom } from './songs.js';
 import { canLoad, loadPianoList, nearest } from './audio-samples.js';
 
 export class Piano {
@@ -10,7 +11,7 @@ export class Piano {
   // 録音を読み込み終わるまでの最初の数秒だけは、合成のピアノで鳴らす
   _piano(B, f, t, dur, v) {
     const S = this.pianoSmp, { range, bright: [top, mid, at, much], q, damp } = PIANO_PLAY;
-    const midi = 69 + 12 * Math.log2(f / 440);
+    const midi = ftom(f);
     // 録音が無い高さ（C4 より 3 半音以上低い・A7 より 3 半音以上高い）は合成のピアノで鳴らす（ゲームの BGM では使わない高さ）
     if (!S || !S.ready || midi < range[0] || midi > range[1]) return this._pianoSynth(B, f, t, dur, v);
     const ctx = this.ctx, end = t + dur, best = nearest(S.list, midi);
@@ -42,25 +43,25 @@ export class Piano {
   // ・鍵盤を離すとダンパーのフェルトが弦に触れる小さな「スッ」
   _pianoSynth(B, f, t, dur, v) {
     const ctx = this.ctx, end = t + dur;
-    const { center, peak: loud, pan: { oct, max } } = PIANO_SYNTH, high = Math.log2(f / center); // high：真ん中のドから何オクターブ高いか
-    const dk = Math.min(1.5, 440 / f + 0.5), peak = loud * v; // dk：響く長さ（低い音ほど長い）
+    const { center, peak: loud, pan: { oct, max }, long, open, fall, feel } = PIANO_SYNTH, high = Math.log2(f / center); // high：真ん中のドから何オクターブ高いか
+    const dk = Math.min(long.max, long.at / f + long.add), peak = loud * v; // dk：響く長さ（低い音ほど長い）
     // 低い音は左、高い音は右へ少し振って、響板へ送る
     const pan = ctx.createStereoPanner(); pan.pan.value = Math.max(-max, Math.min(max, high * oct));
     pan.connect(this._pianoBody(B)); B = pan;
     // 本体：基音と低い倍音。強く弾くほど明るく、時間とともに高い倍音から消えてまろやかになる
-    const lp = this._filter('lowpass', null, 0.4);
-    lp.frequency.setValueAtTime(Math.min(9000, f * (5 + 4 * v)), t); lp.frequency.setTargetAtTime(Math.max(f * 1.5, Math.min(2600, f * 2.2)), t + 0.02, 0.25 * dk);
-    const g = this._swell(t, peak, 0.003);
-    g.gain.setTargetAtTime(peak * 0.3, t + 0.004, dk * 0.22); // 叩いた直後に一段落ちる
-    g.gain.setTargetAtTime(0.0001, t + 0.004 + dk * 0.6, dk * 1.1); // その後ゆっくり減衰
-    g.gain.setTargetAtTime(0.00001, Math.max(t + 0.01, end - 0.1), 0.03); // 鍵盤を離すとダンパーで止まる
+    const lp = this._filter('lowpass', null, open.q);
+    lp.frequency.setValueAtTime(Math.min(open.top, f * (open.times[0] + open.times[1] * v)), t); lp.frequency.setTargetAtTime(Math.max(f * open.shut[0], Math.min(open.shutTop, f * open.shut[1])), t + open.wait, open.secs * dk);
+    const g = this._swell(t, peak, fall.att);
+    g.gain.setTargetAtTime(peak * fall.first, t + fall.wait, dk * fall.quick); // 叩いた直後に一段落ちる
+    g.gain.setTargetAtTime(0.0001, t + fall.wait + dk * fall.then, dk * fall.slow); // その後ゆっくり減衰
+    g.gain.setTargetAtTime(0.00001, Math.max(t + 0.01, end - fall.damp[0]), fall.damp[1]); // 鍵盤を離すとダンパーで止まる
     this._pianoStrings(f, t, end).connect(lp).connect(g).connect(B);
     this._pianoShine(B, f, t, end, { vol: peak * v, high, dk });
     // フェルトのハンマーが弦に当たる「コッ」（強く弾くほど明るい）と、響板の低い「トン」
-    this.noise(B, t, 0.025, { vol: 0.016 * v * v, type: 'bandpass', f: Math.min(4500, f * (3 + 2 * v)), q: 0.9 });
-    this.noise(B, t, 0.06, { vol: 0.01 * v, type: 'lowpass', f: 320, q: 0.7 });
+    this.noise(B, t, feel.hammer.secs, { vol: feel.hammer.vol * v * v, type: 'bandpass', f: Math.min(feel.hammer.top, f * (feel.hammer.times[0] + feel.hammer.times[1] * v)), q: feel.hammer.q });
+    this.noise(B, t, feel.board.secs, { vol: feel.board.vol * v, type: 'lowpass', f: feel.board.f, q: feel.board.q });
     // ダンパーが弦に触れる「スッ」（とても小さく）
-    if (dur > 0.12) this.noise(B, end - 0.1, 0.05, { vol: 0.0025 * v, type: 'bandpass', f: Math.min(2500, f * 2), q: 1.2 });
+    if (dur > feel.damper.from) this.noise(B, end - fall.damp[0], feel.damper.secs, { vol: feel.damper.vol * v, type: 'bandpass', f: Math.min(feel.damper.top, f * feel.damper.times), q: feel.damper.q });
   }
   // 弦：真ん中より上は3本、下は2本を、わずかにずらしてうなる。まとめた出口を返す
   _pianoStrings(f, t, end) {
@@ -76,11 +77,11 @@ export class Piano {
   }
   // 高い倍音の層：叩いた直後だけ鳴ってすぐ消える。弦の硬さで少し高めにずれる（高い音 high ほど強く）
   _pianoShine(B, f, t, end, { vol, high, dk }) {
-    const { vol: level, det: [lo, hi] } = PIANO_SYNTH.hi, w = this._wave('pianoHi');
-    const o = this.ctx.createOscillator(), g = this._swell(t, vol * level, 0.002);
-    o.setPeriodicWave(w); o.frequency.value = f; o.detune.value = Math.max(lo, Math.min(hi, 4 + 5 * high));
-    g.gain.setTargetAtTime(0.00001, t + 0.003, 0.035 + 0.06 * dk);
-    o.connect(g).connect(B); o.start(t); o.stop(Math.min(end, t + 0.6 * dk + 0.2) + 0.02);
+    const { vol: level, det: [lo, hi], stiff, att, wait, fall, last } = PIANO_SYNTH.hi, w = this._wave('pianoHi');
+    const o = this.ctx.createOscillator(), g = this._swell(t, vol * level, att);
+    o.setPeriodicWave(w); o.frequency.value = f; o.detune.value = Math.max(lo, Math.min(hi, stiff[0] + stiff[1] * high));
+    g.gain.setTargetAtTime(0.00001, t + wait, fall[0] + fall[1] * dk);
+    o.connect(g).connect(B); o.start(t); o.stop(Math.min(end, t + last[0] * dk + last[1]) + 0.02);
   }
   // ピアノの響板と胴（声部の出口ごとに1つ作って、全部の音で共有する）
   _pianoBody(B) {

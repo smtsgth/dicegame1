@@ -19,6 +19,7 @@
 //   投げた後の上の面だけはゲームでもランダムなので、act の引数 top で出た目を指定する。
 import { ACT_SPEED, DX, DZ, FLIP_TIME, JUMP_TIME, ROLL_TIME, SINK_TIME, SLIDE_TIME, WALK_TIME } from './constants.js';
 export { DEEP_DEPTH, DEEP_W, DEFAULT_W } from '../data/nn-weights.js';
+import { PLACE, SLIDE, THROW, WALK_UP } from '../data/moves.js';
 import { settings } from './settings.js';
 
 const UNIT = 1.05; // 一度に登れる高さの単位（Act.purs の climbUnit）
@@ -53,9 +54,9 @@ export function moveTimes({ walkT = WALK_TIME, rollT = ROLL_TIME, jumpT = JUMP_T
   const a = (t) => frames(t) + delay; // 動きの時間に、考える時間を足したもの（コマの単位に直す）
   return {
     sink: settings.sinkTime ?? SINK_TIME,
-    walk: a(walkT), climb: a(walkT * 1.2), jump1: a(jumpT * 0.8), jump: a(jumpT), roll: a(rollT), flip: a(FLIP_TIME * (jumpT / JUMP_TIME)),
+    walk: a(walkT), climb: a(walkT * WALK_UP.climb), jump1: a(jumpT * WALK_UP.jump1), jump: a(jumpT), roll: a(rollT), flip: a(FLIP_TIME * (jumpT / JUMP_TIME)),
     hand: a(0), // 持つ・投げる・置く：自分はすぐ次の手を考えられる
-    place: frames(0.28), fly: (k) => frames(0.3 + 0.07 * k), slide: (k) => frames(SLIDE_TIME * 0.6 + (k * 0.07) / ACT_SPEED),
+    place: frames(PLACE.secs), fly: (k) => frames(THROW.secs + THROW.perSecs * k), slide: (k) => frames(SLIDE_TIME * SLIDE.start + (k * SLIDE.perCell) / ACT_SPEED),
   };
 }
 
