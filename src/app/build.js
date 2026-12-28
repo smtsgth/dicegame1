@@ -6,6 +6,7 @@ import { N, resetBoard } from '../game/board.js';
 import { buildScenery } from '../scenery.js';
 import { makeBase, makeFloor } from '../gfx/board-base.js';
 import { G } from './state.js';
+import { later } from './later.js';
 import { camera, qcfg, renderer, scene } from './core.js';
 import { placeCreatures, scatterDice } from './setup.js';
 import { dropDiceMesh, makeDiceMesh } from './dice-mesh.js';
@@ -15,7 +16,7 @@ import { dropDiceMesh, makeDiceMesh } from './dice-mesh.js';
 const grounds = [];
 // 床・台・盤面の外の景色を作る（床と台の形は gfx/board-base.js）
 function makeGround(key, level) {
-  const group = new THREE.Group(), scenery = buildScenery(renderer, N, level);
+  const group = new THREE.Group(), scenery = buildScenery(renderer, N, level, grounds.length ? undefined : later); // いちばん初めの盤面（題名画面）では、草木を後に回して早く出す
   group.add(makeFloor(N, renderer.capabilities.getMaxAnisotropy()), makeBase(N), scenery.group);
   return { key, group, scenery };
 }
