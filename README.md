@@ -170,7 +170,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `special-mode.js` チュートリアルとお題に共通の、専用の設定への入れ替えと画面の切り替え（`key-caps.js` 「いま押すキー」の案内）
   - `puzzle-mode.js` お題解きの進め方（`puzzle-board.js` 盤面と1手前へ戻す写し、`puzzle-panel.js` 上の窓、`puzzle-list.js` 一覧の窓、`puzzle-gen-ui.js` 自動作成の操作、`puzzle-store.js` 解いた印と自作のお題の保存）
   - `title.js` タイトル画面の釦・題名の飾り・音の提供元の小窓。`title-stage.js` タイトルの盤面（ゲームと同じ盤面にメニューと生き物を並べ、全部が入る視点にする。まわりに背景の生き物とサイコロを散らす）
-  - `title-menu.js` タイトルのメニュー（6つの項目を1〜6の目のサイコロに置き、自分の生き物が跳び移る）。`picker.js` 生き物選び（サイコロに乗って並ぶ生き物から選ぶ）。`title-keys.js` そのキー操作。`dice-stage.js` 2つに共通の、サイコロの並べ方と、重ねる釦。`windows.js` 盤面をおおう窓が開いているか（開いている間は、描く回数を半分にする）
+  - `title-menu.js` タイトルのメニュー（6つの項目を1〜6の目のサイコロに置き、自分の生き物が跳び移る）。`picker.js` 生き物選び（サイコロに乗って並ぶ生き物から選ぶ）。`title-keys.js` そのキー操作。`dice-stage.js` 2つに共通の、サイコロの並べ方と、重ねる釦。`windows.js` 盤面をおおう窓が開いているか（開いている間は、描く回数を半分にする）。`later.js` 題名画面を早く出すため、急がない準備（草木・題名の飾り・学習の重み）を最初の1コマの後に回す
   - `settings-ui.js` 設定の窓のつまみ・選択。`options.js` 設定をシグナルとして読み書きする窓口（`change` で変えると、読んでいる表示と保存が追従する）、`signal.js` シグナルの仕組み
   - `ai-panel.js` CPU の細かい設定の窓（`ai-summary.js` CPU の数と設定の要約、`ai-slot.js` CPU 1 体ぶんの設定の作り方、`ai-saves.js` 8 組の保存枠、`ai-tip.js` つまみの説明の吹き出し）
 - 盤面を進める部分は画面から切り離してある：`update.js`・`actions.js`・`match.js`・`setup.js`（盤面の中身）・`session.js`（試合の用意）・`die-pose.js` は DOM を読み込まず、光・音・HUD・入力・チュートリアル・お題は `view.js` の出口越しに呼ぶ（何も差し込まなければ何もしない）。画面のあるアプリでは `wire.js` が本物を差し込む。そのため Node や Web Worker でもそのまま動く（`tests/headless.mjs` が、Node だけでブラウザと同じ盤面になることを確かめる）
@@ -192,6 +192,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
 - `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・端末への保存の読み書き（`storage.js`）・設定の窓口（`settings.js`。初期値と保存値の移行は PureScript）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技の窓口（`tricks.js`。技を作るのは PureScript）・お題の文と答えの読み方（`puzzle-data.js`）・お題の専用ソルバーと自動作成（`puzzle-gen.js`、ルールシミュレーターの窓口は `puzzle-sim.js`）
 - `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・演出の光の絵（`fx-textures.js`）・GPU で動くシェーダー（`shaders.js`）・盤の床と台（`board-base.js`）・生き物を1体だけ写す小さな画面（`portrait.js`）・描いた絵を貼れる形にする部品（`canvas-texture.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
+- `scripts/build-preload.mjs` 起動に使うファイルの一覧を `index.html` に書く（ブラウザがいっぺんに読めるように）。`src/` の読み込みを変えたら `node scripts/build-preload.mjs` を実行する
 - `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` / `scripts/pad-puzzles.mjs` 問題の生成・まとめ・8×8 への広げ（`node scripts/gen-puzzles.mjs`）。ルールシミュレーターは PureScript 版（`purs/src/PuzzleSim.purs`。窓口は `scripts/puzzle-sim.mjs`。先に `cd purs && npm run build`）
 - `src/creatures.js` 生き物のモデルの組み立て（種類の一覧は `src/data/species.js`、形は `src/data/creature-shapes.js`）（能力値 ころがし・あるき・ジャンプ は1〜10の10段階）
 - `src/songs.js` 自動作曲（旋律とリズムの作り方。曲のデータは `src/data/songs.js`）。`src/audio.js` 効果音と BGM 20曲（効果音は `src/audio-se.js`、BGM は `src/audio-bgm.js`、楽器は `src/audio-synth.js`、ピアノは `src/audio-piano.js`、太鼓は `src/audio-drums.js` に分けて、`src/audio.js` の AudioSys にまとめる。録音の読み込みは `src/audio-samples.js`）（WebAudio でその場で自動作曲・演奏するオリジナル曲。各曲3分以上、周ごとに旋律の入れ替え・ドラム抜きの場面・最後の転調で変化。楽器はドラム・ベース・ピアノ・オルガン・ホルン・弦楽器・フルート・マリンバを生の音に近づけた合成音。旋律は曲ごとの楽器（ホルン／フルート／マリンバ）に弦楽器を重ね、伴奏は弦楽器を土台にオルガン・ホルン・ピアノを重ねたやわらかい音使い。最後にリミッターを通して音割れを防ぐ。効果音は同じ音の連打を間引き、同時に鳴る数に上限を設け、効果音だけの天井を設けて、たくさん重なっても BGM が割れたり途切れたりしないようにしている）
@@ -273,7 +274,7 @@ npm run lint         # 書き方の検査（ESLint。決まりは eslint.config.
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
 - `tests/signal.mjs` 設定画面のシグナル（`src/app/signal.js`）の決まり
 - `tests/names.mjs` アプリケーションの名前（`src/data/app.js` と `index.html`）がそろっているかと、前の名前で保存した記録を失わずに移せるか
-- `tests/imports.mjs` `src/` のファイルの読み込みが輪になっていないか、読む先があるか
+- `tests/imports.mjs` `src/` のファイルの読み込みが輪になっていないか、読む先があるか、`index.html` の先読みの一覧が古くないか
 - `tests/lib.mjs` テストの道具（ブラウザで開く・乱数を固定して進める）
 - `tests/snapshot.mjs`・`tests/hash.mjs` 盤面を比べるための形にする道具と、短い指紋（ブラウザのテストと画面なしのテストで共通）
 - `purs/test/tools.mjs` もとの JavaScript と PureScript の答えを比べるテストの共通の道具

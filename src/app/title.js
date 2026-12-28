@@ -5,6 +5,7 @@ import { G } from './state.js';
 import { $, audio } from './core.js';
 import { startGame, toTitle, togglePause } from './flow.js';
 import { speciesIcon } from './icons.js';
+import { later } from './later.js';
 import { nextSong, prevSong, toggleShuffle } from './music.js';
 import { onSongWheel } from './set-song.js';
 import { closeSettings, setOpen } from './settings-ui.js';
@@ -41,4 +42,4 @@ function fillTitleChars() {
   const html = (a) => a.map(img).join(''); // 片側ぶんの絵
   $('ttll').innerHTML = html(pick.slice(0, 3)); $('ttlr').innerHTML = html(pick.slice(3));
 }
-try { fillTitleChars(); } catch (e) { /* 描けなくても題名は出る */ }
+later(() => { try { fillTitleChars(); } catch (e) { /* 描けなくても題名は出る */ } });

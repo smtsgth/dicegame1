@@ -126,11 +126,11 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #title .ttlbar h1 { white-space: nowrap; background: linear-gradient(90deg, var(--accent), var(--pink) 55%, #7a6cff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 2px 2px rgba(60,50,90,.35)); }
 .ttlspark { display: inline-block; margin-right: 6px; font-size: .6em; vertical-align: .35em; -webkit-text-fill-color: #ffc83d; animation: ttlspin 3s ease-in-out infinite; }
 .ttlspark.r { margin: 0 0 0 6px; animation-delay: 1.2s; }
-.ttlside { display: flex; gap: 2px; flex: 0 1 auto; }
+.ttlside { display: flex; gap: 2px; flex: 0 1 auto; min-height: 56px; }
 .ttlside img { width: 56px; height: 56px; object-fit: contain; animation: ttlhop 1.6s ease-in-out infinite; filter: drop-shadow(0 3px 2px rgba(60,80,120,.25)); }
 @keyframes ttlhop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @keyframes ttlspin { 0%, 100% { transform: scale(.8) rotate(0); opacity: .7; } 50% { transform: scale(1.15) rotate(25deg); opacity: 1; } }
-@media (max-width: 640px) { .ttlside img { width: 34px; height: 34px; } .ttlside img:nth-child(n+3) { display: none; } }
+@media (max-width: 640px) { .ttlside { min-height: 34px; } .ttlside img { width: 34px; height: 34px; } .ttlside img:nth-child(n+3) { display: none; } }
 /* 狭いスマートフォン：題名を少し小さくし、もっと狭ければ両わきの生き物を1匹ずつにして、1行に収める */
 @media (max-width: 430px) { #title .ttlbar h1 { font-size: 30px; } }
 @media (max-width: 360px) { .ttlside img:nth-child(n+2) { display: none; } }

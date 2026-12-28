@@ -39,8 +39,9 @@ import { loadBrain } from './app/train.js';
 import { rep, quantize, replayAdvance } from './app/replay.js';
 import './app/replay-ui.js';
 import { windowOpen } from './app/windows.js';
+import { firstFrameDone, later } from './app/later.js';
 import { ghostTick } from './app/ghost.js';
-loadBrain(); // 学習した重みを読み込む（終わるのを待たない）
+later(loadBrain); // 学習した重みを読み込む（終わるのを待たない）
 
 // 初回の操作で音を鳴らし始める
 let titleMusicStarted = false;
@@ -98,7 +99,9 @@ function loop(now) {
   render(dt);
   requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
+// 使うシェーダーの準備を、描く前にまとめて頼んでおく（1つずつ頼んで待つより、GPU の側で並行して進む）
+renderer.compile(scene, camera);
+requestAnimationFrame((now) => { loop(now); firstFrameDone(); });
 
 // テスト用の出口：tests/ が、ここからゲームの中を見て、決めた秒数ずつ進める（ふだんの遊びでは使わない）
 window.__game = { renderer, scene, camera,

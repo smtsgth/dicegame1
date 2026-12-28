@@ -131,8 +131,9 @@ function addRocks(S) {
   mergeByMaterial(rocks);
   group.add(rocks);
 }
-// 盤の外の景色（空・地面・草・花・岩・木）を、画質に合わせた細かさで作る。戻り値：group（シーンに足す）／update(t)（風の時間）／beforeRender(camera)（映る草の区画だけ描く）
-export function buildScenery(renderer, N, quality = 'medium') {
+// 盤の外の景色（空・地面・草・花・岩・木）を、画質に合わせた細かさで作る。
+// run：草木を作る関数を1つずつ渡される（ふつうはその場で作る。最初の題名画面では後に回す）。戻り値：group（シーンに足す）／update(t)（風の時間）／beforeRender(camera)（映る草の区画だけ描く）
+export function buildScenery(renderer, N, quality = 'medium', run = (job) => job()) {
   // 知らない設定なら中くらい
   const Q = SCENERY_LEVELS[quality] || SCENERY_LEVELS.medium;
   const group = new THREE.Group();
@@ -140,13 +141,15 @@ export function buildScenery(renderer, N, quality = 'medium') {
   const half = N / 2 + SCENERY_EDGE.board, R = half + SCENERY_EDGE.wide; // 盤面の端（台座を含む）と、景色の広さ
   const S = { renderer, group, uniforms, half, R, Q, outside: outsidePoint };
   addSky(S); addGround(S);
-  const updateBlades = addGrass(S);
-  addFlowers(S); addRocks(S); addTrees(S);
+  let updateBlades = null; // 草を作り終えるまでは無い
+  run(() => { updateBlades = addGrass(S); });
+  run(() => addTrees(S));
+  run(() => { addFlowers(S); addRocks(S); });
 
   return {
     group,
     update(t) { uniforms.uTime.value = t; },
     // 描く直前（カメラが決まった後）に呼ぶ：映る草の区画をまとめる
-    beforeRender(camera) { updateBlades(camera); },
+    beforeRender(camera) { updateBlades?.(camera); },
   };
 }
