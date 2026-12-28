@@ -14,9 +14,9 @@ export const PIX_BUDGET = { touch: 1.1e6, desk: 2.4e6 }, MIN_PR = 0.5;
 export const KEEP_GROUNDS = 2; // 作った床と景色を取っておく数（タイトルと、いま遊んでいる広さ）
 // 画質ごとの景色の細かさ（草・花・木・茂み・岩の数）。描く重さのほとんどは草と木の葉なので、重い時はここを減らす
 export const SCENERY_LEVELS = {
-  high: { blades: 34000, flowers: 1000, trees: 54, bushes: 28, rocks: 18 },
-  medium: { blades: 18000, flowers: 650, trees: 38, bushes: 20, rocks: 13 },
-  low: { blades: 7500, flowers: 350, trees: 24, bushes: 12, rocks: 8 },
+  high: { blades: 34000, flowers: 1000, trees: 36, bushes: 18, rocks: 18 },
+  medium: { blades: 18000, flowers: 650, trees: 26, bushes: 13, rocks: 13 },
+  low: { blades: 7500, flowers: 350, trees: 16, bushes: 8, rocks: 8 },
 };
 
 // 右上の地図の表示：[大きさ（ピクセル）, 切り替えた時のお知らせ]
