@@ -1,7 +1,7 @@
 // 盤面の外の景色：風にそよぐ草、細かい葉の木（広葉樹・針葉樹・白樺）、茂み、花、岩、空
 import * as THREE from '../vendor/three.module.min.js';
 import { SCENERY_LEVELS } from './data/display.js';
-import { FLOWERS, GRASS, GROUND_DISC, GROUND_Y, HILLS, ROCKS, SCENERY_EDGE, SKY } from './data/scenery.js';
+import { CELLS, FLOWERS, GRASS, GROUND_DISC, GROUND_Y, HILLS, ROCKS, SCENERY_EDGE, SKY } from './data/scenery.js';
 import { addWind, batched, chunked } from './gfx/scenery-mesh.js';
 import { groundTexture, rand } from './gfx/scenery-tex.js';
 import { addTrees } from './gfx/scenery-trees.js';
@@ -44,7 +44,7 @@ function addGround(S) {
   const hills = new THREE.Group();
   for (let i = 0; i < HILLS.count; i++) {
     const a = (i / HILLS.count) * Math.PI * 2 + rand(-0.1, 0.1), r = rand(...HILLS.dist);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(rand(...HILLS.radius), 24, 12), hillMat);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(rand(...HILLS.radius), HILLS.round, HILLS.rings, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
     h.scale.y = rand(...HILLS.flat);
     h.position.set(Math.cos(a) * r, GROUND_Y - HILLS.sink, Math.sin(a) * r);
     hills.add(h);
@@ -67,9 +67,9 @@ function bladeGeometry() {
   geo.computeVertexNormals();
   return geo;
 }
-// 草（1本ずつの葉）。映る区画をまとめる関数を返す
+// 草（1本ずつの葉）
 function addGrass(S) {
-  const { group, uniforms, half, R, Q, outside } = S;
+  const { group, uniforms, updates, half, R, Q, outside } = S;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), items = [];
   addWind(mat, uniforms, GRASS.wind, true); // 草は先ほど大きく揺れる
   const q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), tilt = new THREE.Euler();
@@ -83,13 +83,12 @@ function addGrass(S) {
     items.push({ m, c: new THREE.Color().setHSL(rand(...GRASS.h), rand(...GRASS.s), rand(...GRASS.l) * 0.6 + 0.4) });
   }
   // 区画に分け、見える分だけを描く
-  const chunks = chunked(bladeGeometry(), mat, items, R, GRASS.cells);
-  group.add(chunks);
-  return batched(chunks);
+  const chunks = chunked(bladeGeometry(), mat, items, R, CELLS.grass);
+  group.add(chunks); updates.push(batched(chunks));
 }
 // 花
 function addFlowers(S) {
-  const { group, uniforms, half, R, Q, outside } = S;
+  const { uniforms, half, R, Q, outside } = S;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), tilt = new THREE.Euler();
   // 花：上を向いた六角形。茎は草にまぎれるので描かない
   const flowerGeo = new THREE.CircleGeometry(FLOWERS.radius, 6);
@@ -102,7 +101,8 @@ function addFlowers(S) {
     m.compose(p.set(x, GROUND_Y, z), q.setFromEuler(tilt.set(rand(...FLOWERS.tilt), rand(0, 6), rand(...FLOWERS.tilt))), sc.setScalar(rand(...FLOWERS.size)));
     flowerItems.push({ m: m.clone(), c: new THREE.Color(FLOWERS.colors[i % FLOWERS.colors.length]) });
   }
-  group.add(chunked(flowerGeo, flowerMat, flowerItems, R, 1));
+  const chunks = chunked(flowerGeo, flowerMat, flowerItems, R, CELLS.flowers);
+  S.group.add(chunks); S.updates.push(batched(chunks));
 }
 // 岩
 function addRocks(S) {
@@ -132,24 +132,24 @@ function addRocks(S) {
   group.add(rocks);
 }
 // 盤の外の景色（空・地面・草・花・岩・木）を、画質に合わせた細かさで作る。
-// run：草木を作る関数を1つずつ渡される（ふつうはその場で作る。最初の題名画面では後に回す）。戻り値：group（シーンに足す）／update(t)（風の時間）／beforeRender(camera)（映る草の区画だけ描く）
+// run：草木を作る関数を1つずつ渡される（ふつうはその場で作る。最初の題名画面では後に回す）。戻り値：group（シーンに足す）／update(t)（風の時間）／beforeRender(camera)（映る区画だけ描く）
 export function buildScenery(renderer, N, quality = 'medium', run = (job) => job()) {
   // 知らない設定なら中くらい
   const Q = SCENERY_LEVELS[quality] || SCENERY_LEVELS.medium;
   const group = new THREE.Group();
   const uniforms = { uTime: { value: 0 } };
   const half = N / 2 + SCENERY_EDGE.board, R = half + SCENERY_EDGE.wide; // 盤面の端（台座を含む）と、景色の広さ
-  const S = { renderer, group, uniforms, half, R, Q, outside: outsidePoint };
+  // updates：カメラが決まった後に、映る区画だけをまとめ直す関数（草・葉・花が、作り終えた時に足す）
+  const updates = [], S = { renderer, group, uniforms, updates, half, R, Q, outside: outsidePoint };
   addSky(S); addGround(S);
-  let updateBlades = null; // 草を作り終えるまでは無い
-  run(() => { updateBlades = addGrass(S); });
+  run(() => addGrass(S));
   run(() => addTrees(S));
   run(() => { addFlowers(S); addRocks(S); });
 
   return {
     group,
     update(t) { uniforms.uTime.value = t; },
-    // 描く直前（カメラが決まった後）に呼ぶ：映る草の区画をまとめる
-    beforeRender(camera) { updateBlades?.(camera); },
+    // 描く直前（カメラが決まった後）に呼ぶ
+    beforeRender(camera) { for (const f of updates) f(camera); },
   };
 }
