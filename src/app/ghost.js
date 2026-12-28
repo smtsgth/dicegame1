@@ -13,13 +13,13 @@ function ghostMat(m) {
   return c;
 }
 // ゴースト（自分の過去の動きを半透明で見せる）を消す
-function ghostClear() { if (gmesh) { scene.remove(gmesh); gmesh = null; } gtrack = null; if (gscore) gscore.hidden = true; }
+function ghostClear() { if (gmesh) { scene.remove(gmesh); gmesh.traverse((o) => o.material?.dispose()); gmesh = null; } gtrack = null; if (gscore) gscore.hidden = true; }
 rep.onStart = (seed) => {
   ghostClear();
   if (!seed || !rep.ghost) { rep.ghost = null; return; }
   gtrack = rep.ghost.track; rep.ghost = null;
   gmesh = buildCreature(settings.species, settings.color);
-  gmesh.traverse((o) => { if (o.material) o.material = Array.isArray(o.material) && o.material.length > 1 ? o.material.map(ghostMat) : ghostMat([].concat(o.material)[0]); });
+  gmesh.traverse((o) => { if (o.material) o.material = ghostMat(o.material); });
   scene.add(gmesh);
   if (!gscore) { gscore = document.createElement('div'); gscore.id = 'ghostscore'; document.body.appendChild(gscore); }
   gscore.hidden = false;

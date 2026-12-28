@@ -77,7 +77,37 @@ export const INST_PLAY = {
 };
 // メロディの高い音を控えめにする：LEAD_HI_FROM（MIDI）より上を 1オクターブにつき LEAD_HI_DB dB、LEAD_HI_TO まで
 export const LEAD_HI_FROM = 88, LEAD_HI_TO = 104, LEAD_HI_DB = -5;
+// 録音の楽器：録音のある高さから、低い方・高い方へこの半音数までは、再生速度を変えて鳴らす。外れたら合成の音にする
+export const INST_REACH = [3, 4];
 // 録音のドラムの大きさ
 export const DRUM_GAIN = { kick: 2.158, snare: 1.074, rim: 0.71, hat: 0.896, ohat: 2.214, crash: 1.846 };
 // 録音の弦・オルガン・ホルンを伴奏の和音に使う時の、全体の大きさ
 export const CHORDS_TRIM = 0.42;
+
+// ---- 録音のピアノの鳴らし方 ----
+//   range この高さ（MIDI）の外は合成の音／bright 強さによる明るさ [上限（Hz）, 基準（Hz）, 基準の強さ, 効き具合]／q 鋭さ／damp 鍵盤を離した時 [早める秒, 消える速さ]
+export const PIANO_PLAY = { range: [57, 108], bright: [18000, 7000, 0.85, 3], q: 0.5, damp: [0.05, 0.07] };
+
+// ---- 効果音の鳴らし方 ----
+export const SE_WINDOW = 0.25, SE_QUIET = 0.02, SE_GAP_OTHER = 0.03; // 同時に鳴る数を数える秒・これより小さい音は鳴らさない・SE_GAP に無い音の間隔
+// 録音の効果音：soft 立ち上がり（秒。硬い「カッ」をやわらげる）／level 楽器の音をそろえる大きさ／vary 毎回の高さのゆらぎの幅／fall 消える速さ、tail 消えるまで残す秒
+export const SE_PLAY = { soft: 0.006, level: 0.1, vary: 0.08, fall: 0.06, tail: 0.4 };
+// そろった音（録音）：one 連鎖でない時（split より高い音は鉄琴）、chain 連鎖の時（1オクターブ下の木琴で短く）。step 音の間隔、bell きらめき [遅らせる秒, 大きさ]
+export const MATCH_REC = {
+  one: { step: 0.045, split: 88, vibes: 1, glock: 0.8, bell: [0.12, 0.3] },
+  chain: { step: 0.04, down: 12, vol: 1.1, dur: 0.16, bell: [0.1, 0.15] },
+};
+export const CHAIN_REC = { last: { vol: 1.2, dur: 0.3 }, other: { vol: 1, dur: 0.12 } }; // 連鎖の音（録音）：最後の音だけ大きく長く
+export const WIN_REC = { long: 0.9, dur: [0.3, 0.8], low: 12, vibes: 0.7, chimes: [0.96, 0.5] }; // 勝ち（録音）：long 秒より後の音は長く。low 半音下にビブラフォン
+// そろった音（合成）：tones 重ねる音 [高さの倍率, 長さ, 音の作り]、stars 散らす高い音、air 「シャー」
+export const MATCH_SYN = {
+  step: 0.045, tones: [[1, 0.45, { type: 'triangle', vol: 0.09 }], [2, 0.3, { type: 'sine', vol: 0.03 }]],
+  stars: { count: 5, f: [1800, 3000], at: [0.15, 0.5], dur: 0.12, o: { type: 'sine', vol: 0.03 } },
+  air: { dur: 0.5, o: { vol: 0.05, type: 'highpass', f: 6000, sweep: 12000 } },
+  chain: { step: 0.04, vol: 1.6 }, // 連鎖の時は木琴
+};
+// 1の目・連鎖・終わり・勝ち（合成）。[高さの倍率, 長さ, 音の作り]
+export const ONE_SYN = [1, 0.2, { type: 'sine', vol: 0.06 }];
+export const CHAIN_SYN = [[1, 0.18, { type: 'sine', vol: 0.12 }], [4, 0.05, { type: 'sine', vol: 0.03 }]];
+export const OVER_SYN = [1, 0.5, { type: 'triangle', vol: 0.12 }];
+export const WIN_SYN = { tones: [[1, 0.4, { type: 'square', vol: 0.06, filt: 3000 }], [0.5, 0.4, { type: 'triangle', vol: 0.08 }]], air: { at: 0.96, dur: 1.5, o: { vol: 0.1, type: 'highpass', f: 6000 } } };

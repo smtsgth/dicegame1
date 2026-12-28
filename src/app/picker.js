@@ -3,7 +3,7 @@ import { BREATH, CHEER } from '../data/motion.js';
 import { PICK_LOOK, SPIN } from '../data/title-stage.js';
 import { SPECIES } from '../creatures.js';
 import { $, audio } from './core.js';
-import { calm, createDiceStage, dropCreature, stageCreature } from './dice-stage.js';
+import { calm, createDiceStage, stageCreature } from './dice-stage.js';
 import { abilityHtml, btnHtml, swatchHtml } from './html.js';
 import { change, opt } from './options.js';
 import { effect } from './signal.js';
@@ -20,7 +20,7 @@ let clock = 0; // 呼吸に使う秒数
 function setPet(i, color) {
   const p = pets[i];
   if (p.color === color) return;
-  if (p.m) dropCreature(p.m);
+  p.m?.removeFromParent();
   p.m = stageCreature(i, color, PICK_LOOK.size); p.color = color;
   pick.group.add(p.m);
 }

@@ -92,3 +92,6 @@ export const SONG_MIX = [
   {melody: 1.55, piano: 1.13, chords: 1.68, bass: 0.7, drums: 0.85}, // 18 ちいさな冒険
   {melody: 2.82, piano: 1, chords: 1.23, bass: 0.69, drums: 0.65}, // 19 フィナーレ・ファンファーレ
 ];
+
+// 旋律の作り方：chordRate 拍の頭でなくても和音の音にする割合／nearest いちばん近い音を選ぶ割合（残りは2番目）／steps 歩かせる幅の候補／range 高さの範囲（音階の何番目か）
+export const MELODY = { chordRate: 0.35, nearest: 0.6, steps: [-2, -1, -1, 1, 1, 2], range: [3, 14] };

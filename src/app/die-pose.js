@@ -1,5 +1,6 @@
 // サイコロの今の位置・向き・大きさ（動いている最中の形も含む）。描くときと、行動の始めに使う
 import * as THREE from '../../vendor/three.module.min.js';
+import { DIE_POSE } from '../data/motion.js';
 import { HOLD_Y } from '../game/constants.js';
 import { ease } from '../game/ease.js';
 import { worldX, worldZ } from '../game/board.js';
@@ -7,17 +8,19 @@ import { view } from './view.js';
 
 const _v2 = new THREE.Vector3(), _qr = new THREE.Quaternion(), _qt = new THREE.Quaternion(); // 使い回す計算用の入れ物
 
+const S = DIE_POSE.spark;
+
 // 動きの種類ごとの形（位置と向きを書き込み、拡大率を返す）
 const POSE = {
   // 持ち上げ：足元から、持つ生き物の頭の上へ。持っている間は少し小さい
   held(d, a, pos, quat) {
     // 持ち上げる途中は隣のマスから頭の上へ、その後は生き物の頭の上
     const m = a.by.mesh.position, k = ease(Math.min(a.t, 1));
-    _v2.set(m.x, m.y + HOLD_Y + 0.35, m.z);
+    _v2.set(m.x, m.y + HOLD_Y + DIE_POSE.held.over, m.z);
     pos.lerpVectors(a.p0, _v2, k);
-    pos.y += Math.sin(Math.PI * k) * 0.3;
+    pos.y += Math.sin(Math.PI * k) * DIE_POSE.held.arc;
     quat.copy(d.q);
-    return 1 - 0.2 * k;
+    return 1 - DIE_POSE.held.shrink * k;
   },
   // サイコロごとジャンプ・投げ：弧を描きながら回る（ひねり twist があれば足す）
   flip(d, a, pos, quat) {
@@ -49,7 +52,7 @@ const POSE = {
     quat.copy(d.q);
     pos.set(THREE.MathUtils.lerp(worldX(a.fx), worldX(d.x), t), d.lv + 0.5, THREE.MathUtils.lerp(worldZ(a.fz), worldZ(d.z), t));
     // 長くすべる間は、ときどき火花を出す
-    if (a.dist > 1 && k < 1 && Math.random() < 0.25) view.fx.spark(pos.x, 0.05, pos.z, 0, 0.6, 0, 0xf2ead8, 0.3, 0.4, 0);
+    if (a.dist > 1 && k < 1 && Math.random() < S.rate) view.fx.spark(pos.x, S.y, pos.z, 0, S.up, 0, S.color, S.size, S.life, 0);
     return 1;
   },
 };
@@ -60,7 +63,7 @@ export function diePose(d, pos, quat) {
   // 積んだ上のサイコロは、動いていなければ縮みながら消える（持ち上げ・跳ね・落下が先）
   if (f && (a.type === 'held' || a.type === 'flip' || a.type === 'fall')) return f(d, a, pos, quat);
   if (d.lv > 0 && d.state === 'sinking') {
-    const sc = Math.max(0.02, d.h);
+    const sc = Math.max(DIE_POSE.thin, d.h);
     quat.copy(d.q);
     pos.set(worldX(d.x), d.lv + sc * 0.5, worldZ(d.z));
     return sc;

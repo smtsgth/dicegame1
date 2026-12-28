@@ -3,7 +3,7 @@ import { JUMP_TIME, ROLL_TIME, WALK_TIME } from '../game/constants.js';
 import { ALL_QUATS, faceToward, topValue } from '../game/orient.js';
 import { createDie, creatures, dice, liftDie, resetBoard } from '../game/board.js';
 import { parseDice } from '../game/puzzle-data.js';
-import { makeLabel } from '../gfx/label.js';
+import { dropLabel, makeLabel } from '../gfx/label.js';
 import { SPECIES, buildCreature } from '../creatures.js';
 import { G } from './state.js';
 import { scene } from './core.js';
@@ -38,7 +38,7 @@ export function pzRestore(sn) {
 // お手本と自分を入れ替える（盤面は作り直さず、見た目と名前だけ替える）
 export function pzSetCreature(c, who) {
   if (c.name !== who.name || c.species !== who.species || c.color !== who.color) {
-    scene.remove(c.mesh); scene.remove(c.label);
+    scene.remove(c.mesh); dropLabel(c.label);
     c.mesh = buildCreature(who.species, who.color); scene.add(c.mesh);
     c.label = makeLabel(who.name, c.slotColor); scene.add(c.label);
     const sp = SPECIES[who.species];

@@ -223,6 +223,18 @@ try {
   await page.waitForFunction(() => window.__game && window.__game.step);
   await ev(() => window.__game.hold(true));
   check('設定が保存される（盤面の広さ）', (await ev(() => window.__game.settings.size)) === 18, String(await ev(() => window.__game.settings.size)));
+
+  // 同じ設定で試合をくり返しても、GPU に置く形と絵が増え続けない（生き物・名札・景色の片づけと使い回し）
+  const gpu = await ev(() => {
+    const g = window.__game, { memory } = g.renderer.info, seen = [];
+    // 生き物の種類と色は試合ごとに変わり、初めての見た目の分だけは増えるので、決めておく
+    const slots = g.settings.aiSlots.map((s) => ({ ...s }));
+    g.settings.aiSlots.forEach((s) => Object.assign(s, { species: 1, color: 1 }));
+    for (let i = 0; i < 6; i++) { g.startGame(); g.setState('play'); g.draw(0.016); seen.push([memory.geometries, memory.textures]); }
+    g.settings.aiSlots.forEach((s, i) => Object.assign(s, slots[i]));
+    return seen;
+  });
+  check('試合をくり返しても GPU の記憶が増えない', gpu[5][0] <= gpu[1][0] && gpu[5][1] <= gpu[1][1], JSON.stringify(gpu));
 } catch (e) {
   check('テストの途中で失敗', false, e.message.split('\n')[0]);
 }

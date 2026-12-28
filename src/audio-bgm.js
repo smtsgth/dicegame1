@@ -1,6 +1,10 @@
 // BGM（AudioSys に混ぜる部品）：曲の始め・終わりと、少し先までの音の予約
+import { BGM_PLAY } from './data/mixer.js';
 import { BASS, DRUMS, MODES, SONGS } from './data/songs.js';
 import { genSong, loopsFor, mtof } from './songs.js';
+
+const { chords: CHORD, arp: ARP, melody: MELO } = BGM_PLAY; // 伴奏の和音・分散和音・旋律の弾き方
+const ranged = ([min, extra]) => min + Math.random() * extra; // [下限, 足す幅] から、乱数で値を1つ決める
 
 export class Bgm {
   // 曲 i を鳴らし始める（前の曲は止める）
@@ -14,8 +18,8 @@ export class Bgm {
     this.loops = loopsFor(this.def, this.gen);
     this.applyVolume();
     this.step = 0;
-    this.nextT = this.ctx.currentTime + 0.12;
-    this.timer = setInterval(() => this._tick(), 25);
+    this.nextT = this.ctx.currentTime + BGM_PLAY.lead;
+    this.timer = setInterval(() => this._tick(), BGM_PLAY.tick);
     if (this.onSongChange) this.onSongChange(this.song, this.def.title);
   }
   // 曲を止める（予約済みの音は素早く絞って、切り替えがすぐ聞こえるように）
@@ -24,7 +28,7 @@ export class Bgm {
     // 先まで予約してある音は、曲ごとの音量を素早く絞って消す（曲の切り替えがすぐ聞こえるように）
     if (!this.ctx || !this.songGain) return;
     const t = this.ctx.currentTime, g = this.songGain.gain;
-    g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.05);
+    g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + BGM_PLAY.fade);
     this._routeSong();
   }
   // 曲ごとの音量のつまみを新しく作り、各声部をつなぎ直す（古いつまみは絞ったまま捨てる）
@@ -45,7 +49,7 @@ export class Bgm {
       this.parts[k].connect(g);
       if (k === 'melody') { this.parts[k].connect(this.dly); this.leadBus = this.parts[k]; }
     }
-    if (old) setTimeout(() => { try { old.disconnect(); } catch (e) { /* なし */ } }, 1500);
+    if (old) setTimeout(() => { try { old.disconnect(); } catch (e) { /* なし */ } }, BGM_PLAY.drop);
   }
 
   // 曲の先読みの予約：少し先の拍まで、小節ごとに音を予約していく（一定間隔のタイマーで呼ばれる）
@@ -55,7 +59,7 @@ export class Bgm {
     const loopLen = this.gen.spb * 4 * this.gen.order.length;
     // 画面の処理で時計が遅れても音が途切れないよう、0.3秒先まで予約しておく。
     // それでも間に合わなかった音は、まとめて鳴らさず飛ばして拍を合わせ直す
-    if (this.nextT < ctx.currentTime - 0.05) {
+    if (this.nextT < ctx.currentTime - BGM_PLAY.late) {
       const miss = Math.ceil((ctx.currentTime - this.nextT) / stepDur);
       this.stat.skipped += miss;
       this.step += miss; this.nextT += miss * stepDur;
@@ -104,16 +108,16 @@ export class Bgm {
     if (s === 0) this._chordStep(t, sd * spb, triad);
     if (def.arp && s % 2 === 0) this._arpStep(t, s, sd, triad);
     const n = sec.mel.get(local);
-    if (n) this._melodyStep(t, sd * n.len * 0.95, n.deg, harmony);
+    if (n) this._melodyStep(t, sd * n.len * BGM_PLAY.melody.keep, n.deg, harmony);
   }
   // ドラム。quiet：ドラム抜き／fill：周の終わりのおかず／crash：周の頭のシンバル
   _drumStep(t, s, { quiet, fill, crash }) {
     const B = this.parts.drums, { drums } = this.def, dp = quiet ? DRUMS.none : DRUMS[drums];
     // 人が叩くように：拍の頭を少し強く、毎回わずかに強さを揺らす
-    const hum = () => 0.88 + Math.random() * 0.24;
-    const acc = s % 4 === 0 ? 1 : 0.8;
-    if (dp.k[s] === 'x') this._kick(B, t, hum() * (s === 0 ? 1 : 0.9));
-    if (fill) this._snare(B, t, hum() * (0.7 + 0.3 * ((s % 4) / 3))); // おかず：だんだん強く連打
+    const D = BGM_PLAY.drums, hum = () => ranged(D.hum);
+    const acc = s % 4 === 0 ? D.beat : D.off;
+    if (dp.k[s] === 'x') this._kick(B, t, hum() * (s === 0 ? 1 : D.kick));
+    if (fill) this._snare(B, t, hum() * (D.fill[0] + D.fill[1] * ((s % 4) / 3))); // おかず：だんだん強く連打
     else if (dp.s[s] === 'x') this[drums === 'bossa' ? '_rim' : '_snare'](B, t, hum()); // ボサノバは、ふちを叩く
     if (dp.h[s] === 'x' || dp.h[s] === 'o') this._hat(B, t, dp.h[s] === 'o', hum() * acc);
     if (crash) this._crash(B, t, 1);
@@ -121,30 +125,30 @@ export class Bgm {
   // ベース：曲ごとの弾き方（BASS の表）。毎回わずかに強さを揺らす
   _bassStep(t, s, sd, triad) {
     const { bass } = this.def, note = BASS[bass]?.[s]; if (!note) return;
-    const [i, len, v = 0.2, up = 0, deg = 0] = note, m = this._deg(triad[i] + deg) - 24 + up;
-    this._bass(this.parts.bass, mtof(m), t, sd * (len || this.gen.spb - 0.5), v * (0.92 + Math.random() * 0.16), bass === 'walk');
+    const [i, len, v = 0.2, up = 0, deg = 0] = note, m = this._deg(triad[i] + deg) - BGM_PLAY.bass.down + up;
+    this._bass(this.parts.bass, mtof(m), t, sd * (len || this.gen.spb - 0.5), v * ranged(BGM_PLAY.bass.hum), bass === 'walk');
   }
   // 伴奏の和音（小節の頭）：弦楽器を土台に、やわらかいオルガンとホルンを重ねる（和音のない曲も弦だけで支える）
   _chordStep(t, len, triad) {
     const B = this.parts.chords, { pad } = this.def;
     triad.forEach((d, i) => {
-      const f = mtof(this._deg(d) - 12);
-      this._strings(B, f, t, len, pad ? 0.8 : 0.6, 0.3);
+      const f = mtof(this._deg(d) - CHORD.down);
+      this._strings(B, f, t, len, pad ? CHORD.pad : CHORD.plain, CHORD.att);
       if (pad) {
-        this._organ(B, f, t, len, 0.45, 'soft');
-        if (i !== 1) this._horn(B, f, t, len, 0.22, 1); // ホルンは根音と5度だけ（重くならないように）
+        this._organ(B, f, t, len, CHORD.organ, 'soft');
+        if (i !== 1) this._horn(B, f, t, len, CHORD.horn, 1); // ホルンは根音と5度だけ（重くならないように）
       }
     });
   }
   // ピアノの分散和音（次の音が鳴るまで少し響きを残す）
   _arpStep(t, s, sd, triad) {
     const seq = [triad[0], triad[1], triad[2], triad[0] + 7, triad[2], triad[1]];
-    const f = mtof(this._deg(seq[(s / 2) % seq.length]) + 12);
-    this._piano(this.parts.piano, f, t, Math.max(0.5, sd * 4), 0.85 + Math.random() * 0.15 + (s % 8 === 0 ? 0.1 : 0));
+    const f = mtof(this._deg(seq[(s / 2) % seq.length]) + ARP.up);
+    this._piano(this.parts.piano, f, t, Math.max(ARP.min, sd * 4), ranged(ARP.hum) + (s % 8 === 0 ? ARP.accent : 0));
   }
   // メロディ。harmony：3度下のハモりを付ける
   _melodyStep(t, dur, deg, harmony) {
-    this._lead(mtof(this._deg(deg) + 12), t, dur, 1);
-    if (harmony) this._lead(mtof(this._deg(deg - 2) + 12), t, dur, 0.45, true);
+    this._lead(mtof(this._deg(deg) + MELO.up), t, dur, 1);
+    if (harmony) this._lead(mtof(this._deg(deg - 2) + MELO.up), t, dur, MELO.harmony, true);
   }
 }

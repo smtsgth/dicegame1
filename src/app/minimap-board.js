@@ -1,5 +1,5 @@
 // 地図の盤面の絵：地面とサイコロ。変わった所だけを描き直す。向きを合わせて画面に出すのは minimap.js
-import { DIE_FACE, GROUND, MAP_INK, PIP_CELLS } from '../data/display.js';
+import { DIE_FACE, GROUND, MAP_BOARD, MAP_INK, PIP_CELLS } from '../data/display.js';
 import { PIP_COLORS } from '../game/constants.js';
 import { N, grid } from '../game/board.js';
 
@@ -7,7 +7,7 @@ import { N, grid } from '../game/board.js';
 // 区画を描き直すときは、そこへはみ出して描かれうる周りのマスも、全体を描くときと同じ順に描く
 // （区画の外へは描かない）ので、毎回全部を描き直すのと同じ絵になる
 export const mmLayer = document.createElement('canvas'), mlg = mmLayer.getContext('2d');
-const MT = 8; // 地図を 8×8 マスのタイルに分け、変わったタイルだけ塗り直す
+const { tile: MT, pipFrom, pip, one, sinking, rising } = MAP_BOARD;
 let mmCodes = new Float64Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1; // 前に描いたときのマスの中身・塗り直すタイル・大きさ・いちばん高い積み
 // 地図の地面（盤面と同じ2色の市松模様）を、x0..x1, z0..z1 のマスだけ描く
 function drawMapGround(x0, z0, x1, z1, pad, cs) {
@@ -19,19 +19,19 @@ function drawMapGround(x0, z0, x1, z1, pad, cs) {
 // x0..x1, z0..z1 のマスを、全体を描くときと同じ順に描く。マスが大きければ白いサイコロに上の目を、小さければ目の色の四角
 function drawMapCells(x0, z0, x1, z1, pad, cs) {
   // マスが小さいときは目を描かず、目の色で塗る
-  const pips = cs >= 5;
+  const pips = cs >= pipFrom;
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
     const col = grid[z * N + x], d = col[col.length - 1];
     if (!d) continue;
     // 沈む途中・出てくる途中は薄く
-    mlg.globalAlpha = d.state === 'sinking' ? 0.35 + d.h * 0.4 : d.state === 'rising' ? 0.45 : 1;
+    mlg.globalAlpha = d.state === 'sinking' ? sinking[0] + d.h * sinking[1] : d.state === 'rising' ? rising : 1;
     const x0p = pad + x * cs, z0p = pad + z * cs;
     if (pips) {
       mlg.fillStyle = DIE_FACE.ivory;
       mlg.fillRect(x0p + 0.5, z0p + 0.5, cs - 1, cs - 1);
       mlg.fillStyle = PIP_COLORS[d.top];
       // 3×3 の升目 k（0〜8）のうち、目が入る所に点を打つ
-      const r = d.top === 1 ? cs * 0.17 : Math.max(0.6, cs * 0.1), g = (cs - 1) / 4;
+      const r = d.top === 1 ? cs * one : Math.max(pip[1], cs * pip[0]), g = (cs - 1) / 4;
       for (const k of PIP_CELLS[d.top]) {
         mlg.beginPath(); mlg.arc(x0p + 0.5 + g * (1 + (k % 3)), z0p + 0.5 + g * (1 + ((k / 3) | 0)), r, 0, Math.PI * 2); mlg.fill();
       }
@@ -66,48 +66,48 @@ function scanMapCells(nt) {
   }
   return { maxL, dirty };
 }
-// 地図の盤面を描く：変わった区画だけ描き直し、サイコロを目の色で塗る（毎回全部は描かない）
+// 積みの白い枠が、自分のマスの外へはみ出す幅。L：いちばん高い段数（前より細くなった分も消すため、前の段数との大きい方）
+// 枠は線の太さ (段数 - 0.5) で、マスの端から min(1, cs - 1) 内側の四角をなぞるので、外へは 太さ/2 - min(1, cs - 1) まで。
+// ぼかし（アンチエイリアス）で1画素広がる分を足す
+const spillOf = (L, cs) => (L > 1 ? Math.max(0, (L - 0.5) / 2 - Math.min(1, cs - 1)) : 0) + 2;
+// 全部を塗り直す
+function redrawAll(W, pad, cs) {
+  mlg.clearRect(0, 0, W, W);
+  drawMapGround(0, 0, N - 1, N - 1, pad, cs);
+  drawMapCells(0, 0, N - 1, N - 1, pad, cs);
+  mmTiles.fill(0);
+}
+// 横 tx・縦 tz 番目の区画だけを塗り直す。spill：枠のはみ出す幅
+function redrawTile(tx, tz, pad, cs, spill) {
+  // 区画へはみ出して描かれうる周りのマスの数（区画の端から k マス目のマスは、(k - 1)·cs < 2·spill なら届きうる）
+  const r = Math.ceil(spill * 2 / cs) + 1;
+  const x0 = tx * MT, z0 = tz * MT, x1 = Math.min(N, x0 + MT) - 1, z1 = Math.min(N, z0 + MT) - 1;
+  // 区画のマスとその枠のはみ出しを覆う、画素の境目にそろえた範囲
+  const px0 = Math.floor(pad + x0 * cs - spill), pz0 = Math.floor(pad + z0 * cs - spill);
+  const w = Math.ceil(pad + (x1 + 1) * cs + spill) - px0, h = Math.ceil(pad + (z1 + 1) * cs + spill) - pz0;
+  const cells = [Math.max(0, x0 - r), Math.max(0, z0 - r), Math.min(N - 1, x1 + r), Math.min(N - 1, z1 + r)];
+  mlg.save();
+  mlg.beginPath(); mlg.rect(px0, pz0, w, h); mlg.clip();
+  mlg.clearRect(px0, pz0, w, h);
+  drawMapGround(...cells, pad, cs);
+  drawMapCells(...cells, pad, cs);
+  mlg.restore();
+}
+// 地図の盤面を描く。描き直したら true（何も変わっていなければ false）。W 絵の一辺・pad 余白・cs 1マス（どれも画素）
 export function drawMapBoard(W, pad, cs) {
-  const size = `${W},${N}`;
-  const nt = Math.ceil(N / MT);
-  // 大きさが変わったときは全部塗り直す
-  const all = size !== mmSize;
+  const size = `${W},${N}`, nt = Math.ceil(N / MT), all = size !== mmSize; // all：大きさが変わったときは全部塗り直す
   if (all) {
     mmSize = size; mmLayer.width = mmLayer.height = W;
     mmCodes = new Float64Array(N * N).fill(-1); mmTiles = new Uint8Array(nt * nt);
   }
-  const { maxL, dirty } = scanMapCells(nt);
-  // 白い枠が自分のマスの外へはみ出す幅（前より細くなった分も消すため、前の太さとの大きい方）。
-  // 枠は線の太さ (段数 - 0.5) で、マスの端から min(1, cs - 1) 内側の四角をなぞるので、外へは 太さ/2 - min(1, cs - 1) まで。
-  // ぼかし（アンチエイリアス）で1画素広がる分を足す
-  const L = Math.max(maxL, mmMaxL);
-  // 積んだサイコロは上へはみ出して描くので、となりのタイルまで広げて塗る
-  const spill = (L > 1 ? Math.max(0, (L - 0.5) / 2 - Math.min(1, cs - 1)) : 0) + 2;
+  const { maxL, dirty } = scanMapCells(nt), spill = spillOf(Math.max(maxL, mmMaxL), cs);
   mmMaxL = maxL;
-  if (all || dirty * 2 > nt * nt) {
-    mlg.clearRect(0, 0, W, W);
-    drawMapGround(0, 0, N - 1, N - 1, pad, cs);
-    drawMapCells(0, 0, N - 1, N - 1, pad, cs);
-    mmTiles.fill(0);
-    return true;
-  }
+  if (all || dirty * 2 > nt * nt) { redrawAll(W, pad, cs); return true; } // 半分より多く変わったら、まとめて塗る方が速い
   if (!dirty) return false;
-  // 区画へはみ出して描かれうる周りのマスの数（区画の端から k マス目のマスは、(k - 1)·cs < 2·spill なら届きうる）
-  const r = Math.ceil(spill * 2 / cs) + 1;
-  for (let tz = 0; tz < nt; tz++) for (let tx = 0; tx < nt; tx++) {
-    const t = tz * nt + tx;
+  for (let t = 0; t < nt * nt; t++) {
     if (!mmTiles[t]) continue;
     mmTiles[t] = 0;
-    const x0 = tx * MT, z0 = tz * MT, x1 = Math.min(N, x0 + MT) - 1, z1 = Math.min(N, z0 + MT) - 1;
-    // 区画のマスとその枠のはみ出しを覆う、画素の境目にそろえた範囲
-    const px0 = Math.floor(pad + x0 * cs - spill), pz0 = Math.floor(pad + z0 * cs - spill);
-    const px1 = Math.ceil(pad + (x1 + 1) * cs + spill), pz1 = Math.ceil(pad + (z1 + 1) * cs + spill);
-    mlg.save();
-    mlg.beginPath(); mlg.rect(px0, pz0, px1 - px0, pz1 - pz0); mlg.clip();
-    mlg.clearRect(px0, pz0, px1 - px0, pz1 - pz0);
-    drawMapGround(Math.max(0, x0 - r), Math.max(0, z0 - r), Math.min(N - 1, x1 + r), Math.min(N - 1, z1 + r), pad, cs);
-    drawMapCells(Math.max(0, x0 - r), Math.max(0, z0 - r), Math.min(N - 1, x1 + r), Math.min(N - 1, z1 + r), pad, cs);
-    mlg.restore();
+    redrawTile(t % nt, Math.floor(t / nt), pad, cs, spill);
   }
   return true;
 }

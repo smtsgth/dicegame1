@@ -2,7 +2,7 @@
 // 釦（#startbtn など）を押した時の動きは、それぞれの部品（title.js・tutorial-mode.js・puzzle-list.js・replay-ui.js・train-ui.js・settings-ui.js）が付ける
 import { BREATH, SQUISH, TURN_RATE } from '../data/motion.js';
 import { HOP, MENU_LOOK } from '../data/title-stage.js';
-import { calm, createDiceStage, dropCreature, stageCreature } from './dice-stage.js';
+import { calm, createDiceStage, stageCreature } from './dice-stage.js';
 import { opt } from './options.js';
 import { effect } from './signal.js';
 
@@ -36,7 +36,7 @@ buttons.forEach((b, i) => {
 // 乗っている生き物は、いま選んでいる種類と色
 effect(() => {
   const m = stageCreature(opt('species'), opt('color'), MENU_LOOK.size);
-  if (pet) { m.rotation.copy(pet.rotation); dropCreature(pet); }
+  if (pet) { m.rotation.copy(pet.rotation); pet.removeFromParent(); }
   pet = m; menu.group.add(m);
 });
 

@@ -43,3 +43,49 @@ export const CLEAR_FX = {
   big: { dice: 6, confetti: 30, shake: 0.1 }, // 連鎖でなくても、この数以上を一度に消したら紙吹雪と揺れ
   fireworks: { max: 6, gap: 180, height: 4, chain: 0.5 }, // 花火：数の上限・打ち上げの間（ミリ秒）・高さ
 };
+
+// ---- 演出ごとの動きの数値（動かすのは ../fx.js） ----
+// 光の粒：drag・homeDrag・driftDrag 空気で遅くなる強さ（ふつう・得点の光・飛び始めの漂い）／floor 床の高さ、bounce 床で跳ね返る割合
+//   shrink 消える時に残る大きさの割合／fade 早めに薄くし始める倍率／blink またたき [明るさの底, 幅, 速さ]
+//   trailRate 1コマに尾を残す確率（小さい粒・ふつう）
+export const SPARK = { drag: 1.6, homeDrag: 4, driftDrag: 3, floor: 0.02, bounce: 0.4, shrink: 0.5, fade: 1.8, blink: [0.75, 0.25, 40], trailRate: { tiny: 0.35, big: 0.9 } };
+// 尾として残る粒：jitter 散らばる速さの幅／大きさ（小さい粒・ふつう）／life 続く秒／grav 重さ
+export const TRAIL = { jitter: 0.3, size: { tiny: 0.12, big: 0.2 }, life: [0.35, 0.2], grav: -0.5 };
+// 花火の打ち上げ：drift 横へのぶれ／climb・slow 高さ1あたりの、上がる速さと重さ／life はじけるまでの秒。はじけた粒：burstLife 続く秒・burstGrav 重さ
+export const ROCKET = { drift: 1.2, climb: 1.5, slow: 1.2, life: [0.55, 0.15], burstLife: [1.1, 0.5], burstGrav: -1.2 };
+// 得点の光の飛び出し方：y 出る高さ／out 横へ・up 上への速さ／size 大きさ／life 続く秒の上限／wait 向かい始めるまでの秒
+export const HOMING_START = { y: 0.3, out: 3, up: [3, 2], size: 0.42, life: 3, wait: [0.25, 0.25] };
+export const BURST = { speed: [0.4, 0.8], up: 1, size: [0.6, 0.8], life: [0.6, 0.7], grav: -4 }; // 四方へ散る粒：speed・size は呼ぶ側の値に掛ける倍率
+export const RISE = { area: 0.9, drift: 0.2, up: [0.8, 1.2], size: [0.22, 0.2], life: 1, grav: 0.5 }; // 沈むサイコロから昇る粒：area 出る広さ／drift 横のぶれ
+export const SHARD_SPREAD = 0.7; // 消える時のかけらの飛び散る勢い（紙吹雪を 1 として）
+// 紙吹雪の横への速さの割合・始めの角度の幅・ゆれの速さ・消える前に縮み始める速さ（2 なら最後の 1/2 秒）
+export const BIT_MOVE = { side: 0.6, angle: 6, swayRate: 5, shrink: 2 };
+export const BIT_SIZE = [0.1, 0.1, 0.02]; // 紙吹雪1枚の大きさ
+// 広がる輪：from 始めの大きさ／ease 速く広がってゆっくり止まる強さ
+export const RING = { from: 0.1, ease: 3 };
+// 光の板（f は 0〜1 の進み）：beam 立ちのぼる柱、star きらめき、spread 足元に広がる円、ground 地面の光
+//   beam … thin 細くなる割合・grow 始めの高さの割合・rise 伸びる速さ・fade 消え始める速さ・alpha 濃さ
+export const GLOW = {
+  spin: 3, // きらめきの回る速さの幅
+  beam: { thin: 0.6, grow: 0.4, rise: 4, fade: 2, alpha: 0.6 },
+  star: { swell: 1.1, min: 0.01, fade: 0.5 },
+  spread: { from: 0.15, alpha: 0.75 },
+  ground: { from: 0.6, grow: 0.6, alpha: 0.5 },
+};
+export const DUST_LOOK = { y: 0.05, turn: 0.5, from: 0.6, grow: 1.4, alpha: 0.8 }; // 土ぼこり：出る高さ・向きのばらつき・始めの大きさ・ふくらむ量・濃さ
+
+// ---- 消えた組の足元の光と輪、得点の光（出すのは ../app/match.js） ----
+//   輪の広さ＝消えた並びの広がり×wide＋add＋連鎖の数×chain。y 上の面からの高さ、life 続く秒、alpha 濃さ（省略は輪の標準）
+export const GROUND_FX = {
+  calm: { y: 0.04, wide: 0.6, add: 0.9, chain: 0, life: 0.35, alpha: 0.5 }, // 控えめ：小さく・短く・薄く
+  glow: { y: 0.04, add: 1.2, scale: 1.8, life: 0.9 },
+  rings: [{ y: 0.04, wide: 1, add: 1.6, chain: 0.35, life: 0.8 }, { y: 0.05, wide: 1, add: 1.1, chain: 0.25, life: 0.5, white: true }],
+  chain: { y: 0.08, wide: 0.7, add: 1.6, chain: 0.5, life: 1.1 }, // 2連鎖から足す輪
+  homing: { base: 4, chain: 2, max: 16 }, // 生き物へ飛ぶ光の数：base＋消した数＋連鎖の数×chain（max まで）
+};
+export const WHITE_SPARKS = { share: 3, speed: 2, size: 0.25 }; // 目の色の粒に混ぜる白い粒：色の粒の share 分の1
+export const VANISH_FX = { y: 0.1, shards: 5, star: [1.2, 0.35] }; // サイコロが沈みきった時のかけらの数と、きらめき [大きさ, 秒]
+export const SPAWN_FX = { y: 0.05, spread: [1.3, 0.3], beam: [2.2, 0.45, 0.6], vol: 0.6 }; // サイコロが湧く時：足元の光 [広さ, 秒]、光の柱 [高さ, 秒, 太さ]、音の大きさ
+// 連鎖の文字を画面の中央に出す時の大きさ（ふつう・控えめ）と、他の生き物の連鎖でも出す音量の境目
+export const CHAIN_TEXT = { big: 0.72, calm: 0.5, near: 0.5, otherVol: 0.4 };
+export const HEARING = { full: 1.15, range: 18, near: 0.05 }; // 遠くの音と演出：full−距離÷range（1まで）。near より小さい所では派手な演出を省く

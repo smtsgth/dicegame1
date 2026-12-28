@@ -1,4 +1,5 @@
 // 曲を作る部分（メロディとリズムの自動作成）。曲のデータは data/songs.js、音を鳴らす部分（Web Audio）は audio.js
+import { MELODY } from './data/songs.js';
 
 // 種つきの乱数（mulberry32）。曲の自動作成が、同じ曲定義から毎回同じ曲になるようにする
 function mulberry32(a) {
@@ -35,48 +36,44 @@ function genRhythm(rng, spb, density, cadence) {
   });
 }
 
+// 和音 c の根音（3オクターブ）のうち、cur にいちばん近いもの
+function nearestRoot(c, cur) {
+  let best = c + 7, bd = 99;
+  for (const cand of [c, c + 7, c + 14]) if (Math.abs(cand - cur) < bd) { bd = Math.abs(cand - cur); best = cand; }
+  return best;
+}
+// 和音 c の音（根音・3度・5度の3オクターブ）から、cur に近い1番目か2番目を選ぶ
+function chordTone(rng, c, cur) {
+  const tones = [];
+  for (const o of [0, 7, 14]) for (const t of [0, 2, 4]) tones.push(c + t + o);
+  tones.sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur));
+  return tones[rng() < MELODY.nearest ? 0 : 1];
+}
+// 五音音階の曲では、4番目と7番目の音をとなりへずらす
+function toPenta(rng, d) {
+  const m = ((d % 7) + 7) % 7;
+  return m === 3 || m === 6 ? d + (rng() < 0.5 ? 1 : -1) : d;
+}
 // 旋律を作る：コード進行に合わせて、density の濃さで音を並べる（penta が true なら五音音階で、外れにくくする）
 function genMelody(rng, chords, spb, density, penta) {
-  // deg は音階の何番目か（7 で1オクターブ）
+  // cur は今の高さ。音階の何番目か（7 で1オクターブ）
   const notes = [];
   let cur = 7 + chords[0];
   // 2つのリズムを交互に使うと、歌のように聞こえる
   const rA = genRhythm(rng, spb, density), rB = genRhythm(rng, spb, density);
-  // 五音音階の曲では、4番目と7番目の音をとなりへずらす
-  const fix = (d) => {
-    if (!penta) return d;
-    const m = ((d % 7) + 7) % 7;
-    return m === 3 || m === 6 ? d + (rng() < 0.5 ? 1 : -1) : d;
-  };
-  for (let b = 0; b < chords.length; b++) {
+  chords.forEach((c, b) => {
     // 最後の小節だけは、終わりらしいリズムにする
-    const last = b === chords.length - 1;
-    const rhythm = last ? genRhythm(rng, spb, density, true) : b % 2 === 0 ? rA : rB;
-    const c = chords[b];
+    const last = b === chords.length - 1, rhythm = last ? genRhythm(rng, spb, density, true) : b % 2 === 0 ? rA : rB;
     rhythm.forEach((r, i) => {
-      // 拍の頭は、いまの和音の音から近いものを選ぶ
-      const strong = r.s % 4 === 0;
-      // 音を選ぶ：最後の音／和音の音／となりの音
-      if (last && i === rhythm.length - 1) {
-        // 終止は和音の根音へ
-        let best = c + 7, bd = 99;
-        for (const cand of [c, c + 7, c + 14]) if (Math.abs(cand - cur) < bd) { bd = Math.abs(cand - cur); best = cand; }
-        cur = best;
-      } else if (strong || rng() < 0.35) {
-        const tones = [];
-        for (const o of [0, 7, 14]) for (const t of [0, 2, 4]) tones.push(c + t + o);
-        tones.sort((a, b2) => Math.abs(a - cur) - Math.abs(b2 - cur));
-        cur = tones[rng() < 0.6 ? 0 : 1];
-      } else {
-        // それ以外は、となりか1つ飛びへ歩かせる
-        const steps = [-2, -1, -1, 1, 1, 2];
-        cur += steps[Math.floor(rng() * steps.length)];
-      }
+      // 最後の音は和音の根音へ。拍の頭（と、ときどき）は和音の音から近いもの。ほかはとなりの音へ歩かせる
+      if (last && i === rhythm.length - 1) cur = nearestRoot(c, cur);
+      else if (r.s % 4 === 0 || rng() < MELODY.chordRate) cur = chordTone(rng, c, cur);
+      else cur += MELODY.steps[Math.floor(rng() * MELODY.steps.length)];
       // 高すぎ・低すぎを防ぐ
-      cur = Math.max(3, Math.min(14, fix(cur)));
+      cur = Math.max(MELODY.range[0], Math.min(MELODY.range[1], penta ? toPenta(rng, cur) : cur));
       notes.push({ s: b * spb + r.s, len: r.len, deg: cur });
     });
-  }
+  });
   return notes;
 }
 

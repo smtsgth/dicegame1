@@ -1,6 +1,6 @@
 // 1フレームぶんゲームを進める：時計・湧き上がり・サイコロと生き物の動き・CPU の思考・終わる判定
 import * as THREE from '../../vendor/three.module.min.js';
-import { SPAWN_BEAM } from '../data/effects.js';
+import { SPAWN_BEAM, SPAWN_FX, VANISH_FX, HEARING } from '../data/effects.js';
 import { FALL, LAND_DUST } from '../data/moves.js';
 import { COUNT_STEP, PIP_COLORS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
@@ -75,8 +75,8 @@ function stepSinking(d, dt) {
   d.h = sk.h;
   if (!sk.gone) return;
   // 消える瞬間：かけらと小さなきらめき
-  const p = new THREE.Vector3(worldX(d.x), d.lv + 0.1, worldZ(d.z));
-  if (volAt(p) > 0.05 && settings.fxLevel !== 'calm') { view.fx.shards(p, PIP_COLORS[d.top], 5); view.fx.star(p, PIP_COLORS[d.top], 1.2, 0.35); }
+  const p = new THREE.Vector3(worldX(d.x), d.lv + VANISH_FX.y, worldZ(d.z));
+  if (volAt(p) > HEARING.near && settings.fxLevel !== 'calm') { view.fx.shards(p, PIP_COLORS[d.top], VANISH_FX.shards); view.fx.star(p, PIP_COLORS[d.top], ...VANISH_FX.star); }
   if (d.vanish) dice.delete(d); else removeDie(d); // お題で外したサイコロは盤面にもういない
 }
 // 湧き上がり中のサイコロを進める。h が 1 になったら普通のサイコロになる
@@ -170,9 +170,9 @@ function spawnDie() {
   if (spot) {
     const { x, z } = spot;
     createDie(x, z, 0, 'rising');
-    const p = new THREE.Vector3(worldX(x), 0.05, worldZ(z));
-    view.fx.spread(p, 0xffffff, 1.3, 0.3); // 中心から広がる小さな光の円（短く）
-    view.fx.beam(p, SPAWN_BEAM, 2.2, 0.45, 0.6);
-    view.audio.sfx('spawn', volAt(p) * 0.6);
+    const p = new THREE.Vector3(worldX(x), SPAWN_FX.y, worldZ(z));
+    view.fx.spread(p, 0xffffff, ...SPAWN_FX.spread); // 中心から広がる小さな光の円（短く）
+    view.fx.beam(p, SPAWN_BEAM, ...SPAWN_FX.beam);
+    view.audio.sfx('spawn', volAt(p) * SPAWN_FX.vol);
   }
 }

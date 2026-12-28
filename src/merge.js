@@ -44,57 +44,63 @@ function lookKey(m) {
   return [m.type, m.roughness, m.metalness, m.side, m.emissive ? m.emissive.getHex() : 0, m.flatShading].join('|');
 }
 
-// container の子孫のメッシュを材質ごとに1つへまとめる（skip の中には入らない）
-// byColor：色だけが違う材質もまとめ、色は頂点の色として持つ（描画の回数がさらに減る）
-export function mergeByMaterial(container, skip = null, { byColor = false } = {}) {
+// メッシュ o の形の写しを、行列 inv を掛けた位置に直して返す。使わない情報は落とす（形ごとに持ち物がちがうと、つなげない）
+function placedCopy(o, inv) {
+  const g = o.geometry.clone();
+  for (const k of Object.keys(g.attributes)) if (!ATTRS.includes(k)) g.deleteAttribute(k);
+  g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+  g.userData.mat = o.material;
+  return g;
+}
+// container の子孫のメッシュを順にたどり、材質ごとの組にする。戻り値：[組の一覧, まとめ終わったら外す元のメッシュ]
+function collect(container, byColor) {
   // container から見た位置に直すため、その逆の行列を使う
   container.updateMatrixWorld(true);
-  const inv = container.matrixWorld.clone().invert();
-  const buckets = new Map();
-  const victims = []; // まとめ終わったら外す元の形
-  // 子孫を順にたどり、形の写しを組（buckets）に入れていく
+  const inv = container.matrixWorld.clone().invert(), buckets = new Map(), victims = [];
   const visit = (o) => {
-    if (o === skip) return; // この枝はまとめない（別に動かす部分）
     if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position) {
-      const g = o.geometry.clone();
-      // 使わない情報は落とす（形ごとに持ち物がちがうと、つなげない）
-      for (const k of Object.keys(g.attributes)) if (!ATTRS.includes(k)) g.deleteAttribute(k);
-      g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
       // 同じ材質（byColor なら、色だけがちがう材質も）を1つの組に
       const key = byColor ? lookKey(o.material) : o.material;
       if (!buckets.has(key)) buckets.set(key, { geos: [], mats: new Set(), cast: false, receive: false });
       const b = buckets.get(key);
-      g.userData.mat = o.material;
       // 影を落とす・受けるは、組の中に1つでもあればそうする
-      b.geos.push(g); b.mats.add(o.material); b.cast ||= o.castShadow; b.receive ||= o.receiveShadow;
+      b.geos.push(placedCopy(o, inv)); b.mats.add(o.material); b.cast ||= o.castShadow; b.receive ||= o.receiveShadow;
       victims.push(o);
     }
     for (const ch of o.children) visit(ch);
   };
   for (const ch of container.children) visit(ch);
-  // 子にメッシュ以外（グループ等）を持つものは残し、メッシュだけ外す
+  return [[...buckets.values()], victims];
+}
+// 元のメッシュだけを外す。子にメッシュ以外（グループ等）を持つものは、その子を親へ移して残す
+function detach(victims) {
   for (const v of victims) {
     const keep = v.children.filter((ch) => !victims.includes(ch));
     for (const ch of keep) { ch.applyMatrix4(v.matrix); v.parent.add(ch); }
     v.parent.remove(v);
   }
+}
+// 色の違う材質の組を、白い材質1つで描けるようにする：もとの色を頂点の色として持たせる
+function paintVertices({ geos, mats }) {
+  for (const g of geos) {
+    const c = g.userData.mat.color, n = vertsOf(g), arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  }
+  const mat = [...mats][0].clone();
+  mat.color.setRGB(1, 1, 1); mat.vertexColors = true;
+  return mat;
+}
+// container の子孫のメッシュを材質ごとに1つへまとめる
+// byColor：色だけが違う材質もまとめ、色は頂点の色として持つ（描画の回数がさらに減る）
+export function mergeByMaterial(container, { byColor = false } = {}) {
+  const [buckets, victims] = collect(container, byColor);
+  detach(victims);
   // 組ごとに1つのメッシュにして、container に戻す
-  for (const b of buckets.values()) {
-    let mat = [...b.mats][0];
-    if (b.mats.size > 1) {
-      // 色の違う材質をまとめる：材質は白にして、もとの色を頂点の色にする
-      for (const g of b.geos) {
-        // 色がちがう材質をまとめた組は、色を頂点に持たせて白い材質1つで描く
-        const c = g.userData.mat.color, n = g.attributes.position.count, arr = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
-        g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-      }
-      mat = mat.clone(); mat.color.setRGB(1, 1, 1); mat.vertexColors = true;
-    }
-    const m = new THREE.Mesh(mergeGeometries(b.geos), mat);
-    // もとの形の写しは、つなぎ終わったので GPU の記憶から外す
+  for (const b of buckets) {
+    const mat = b.mats.size > 1 ? paintVertices(b) : [...b.mats][0], m = new THREE.Mesh(mergeGeometries(b.geos), mat);
     m.castShadow = b.cast; m.receiveShadow = b.receive;
     container.add(m);
-    for (const g of b.geos) g.dispose();
+    for (const g of b.geos) g.dispose(); // もとの形の写しは、つなぎ終わったので GPU の記憶から外す
   }
 }

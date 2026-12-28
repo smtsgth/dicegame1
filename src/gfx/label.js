@@ -27,3 +27,8 @@ export function makeLabel(text, color) {
   s.renderOrder = 10; // ほかの物より後に描いて、いつも手前に見せる
   return s;
 }
+// 名札を盤から外し、絵のメモリを空ける（画面の無い所の空の入れ物は、外すだけ）
+export function dropLabel(s) {
+  s.removeFromParent();
+  s.material?.map?.dispose(); s.material?.dispose();
+}

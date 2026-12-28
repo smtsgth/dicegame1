@@ -4,9 +4,8 @@ import { $, audio } from './core.js';
 import { G } from './state.js';
 import { pick, pickSpecies } from './picker.js';
 import { menu } from './title-menu.js';
+import { windowOpen } from './windows.js';
 
-// タイトルの上に、別の窓（設定・一覧など）が開いているか
-const covered = () => !!document.querySelector('.overlay:not(.hidden):not(#title)');
 // 生き物選び（奥）から dir の向きへ。下へはみ出したら、メニューへ戻る
 function moveInPick(dir) {
   const to = pick.step(pick.chosen, dir);
@@ -20,7 +19,7 @@ function moveInMenu(dir) {
   else if (dir === 0 && !$('picker').inert) pick.buttons[pick.chosen].focus();
 }
 window.addEventListener('keydown', (e) => {
-  if (G.state !== 'title' || covered() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (G.state !== 'title' || windowOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
   const dir = MOVE_KEYS[e.code], now = document.activeElement;
   if (dir !== undefined) {
     e.preventDefault(); // 窓が送られないように

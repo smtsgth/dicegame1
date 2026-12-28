@@ -84,19 +84,37 @@ function addPart(parent, part, matOf) {
   parent.add(o);
 }
 
-// 種族と色の番号から生き物のモデルを作る。部品は材質ごとにまとめて描画を軽くし、体（弾む）と足は別々にまとめる
+// 種族と色ごとの、まとめ終えた部品 { body, feet }（それぞれ [形, 材質, 影を落とすか, 影を受けるか] の並び）。1度だけ作り、同じ見た目の生き物で使い回す
+// （毎回作ると、試合のたびに GPU の記憶に形が増えていくうえ、始まる時に待たされる）。形も材質も書き換えないこと（変えたい時は写しを使う）
+const models = new Map();
+// container の直下のメッシュを、使い回せる部品の並びにする
+const partsOf = (container) => container.children.filter((o) => o.isMesh).map((o) => [o.geometry, o.material, o.castShadow, o.receiveShadow]);
+// 部品を材質ごとにまとめて描画を軽くする。体（弾む）と足は別々にまとめる
+function makeModel(sp, colorIdx) {
+  const shape = SHAPES[sp.id], matOf = materials(sp.colors[colorIdx], shape), body = new THREE.Group(), feet = new THREE.Group();
+  for (const part of shape.parts) addPart(body, part, matOf);
+  for (const part of FEET) addPart(feet, part, matOf);
+  mergeByMaterial(body, { byColor: true }); mergeByMaterial(feet, { byColor: true });
+  return { body: partsOf(body), feet: partsOf(feet) };
+}
+// 使い回している材質全部（影の有無を切り替えた時に、盤に出ていない生き物の分も作り直すため。gfx/quality.js）
+export const creatureMaterials = () => [...models.values()].flatMap((m) => [...m.body, ...m.feet].map(([, material]) => material));
+// 部品の並びからメッシュを作って parent に付ける
+function addMeshes(parent, parts) {
+  for (const [geo, material, cast, receive] of parts) {
+    const o = new THREE.Mesh(geo, material);
+    o.castShadow = cast; o.receiveShadow = receive;
+    parent.add(o);
+  }
+}
+// 種族と色の番号から生き物のモデルを作る。userData.body は揺れ・つぶれを付ける部分で、足は g に直に付けて地面から離さない
 export function buildCreature(speciesIdx, colorIdx) {
   // 番号が範囲の外なら最初の生き物にする
-  const sp = SPECIES[speciesIdx] || SPECIES[0];
-  const shape = SHAPES[sp.id], matOf = materials(sp.colors[colorIdx % 5], shape);
-  // body は揺れ・つぶれを付ける部分。足は g に直に付けて地面から離さない
-  const g = new THREE.Group(), body = new THREE.Group();
-  g.add(body); g.userData.body = body;
-  for (const part of shape.parts) addPart(body, part, matOf);
-  for (const part of FEET) addPart(g, part, matOf);
-  // 部品を材質ごとにまとめて描画を軽く（体は弾むので足とは別にまとめる）
-  mergeByMaterial(body, null, { byColor: true });
-  mergeByMaterial(g, body, { byColor: true });
+  const sp = SPECIES[speciesIdx] || SPECIES[0], c = colorIdx % 5, key = `${sp.id}|${c}`;
+  if (!models.has(key)) models.set(key, makeModel(sp, c));
+  const { body, feet } = models.get(key), g = new THREE.Group(), b = new THREE.Group();
+  g.add(b); g.userData.body = b;
+  addMeshes(b, body); addMeshes(g, feet);
   g.scale.setScalar(1.15);
   return g;
 }
