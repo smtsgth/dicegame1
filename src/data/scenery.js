@@ -18,15 +18,16 @@ export const GROUND_TEX = {
 };
 export const GROUND_DISC = 170; // 地面の円の半径
 // 遠くの丘：つぶれた球を円く並べる。dist 盤からの距離、flat 縦のつぶし方、sink 地面に埋める深さ
-export const HILLS = { count: 14, color: 0x5f8f4a, dist: [110, 140], radius: [20, 38], flat: [0.25, 0.45], sink: 3 };
+// round・rings 球の横と縦の分け方（地面から上の半分だけを作る）
+export const HILLS = { count: 10, round: 16, rings: 5, color: 0x5f8f4a, dist: [110, 140], radius: [26, 42], flat: [0.25, 0.45], sink: 3 };
 
 // 草：midWidth 真ん中の太さの割合、bend 先の反り、根元と先の色、1本ごとの色のずれ（hsl の h・s・l）、風の揺れ
 export const GRASS = {
-  width: 0.06, height: 0.5, midWidth: 0.55, bend: 0.08, root: 0x2c4a1c, tip: 0x9cc45a, wind: 0.12,
-  near: 0.75, nearDist: 10, // 4本に3本は、よく見える盤のすぐ近く（端から 10 マスまで）に生やす
+  width: 0.08, height: 0.5, midWidth: 0.55, bend: 0.08, root: 0x2c4a1c, tip: 0x9cc45a, wind: 0.12,
+  near: 0.85, nearDist: 10, // 8割半は、よく見える盤のすぐ近く（端から 10 マスまで）に生やす
   tilt: [-0.25, 0.25], wide: [0.8, 1.4], tall: [0.6, 1.5], h: [0.2, 0.3], s: [0.4, 0.6], l: [0.65, 1.0],
-  cells: 6, // 一辺をこの数の区画に分け、映る区画だけを描く
 };
+export const CELLS = { grass: 8, leaves: 5, flowers: 5 }; // 一辺をこの数の区画に分け、画面に映る区画だけを描く
 export const SCENERY_EDGE = { board: 0.7, wide: 34 }; // 盤の端（台を含む）の幅と、そこから外へ景色を置く広さ
 // 花：白・黄・ピンク・紫・橙。y は草の上に出る高さ
 export const FLOWERS = { radius: 0.07, y: 0.42, wind: 0.05, tilt: [-0.3, 0.3], size: [0.7, 1.3], colors: [0xffffff, 0xfff27a, 0xff9ec4, 0xb9a6ff, 0xffb14d] };
@@ -36,27 +37,28 @@ export const ROCKS = { color: 0x8d8a82, size: [0.25, 1.1], sx: [0.8, 1.5], sy: [
 // ---- 木 ----
 // どの木も s（大きさの倍率）を掛けて使う。葉のかたまり（cluster）は { r 半径, n 葉の板の枚数, size 板の大きさ }
 export const TREES = {
+  sides: 6, // 幹と枝の円柱の角の数
   // 大きさ：盤から離れるほど大きく（min から、dist マスごとに 1 ずつ、max まで）、さらに vary の幅でばらつかせる
   scale: { min: 0.7, max: 1.4, dist: 30, vary: [0.85, 1.15] },
   thin: { below: 0.95, rate: 0.75 }, // 盤に近い小さな木（below 倍より小さいもの）は、この割合で間引く
   mix: [[0.45, 'broad'], [0.75, 'pine'], [1, 'birch']], // 種類の割合（乱数がこの値より小さければその木）
   // 広葉樹：幹のてっぺんに大きな葉のかたまり、途中から出た枝（4〜6本）の先にも
   broad: {
-    height: [2.6, 3.6], lean: [-0.1, 0.1], trunk: 0.22, crown: { up: 0.6, r: 1.5, n: 70, size: 1.0 },
-    branches: { min: 4, extra: 3, turn: [-0.3, 0.3], from: [0.5, 0.85], rise: [0.5, 1.1], len: [1.2, 1.9], thick: 0.09, leaf: { r: [1.0, 1.4], n: 45, size: 0.9 } },
+    height: [2.6, 3.6], lean: [-0.1, 0.1], trunk: 0.22, crown: { up: 0.6, r: 1.5, n: 40, size: 1.2 },
+    branches: { min: 4, extra: 3, turn: [-0.3, 0.3], from: [0.5, 0.85], rise: [0.5, 1.1], len: [1.2, 1.9], thick: 0.09, leaf: { r: [1.0, 1.4], n: 26, size: 1.08 } },
   },
   // 白樺：少し傾いた細い幹に沿って、小さな葉のかたまりを 7 つと、てっぺんに1つ
-  birch: { height: [4, 5.5], lean: [-0.15, 0.15], trunk: 0.13, clumps: { count: 7, at: [0.4, 0.95], off: [-0.6, 0.6], r: [0.75, 1.05], n: 44, size: 0.75 }, crown: { r: 0.9, n: 40, size: 0.75 } },
+  birch: { height: [4, 5.5], lean: [-0.15, 0.15], trunk: 0.13, clumps: { count: 7, at: [0.4, 0.95], off: [-0.6, 0.6], r: [0.75, 1.05], n: 25, size: 0.9 }, crown: { r: 0.9, n: 24, size: 0.9 } },
   // 針葉樹：まっすぐな幹に、下ほど広い 10 段の葉
-  pine: { height: [5.5, 7.5], trunk: 0.2, trunkTop: 0.92, tiers: 10, leafSize: [0.9, 1.3],
+  pine: { height: [5.5, 7.5], trunk: 0.2, trunkTop: 0.92, tiers: 10, leafSize: [1.08, 1.56],
     // tierFrom いちばん下の段の高さ（幹の何割か）／spread 段の半径 [上へ狭まる強さ, 下の段の広さ, てっぺんの広さ]／cards 段の葉の枚数 [最低, 半径1ごとに足す数]
-    tierFrom: 0.22, spread: [1.1, 2.1, 0.25], cards: [18, 16],
+    tierFrom: 0.22, spread: [1.1, 2.1, 0.25], cards: [10, 9],
     // 葉の板：at 幹からの離れ方 [最低, 足す幅]／reach 離れた分のうち実際に置く所／droop 外ほど垂れる量／bumpy 高さのばらつき／grow 広い段ほど大きくする [元, 足す量]
     leaf: { at: [0.35, 0.65], reach: 0.75, droop: 0.3, bumpy: [-0.2, 0.2], grow: [0.8, 0.25] },
     shade: { base: 0.5, outer: 0.3, upper: 0.3 }, // 明るさ：元・外側で足す分・上の段で足す分
   },
-  bush: { up: 0.45, r: 0.8, n: 34, size: 0.75, scale: [0.7, 1.3] },
-  leafWind: 0.05, leafCut: { needle: 0.3, other: 0.45 }, leafYellow: 0.95, // leafCut：絵のこれより薄い所は描かない。leafYellow：青を少し引いて黄みにする
+  bush: { up: 0.45, r: 0.8, n: 20, size: 0.9, scale: [0.7, 1.3] },
+  leafWind: 0.05, leafCut: { needle: 0.3, birch: 0.2, other: 0.45 }, leafYellow: 0.95, // leafCut：絵のこれより薄い所は描かない（白樺は葉が小さく、遠くで消えてしまうので低め）。leafYellow：青を少し引いて黄みにする
 };
 // 木の皮の絵：下地の色
 export const BARK = { birch: '#e8e4da', pine: '#5a3e2a', broad: '#5e4632' };

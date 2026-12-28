@@ -1,7 +1,7 @@
 // 景色の木と茂み（広葉樹・白樺・針葉樹）。高さ・枝の数・葉の枚数は data/scenery.js の TREES
 import * as THREE from '../../vendor/three.module.min.js';
-import { addWind, chunked } from './scenery-mesh.js';
-import { GROUND_Y, TREES } from '../data/scenery.js';
+import { addWind, batched, chunked } from './scenery-mesh.js';
+import { CELLS, GROUND_Y, TREES } from '../data/scenery.js';
 import { barkTexture, leafTexture, rand } from './scenery-tex.js';
 
 // 木の部品：幹と枝（種類ごとに 1 つのインスタンスメッシュにまとめて描く）・葉のカード・それを足す道具
@@ -99,11 +99,11 @@ function pineTree(kit, x, z, s) {
 // 茂みを作る
 function bush(kit, x, z, s) { const { up, r, n, size } = TREES.bush; kit.cluster('broad', new THREE.Vector3(x, GROUND_Y + up * s, z), r * s, n, size * s); }
 // 木の枝と葉を、種類ごとにまとめた描画物にして、風でそよぐ表現（時間 uTime）を付ける
-function addTreeMeshes({ group, uniforms, R }, { limbs, leafKinds }) {
+function addTreeMeshes({ group, uniforms, updates, R }, { limbs, leafKinds }) {
   const q = new THREE.Quaternion(), sc = new THREE.Vector3();
   // 幹は 1×1×1 の円柱1つを、枝ごとの大きさ・向きで使い回す
   const barkMats = Object.fromEntries(['broad', 'birch', 'pine'].map((k) => [k, new THREE.MeshLambertMaterial({ map: barkTexture(k) })]));
-  const cyl = new THREE.CylinderGeometry(0.65, 1, 1, 10, 1, true);
+  const cyl = new THREE.CylinderGeometry(0.65, 1, 1, TREES.sides, 1, true);
   cyl.translate(0, 0.5, 0);
   for (const [kind, list] of Object.entries(limbs)) {
     if (!list.length) continue;
@@ -118,7 +118,8 @@ function addTreeMeshes({ group, uniforms, R }, { limbs, leafKinds }) {
     addWind(mat, uniforms, TREES.leafWind, false);
     // 葉ごとの明るさを色として持たせる
     const items = L.cards.map((cd) => ({ m: new THREE.Matrix4().compose(cd.p, q.setFromEuler(cd.r), sc.setScalar(cd.s)), c: new THREE.Color(cd.shade, cd.shade, cd.shade * TREES.leafYellow) }));
-    group.add(chunked(leafGeo, mat, items, R, 1));
+    const chunks = chunked(leafGeo, mat, items, R, CELLS.leaves);
+    group.add(chunks); updates.push(batched(chunks));
   }
 }
 
