@@ -13,11 +13,13 @@ export const spIcon = (i, c = 0) => { const u = speciesIcon(i, Math.max(0, c)); 
 // CPU 設定の窓の小さな画面
 export const { renderer: aiPvRenderer, scene: aiPvScene, cam: aiPvCam } = createPortrait({ canvas: $('aipreview'), size: 120, ratio, eye, look });
 export let aiPvMesh = null, aiPvQ = null; // 今見せている生き物・「おまかせ」の ? の札
-// 「おまかせ」の時に出す ? の札（いつもカメラの方を向く）
+// 「おまかせ」の時に出す ? の札（いつもカメラの方を向く）。1度だけ作って使い回す
+let question = null;
 function questionSprite() {
+  if (question) return question;
   const t = canvasTexture(128, 128, (g) => { g.fillStyle = '#ffe27a'; g.font = 'bold 100px "MofuMaru", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70); });
   const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); q.position.y = 0.45; q.scale.setScalar(0.8);
-  return q;
+  return (question = q);
 }
 // CPU 設定のプレビューに、種族 sp・色 col の生き物を出す（前のものは外す）
 export function aiPreviewSet(sp, col) {

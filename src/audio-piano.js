@@ -1,5 +1,5 @@
 // ピアノ（AudioSys に混ぜる部品）：録音のピアノと、録音が読めるまでの合成のピアノ
-import { PIANO_GAIN, PIANO_ONSET } from './data/sounds.js';
+import { PIANO_GAIN, PIANO_ONSET, PIANO_PLAY } from './data/sounds.js';
 import { PIANO_BODY, PIANO_SYNTH } from './data/synth.js';
 import { canLoad, loadPianoList, nearest } from './audio-samples.js';
 
@@ -9,18 +9,18 @@ export class Piano {
   // 間の音程は、近い録音の再生速度を変えて作る（最大で半音1.5個分なので、音色はほとんど変わらない）。
   // 録音を読み込み終わるまでの最初の数秒だけは、合成のピアノで鳴らす
   _piano(B, f, t, dur, v) {
-    const S = this.pianoSmp;
+    const S = this.pianoSmp, { range, bright: [top, mid, at, much], q, damp } = PIANO_PLAY;
     const midi = 69 + 12 * Math.log2(f / 440);
     // 録音が無い高さ（C4 より 3 半音以上低い・A7 より 3 半音以上高い）は合成のピアノで鳴らす（ゲームの BGM では使わない高さ）
-    if (!S || !S.ready || midi < 57 || midi > 108) return this._pianoSynth(B, f, t, dur, v);
+    if (!S || !S.ready || midi < range[0] || midi > range[1]) return this._pianoSynth(B, f, t, dur, v);
     const ctx = this.ctx, end = t + dur, best = nearest(S.list, midi);
     const src = ctx.createBufferSource(); src.buffer = best.buf; src.playbackRate.value = Math.pow(2, (midi - best.midi) / 12);
     // 強く弾くほど大きく明るく（録音は1つの強さなので、音量と高い音の量で強弱をつける）
-    const lp = this._filter('lowpass', Math.min(18000, 7000 * Math.pow(2, (v - 0.85) * 3)), 0.5);
+    const lp = this._filter('lowpass', Math.min(top, mid * Math.pow(2, (v - at) * much)), q);
     const g = ctx.createGain(), lvl = PIANO_GAIN * best.gain * v * v;
     g.gain.setValueAtTime(lvl, t);
     // 鍵盤を離すとダンパーが弦を止める（すっと消える）
-    g.gain.setTargetAtTime(0, Math.max(t + 0.02, end - 0.05), 0.07);
+    g.gain.setTargetAtTime(0, Math.max(t + 0.02, end - damp[0]), damp[1]);
     src.connect(lp).connect(g).connect(B);
     src.start(t, PIANO_ONSET); src.stop(end + 0.5);
   }

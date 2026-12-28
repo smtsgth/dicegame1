@@ -11,44 +11,54 @@ const WHITE = new THREE.Color(1, 1, 1), GOLD = new THREE.Color(CHOSEN.color); //
 const calmQuery = matchMedia('(prefers-reduced-motion: reduce)');
 export const calm = () => calmQuery.matches;
 
-// 影を落とし、影を受ける物にする
-const shaded = (m) => { m.castShadow = m.receiveShadow = true; return m; };
-// i 番目のサイコロを作る。上の目は 1〜6 を順に。色を1つずつ変えるので、材質は写しを使う（絵は共通）
-function makeDie(i) {
-  const mesh = shaded(new THREE.Mesh(diceGeo, diceMat.clone()));
-  mesh.quaternion.copy(ALL_QUATS.find((q) => topValue(q) === (i % 6) + 1));
-  return { mesh, on: 0, x: 0, z: 0, lv: 0 }; // on：選ばれている度合い（0〜1）、x・z：盤の上の場所、lv：下に積んだサイコロの数
-}
-// 影を落とす生き物を作る。size：大きさの倍率
+// 上の目が 1〜6 を順にくり返す、i 番目のサイコロの向き
+const faceUp = (i) => ALL_QUATS.find((q) => topValue(q) === (i % 6) + 1);
+// 影を落とし、影を受ける生き物を作る。size：大きさの倍率
 export function stageCreature(species, color, size) {
   const m = buildCreature(species, color);
   m.scale.setScalar(size);
-  m.traverse((o) => { if (o.isMesh) shaded(o); });
+  m.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   return m;
 }
-// 使い終わった生き物を外して、メモリを空ける
-export function dropCreature(m) {
-  m.removeFromParent();
-  m.traverse((o) => { o.geometry?.dispose(); for (const t of [].concat(o.material || [])) t.dispose(); });
+// 使い回す計算用の入れ物
+const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
+
+// サイコロ全部を1回で描く入れ物を作る。前の n 個が選べるもの、後ろが下に積む飾り
+function createDicePile(group, n) {
+  let mesh = null;
+  // k 番目に、向き q のサイコロを、場所 { x, z }・中心の高さ y・色 color で描く
+  const put = (k, q, { x, z }, y, color) => { mesh.setMatrixAt(k, _m.compose(_p.set(x, y, z), q, _one)); mesh.setColorAt(k, color); };
+  return {
+    // 入れ物を作り直し、奥の列の下に、段の数だけサイコロを積む（目は場所ごとに変える）
+    rebuild(dice) {
+      if (mesh) { mesh.removeFromParent(); mesh.dispose(); }
+      mesh = new THREE.InstancedMesh(diceGeo, diceMat, dice.reduce((sum, d) => sum + d.lv, n));
+      mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+      let k = n;
+      dice.forEach((d, i) => { for (let y = 0; y < d.lv; y++) put(k++, ALL_QUATS[(i * 7 + y * 5) % ALL_QUATS.length], d, y + 0.5, WHITE); });
+      group.add(mesh);
+    },
+    // 選んでいるサイコロは、金色になって少し持ち上がる。変わったものだけを書き直す
+    light(dice, chosen, dt) {
+      let changed = false;
+      dice.forEach((d, i) => {
+        const goal = i === chosen ? 1 : 0, gap = goal - d.on;
+        if (!gap) return;
+        d.on = d.on < 0 || calm() || Math.abs(gap) < 0.001 ? goal : d.on + gap * Math.min(1, dt * CHOSEN.rate);
+        put(i, d.q, d, d.lv + 0.5 + d.on * CHOSEN.lift, _c.lerpColors(WHITE, GOLD, d.on));
+        changed = true;
+      });
+      if (changed) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+    },
+  };
 }
 
 // ひとまとまりを作る。buttons：サイコロ1つずつに付ける釦、look：札と押せる範囲（data/title-stage.js）、onLayout：並べ直した時に呼ぶ関数
 export function createDiceStage({ buttons, look, onLayout }) {
-  const group = new THREE.Group(), dice = buttons.map((b, i) => makeDie(i)), n = dice.length;
-  group.add(...dice.map((d) => d.mesh));
-  let props = []; // 奥の列を高くするために、下に積むサイコロ（選べない飾り）
+  const group = new THREE.Group(), n = buttons.length, pile = createDicePile(group, n);
+  // on：選ばれている度合い（0〜1。-1 はまだ描いていない）、x・z：盤の上の場所、lv：下に積んだサイコロの数
+  const dice = buttons.map((b, i) => ({ q: faceUp(i), on: -1, x: 0, z: 0, lv: 0 }));
   let cols = 1, half = 1, chosen = 0; // 横に並ぶ数・間隔の半分・選んでいる番号
-
-  // 奥の列の下に、段の数だけサイコロを積む。目は場所ごとに変える
-  function stackProps() {
-    for (const m of props) m.removeFromParent();
-    props = dice.flatMap((die, i) => Array.from({ length: die.lv }, (_, k) => {
-      const m = shaded(new THREE.Mesh(diceGeo, diceMat));
-      m.quaternion.copy(ALL_QUATS[(i * 7 + k * 5) % ALL_QUATS.length]); m.position.set(die.x, k + 0.5, die.z);
-      return m;
-    }));
-    if (props.length) group.add(...props);
-  }
   return {
     group, dice, buttons,
     get chosen() { return chosen; },
@@ -58,9 +68,9 @@ export function createDiceStage({ buttons, look, onLayout }) {
       cols = c; half = gx / 2;
       dice.forEach((die, i) => {
         const back = rows - 1 - Math.floor(i / c); // 手前から何列目か（0 から）
-        Object.assign(die, { x: (i % c - (c - 1) / 2) * gx, z: front - back * gz, lv: back * stair });
+        Object.assign(die, { x: (i % c - (c - 1) / 2) * gx, z: front - back * gz, lv: back * stair, on: -1 });
       });
-      stackProps();
+      pile.rebuild(dice);
       onLayout?.();
     },
     // 釦を、サイコロと札をおおう場所に重ねる。札の中心が look.label の所に来る。project：盤の上の点 → 画面の [横, 縦]（ピクセル）
@@ -73,7 +83,7 @@ export function createDiceStage({ buttons, look, onLayout }) {
       });
     },
     // i 番目のサイコロの上の面の高さ
-    topOf: (i) => dice[i].lv + 1 + dice[i].on * CHOSEN.lift,
+    topOf: (i) => dice[i].lv + 1 + Math.max(0, dice[i].on) * CHOSEN.lift,
     // i 番目を選んでいる見た目にする
     choose(i) { chosen = i; buttons.forEach((b, k) => b.classList.toggle('on', k === i)); },
     // 番号 i から矢印の向き dir（0 上・1 右・2 下・3 左）へ動いた先の番号。横は端から反対の端へつながる。上下にはみ出す時は -1
@@ -83,14 +93,6 @@ export function createDiceStage({ buttons, look, onLayout }) {
       if (to >= n && Math.floor(i / cols) < Math.floor((n - 1) / cols)) return n - 1; // 最後の段が短い時は、その端へ
       return to < 0 || to >= n ? -1 : to;
     },
-    // 毎コマ：選んでいるサイコロは、金色になって少し持ち上がる
-    tick(dt) {
-      dice.forEach((d, i) => {
-        const goal = i === chosen ? 1 : 0, gap = goal - d.on;
-        d.on = calm() || Math.abs(gap) < 0.001 ? goal : d.on + gap * Math.min(1, dt * CHOSEN.rate);
-        d.mesh.material.color.lerpColors(WHITE, GOLD, d.on);
-        d.mesh.position.set(d.x, d.lv + 0.5 + d.on * CHOSEN.lift, d.z);
-      });
-    },
+    tick(dt) { pile.light(dice, chosen, dt); }, // 毎コマ：選んでいるサイコロの見た目を変える
   };
 }

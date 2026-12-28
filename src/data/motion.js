@@ -18,3 +18,10 @@ export const TRICK = { center: 0.42, rest: 0.12, land: 0.9, name: 1.6 };
 export const FAINT = { secs: 0.35, up: 0.32, bounce: [0.25, 0.08] };
 // 魂：wait 倒れてから抜け出すまで／rise 昇りきるまで／up 昇る高さ／sway 左右の揺れ／grow 大きくなる量／alpha いちばん濃い時の不透明度／fade [現れきる進み, 薄くなり始める進み]
 export const SOUL = { color: 0xffffff, eye: 0x5a6a90, wait: 0.45, rise: 2.2, up: 2.0, sway: 0.2, grow: 0.7, alpha: 0.92, fade: [0.12, 0.65] };
+
+// サイコロの動き：held 持ち上げ（over 頭の上のすき間／arc 弧の高さ／shrink 小さくなる量）、spark 長くすべる時の火花 [出す確率, 高さ, 上への速さ, 色, 大きさ, 秒]
+export const DIE_POSE = { held: { over: 0.35, arc: 0.3, shrink: 0.2 }, spark: { rate: 0.25, y: 0.05, up: 0.6, color: 0xf2ead8, size: 0.3, life: 0.4 }, thin: 0.02 }; // thin：消える時のいちばん小さい大きさ
+// 魂の形：head・eye は半径と場所、tail はしっぽの円すい（半径・長さ・高さ）
+export const SOUL_SHAPE = { opacity: 0.8, head: { r: 0.2, y: 0.12 }, tail: { r: 0.17, len: 0.42, y: -0.16 }, eye: { r: 0.025, at: [0.07, 0.16, 0.18] } };
+// 魂のゆれ：from 出てくる高さ／side 左右の揺れの速さ／turn 首ふり [速さ, 幅]／lean 傾き
+export const SOUL_WAVE = { from: 0.2, side: 4, turn: [3, 0.3], lean: 0.25 };

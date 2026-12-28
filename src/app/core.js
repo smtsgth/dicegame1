@@ -1,6 +1,6 @@
 // 描画の土台：レンダラー・シーン・カメラ・光・演出・音・サイコロの形と材質・視点・画質・DOM の取り出し
 import * as THREE from '../../vendor/three.module.min.js';
-import { WORLD } from '../data/display.js';
+import { CAMERA_FAR, WORLD } from '../data/display.js';
 import { AudioSys } from '../audio.js';
 import { FX } from '../fx.js';
 import { saveSettingsWith } from '../game/settings.js';
@@ -28,7 +28,7 @@ app.appendChild(renderer.domElement);
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(WORLD.back);
 scene.fog = new THREE.Fog(...WORLD.fog);
-export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400); // カメラ（画角 45 度）
+export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, CAMERA_FAR); // カメラ（画角 45 度）
 
 scene.add(new THREE.HemisphereLight(...WORLD.sky));
 // 光：空と地面から回り込む柔らかい光（Hemisphere）と、影を作る太陽（Directional）

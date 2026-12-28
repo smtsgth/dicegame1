@@ -1,6 +1,6 @@
 // そろった目を沈める：判定（PureScript）の結果どおりに沈め始め、得点を足し、演出と音を出す
 import * as THREE from '../../vendor/three.module.min.js';
-import { CHAIN_FLASH, CHAIN_RING, CLEAR_FX, FIREWORK_COLORS } from '../data/effects.js';
+import { CHAIN_FLASH, CHAIN_RING, CHAIN_TEXT, CLEAR_FX, FIREWORK_COLORS, GROUND_FX, HEARING, WHITE_SPARKS } from '../data/effects.js';
 import { CHEER } from '../data/motion.js';
 import { PIP_COLORS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
@@ -59,7 +59,7 @@ function celebrateContext(list, v, chain, owner) {
   const calm = settings.fxLevel === 'calm'; // 控えめ：光の粒と輪だけ、揺れ・フラッシュ・花火なし
   let spread = 0;
   for (const d of list) spread = Math.max(spread, Math.hypot(d.x - cx, d.z - cz));
-  return { list, v, chain, owner, topY, baseY, center, col: new THREE.Color(PIP_COLORS[v]), vol, near: vol > 0.05 || owner === G.human, calm, spread };
+  return { list, v, chain, owner, topY, baseY, center, col: new THREE.Color(PIP_COLORS[v]), vol, near: vol > HEARING.near || owner === G.human, calm, spread };
 }
 
 // サイコロごとに：光の粒・光の柱・十字のきらめき（少しずつ時間をずらす）
@@ -71,7 +71,7 @@ function celebrateDice({ list, chain, col, near, calm }) {
     const p = new THREE.Vector3(worldX(d.x), d.lv + 1.0, worldZ(d.z));
     view.fx.burst(p, col, per, S.speed + chain * S.chain, S.size);
     if (calm) return;
-    view.fx.burst(p, 0xffffff, Math.ceil(per / 3), 2, 0.25);
+    view.fx.burst(p, 0xffffff, Math.ceil(per / WHITE_SPARKS.share), WHITE_SPARKS.speed, WHITE_SPARKS.size);
     if (!near) return;
     view.fx.beam(new THREE.Vector3(p.x, d.lv + 0.02, p.z), col, beam.height + chain * beam.chainHeight, beam.life + chain * beam.chainLife, beam.radius);
     setTimeout(() => { if (G.state === 'play') view.fx.star(p, i % 2 ? 0xffffff : col, star.size + chain * star.chain, star.life); }, i * star.delay);
@@ -80,14 +80,16 @@ function celebrateDice({ list, chain, col, near, calm }) {
 
 // 足元に広がる光と衝撃波（二重）、得点の光、消した生き物の喜び、CPU の空中技
 function celebrateGround({ list, chain, owner, topY, center, col, near, calm, spread }) {
+  const { glow, homing } = GROUND_FX;
   const ground = (dy) => new THREE.Vector3(center.x, topY + dy, center.z); // 消えた並びの真ん中の、上の面から dy だけ上の点
-  if (calm) { view.fx.ring(ground(0.04), col, spread * 0.6 + 0.9, 0.35, 0.5); return; } // 控えめ：小さく・短く・薄く
-  view.fx.glow(ground(0.04), col, (spread + 1.2) * 1.8, 0.9);
-  view.fx.ring(ground(0.04), col, spread + 1.6 + chain * 0.35, 0.8);
-  view.fx.ring(ground(0.05), 0xffffff, spread + 1.1 + chain * 0.25, 0.5);
-  if (chain >= 2) view.fx.ring(ground(0.08), CHAIN_RING, spread * 0.7 + 1.6 + chain * 0.5, 1.1);
+  // 表の1行 r のとおりに、色 color の輪を広げる
+  const ring = (r, color) => view.fx.ring(ground(r.y), color, spread * r.wide + r.add + chain * r.chain, r.life, r.alpha);
+  if (calm) { ring(GROUND_FX.calm, col); return; }
+  view.fx.glow(ground(glow.y), col, (spread + glow.add) * glow.scale, glow.life);
+  for (const r of GROUND_FX.rings) ring(r, r.white ? 0xffffff : col);
+  if (chain >= 2) ring(GROUND_FX.chain, CHAIN_RING);
   if (!owner) return;
-  if (near) view.fx.homing(center, col, owner.mesh, Math.min(16, 4 + list.length + chain * 2)); // 得点の光が消した生き物へ飛んでいく
+  if (near) view.fx.homing(center, col, owner.mesh, Math.min(homing.max, homing.base + list.length + chain * homing.chain)); // 得点の光が消した生き物へ飛んでいく
   owner.cheer = CHEER.secs;
   if (wantsTrick(owner)) owner.trickPending = Math.max(owner.trickPending || 0, cpuTrickLevel(owner, chain, list.length)); // 技は動きが止まってから決める
 }
@@ -114,15 +116,15 @@ function celebrateChain(ctx, pts, who) {
   // 名前・連鎖数・倍率と点の3行。CPU の名前は 1P〜 に割り当てた色
   view.popup(center, `${chain} CHAIN!\n×${mul} +${pts}`, `chain${calm ? ' calm' : ''}${owner?.isAI ? ' cpu' : ''}`, owner?.slotColor, who.trim());
   view.audio.sfx('match', vol, v, chain);
-  view.audio.sfx('chain', Math.max(vol, mine ? 1 : 0.4), chain);
+  view.audio.sfx('chain', Math.max(vol, mine ? 1 : CHAIN_TEXT.otherVol), chain);
   // 自分か近くの連鎖は、画面の中央にも出す。少し小さめ（控えめの時はさらに小さく短く）
-  if (mine || vol > 0.5) view.bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${mul}`, calm ? 0.5 : 0.72, calm);
+  if (mine || vol > CHAIN_TEXT.near) view.bigText(`${chain} CHAIN!!`, calm ? 1 : chain, `×${mul}`, calm ? CHAIN_TEXT.calm : CHAIN_TEXT.big, calm);
   if (!calm) chainShow(ctx, mine);
 }
 // 連鎖の派手な演出：画面のひかり、3連鎖からは紙吹雪と花火
 function chainShow(ctx, mine) {
   const { chain, center, vol, near } = ctx, C = CLEAR_FX.confetti;
-  if (mine || vol > 0.5) view.flash(chain >= 4 ? CHAIN_FLASH.big : CHAIN_FLASH.small);
+  if (mine || vol > CHAIN_TEXT.near) view.flash(chain >= 4 ? CHAIN_FLASH.big : CHAIN_FLASH.small);
   if (chain < C.from) return;
   view.fx.confetti(center, C.count + chain * C.chain, 1 + chain * C.spread);
   if (near) launchFireworks(ctx);
@@ -152,7 +154,7 @@ function celebrate(list, v, chain, pts, isOne, owner) {
 export function volAt(pos, owner) {
   if (owner && owner === G.human) return 1;
   const d = Math.hypot(pos.x - view.cam.target.x, pos.z - view.cam.target.z);
-  return THREE.MathUtils.clamp(1.15 - d / 18, 0, 1);
+  return THREE.MathUtils.clamp(HEARING.full - d / HEARING.range, 0, 1);
 }
 // 生き物 c のいる所の音の大きさ（遠いほど小さい）
 export const hearVol = (c) => volAt({ x: worldX(c.x), z: worldZ(c.z) }, c);

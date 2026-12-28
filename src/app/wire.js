@@ -1,6 +1,6 @@
 // 盤面を進める部分（view.js の出口）に、画面のあるアプリの本物の演出・音・HUD・入力・チュートリアル・お題をつなぐ
 import { buildCreature } from '../creatures.js';
-import { makeLabel } from '../gfx/label.js';
+import { dropLabel, makeLabel } from '../gfx/label.js';
 import { SLOT_COLORS } from '../game/constants.js';
 import { G } from './state.js';
 import { audio, cam, fx, scene } from './core.js';
@@ -45,5 +45,5 @@ Object.assign(view, {
     scene.add(mesh); scene.add(label);
     return { mesh, label };
   },
-  removeCreature(c) { scene.remove(c.mesh); scene.remove(c.label); }, // 退場：体と名札を外す
+  removeCreature(c) { scene.remove(c.mesh); dropLabel(c.label); }, // 退場：体と名札を外す（体の形と材質は使い回すので残す）
 });

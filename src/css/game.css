@@ -169,6 +169,7 @@ h2 { margin: 0 0 12px; }
 .big:hover { filter: brightness(1.08); }
 #board .ai { font-size: 10px; color: var(--ink-dark); white-space: nowrap; }
 .row2 { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+.row2 input[type=range] { flex: 1; }
 .row2 select { margin-top: 0 !important; flex: 1; }
 .mini { font-family: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: none; background: var(--btn); color: var(--ink2); cursor: pointer; white-space: nowrap; }
 .note { font-size: 13px; color: var(--ink-note); margin: 0 0 10px; }

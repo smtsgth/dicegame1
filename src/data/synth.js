@@ -30,6 +30,12 @@ export const BASS_TONE = {
 // ---- 金管 ----
 //   wave 倍音の並び／att・rel 立ち上がりと余韻（秒）／ring 持ち上げる響きの高さ [周波数, 鋭さ, dB]／open 息が入った時の明るさ [音の高さの何倍か, 下限, 上限（Hz）]
 export const BRASS = {
+  // どの金管も同じ：shortest いちばん短い音／fit 短い音では立ち上がりと余韻を長さのこの割合までに縮める／peak・sus ふくらんだ時と落ち着いた後の大きさ／settle 落ち着く速さ／q こもらせる鋭さ
+  //   bloom 明るさの開き方 [吹き始めの割合, 開ききるまで（立ち上がりの何倍か）, 落ち着いた後の割合, そこへ移り始め（立ち上がりの何倍か）, 移る速さ]
+  //   scoop 吹き始めの音程の低さ [割合, 合うまでの秒]／spread 奏者どうしの音程のずれ・vary 毎回のばらつき（セント）
+  //   breath 吹き始めの息：secs 長さ（下限・立ち上がりの何倍か）／vol 大きさ／f 高さ [上限, 音の何倍か]／q 鋭さ
+  all: { shortest: 0.12, fit: 0.3, peak: 0.022, sus: 0.017, settle: 0.15, q: 0.6, bloom: [0.35, 1.4, 0.85, 1.5, 0.3], scoop: [0.985, 0.05], spread: 7, vary: 3,
+    breath: { secs: [0.05, 1.2], vol: 0.012, f: [1400, 2.5], q: 1.4 } },
   horn: { wave: 'horn', att: 0.09, rel: 0.18, ring: [460, 1.2, 7], open: [3.2, 700, 1600] },
   // トランペット：響く高さが高く、高い成分まで通して輝かしく
   trumpet: { wave: 'trumpet', att: 0.04, rel: 0.1, ring: [1300, 1, 6], open: [7, 1800, 4500] },
@@ -37,6 +43,11 @@ export const BRASS = {
 
 // ---- マリンバ ----
 // 板の響き [基音の何倍の高さか, 強さ, 残る長さの割合]：下の共鳴管で長めに響く基音と、すぐ消える約4倍・約9倍の響き
+export const MARIMBA = {
+  ring: { base: 0.28, at: 440, min: 0.12, max: 0.6 }, // 響く長さ（秒）：at Hz で base、低い音ほど長く、min〜max に収める
+  peak: 0.06, att: 0.004, top: 12000, tail: 7, // 大きさ・立ち上がり（秒）・これより高い響きは省く（Hz）・減る速さの何倍まで鳴らすか
+  mallet: { dur: 0.012, vol: 0.03, f: [2500, 3], q: 0.7 }, // マレットの「トッ」：長さ・大きさ・高さ [上限, 音の何倍か]・鋭さ
+};
 export const MARIMBA_BARS = [[1, 1, 1], [3.93, 0.3, 0.16], [9.2, 0.08, 0.05]];
 
 // ---- 太鼓 ----
@@ -93,16 +104,33 @@ export const PIANO_BODY = { level: 1.3, lo: [230, 0.9, 2.5], mid: [2400, 1.1, 1.
 
 // ---- 弦・オルガン・笛 ----
 // 弦の合奏：peak 大きさ／rel 余韻の長さの下限と上限（秒）／bright 明るさ [音の高さの何倍か, 上限（Hz）]／pair 2人ぶんの音程のずれ（セント）
-export const STRINGS = { peak: 0.022, rel: [0.08, 0.3], bright: [3.5, 3200], pair: [-6, 6] };
+//   shortest いちばん短い音／fit 短い音での [立ち上がり, 余韻] の、長さに対する割合の上限／q こもらせる鋭さ／open 始めの明るさの割合と、開ききるまで（立ち上がりの何倍か）／vary 1人で弾く時の音程のばらつき（セント）
+export const STRINGS = { shortest: 0.15, fit: [0.45, 0.3], q: 0.5, open: [0.4, 1.3], vary: 6, peak: 0.022, rel: [0.08, 0.3], bright: [3.5, 3200], pair: [-6, 6] };
 // オルガン：soft 伴奏用・lead 主旋律用の [倍音の並び, こもらせる高さ（Hz）]／click 鍵盤の「カチッ」
 export const ORGAN = {
+  shortest: 0.08, att: 0.008, rel: 0.04, q: 0.3, // いちばん短い音・立ち上がり・余韻（秒）・こもらせる鋭さ
   peak: 0.028, soft: ['organS', 2500], lead: ['organL', 5000],
   click: [{ noise: true, dur: 0.008, o: { vol: 0.02, type: 'bandpass', f: 2500, q: 0.8 } }],
 };
 // 笛：wave 倍音の並び／smp 録音の楽器の名前／att 立ち上がり（秒）。reedy はリコーダーのような息っぽい音
-export const FLUTE = { plain: { wave: 'flute', smp: 'flute', att: 0.05 }, reedy: { wave: 'fife', smp: 'piccolo', att: 0.03 }, peak: 0.03, sus: 0.025 };
+export const FLUTE = { plain: { wave: 'flute', smp: 'flute', att: 0.05 }, reedy: { wave: 'fife', smp: 'piccolo', att: 0.03 }, peak: 0.03, sus: 0.025,
+  shortest: 0.1, fit: 0.3, rel: 0.12, settle: 0.1, // いちばん短い音／立ち上がりと余韻の、長さに対する割合の上限／余韻の上限／落ち着く速さ（秒）
+  scoop: [0.992, 0.04], // 吹き始めの音程の低さ [割合, 合うまでの秒]
+  breath: { secs: [2, 0.25], vol: 0.012, f: [5000, 2.5], q: 1 }, // 息の音：長さ（立ち上がりの何倍か＋秒）・大きさ・高さ [上限, 音の何倍か]・鋭さ
+};
 // 遅れてかかるビブラート：dur この秒より長い音だけ／rate・vary 揺れの速さと毎回のばらつき／from・to 揺れ始めと、育ちきる秒／depth 揺れ幅（セント）
 export const LATE_VIB = {
   brass: { dur: 0.45, rate: 4.6, vary: 0.6, from: 0.3, to: 0.7, depth: 5 },
   flute: { dur: 0.35, rate: 5, vary: 0.5, from: 0.2, to: 0.55, depth: 9 },
 };
+
+// ---- 主旋律の重ね方（lead の音色ごと） ----
+// 楽器ごとに v 大きさ・at 遅らせる秒・att 弦の立ち上がり（秒）・det 音程のずれ（セント）。light はハモリの声部（弦1つだけで軽く）
+export const LEAD = {
+  light: { v: 1.1, att: 0.1 },
+  bell: { low: { v: 0.5, at: 0.004 }, strings: { v: 0.45, att: 0.12, dur: 0.3 } }, // マリンバ＋1オクターブ下＋弦（dur 秒より短くしない）
+  brass: { horn: 0.6, strings: { v: 1.1, att: 0.08 }, organ: 0.7 },
+  flute: { level: { reedy: 1.35, plain: 1.5 }, first: { v: 1.1, det: 3 }, second: { v: 0.6, det: -4, at: 0.006 }, strings: { v: 0.6, att: 0.1 } }, // 笛2本＋弦
+};
+// ベース：shortest いちばん短い音／att 立ち上がり／rel 止める時の余韻（秒）／thump 指板に当たる「ボッ」[長さ, 高さ（Hz）, 鋭さ]
+export const BASS_PLAY = { shortest: 0.08, att: 0.006, rel: 0.05, thump: [0.035, 600, 1.2] };

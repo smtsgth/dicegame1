@@ -7,6 +7,11 @@ export const QUALITY = {
   low: { pr: 0.85, shadow: 1024, soft: false, scenery: 'low' },
   auto: { pr: 2, shadow: 2048, soft: false, scenery: 'medium' },
 };
+// スマートフォン・タブレット（指で触る画面）の「自動」：影と景色を粗くして始める
+export const TOUCH_AUTO = { ...QUALITY.auto, shadow: 1024, scenery: 'low' };
+// 「自動」で描く点の数の上限（指で触る画面・それ以外）と、いちばん下げた時の細かさの倍率
+export const PIX_BUDGET = { touch: 1.1e6, desk: 2.4e6 }, MIN_PR = 0.5;
+export const KEEP_GROUNDS = 2; // 作った床と景色を取っておく数（タイトルと、いま遊んでいる広さ）
 // 画質ごとの景色の細かさ
 export const SCENERY_LEVELS = {
   high: { blades: 60000, flowers: 1600, trees: 70, bushes: 40, rocks: 26 },
@@ -32,6 +37,9 @@ export const PIP_SPOTS = {
 export const BASE_COLORS = [0x74ba72, 0x5e9a55, 0x7a5a3c];
 
 // 世界の光と霧。sky 空からの光 [上の色, 地面からの照り返し, 強さ]／sun 太陽の強さ／fog 遠くを溶かす霧 [色, 始まる距離, 見えなくなる距離]
+// farAt：盤がこの広さを超えたら、1マスごとに霧の始まり・終わりを near・far ずつ遠くする
+export const CAMERA_FAR = 400; // カメラに映る、いちばん遠い所（ふつうの広さの盤）
+export const WIDE_FOG = { farAt: 30, near: 1.2, far: 2.5, beyond: 60 }; // beyond：霧の終わりから、さらに描く距離
 export const WORLD = { back: 0x9fd4f0, fog: [0xcfe6ee, 60, 165], sky: [0xfff6e8, 0x6a7a99, 1.4], sun: 2.0 };
 // 太陽：from 注目点から見た位置／shadow 影を描く範囲（カメラの距離×per を min〜max に収める）
 export const SUN = { from: [12, 25, 8], shadow: { per: 1.3, min: 12, max: 40 } };
@@ -52,3 +60,12 @@ export const NAME_TAG = {
 // 画質「自動」の調整（1コマの時間 ms はミリ秒）：every この秒ごとに見る／slow・awful これより遅ければ解像度を down・drop 倍に下げる
 //   fine これより速ければ up 倍に戻す／shadow いちばん下げても重い時の影の細かさ／noShadow それでもこれより遅ければ影を消す
 export const AUTO_RES = { every: 0.5, slow: 22, awful: 45, down: 0.85, drop: 0.65, fine: 14, up: 1.1, shadow: 1024, noShadow: 30 };
+
+// 小さな地図の盤面（描くのは ../app/minimap-board.js）
+export const MAP_BOARD = {
+  tile: 8, // tile×tile マスを1区画として、変わった区画だけを塗り直す
+  pipFrom: 5, // 1マスがこの画素数より小さい時は、目の点を打たず目の色で塗る
+  pip: [0.1, 0.6], one: 0.17, // 目の点の半径：マスの何割か・その下限（画素）、1の目だけ大きく
+  sinking: [0.35, 0.4], rising: 0.45, // 沈む途中（底の濃さ＋残りの高さぶん）と、出てくる途中の濃さ
+};
+export const RES_STEP = 0.02; // 自動の解像度：これより小さい差では変えない（変えるたびに画面の作り直しになる）

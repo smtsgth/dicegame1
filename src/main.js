@@ -38,6 +38,7 @@ import './app/wire.js'; // 盤面を進める部分に、画面と音をつな�
 import { loadBrain } from './app/train.js';
 import { rep, quantize, replayAdvance } from './app/replay.js';
 import './app/replay-ui.js';
+import { windowOpen } from './app/windows.js';
 import { ghostTick } from './app/ghost.js';
 loadBrain(); // 学習した重みを読み込む（終わるのを待たない）
 
@@ -53,6 +54,7 @@ window.addEventListener('pointerdown', () => {
 setupTitleScene();
 
 let last = performance.now(); // 前のコマの時刻
+let skipped = false; // 前のコマを、描かずに飛ばしたか
 let testHold = false; // テスト用：true の間は画面の更新ループがゲームを進めない（テストが step で進める）
 // CPU 設定の窓が開いているか
 const aiPanelOpen = () => !$('aipanel').classList.contains('hidden');
@@ -78,11 +80,15 @@ function titleTick(dt) {
 }
 // 毎フレームの本体：学習中・設定窓が開いている間は何もせず、そうでなければ ゲームを進める → 描く → HUD を更新、の順に動かす。タイトルでは、デモの生き物をのんびり歩かせる
 function loop(now) {
+  // 窓が盤面をおおっている間（設定・一時停止・結果など）は、2コマに1回だけ描いて、描く負荷と電池の減りを抑える
+  const covered = windowOpen();
+  skipped = covered && !skipped;
+  if (skipped) { requestAnimationFrame(loop); return; }
   const realDt = (now - last) / 1000; // 前のコマからの本当の秒数（時計やコマ数の計測に使う）
   const dt = quantize(Math.min(0.05, realDt)); // 記録できるよう 1/10000 秒に丸める
   last = now;
   if (G.training || G.panelOpen) { requestAnimationFrame(loop); return; } // 学習中は描かず、ゲームも進めない（学習が自分で進める）
-  autoResolution(realDt);
+  if (!covered) autoResolution(realDt); // 間を空けて描いている間は、重さを測らない
   if (G.state === 'title') titleTick(dt);
   else if (aiPanelOpen() && aiPvMesh) aiPreviewTick(dt); // 一時停止中のCPU設定
   // リプレイ中は記録のとおりに、ふだんは dt 秒だけ進める

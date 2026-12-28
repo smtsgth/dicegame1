@@ -1,7 +1,7 @@
 // 盤面の外の景色：風にそよぐ草、細かい葉の木（広葉樹・針葉樹・白樺）、茂み、花、岩、空
 import * as THREE from '../vendor/three.module.min.js';
 import { SCENERY_LEVELS } from './data/display.js';
-import { FLOWERS, GRASS, GROUND_DISC, GROUND_Y, HILLS, ROCKS, SKY } from './data/scenery.js';
+import { FLOWERS, GRASS, GROUND_DISC, GROUND_Y, HILLS, ROCKS, SCENERY_EDGE, SKY } from './data/scenery.js';
 import { addWind, batched, chunked } from './gfx/scenery-mesh.js';
 import { groundTexture, rand } from './gfx/scenery-tex.js';
 import { addTrees } from './gfx/scenery-trees.js';
@@ -53,52 +53,39 @@ function addGround(S) {
   mergeByMaterial(hills);
   group.add(hills);
 }
+// 草1本の形：根元の四角と先の三角（3枚）。先は細く、少し反る。根元は暗く、先は明るい緑
+// 先を1点にして、四角2つより描く三角形を4分の1減らしてある（何万本も描くので効く）
+function bladeGeometry() {
+  const { width, height, midWidth, bend, root, tip } = GRASS, half = width / 2, geo = new THREE.BufferGeometry();
+  // 1つの点 [横, 根元 0〜先 1]
+  const points = [[-half, 0], [half, 0], [-half * midWidth, 0.5], [half * midWidth, 0.5], [0, 1]], from = new THREE.Color(root), to = new THREE.Color(tip);
+  const attr = (name, size, f) => geo.setAttribute(name, new THREE.Float32BufferAttribute(points.flatMap(f), size));
+  attr('position', 3, ([x, t]) => [x, height * t, t * t * bend]);
+  attr('uv', 2, ([x, t]) => [x / width + 0.5, t]); // 縦は、風で揺れる量（先ほど大きい）に使う
+  attr('color', 3, ([, t]) => from.clone().lerp(to, t).toArray());
+  geo.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]);
+  geo.computeVertexNormals();
+  return geo;
+}
 // 草（1本ずつの葉）。映る区画をまとめる関数を返す
 function addGrass(S) {
   const { group, uniforms, half, R, Q, outside } = S;
-  // 草1本の形（細い板を上へ向けて細くしてある）
-  const bladeGeo = new THREE.PlaneGeometry(GRASS.width, GRASS.height, 1, 2);
-  bladeGeo.translate(0, GRASS.height / 2, 0);
-  {
-    const pos = bladeGeo.attributes.position, uv = bladeGeo.attributes.uv;
-    const cols = [];
-    for (let i = 0; i < pos.count; i++) {
-      const t = uv.getY(i);
-      pos.setX(i, pos.getX(i) * (1 - t * 0.9)); // 先を細く
-      pos.setZ(i, t * t * 0.08);                // 少し反らせる
-      // 根元は暗く、先は明るい緑
-      const cc = new THREE.Color(GRASS.root).lerp(new THREE.Color(GRASS.tip), t);
-      cols.push(cc.r, cc.g, cc.b);
-    }
-    bladeGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    bladeGeo.computeVertexNormals();
-  }
-  const bladeMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  // 草は先ほど大きく揺れる
-  addWind(bladeMat, uniforms, GRASS.wind, true);
-  const BLADES = Q.blades;
-  const bladeItems = [];
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
-  const tilt = new THREE.Euler();
-  for (let i = 0; i < BLADES; i++) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), items = [];
+  addWind(mat, uniforms, GRASS.wind, true); // 草は先ほど大きく揺れる
+  const q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), tilt = new THREE.Euler();
+  for (let i = 0; i < Q.blades; i++) {
     // よく見える、盤のすぐ近くを密に
     const [x, z] = outside(half + 0.1, Math.random() < GRASS.near ? half + GRASS.nearDist : R);
     // 傾き・向き・長さ・色を少しずつ変える
-    tilt.set(rand(...GRASS.tilt), rand(0, Math.PI * 2), rand(...GRASS.tilt));
-    q.setFromEuler(tilt);
-    const s = rand(...GRASS.tall);
-    sc.set(rand(...GRASS.wide), s, 1);
-    p.set(x, GROUND_Y, z);
-    m.compose(p, q, sc);
-    col.setHSL(rand(...GRASS.h), rand(...GRASS.s), rand(...GRASS.l) * 0.6 + 0.4);
-    bladeItems.push({ m: m.clone(), c: col.clone() });
+    q.setFromEuler(tilt.set(rand(...GRASS.tilt), rand(0, Math.PI * 2), rand(...GRASS.tilt)));
+    const tall = rand(...GRASS.tall);
+    const m = new THREE.Matrix4().compose(p.set(x, GROUND_Y, z), q, sc.set(rand(...GRASS.wide), tall, 1));
+    items.push({ m, c: new THREE.Color().setHSL(rand(...GRASS.h), rand(...GRASS.s), rand(...GRASS.l) * 0.6 + 0.4) });
   }
   // 区画に分け、見える分だけを描く
-  const bladeChunks = chunked(bladeGeo, bladeMat, bladeItems, R, 6);
-  group.add(bladeChunks);
-  const updateBlades = batched(bladeChunks);
-
-  return updateBlades;
+  const chunks = chunked(bladeGeometry(), mat, items, R, GRASS.cells);
+  group.add(chunks);
+  return batched(chunks);
 }
 // 花
 function addFlowers(S) {
@@ -150,8 +137,7 @@ export function buildScenery(renderer, N, quality = 'medium') {
   const Q = SCENERY_LEVELS[quality] || SCENERY_LEVELS.medium;
   const group = new THREE.Group();
   const uniforms = { uTime: { value: 0 } };
-  const half = N / 2 + 0.7;       // 盤面の端（台座を含む）
-  const R = half + 34;            // 景色の広さ
+  const half = N / 2 + SCENERY_EDGE.board, R = half + SCENERY_EDGE.wide; // 盤面の端（台座を含む）と、景色の広さ
   const S = { renderer, group, uniforms, half, R, Q, outside: outsidePoint };
   addSky(S); addGround(S);
   const updateBlades = addGrass(S);

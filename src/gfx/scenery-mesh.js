@@ -1,5 +1,6 @@
 // 景色のたくさんの小物をまとめて描く道具：風の揺れ・区画ごとのインスタンス・映る区画だけのまとめ描き
 import * as THREE from '../../vendor/three.module.min.js';
+import { sendRange } from './instance-pool.js';
 import { addSway } from './shaders.js';
 
 // 材質 material の物を風で揺らす。uniforms.uTime 秒（毎フレーム進める）、strength 揺れの大きさ、heightFromUv なら先ほど大きく揺れる
@@ -30,29 +31,40 @@ export function chunked(geo, mat, items, R, cells, { castShadow = false } = {}) 
   return out;
 }
 
+// parts 全部が入る大きさの、1回で描くインスタンスメッシュを作る（中身は空）
+function emptyBatch(parts) {
+  const batch = new THREE.InstancedMesh(parts[0].geometry, parts[0].material, parts.reduce((n, p) => n + p.count, 0));
+  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  if (parts[0].instanceColor) { batch.setColorAt(0, new THREE.Color()); batch.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+  batch.frustumCulled = false; // 映るかどうかは区画ごとに調べる
+  batch.count = 0;
+  return batch;
+}
+// 区画 list の位置と色を、batch の前から詰めて写し、書いた範囲だけを GPU へ送る
+function fillBatch(batch, list) {
+  const { instanceMatrix: im, instanceColor: ic } = batch;
+  let n = 0;
+  for (const p of list) {
+    im.array.set(p.instanceMatrix.array.subarray(0, p.count * 16), n * 16);
+    if (ic) ic.array.set(p.instanceColor.array.subarray(0, p.count * 3), n * 3);
+    n += p.count;
+  }
+  batch.count = n;
+  if (n > 0) for (const [attr, size] of [[im, 16], [ic, 3]]) if (attr) sendRange(attr, n * size);
+}
 // chunked で分けた区画のうち、カメラに映る区画だけを1つのインスタンスメッシュへ詰めて、1回で描く。
 // 映るかどうかは three.js が区画ごとに調べるのと同じ式（区画の包む球と視野）で決め、詰める順も three.js が描く順
 // （手前から）にそろえるので、描かれる草は区画ごとに描くときと同じ。映る区画の組が変わったときだけ詰め直す
 export function batched(chunks) {
-  // 区画ごとのまとまりを、いっぱいまで入る1つの大きなまとまりへ、見えるものだけ写して描く
-  const parts = chunks.children.filter((o) => o.isInstancedMesh);
-  const total = parts.reduce((n, p) => n + p.count, 0);
-  const batch = new THREE.InstancedMesh(parts[0].geometry, parts[0].material, total);
-  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const withColor = !!parts[0].instanceColor;
-  if (withColor) { batch.setColorAt(0, new THREE.Color()); batch.instanceColor.setUsage(THREE.DynamicDrawUsage); }
-  batch.frustumCulled = false; // 区画ごとに調べる
-  batch.count = 0;
+  const parts = chunks.children.filter((o) => o.isInstancedMesh), batch = emptyBatch(parts);
   for (const p of parts) p.visible = false; // 区画は形と位置を持つだけ（描かない）
   chunks.add(batch);
   // 画面に映る範囲・計算用の入れ物
-  const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(), v = new THREE.Vector3();
-  const vis = [];
+  const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(), v = new THREE.Vector3(), vis = [];
   let key = ''; // 前に描いた区画の並び（同じなら写し直さない）
   return function update(camera) {
     // 今のカメラに映る範囲
-    pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    frustum.setFromProjectionMatrix(pm);
+    frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     vis.length = 0;
     for (const p of parts) {
       // 区画を囲む球が映らなければ飛ばす
@@ -65,22 +77,8 @@ export function batched(chunks) {
     vis.sort((a, b) => (a.userData.z !== b.userData.z ? a.userData.z - b.userData.z : a.id - b.id));
     let k = '';
     for (const p of vis) k += p.id + ',';
-    // 見える区画も順番も前と同じなら何もしない
-    if (k === key) return;
+    if (k === key) return; // 見える区画も順番も前と同じなら何もしない
     key = k;
-    // 見える区画の位置と色を、前から詰めて写す
-    let n = 0;
-    const ma = batch.instanceMatrix.array, ca = withColor ? batch.instanceColor.array : null;
-    for (const p of vis) {
-      ma.set(p.instanceMatrix.array.subarray(0, p.count * 16), n * 16);
-      if (ca) ca.set(p.instanceColor.array.subarray(0, p.count * 3), n * 3);
-      n += p.count;
-    }
-    batch.count = n;
-    if (n > 0) {
-      // 書いた範囲だけを GPU へ送る
-      batch.instanceMatrix.clearUpdateRanges(); batch.instanceMatrix.addUpdateRange(0, n * 16); batch.instanceMatrix.needsUpdate = true;
-      if (ca) { batch.instanceColor.clearUpdateRanges(); batch.instanceColor.addUpdateRange(0, n * 3); batch.instanceColor.needsUpdate = true; }
-    }
+    fillBatch(batch, vis);
   };
 }

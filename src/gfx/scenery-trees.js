@@ -69,29 +69,29 @@ function birchTree(kit, x, z, s) {
 }
 // 針葉樹を立てる
 function pineTree(kit, x, z, s) {
-  const { addLimb, leafKinds, up } = kit, { height, trunk, trunkTop, tiers, leafSize } = TREES.pine;
+  const { addLimb, leafKinds, up } = kit, { height, trunk, trunkTop, tiers, leafSize, tierFrom, spread: [narrow, wide, top], cards, leaf: L, shade } = TREES.pine;
   const base = new THREE.Vector3(x, GROUND_Y, z);
   const h = rand(...height) * s;
   addLimb('pine', base, up, h * trunkTop, trunk * s);
   for (let t = 0; t < tiers; t++) {
-    const y = h * (0.22 + (t / tiers) * 0.78);
+    const y = h * (tierFrom + (t / tiers) * (1 - tierFrom));
     // 段の半径（上へ行くほど狭い）と葉の枚数
-    const rr = Math.pow(1 - t / tiers, 1.1) * 2.1 * s + 0.25 * s;
-    const n = Math.floor(18 + rr * 16);
+    const rr = Math.pow(1 - t / tiers, narrow) * wide * s + top * s;
+    const n = Math.floor(cards[0] + rr * cards[1]);
     for (let i = 0; i < n; i++) {
       // 幹から離れた所ほど多く
-      const a = Math.random() * Math.PI * 2, d = (0.35 + 0.65 * Math.sqrt(Math.random())) * rr;
+      const a = Math.random() * Math.PI * 2, d = (L.at[0] + L.at[1] * Math.sqrt(Math.random())) * rr;
       // 外向きに垂れ下がる枝葉（横から見ても面が見えるよう立てる）
       const card = new THREE.Object3D();
-      card.position.set(x + Math.cos(a) * d * 0.75, GROUND_Y + y - d * 0.3 + rand(-0.2, 0.2), z + Math.sin(a) * d * 0.75);
+      card.position.set(x + Math.cos(a) * d * L.reach, GROUND_Y + y - d * L.droop + rand(...L.bumpy), z + Math.sin(a) * d * L.reach);
       // 葉の板を外側の少し下へ向ける
       card.lookAt(x + Math.cos(a) * 10, card.position.y - 3, z + Math.sin(a) * 10);
       card.rotateZ(rand(0, 6.28));
       leafKinds.needle.cards.push({
         p: card.position.clone(), r: card.rotation.clone(),
-        s: rand(...leafSize) * s * (0.8 + rr / s * 0.25),
+        s: rand(...leafSize) * s * (L.grow[0] + rr / s * L.grow[1]),
         // 内側と下の段ほど暗く
-        shade: 0.5 + 0.5 * (d / rr) * 0.6 + (t / tiers) * 0.3,
+        shade: shade.base + (d / rr) * shade.outer + (t / tiers) * shade.upper,
       });
     }
   }
@@ -114,10 +114,10 @@ function addTreeMeshes({ group, uniforms, R }, { limbs, leafKinds }) {
   for (const [kind, L] of Object.entries(leafKinds)) {
     if (!L.cards.length) continue;
     // alphaTest：絵の透けた所は描かない（重なりの順番を気にせずに済む）
-    const mat = new THREE.MeshLambertMaterial({ map: L.tex, alphaTest: kind === 'needle' ? 0.3 : 0.45, side: THREE.DoubleSide });
+    const mat = new THREE.MeshLambertMaterial({ map: L.tex, alphaTest: TREES.leafCut[kind] ?? TREES.leafCut.other, side: THREE.DoubleSide });
     addWind(mat, uniforms, TREES.leafWind, false);
     // 葉ごとの明るさを色として持たせる
-    const items = L.cards.map((cd) => ({ m: new THREE.Matrix4().compose(cd.p, q.setFromEuler(cd.r), sc.setScalar(cd.s)), c: new THREE.Color(cd.shade, cd.shade, cd.shade * 0.95) }));
+    const items = L.cards.map((cd) => ({ m: new THREE.Matrix4().compose(cd.p, q.setFromEuler(cd.r), sc.setScalar(cd.s)), c: new THREE.Color(cd.shade, cd.shade, cd.shade * TREES.leafYellow) }));
     group.add(chunked(leafGeo, mat, items, R, 1));
   }
 }
