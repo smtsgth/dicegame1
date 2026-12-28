@@ -15,5 +15,5 @@ export const G = {
   // diceMesh：全サイコロを1回の描画でまとめて描く入れ物（InstancedMesh）／boardGroup：盤の描画物／scenery：まわりの景色
   diceMesh: null, boardGroup: null, scenery: null, // 盤面の描画物（サイコロ全部・盤・景色）
   training: false, // 画面を描かない対戦学習中（src/app/train.js）
-  fitD: 0, // チュートリアル・お題で全部が収まる視点の距離
+  fitD: 0, // 視点がこれより近づかない距離（ふつうは盤面全体が収まる距離）
 };

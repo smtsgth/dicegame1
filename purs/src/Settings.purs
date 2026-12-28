@@ -28,7 +28,7 @@ defaultSettings ::
   , species :: Number, color :: Number, aiSlots :: Nullable (Array SlotJs), quality :: String, shadows :: String, fxLevel :: String
   , jump1H :: Number, throwMax :: Number, maxStack :: Number, climb :: Number, pushMax :: Number, countdown :: Number
   , chainRate :: Number, oneRange :: String, spawn :: Number, riseTime :: Number, sinkTime :: Number
-  , camFix :: Boolean, map :: String, endFill :: Number }
+  , camFix :: Boolean, camLimit :: Boolean, map :: String, endFill :: Number }
 defaultSettings =
   { size: 24.0, dens: 25.0, players: 4.0, control: "human", ai: "normal", time: 180.0
   , bgm: "auto", bgmVol: 50.0, seVol: 80.0
@@ -36,7 +36,7 @@ defaultSettings =
   , species: 0.0, color: 0.0, aiSlots: toNullable Nothing, quality: "auto", shadows: "on", fxLevel: "full"
   , jump1H: 3.0, throwMax: 3.0, maxStack: 3.0, climb: 3.0, pushMax: 3.0, countdown: 3.0
   , chainRate: 1.0, oneRange: "link", spawn: 2000.0, riseTime: 0.875, sinkTime: 1.0
-  , camFix: false, map: "small", endFill: 80.0 }
+  , camFix: false, camLimit: true, map: "small", endFill: 80.0 }
 
 -- JavaScript の Math.min / Math.max と同じ（NaN はそのまま NaN）
 jsMin :: Number -> Number -> Number

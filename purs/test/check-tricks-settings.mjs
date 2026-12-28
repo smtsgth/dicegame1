@@ -95,7 +95,7 @@ for (let g = 0; g < 200000; g++) {
 // ---- 設定の移行：もとの JavaScript ----
 const DEF = {
   size: 24, dens: 25, players: 4, control: 'human', ai: 'normal', time: 180,
-  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', shadows: 'on', fxLevel: 'full', jump1H: 3, throwMax: 3, maxStack: 3, climb: 3, pushMax: 3, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, map: 'small', endFill: 80,
+  bgm: 'auto', bgmVol: 50, seVol: 80, partVol: { melody: 100, piano: 100, chords: 100, bass: 100, drums: 100 }, species: 0, color: 0, aiSlots: null, quality: 'auto', shadows: 'on', fxLevel: 'full', jump1H: 3, throwMax: 3, maxStack: 3, climb: 3, pushMax: 3, countdown: 3, chainRate: 1, oneRange: 'link', spawn: 2000, riseTime: 0.875, sinkTime: 1, camFix: false, camLimit: true, map: 'small', endFill: 80,
 };
 // 見本：保存した設定を新しい形にそろえる（もとの JavaScript）
 function oldNormalize(saved) {
@@ -161,7 +161,7 @@ for (let g = 0; g < 30000; g++) {
   add('aiEngine', () => 'js', 0.1);
   add('partVol', () => (rnd() < 0.1 ? null : { melody: ri(100), drums: ri(100) }), 0.3);
   add('aiSlots', () => (rnd() < 0.1 ? 'bad' : Array.from({ length: ri(40) }, randSlot)), 0.6);
-  add('size', () => 4 + ri(90)); add('camFix', () => rnd() < 0.5);
+  add('size', () => 4 + ri(90)); add('camFix', () => rnd() < 0.5); add('camLimit', () => rnd() < 0.5);
   same('設定 ' + JSON.stringify(saved).slice(0, 200), oldNormalize(saved), normalizeSettings(JSON.parse(JSON.stringify(saved))));
 }
 // 空の保存値（初めて遊ぶ時）
