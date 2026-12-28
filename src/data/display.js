@@ -26,7 +26,9 @@ export const GROUND = ['#7cc07a', '#6fb46e'];
 // サイコロの目 1〜6 の点の位置（3×3 マスの左上から 0〜8）
 export const PIP_CELLS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 // サイコロの面：地の色・すき間（ふちの影になる）の色、ふちへ向けて暗くする色 [真ん中, ふち]、点の光、点の半径（面の幅を 1 として、1の目・ほか）と、目 1〜6 の点の位置（0〜1。左上から）
-export const DIE_FACE = { ivory: '#fbf7ee', gap: '#c9c1b2', shade: ['rgba(255,255,255,0)', 'rgba(160,150,130,.25)'], shine: 'rgba(255,255,255,.35)', pip: { one: 0.15, other: 0.085 } };
+export const DIE_FACE = { ivory: '#fbf7ee', gap: '#c9c1b2', shade: ['rgba(255,255,255,0)', 'rgba(160,150,130,.25)'], shine: 'rgba(255,255,255,.35)', pip: { one: 0.15, other: 0.085 },
+  px: 256, inset: 8, round: 40, dim: [.2, .7], glint: .3, // 絵の1辺・まわりの余り・角の丸み（画素）、暗くなり始める所と終わり（1辺の何倍か）、点の光の場所と大きさ（点の半径の何倍か）
+  size: 0.96, rough: 0.45 }; // 立方体の1辺（マスより少し小さい）と、ざらつき
 export const PIP_SPOTS = {
   1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]],
   4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]],
@@ -41,8 +43,8 @@ export const BASE_COLORS = [0x74ba72, 0x5e9a55, 0x7a5a3c];
 export const CAMERA_FAR = 400; // カメラに映る、いちばん遠い所（ふつうの広さの盤）
 export const WIDE_FOG = { farAt: 30, near: 1.2, far: 2.5, beyond: 60 }; // beyond：霧の終わりから、さらに描く距離
 export const WORLD = { back: 0x9fd4f0, fog: [0xcfe6ee, 60, 165], sky: [0xfff6e8, 0x6a7a99, 1.4], sun: 2.0 };
-// 太陽：from 注目点から見た位置／shadow 影を描く範囲（カメラの距離×per を min〜max に収める）
-export const SUN = { from: [12, 25, 8], shadow: { per: 1.3, min: 12, max: 40 } };
+// 太陽：from 注目点から見た位置／shadow 影を描く範囲（カメラの距離×per を min〜max に収める）、reach 太陽から影を調べる近い所・遠い所、bias 面に自分の影の縞が出ないようにずらす量
+export const SUN = { from: [12, 25, 8], shadow: { per: 1.3, min: 12, max: 40, reach: [1, 80], bias: -0.0008 } };
 // 生き物を1体だけ写す小さな画面の光：上の色・照り返し・それぞれの強さ・斜め前の光の位置
 export const PORTRAIT_LIGHT = { top: 0xffffff, ground: 0x8899aa, sky: 1.8, sun: 1.6, from: [2, 3, 3] };
 
@@ -87,3 +89,10 @@ export const DICE_LOOK = { rising: [0.7, 0.72, 0.8], sinking: { white: 0.55, rat
 // 画面の文字：popup 浮かぶ得点の消えるまで（ミリ秒。控えめ・連鎖・ふつう）と、画面の外とみなす端／big 中央の文字の大きさ（ピクセル。base＋強さ×per、max まで）と、色を熱くする強さ／toast お知らせの長さ
 export const TEXTS_SHOW = { popup: { calm: 700, chain: 1000, normal: 1500, edge: 1.1 }, big: { base: 56, per: 8, max: 110, hot: 4 }, toast: 3000 };
 export const MARKER = { size: 0.92, alpha: 0.35, lift: 0.02 }; // 行き先の目印：大きさ・濃さ・面から浮かせる高さ
+export const LENS = { fov: 45, near: 0.1 }; // カメラ：縦の画角（度）と、いちばん近くまで映る距離
+// CPU 設定の窓の、回る生き物：大きさ（画素）・カメラの場所と見る所（少し上から見下ろす）・1秒に回る角度・「おまかせ」の ? の札の高さと大きさ
+export const AI_PREVIEW = { size: 120, eye: [0, 1.0, 2.6], look: [0, 0.42, 0], spin: 0.9, mark: { y: 0.45, size: 0.8 } };
+// 「続ける」の釦の後ろの絵：画角・正面から横へ回す角度・見下ろす角度・距離・足元より上を見る高さ・大きさ（ピクセル）・絵の質
+export const PAUSE_SHOT = { fov: 38, turn: 0.5, tilt: 0.62, dist: 6.2, up: 0.5, size: 180, jpeg: 0.9 };
+export const DEMO_WALK = 0.8; // 題名画面の生き物が、1秒に歩き出す割合
+export const FRAME_CAP = { play: 0.05, replay: 0.1 }; // 1コマで進める時間の上限（秒）。別の窓から戻った時などに、一気に進まないように

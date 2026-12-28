@@ -21,7 +21,7 @@ function land() {
   hop = null; Object.assign(pos, { x: d.x, z: d.z, y: menu.topOf(menu.chosen) });
 }
 // i 番目の項目を選び、今いる所からそのサイコロへ跳ぶ（跳んでいる途中なら、その場から向きを変える）
-export function pickMenu(i) {
+function pickMenu(i) {
   if (i === menu.chosen) return;
   menu.choose(i);
   if (calm()) { land(); return; }

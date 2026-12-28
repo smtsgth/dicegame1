@@ -95,3 +95,6 @@ export const SONG_MIX = [
 
 // 旋律の作り方：chordRate 拍の頭でなくても和音の音にする割合／nearest いちばん近い音を選ぶ割合（残りは2番目）／steps 歩かせる幅の候補／range 高さの範囲（音階の何番目か）
 export const MELODY = { chordRate: 0.35, nearest: 0.6, steps: [-2, -1, -1, 1, 1, 2], range: [3, 14] };
+// 旋律のリズム。鳴らす割合：beat 拍の頭・half 半拍・quarter それより細かい所（scale と曲ごとの density を掛ける）／endBeat 終わりの小節の2拍目を鳴らす割合／longest 音の長さの上限（16分音符の数）／cut 音を1つ短く切る割合
+export const RHYTHM = { beat: 0.85, half: 0.5, quarter: 0.2, scale: 1.25, endBeat: 0.6, longest: 6, cut: 0.25 };
+export const SONG_SECS = 180; // 1曲の短くてもの長さ（秒）

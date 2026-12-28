@@ -1,5 +1,5 @@
 // 曲を作る部分（メロディとリズムの自動作成）。曲のデータは data/songs.js、音を鳴らす部分（Web Audio）は audio.js
-import { MELODY } from './data/songs.js';
+import { MELODY, RHYTHM, SONG_SECS } from './data/songs.js';
 
 // 種つきの乱数（mulberry32）。曲の自動作成が、同じ曲定義から毎回同じ曲になるようにする
 function mulberry32(a) {
@@ -12,6 +12,8 @@ function mulberry32(a) {
 }
 // MIDI 音番号 → 周波数（A4 = 69 = 440Hz）
 export const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+// 周波数 → MIDI 音番号（半端な高さなら小数）
+export const ftom = (f) => 69 + 12 * Math.log2(f / 440);
 
 // ---------------------------------------------------------------------------
 // 自動作曲
@@ -21,18 +23,18 @@ function genRhythm(rng, spb, density, cadence) {
   const on = [];
   // 曲の終わりの小節は、少なく打って最後の音を伸ばす
   if (cadence) {
-    on.push(0); if (rng() < 0.6) on.push(4); on.push(8);
+    on.push(0); if (rng() < RHYTHM.endBeat) on.push(4); on.push(8);
   } else {
     for (let s = 0; s < spb; s++) {
       // 拍の頭ほど鳴りやすい
-      const p = (s % 4 === 0 ? 0.85 : s % 2 === 0 ? 0.5 : 0.2) * density * 1.25;
+      const p = (s % 4 === 0 ? RHYTHM.beat : s % 2 === 0 ? RHYTHM.half : RHYTHM.quarter) * density * RHYTHM.scale;
       if (s === 0 || rng() < p) on.push(s);
     }
   }
-  // 音の長さは次の音まで（長くて6）。ときどき1つ短くして切る
+  // 音の長さは次の音まで（長くて RHYTHM.longest）。ときどき1つ短くして切る
   return on.map((s, i) => {
     const gap = (on[i + 1] ?? spb) - s;
-    return { s, len: cadence && i === on.length - 1 ? spb - s : Math.max(1, Math.min(6, gap - (rng() < 0.25 && gap > 1 ? 1 : 0))) };
+    return { s, len: cadence && i === on.length - 1 ? spb - s : Math.max(1, Math.min(RHYTHM.longest, gap - (rng() < RHYTHM.cut && gap > 1 ? 1 : 0))) };
   });
 }
 
@@ -93,8 +95,8 @@ export function genSong(def) {
   return { spb, A: sec(def.A), B: sec(def.B), C: sec([def.B[0], def.A[1], def.B[2], def.B[3]]), order: ['A', 'A2', 'B', 'A'] };
 }
 
-// 1曲を何周するか：短くても3分になるように
+// 1曲を何周するか：短くても SONG_SECS 秒になるように
 export function loopsFor(def, gen) {
   const loopSec = gen.spb * 4 * gen.order.length * (60 / def.bpm / 4);
-  return Math.max(2, Math.ceil(180 / loopSec));
+  return Math.max(2, Math.ceil(SONG_SECS / loopSec));
 }

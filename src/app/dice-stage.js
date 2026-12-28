@@ -53,6 +53,19 @@ function createDicePile(group, n) {
   };
 }
 
+// n 個を plan（data/title-stage.js の LAYOUTS）のとおりに並べた時の、i 番目の場所 { x, z } と、下に積むサイコロの数 lv
+function spotOf(i, { cols, gap: [gx, gz], front, stair }, n) {
+  const back = Math.ceil(n / cols) - 1 - Math.floor(i / cols); // 手前から何列目か（0 から）
+  return { x: (i % cols - (cols - 1) / 2) * gx, z: front - back * gz, lv: back * stair };
+}
+// 横に cols 個ずつ並んだ n 個の中で、番号 i から矢印の向き dir（0 上・1 右・2 下・3 左）へ動いた先の番号。横は端から反対の端へつながる。上下にはみ出す時は -1
+function stepFrom(i, dir, cols, n) {
+  if (dir === 1 || dir === 3) return (i + (dir === 1 ? 1 : n - 1)) % n;
+  const to = i + (dir === 2 ? cols : -cols);
+  if (to >= n && Math.floor(i / cols) < Math.floor((n - 1) / cols)) return n - 1; // 最後の段が短い時は、その端へ
+  return to < 0 || to >= n ? -1 : to;
+}
+
 // ひとまとまりを作る。buttons：サイコロ1つずつに付ける釦、look：札と押せる範囲（data/title-stage.js）、onLayout：並べ直した時に呼ぶ関数
 export function createDiceStage({ buttons, look, onLayout }) {
   const group = new THREE.Group(), n = buttons.length, pile = createDicePile(group, n);
@@ -63,13 +76,9 @@ export function createDiceStage({ buttons, look, onLayout }) {
     group, dice, buttons,
     get chosen() { return chosen; },
     // plan（data/title-stage.js の LAYOUTS）のとおりに並べる
-    arrange({ cols: c, gap: [gx, gz], front, stair }) {
-      const rows = Math.ceil(n / c);
-      cols = c; half = gx / 2;
-      dice.forEach((die, i) => {
-        const back = rows - 1 - Math.floor(i / c); // 手前から何列目か（0 から）
-        Object.assign(die, { x: (i % c - (c - 1) / 2) * gx, z: front - back * gz, lv: back * stair, on: -1 });
-      });
+    arrange(plan) {
+      cols = plan.cols; half = plan.gap[0] / 2;
+      dice.forEach((die, i) => Object.assign(die, spotOf(i, plan, n), { on: -1 }));
       pile.rebuild(dice);
       onLayout?.();
     },
@@ -86,13 +95,7 @@ export function createDiceStage({ buttons, look, onLayout }) {
     topOf: (i) => dice[i].lv + 1 + Math.max(0, dice[i].on) * CHOSEN.lift,
     // i 番目を選んでいる見た目にする
     choose(i) { chosen = i; buttons.forEach((b, k) => b.classList.toggle('on', k === i)); },
-    // 番号 i から矢印の向き dir（0 上・1 右・2 下・3 左）へ動いた先の番号。横は端から反対の端へつながる。上下にはみ出す時は -1
-    step(i, dir) {
-      if (dir === 1 || dir === 3) return (i + (dir === 1 ? 1 : n - 1)) % n;
-      const to = i + (dir === 2 ? cols : -cols);
-      if (to >= n && Math.floor(i / cols) < Math.floor((n - 1) / cols)) return n - 1; // 最後の段が短い時は、その端へ
-      return to < 0 || to >= n ? -1 : to;
-    },
+    step: (i, dir) => stepFrom(i, dir, cols, n), // 番号 i から矢印の向き dir へ動いた先の番号
     tick(dt) { pile.light(dice, chosen, dt); }, // 毎コマ：選んでいるサイコロの見た目を変える
   };
 }

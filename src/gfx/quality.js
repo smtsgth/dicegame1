@@ -3,14 +3,13 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { creatureMaterials } from '../creatures.js';
 import { AUTO_RES, MIN_PR, PIX_BUDGET, QUALITY, RES_STEP, TOUCH_AUTO } from '../data/display.js';
 import { settings } from '../game/settings.js';
+import { TOUCH } from './device.js';
 
-// スマートフォン・タブレット（指で触る画面）で「自動」のときは、景色（草・花・木）を減らし、影も粗くして始める
-const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-// 今の設定での画質の表
-const qcfg = () => (settings.quality === 'auto' && touch ? TOUCH_AUTO : QUALITY[settings.quality] || QUALITY.auto);
+// 今の設定での画質の表。指で触る画面で「自動」のときは、景色（草・花・木）を減らし、影も粗くして始める
+const qcfg = () => (settings.quality === 'auto' && TOUCH ? TOUCH_AUTO : QUALITY[settings.quality] || QUALITY.auto);
 // 自動のときは、画面が広いほど細かさを下げて描く点の数を抑える（大きな画面・全画面で重くならないように）
 // スマートフォン・タブレットは描く力が小さいので、点の数をさらに抑える
-const budget = touch ? PIX_BUDGET.touch : PIX_BUDGET.desk;
+const budget = TOUCH ? PIX_BUDGET.touch : PIX_BUDGET.desk;
 const fitPR = () => Math.sqrt(budget / Math.max(1, window.innerWidth * window.innerHeight)); // 画面の画素の合計が予算に収まる倍率
 // 解像度の上限：画質の設定・端末・予算のうち、いちばん小さいもの
 const maxPR = () => {
@@ -42,10 +41,21 @@ function createShadow(renderer, scene, sun) {
   };
 }
 
+// 重さの測り手：1フレームの時間を足していき、区切り（AUTO_RES.every 秒）が来たら平均のミリ秒を、まだなら null を返す関数を作る
+function frameMeter() {
+  let frames = 0, time = 0;
+  return (realDt) => {
+    frames++; time += realDt;
+    if (time < AUTO_RES.every) return null;
+    const ms = (time / frames) * 1000;
+    frames = 0; time = 0;
+    return ms;
+  };
+}
 // 自動の解像度：フレームの重さを見て上げ下げする。setRes：描く細かさを変える関数
 function createAutoRes({ sun, shadow, setRes }) {
-  // pr 今の倍率、frames・time 数えた枚数と時間、cool 変えた後に待つ回数、slow 遅かった回数
-  const dynRes = { pr: 0, frames: 0, time: 0, cool: 0, slow: 0 };
+  // pr 今の倍率、cool 変えた後に待つ回数、slow 遅かった回数
+  const dynRes = { pr: 0, cool: 0, slow: 0 }, average = frameMeter();
   // いちばん下げた解像度でも重い時：影を粗くし、それでもとても重ければ影を消す（画質か影を選び直すと戻る）
   function lighten(ms) {
     if (++dynRes.slow < 2) return;
@@ -62,14 +72,6 @@ function createAutoRes({ sun, shadow, setRes }) {
     if (ms >= AUTO_RES.fine) return dynRes.pr;
     dynRes.slow = 0;
     return Math.min(maxPR(), dynRes.pr * AUTO_RES.up);
-  }
-  // 1フレームの時間を足す。区切り（AUTO_RES.every 秒）が来たら平均のミリ秒を、まだなら null を返す
-  function average(realDt) {
-    dynRes.frames++; dynRes.time += realDt;
-    if (dynRes.time < AUTO_RES.every) return null;
-    const ms = (dynRes.time / dynRes.frames) * 1000;
-    dynRes.frames = 0; dynRes.time = 0;
-    return ms;
   }
   // 最大の解像度から始め直す
   function restart() { dynRes.slow = 0; dynRes.pr = maxPR(); setRes(dynRes.pr); }

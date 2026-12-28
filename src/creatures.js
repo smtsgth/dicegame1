@@ -1,12 +1,12 @@
 // 生き物のモデル（すべてオリジナルデザイン）。11種類 × 5色。どんな形の部品をどこに付けるかは data/creature-shapes.js の表にあり、ここではそのとおりに組み立てる
 import * as THREE from '../vendor/three.module.min.js';
-import { FEET, SHAPES } from './data/creature-shapes.js';
-import { SPECIES } from './data/species.js';
+import { BODY, FEET, SHAPES, STRAND } from './data/creature-shapes.js';
+import { ABILITY, SPECIES } from './data/species.js';
 import { mergeByMaterial } from './merge.js';
 export { SPECIES };
 
 // 能力値（1〜10）から、動きの時間の倍率にする（小さいほど速い）：10 → ×0.65 … 5 → ×1.025 … 1 → ×1.325
-const abilityMul = (lv) => 0.65 + (10 - lv) * 0.075;
+const abilityMul = (lv) => ABILITY.best + (10 - lv) * ABILITY.per;
 // 種類の一覧（data/species.js）に、動きの時間の倍率 roll・walk・jump を足す
 for (const sp of SPECIES) [sp.roll, sp.walk, sp.jump] = sp.ab.map(abilityMul);
 
@@ -22,14 +22,14 @@ const _v = new THREE.Vector3();
 function strandGeometry(points, r) {
   // 点を通るなめらかな曲線に沿って筒を作る
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-  const seg = 12, rad = 6;
+  const { seg, rad } = STRAND;
   const geo = new THREE.TubeGeometry(curve, seg, r, rad, false);
   const pos = geo.attributes.position;
   for (let i = 0; i <= seg; i++) {
     // 曲線の長さで等分した位置（輪の中心）
     const P = curve.getPointAt(i / seg);
-    // 先へ行くほど細く（根元 1 → 先 0.12）
-    const k = 1 - (i / seg) * 0.88;
+    // 先へ行くほど細く（根元 1 → 先 1−STRAND.thin）
+    const k = 1 - (i / seg) * STRAND.thin;
     for (let j = 0; j <= rad; j++) {
       const idx = i * (rad + 1) + j;
       // 輪の点を、中心へ向けて k 倍に縮める
@@ -58,8 +58,8 @@ function materials(c, { fur, rough, feet }) {
   const colorOf = (v) => (typeof v === 'number' ? v : v.dark !== undefined ? darken(c, v.dark) : lighten(c, v.light));
   const furColor = fur === undefined ? c : colorOf(fur);
   const named = {
-    fur: mat(furColor, rough), dark: mat(0x22202a, 0.3), pink: mat(0xff9fb8, 0.8), white: new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    feet: mat(feet === undefined ? darken(furColor, 0.15) : colorOf(feet), 0.7),
+    fur: mat(furColor, rough), dark: mat(...BODY.dark), pink: mat(...BODY.pink), white: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    feet: mat(feet === undefined ? darken(furColor, BODY.feet.dark) : colorOf(feet), BODY.feet.rough),
   };
   const made = new Map(); // 表の mat → 作った材質（同じ mat なら使い回す）
   return (m) => {
@@ -115,6 +115,6 @@ export function buildCreature(speciesIdx, colorIdx) {
   const { body, feet } = models.get(key), g = new THREE.Group(), b = new THREE.Group();
   g.add(b); g.userData.body = b;
   addMeshes(b, body); addMeshes(g, feet);
-  g.scale.setScalar(1.15);
+  g.scale.setScalar(BODY.size);
   return g;
 }

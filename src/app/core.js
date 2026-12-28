@@ -1,9 +1,10 @@
 // 描画の土台：レンダラー・シーン・カメラ・光・演出・音・サイコロの形と材質・視点・画質・DOM の取り出し
 import * as THREE from '../../vendor/three.module.min.js';
-import { CAMERA_FAR, WORLD } from '../data/display.js';
+import { CAMERA_FAR, DIE_FACE, LENS, QUALITY, SUN, WORLD } from '../data/display.js';
 import { AudioSys } from '../audio.js';
 import { FX } from '../fx.js';
 import { saveSettingsWith } from '../game/settings.js';
+import { TOUCH } from '../gfx/device.js';
 import { createQuality } from '../gfx/quality.js';
 import { makeDiceAtlas, makeDiceGeometry } from '../gfx/dice-gfx.js';
 import { G } from './state.js';
@@ -12,10 +13,7 @@ import { G } from './state.js';
 // レンダラー・シーン
 // ---------------------------------------------------------------------------
 const app = document.getElementById('app');
-// スマートフォン・タブレット（指で触る画面）。画素の細かい画面ではふちのなめらか処理（MSAA）の差がほとんど見えないので止めて軽くする
-// TOUCH：指で触る画面か（スマホ・タブレット。軽くするための分かれ道に使う）
-export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-// 画素の細かいスマホでは、ふちのなめらか処理を省いて軽くする
+// 画素の細かいスマホでは、ふちのなめらか処理（MSAA）の差がほとんど見えないので、省いて軽くする
 export const renderer = new THREE.WebGLRenderer({ antialias: !(TOUCH && window.devicePixelRatio >= 2), powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -28,15 +26,15 @@ app.appendChild(renderer.domElement);
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(WORLD.back);
 scene.fog = new THREE.Fog(...WORLD.fog);
-export const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, CAMERA_FAR); // カメラ（画角 45 度）
+export const camera = new THREE.PerspectiveCamera(LENS.fov, window.innerWidth / window.innerHeight, LENS.near, CAMERA_FAR);
 
 scene.add(new THREE.HemisphereLight(...WORLD.sky));
 // 光：空と地面から回り込む柔らかい光（Hemisphere）と、影を作る太陽（Directional）
 export const sun = new THREE.DirectionalLight(0xffffff, WORLD.sun);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
-sun.shadow.bias = -0.0008;
+sun.shadow.mapSize.set(QUALITY.auto.shadow, QUALITY.auto.shadow); // 絵の大きさは画質で変わる（gfx/quality.js）
+[sun.shadow.camera.near, sun.shadow.camera.far] = SUN.shadow.reach;
+sun.shadow.bias = SUN.shadow.bias;
 scene.add(sun, sun.target);
 
 // fx 粒・かけら・光の演出／audio 効果音と音楽
@@ -49,7 +47,7 @@ export const audio = new AudioSys(); // 音
 // ---------------------------------------------------------------------------
 // サイコロの形（角が丸い立方体）と、目の絵を並べたテクスチャ（アトラス）。全部のサイコロで共有する
 export const diceGeo = makeDiceGeometry();
-export const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(renderer), roughness: 0.45 }); // サイコロの材質（6つの目を1枚にまとめた絵）
+export const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(renderer), roughness: DIE_FACE.rough }); // サイコロの材質（6つの目を1枚にまとめた絵）
 
 // ---------------------------------------------------------------------------
 // 画質（自動のときはフレームの重さを見て解像度を上げ下げする）
