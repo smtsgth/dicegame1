@@ -338,6 +338,8 @@
     <fieldset class="sgroup"><legend>画面</legend>
       <label>視点
         <select id="camfix" data-seg><option value="follow" data-s="追いかける">生き物を追いかける</option><option value="fix" data-s="固定">固定（盤面全体を見渡す）</option></select><small class="hint">ゲーム中も G キー / 📌 で切り替え</small></label>
+      <label>拡大の制限
+        <select id="camlimit" data-seg><option value="on">あり</option><option value="off">なし</option></select><small class="hint">あり：いちばん拡大しても盤面全体が見える　なし：生き物のすぐ近くまで拡大できる</small></label>
       <label>消える時の演出
         <select id="fxlevel" data-seg><option value="full">はなやか</option><option value="calm">控えめ</option></select></label>
       <label>画質
@@ -516,6 +518,7 @@
   <h3 class="psubh">画面</h3>
   <div class="psegs">
     <div class="psegrow"><b>視点</b><div data-for="camfix"></div></div>
+    <div class="psegrow"><b>拡大の制限</b><div data-for="camlimit"></div></div>
     <div class="psegrow"><b>消える時の演出</b><div data-for="fxlevel"></div></div>
     <div class="psegrow"><b>足元の目</b><select id="compassmode" data-seg><option value="roll">転がした後の上面</option><option value="net">展開図</option></select></div>
     <div class="psegrow"><b>画質</b><div data-for="quality"></div></div>

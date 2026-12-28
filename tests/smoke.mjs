@@ -235,6 +235,29 @@ try {
     return seen;
   });
   check('試合をくり返しても GPU の記憶が増えない', gpu[5][0] <= gpu[1][0] && gpu[5][1] <= gpu[1][1], JSON.stringify(gpu));
+
+  // いちばん拡大しても、盤面の四隅が画面に入っている（追う視点・固定、向きを変えている途中も）。値は画面の端を 1 とした、いちばん外の角の場所
+  const seen = await ev(async () => {
+    const g = window.__game, { zoom, setCamFix, setCamLimit, rotateCam, updateCamera } = await import('/src/app/camera.js'), half = g.settings.size / 2, out = [];
+    const edge = () => {
+      g.camera.updateMatrixWorld();
+      return Math.max(...[[-half, -half], [half, -half], [-half, half], [half, half]].flatMap(([x, z]) => { const p = g.camera.position.clone().set(x, 0, z).project(g.camera); return [Math.abs(p.x), Math.abs(p.y)]; }));
+    };
+    for (const fix of [true, false]) {
+      setCamFix(fix, true); zoom(-999); rotateCam(1);
+      let worst = 0;
+      for (let i = 0; i < 90; i++) { updateCamera(1 / 30); worst = Math.max(worst, edge()); }
+      out.push(worst);
+    }
+    // 制限をなしにすると、盤の角がはみ出すまで近づける
+    setCamLimit(false); zoom(-999);
+    for (let i = 0; i < 90; i++) updateCamera(1 / 30);
+    const free = edge();
+    setCamLimit(true);
+    return { limited: out, free };
+  });
+  check('いちばん拡大しても盤面全体が見える', seen.limited.every((v) => v > 0.5 && v <= 1), JSON.stringify(seen));
+  check('拡大の制限をなしにすると、もっと近づける', seen.free > 1.5, JSON.stringify(seen));
 } catch (e) {
   check('テストの途中で失敗', false, e.message.split('\n')[0]);
 }

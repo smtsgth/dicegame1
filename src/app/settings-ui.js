@@ -10,7 +10,7 @@ import { COUNT_STEP } from '../game/constants.js';
 import { $, applyQuality, audio, maxPR, camera, dynRes, renderer } from './core.js';
 import { fmtMul } from './match.js';
 import { fmtTime } from './hud.js';
-import { setCamFix } from './camera.js';
+import { setCamFix, setCamLimit } from './camera.js';
 import { aiLevel } from './ai-summary.js';
 import { presetSlot } from './ai-slot.js';
 import { change, opt, refreshOptions } from './options.js';
@@ -105,6 +105,9 @@ $('quality').addEventListener('change', () => { if (G.state === 'title') setupTi
 // 視点固定：距離も変わるので、切り替えは camera.js で行う
 effect(() => { $('camfix').value = opt('camFix') ? 'fix' : 'follow'; });
 $('camfix').addEventListener('change', (e) => setCamFix(e.target.value === 'fix', true));
+// 近づきの制限（いちばん拡大しても盤面全体が見える）
+effect(() => { $('camlimit').value = opt('camLimit') ? 'on' : 'off'; });
+$('camlimit').addEventListener('change', (e) => setCamLimit(e.target.value === 'on'));
 // まとめて段階を選ぶと全員が同じ段階に。見た目とニューラルの設定は残す
 $('ailevel').addEventListener('change', (e) => {
   const p = e.target.value;

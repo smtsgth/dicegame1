@@ -2,16 +2,16 @@
 import { settings } from '../game/settings.js';
 import { N, creatures } from '../game/board.js';
 import { G } from './state.js';
-import { $, audio, cam, fx, saveSettings } from './core.js';
+import { $, audio, fx, saveSettings } from './core.js';
 import { buildBoard } from './build.js';
 import { initSession, makeSetups } from './session.js';
-import { fixDist } from './camera.js';
 import { held } from './input-state.js';
 import { avatar, fmtTime } from './hud.js';
 import { bigText } from './messages.js';
 import { startGameMusic } from './music.js';
 import { refreshOptions } from './options.js';
-import { leaveSpecial, showPlay } from './special-mode.js';
+import { startDist } from './camera.js';
+import { leaveSpecial, resetCam, showPlay } from './special-mode.js';
 import { closePart, closeSub, pauseShot } from './pause-panel.js';
 import { songIsOpen } from './set-song.js';
 import { setupTitleScene } from './title-stage.js';
@@ -30,8 +30,7 @@ export function startGame() {
   $('endtxt').textContent = `${settings.endFill}%`;
   initSession();
   recAbort(); if (!rep.play && !G.training) { recBegin(seed); if (rep.onStart) rep.onStart(seed); }
-  cam.yaw = cam.yawTarget = 0; cam.dist = settings.camFix ? fixDist() : 13; cam.pitchAdj = 0;
-  if (settings.camFix) cam.target.set(0, 0, 0); else cam.target.copy(creatures[0].mesh.position);
+  resetCam(); startDist();
   $('camfixbtn').classList.toggle('on', settings.camFix);
   held.clear();
   // カウントダウン（設定の秒数。0 ならすぐ始まる）

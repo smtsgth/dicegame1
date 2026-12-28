@@ -1,7 +1,6 @@
 // 盤面が画面に収まる距離の計算。視点を動かすのは camera.js
 import * as THREE from '../../vendor/three.module.min.js';
 import { MARGIN, PITCH, ZOOM } from '../data/camera.js';
-import { settings } from '../game/settings.js';
 import { N, creatures, dice, worldX, worldZ } from '../game/board.js';
 import { $, cam, camera } from './core.js';
 
@@ -26,10 +25,10 @@ function seenFrom(t, x, y, z) {
 function viewTan() { const v = Math.tan(degToRad(camera.fov / 2)); return [v * camera.aspect, v]; }
 // 距離 dist の時に見下ろす角度：近いほど低い所から、遠いほど真上寄りから見る
 export const camPitchAt = (dist) => clamp(mapLinear(clamp(dist, PITCH.near, PITCH.far), PITCH.near, PITCH.far, PITCH.low, PITCH.high) + cam.pitchAdj, PITCH.min, PITCH.max);
-// 盤面の四隅が、いまの注視点・向きで画面に収まる距離（これより遠くへは引かない）
-export function boardDist() {
-  const t = settings.camFix ? _fc.set(0, 0, 0) : cam.target, [tanH, tanV] = viewTan();
-  let dist = 30;
+// 盤面の四隅が、注視点 t・いまの向きで画面に収まる距離
+export function boardDist(t = cam.target) {
+  const [tanH, tanV] = viewTan();
+  let dist = ZOOM.start;
   for (let it = 0; it < 3; it++) { // 距離で傾きが変わるので数回くり返して合わせる
     aim(cam.yaw, camPitchAt(dist));
     let need = ZOOM.near;

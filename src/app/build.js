@@ -1,13 +1,13 @@
 // 盤面を作る：床・台・景色・サイコロの入れ物（見た目）を用意し、サイコロと生き物を置く（中身は setup.js）
 import * as THREE from '../../vendor/three.module.min.js';
-import { CAMERA_FAR, KEEP_GROUNDS, WIDE_FOG, WORLD } from '../data/display.js';
+import { KEEP_GROUNDS } from '../data/display.js';
 import { maxStack } from '../game/settings.js';
 import { N, resetBoard } from '../game/board.js';
 import { buildScenery } from '../scenery.js';
 import { makeBase, makeFloor } from '../gfx/board-base.js';
 import { G } from './state.js';
 import { later } from './later.js';
-import { camera, qcfg, renderer, scene } from './core.js';
+import { qcfg, renderer, scene } from './core.js';
 import { placeCreatures, scatterDice } from './setup.js';
 import { dropDiceMesh, makeDiceMesh } from './dice-mesh.js';
 
@@ -48,13 +48,9 @@ function hideGround() {
   G.boardGroup = G.scenery = null;
 }
 
-// 盤面全体を作る：盤の大きさ・霧・視点の遠さを合わせ、床と景色を出し、サイコロの入れ物を用意して、生き物とサイコロを置く（中身は setup.js）
+// 盤面全体を作る：盤の大きさを決め、床と景色を出し、サイコロの入れ物を用意して、生き物とサイコロを置く（中身は setup.js）
 export function buildBoard(size, density, setups) {
   resetBoard(size);
-  // 広い盤面でも端まで見えるように霧と描画距離を広げる
-  const { farAt, near, far, beyond } = WIDE_FOG, over = Math.max(0, N - farAt), [, fogNear, fogFar] = WORLD.fog;
-  scene.fog.near = fogNear + over * near; scene.fog.far = fogFar + over * far;
-  camera.far = Math.max(CAMERA_FAR, scene.fog.far + beyond); camera.updateProjectionMatrix();
   hideGround(); dropDiceMesh();
   if (!G.training) showGround(); // 学習中（画面に描かない）は床・台・景色を出さない
 
