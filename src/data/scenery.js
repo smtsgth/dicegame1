@@ -19,7 +19,7 @@ export const GROUND_TEX = {
 export const GROUND_DISC = 170; // 地面の円の半径
 // 遠くの丘：つぶれた球を円く並べる。dist 盤からの距離、flat 縦のつぶし方、sink 地面に埋める深さ
 // round・rings 球の横と縦の分け方（地面から上の半分だけを作る）
-export const HILLS = { count: 10, round: 16, rings: 5, color: 0x5f8f4a, dist: [110, 140], radius: [26, 42], flat: [0.25, 0.45], sink: 3 };
+export const HILLS = { count: 7, round: 16, rings: 5, color: 0x5f8f4a, dist: [110, 140], radius: [26, 42], flat: [0.25, 0.45], sink: 3 };
 
 // 草：midWidth 真ん中の太さの割合、bend 先の反り、根元と先の色、1本ごとの色のずれ（hsl の h・s・l）、風の揺れ
 export const GRASS = {
