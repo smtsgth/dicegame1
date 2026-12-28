@@ -16,7 +16,7 @@ import { change, opt, refreshOptions } from './options.js';
 import { bindParts, partPic, partReset, partSlider } from './part-volume.js';
 import './set-song.js';
 import { effect } from './signal.js';
-import { setupTitleScene } from './title-scene.js';
+import { setupTitleScene } from './title-stage.js';
 
 // 表示は effect（signal.js）で書く。中で読んだ設定（opt）が変わると、その表示だけが自動で描き直される。
 // 設定を変える側は change を呼ぶだけでよく、描き直しや保存を呼ぶ必要はない
@@ -132,7 +132,7 @@ const SUM_ROWS = [
   ['フィールド', () => valueText('size')], ['人数', () => valueText('players')], ['操作', () => optionText('control', opt('control'))], ['CPU', () => optionText('ailevel', aiLevel())],
   ['制限時間', () => valueText('time')], ['サイコロの湧く速さ', () => valueText('spawn')], ['連鎖倍率', () => valueText('chainRate')], ['BGM', () => optionText('bgmsel', opt('bgm'))],
 ];
-effect(() => { $('setsumlist').innerHTML = SUM_ROWS.map(([k, text]) => `<dt>${k}</dt><dd>${text().replace(/[<>&]/g, '')}</dd>`).join(''); });
+effect(() => { $('setsumlist').innerHTML = SUM_ROWS.map(([k, text]) => `<div><dt>${k}</dt><dd>${text().replace(/[<>&]/g, '')}</dd></div>`).join(''); });
 // 設定の窓が開いているか
 export const setOpen = () => !$('setpanel').classList.contains('hidden');
 // 設定の窓を閉じる（保存は、変えるたびに済んでいる）

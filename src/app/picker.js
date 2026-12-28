@@ -1,6 +1,6 @@
 // タイトル画面の「あなたの生き物」：全種類がサイコロに乗って並ぶ盤面から選ぶ。名前・能力値・色の釦もここで出す
 import { BREATH, CHEER } from '../data/motion.js';
-import { PICK_STAGE, SPIN } from '../data/title-stage.js';
+import { PICK_LOOK, SPIN } from '../data/title-stage.js';
 import { SPECIES } from '../creatures.js';
 import { $, audio } from './core.js';
 import { calm, createDiceStage, dropCreature, stageCreature } from './dice-stage.js';
@@ -11,8 +11,7 @@ import { effect } from './signal.js';
 // 種類ごとの釦（名前の札）は、始めに1度だけ作る（選び直しても、キーで選んでいる場所が外れないように）
 $('species').insertAdjacentHTML('beforeend', SPECIES.map((s, i) => btnHtml(`<b>${s.name}</b>`, { cls: 'stagebtn', data: { i } })).join(''));
 const buttons = [...$('species').querySelectorAll('.stagebtn')];
-export const pick = createDiceStage({ box: $('species'), buttons, spec: PICK_STAGE });
-pick.layout();
+export const pick = createDiceStage({ buttons, look: PICK_LOOK });
 
 // サイコロに乗っている生き物：m モデル、color 色の番号、cheer 喜びの跳ねの残り秒数
 const pets = SPECIES.map(() => ({ m: null, color: -1, cheer: 0 }));
@@ -22,8 +21,8 @@ function setPet(i, color) {
   const p = pets[i];
   if (p.color === color) return;
   if (p.m) dropCreature(p.m);
-  p.m = stageCreature(i, color, PICK_STAGE.size); p.color = color;
-  pick.scene.add(p.m);
+  p.m = stageCreature(i, color, PICK_LOOK.size); p.color = color;
+  pick.group.add(p.m);
 }
 // i 番目の生き物を喜ばせる（小さく跳ねる）
 const cheer = (i) => { if (!calm()) pets[i].cheer = CHEER.secs; };
@@ -48,7 +47,7 @@ effect(() => {
   $('pickstats').innerHTML = abilityHtml(sp.ab);
 });
 // 観戦では自分のキャラクターを使わないので、薄くして選べなくする
-effect(() => { const off = opt('control') !== 'human'; $('picker').classList.toggle('dim', off); $('picker').inert = off; });
+effect(() => { const off = opt('control') !== 'human'; for (const id of ['species', 'picker']) { $(id).classList.toggle('dim', off); $(id).inert = off; } });
 buttons.forEach((b, i) => {
   b.addEventListener('click', () => { pickSpecies(i); audio.init(); audio.sfx('ui'); });
   b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') cheer(i); }); // マウスを乗せたら、跳ねて応える
@@ -71,5 +70,5 @@ export function pickTick(dt) {
     m.rotation.y = on && !still ? m.rotation.y + dt * SPIN : 0;
     m.userData.body.scale.y = still ? 1 : 1 + Math.sin(clock * BREATH.rate + i) * BREATH.depth; // 呼吸は1匹ずつずらす
   });
-  pick.draw(dt, false);
+  pick.tick(dt);
 }

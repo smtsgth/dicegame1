@@ -34,7 +34,7 @@ export function zoom(d) {
   cam.dist = clamp(cam.dist + d, ZOOM.near, Math.max(ZOOM.near, boardDist()));
 }
 // ---- 全体が収まる視点（チュートリアル・お題） ----
-const fitMode = () => !!(G.tut || G.pz) && G.state !== 'title';
+const fitMode = () => !!(G.tut || G.pz);
 // 1秒に rate ぶんの速さで近づく時の、この1コマの割合（0〜1）
 const step = (dt, rate) => Math.min(1, dt * rate);
 // 全体を映す見方：盤面が変わるたびに、向き・中心・距離をなめらかに合わせる。見ている距離を返す
@@ -56,12 +56,13 @@ function followCreature(dt) {
   cam.eff = 0;
   if (camera.view?.enabled) camera.clearViewOffset(); // 全体を映す見方でずらした分を元に戻す
   const c = creatures[G.followIdx];
-  if (G.state !== 'title' && (settings.camFix || c)) cam.target.lerp(settings.camFix ? _v.set(0, 0, 0) : _v.copy(c.mesh.position), step(dt, EASE.target));
+  if (settings.camFix || c) cam.target.lerp(settings.camFix ? _v.set(0, 0, 0) : _v.copy(c.mesh.position), step(dt, EASE.target));
   cam.pitch = camPitchAt(cam.dist);
   return cam.dist;
 }
 // カメラの向き・距離・揺れを進めて置く。見ている距離を返す
 export function updateCamera(dt) {
+  if (G.state === 'title') return cam.dist; // タイトルの視点は title-stage.js が決めて、動かさない
   const fit = fitMode();
   cam.yaw += (cam.yawTarget - cam.yaw) * step(dt, EASE.yaw);
   const dist = fit ? followFit(dt) : followCreature(dt);

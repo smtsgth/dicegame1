@@ -55,6 +55,7 @@ let clockT = 0; // 描いた時間の合計（風・息づかいなど、ずっ�
 // 毎フレームの描画：サイコロの位置・向き・色を入れ物に書き込み、生き物・空中技・魂・カメラを動かして、画面を描く
 export function render(dt) {
   clockT += dt;
+  if (G.titleGroup) G.titleGroup.visible = G.state === 'title'; // メニューと生き物選びのサイコロは、タイトルの間だけ
   // サイコロが入れ物より増えたら、2倍の大きさで作り直す
   if (G.diceMesh && dice.size > G.diceMesh.userData.cap) makeDiceMesh(Math.max(dice.size + 64, G.diceMesh.userData.cap * 2));
   updateDiceMesh(dt, clockT);

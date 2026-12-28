@@ -218,9 +218,24 @@ body.maplarge #songtoast { top: 324px; }
 #replaylist { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 #replayclose { flex: none; align-self: center; }
 
-/* タイトルの小さな盤面（メニューと生き物選び）：3D の絵の上に、サイコロごとの釦を重ねる（置き場所は dice-stage.js が決める） */
-.stage { position: relative; }
-.stage canvas { display: block; width: 100%; height: 100%; }
+/* タイトル：窓も幕も出さず、ゲームと同じ盤面の上に、上は題名、下は選んだ生き物と設定のまとめを重ねる */
+#title { background: none; backdrop-filter: none; padding: 0; overflow: hidden; flex-direction: column; justify-content: space-between; user-select: none; }
+#ttlhead, #ttlfoot { position: relative; z-index: 1; box-sizing: border-box; width: 100%; padding: 10px 14px; pointer-events: none; }
+#ttlhead { display: flex; flex-direction: column; align-items: center; }
+#ttlhead .lead { margin: 0; padding: 4px 16px; border-radius: 14px; background: rgba(255,255,255,.82); color: var(--ink); font-size: 14px; line-height: 1.5; text-align: center; }
+#ttlfoot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; }
+#ttlfoot > * { pointer-events: auto; }
+#picker, #setsumlist { box-sizing: border-box; background: rgba(255,255,255,.86); border-radius: 14px; padding: 8px 14px; color: var(--ink); box-shadow: 0 3px 12px rgba(30,40,70,.18); }
+#picker { display: flex; align-items: center; gap: 6px 20px; text-align: center; }
+#picker .abstats { margin: 0; }
+#picker.dim, #species.dim { opacity: .4; }
+#pickname { font-weight: bold; }
+#colors { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+#title #creditbtn { margin: 0; }
+/* サイコロごとの釦を重ねる層。置き場所は title-stage.js が、サイコロの写る所に合わせて決める */
+.stage { position: absolute; inset: 0; pointer-events: none; }
+.stage .stagebtn { pointer-events: auto; }
+.stage.dim .stagebtn { pointer-events: none; }
 /* 釦そのものは透明で、サイコロから札までが押せる。見えるのは下の札 b だけ */
 .stagebtn { position: absolute; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -231,8 +246,6 @@ body.maplarge #songtoast { top: 324px; }
 .stagebtn:active b { transform: scale(.96); }
 .stagebtn:focus-visible b { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--accent); }
 /* メニューの札の色（縁と文字で見分ける） */
-#menustage { margin: -30px auto 12px; } /* 跳ねる時のための上のすき間を、説明の文に重ねて詰める */
-@media (max-width: 820px) { #menustage { max-width: 460px; } } /* 3列になる幅では、大きくなりすぎないように */
 #startbtn { --bc: var(--k-gold); --tc: var(--k-gold-ink); }
 #startbtn b { font-weight: 900; }
 #tutbtn { --bc: var(--k-blue); --tc: var(--k-blue-ink); }
@@ -240,13 +253,11 @@ body.maplarge #songtoast { top: 324px; }
 #replaybtn { --bc: var(--k-pink); --tc: var(--k-pink-ink); }
 #trainbtn { --bc: var(--k-violet); --tc: var(--k-violet-ink); }
 #setbtn { --bc: var(--line-tag); --tc: var(--ink2); }
-#species { max-width: 440px; margin: -6px auto 0; }
 /* 生き物の名前の札は小さく。選んでいるものは金色 */
 #species .stagebtn { --bc: var(--line); --tc: var(--ink2); }
 #species .stagebtn b { height: 22px; padding: 0 7px; border-width: 1px; border-radius: 8px; font-size: 13px; }
 #species .stagebtn.on b { background: var(--gold); border-color: var(--gold-line); color: var(--brown); }
 @media (max-width: 480px) {
-  #title .panel { padding: 16px 12px; }
   #menustage .stagebtn b { padding: 0 6px; font-size: 12.5px; }
   #species .stagebtn b { padding: 0 5px; font-size: 12px; }
 }
@@ -333,11 +344,29 @@ body.maplarge #songtoast { top: 324px; }
 #setpanel .ibtn svg { width: 22px; height: 22px; fill: currentColor; }
 
 .settings .sgroup legend { padding: 0 6px; font-size: 13px; font-weight: bold; color: var(--orange); }
-/* タイトル：「いまの設定」のまとめ */
-#setsum { background: var(--face); border: 1px solid var(--line-face); border-radius: 14px; padding: 10px 16px 16px; display: flex; flex-direction: column; }
-#setsumlist { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 8px 0 14px; font-size: 14px; }
+/* タイトルの下：「いまの設定」のまとめ。項目を横に並べて折り返す */
+#setsumlist { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; max-width: 430px; font-size: 13px; line-height: 1.5; }
+#setsumlist div { display: flex; gap: 5px; white-space: nowrap; }
 #setsumlist dt { color: var(--ink-sub); }
-#setsumlist dd { margin: 0; color: var(--ink); font-weight: bold; }
+#setsumlist dd { margin: 0; font-weight: bold; }
+/* 縦長のスマートフォン：下の表示を1列に詰める */
+@media (max-width: 720px) {
+  #ttlhead, #ttlfoot { padding: 8px; }
+  #ttlhead .lead { font-size: 12px; padding: 3px 10px; }
+  #ttlfoot { flex-direction: column; align-items: center; gap: 5px; }
+  #picker { padding: 6px 10px; gap: 4px 10px; }
+  #picker .sw { width: 24px; height: 24px; }
+  #colors { gap: 5px; }
+  #picker .abstats { font-size: 11px; gap: 1px 4px; }
+  #picker .abstats .ab { gap: 1px; }
+  #picker .abstats .ab b, #picker .abstats .ab u { width: 6px; }
+  #setsumlist { padding: 4px 10px; font-size: 11px; gap: 0 9px; justify-content: center; max-width: none; }
+  #title #creditbtn { padding: 2px 10px; }
+}
+/* 高さの足りない画面：説明と設定のまとめを省き、盤面を広く見せる */
+@media (max-height: 700px) and (max-width: 720px), (max-height: 520px) { #setsumlist { display: none; } }
+@media (max-height: 520px) { #ttlhead .lead { display: none; } #ttlhead { padding: 2px; } #ttlhead .ttlside { display: none; } #ttlhead .ttlbar { margin: 0; } #ttlfoot { padding: 4px 8px; } #picker { padding: 3px 12px; }
+  #species .stagebtn b { padding: 0 4px; font-size: 11px; height: 19px; } }
 #setpanel { z-index: 15; }
 #setpanel .panel { text-align: left; }
 #setpanel h2 { text-align: center; color: var(--ink); margin-top: 0; }

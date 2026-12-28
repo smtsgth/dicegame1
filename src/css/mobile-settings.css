@@ -123,7 +123,7 @@ button.rst:disabled { opacity: .4; cursor: default; }
 /* タイトルの題名：左右に生き物、まわりに星とサイコロの飾り */
 .ttlbar { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 8px; }
 .ttlbar h1 { position: relative; margin: 0; text-align: center; line-height: 1.15; }
-#title .ttlbar h1 { white-space: nowrap; background: linear-gradient(90deg, var(--accent), var(--pink) 55%, #7a6cff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 2px 0 var(--accent-shade)); }
+#title .ttlbar h1 { white-space: nowrap; background: linear-gradient(90deg, var(--accent), var(--pink) 55%, #7a6cff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 2px 2px rgba(60,50,90,.35)); }
 .ttlspark { display: inline-block; margin-right: 6px; font-size: .6em; vertical-align: .35em; -webkit-text-fill-color: #ffc83d; animation: ttlspin 3s ease-in-out infinite; }
 .ttlspark.r { margin: 0 0 0 6px; animation-delay: 1.2s; }
 .ttlside { display: flex; gap: 2px; flex: 0 1 auto; }
