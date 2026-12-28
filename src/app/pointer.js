@@ -1,6 +1,7 @@
 // マウス・タッチ：ドラッグで視点回転、クリックで移動、2本指で拡大縮小、指している先の目印
 import * as THREE from '../../vendor/three.module.min.js';
-import { MARKER_COLORS } from '../data/display.js';
+import { DRAG } from '../data/camera.js';
+import { MARKER, MARKER_COLORS } from '../data/display.js';
 import { DIRS } from '../game/constants.js';
 import { at, inBounds, surfaceY, worldX, worldZ } from '../game/board.js';
 import { G } from './state.js';
@@ -68,10 +69,10 @@ canvasEl.addEventListener('pointermove', (e) => {
   const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
   ptr.x = e.clientX; ptr.y = e.clientY;
   // 中ボタン・Ctrl+ドラッグ、または左ドラッグ（移動を始める前）で視点を回す
-  if (!ptr.dragging && !ptr.moving && Math.hypot(ptr.x - ptr.x0, ptr.y - ptr.y0) > 8) ptr.dragging = true;
+  if (!ptr.dragging && !ptr.moving && Math.hypot(ptr.x - ptr.x0, ptr.y - ptr.y0) > DRAG.start) ptr.dragging = true;
   if (ptr.dragging && G.state !== 'title') {
-    cam.yawTarget -= dx * 0.008; cam.yaw = cam.yawTarget;
-    tiltCam(dy * 0.006);
+    cam.yawTarget -= dx * DRAG.yaw; cam.yaw = cam.yawTarget;
+    tiltCam(dy * DRAG.tilt);
   }
 });
 // 指を離した・取り消された時：ドラッグでなければ、その場で1回動く
@@ -86,8 +87,8 @@ canvasEl.addEventListener('pointercancel', ptrEnd);
 canvasEl.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hover.on = false; });
 
 // マウスの指す方向に出す目印
-const marker = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92),
-  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
+const marker = new THREE.Mesh(new THREE.PlaneGeometry(MARKER.size, MARKER.size),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: MARKER.alpha, depthWrite: false }));
 marker.rotation.x = -Math.PI / 2; marker.renderOrder = 5; marker.visible = false;
 scene.add(marker);
 // いま押したら、どの動きになるか：目印の色と、2マス先へ行くか（サイコロの上から跳ぶ時だけ）
@@ -107,7 +108,7 @@ export function updateMarker() {
   const tx = G.human.x + DIRS[dir][0] * k, tz = G.human.z + DIRS[dir][1] * k;
   if (!inBounds(tx, tz)) return;
   // そのマスのいちばん上の面から、少しだけ浮かせて置く
-  marker.position.set(worldX(tx), surfaceY(tx, tz) + 0.02, worldZ(tz));
+  marker.position.set(worldX(tx), surfaceY(tx, tz) + MARKER.lift, worldZ(tz));
   marker.material.color.set(color);
   marker.visible = true;
 }
@@ -121,6 +122,6 @@ renderer.domElement.addEventListener('touchstart', (e) => {
 renderer.domElement.addEventListener('touchmove', (e) => {
   if (e.touches.length === 2 && pinch) {
     const d = fingerGap(e.touches);
-    zoom((pinch - d) * 0.05); pinch = d;
+    zoom((pinch - d) * DRAG.pinch); pinch = d;
   }
 }, { passive: true });

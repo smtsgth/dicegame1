@@ -63,9 +63,27 @@ export const AUTO_RES = { every: 0.5, slow: 22, awful: 45, down: 0.85, drop: 0.6
 
 // 小さな地図の盤面（描くのは ../app/minimap-board.js）
 export const MAP_BOARD = {
+  pad: 6, // まわりの余白（画素）
   tile: 8, // tile×tile マスを1区画として、変わった区画だけを塗り直す
   pipFrom: 5, // 1マスがこの画素数より小さい時は、目の点を打たず目の色で塗る
   pip: [0.1, 0.6], one: 0.17, // 目の点の半径：マスの何割か・その下限（画素）、1の目だけ大きく
-  sinking: [0.35, 0.4], rising: 0.45, // 沈む途中（底の濃さ＋残りの高さぶん）と、出てくる途中の濃さ
+  sinking: [0.35, 0.4], rising: 0.45, sinkSteps: 16, // 沈む途中（底の濃さ＋残りの高さぶん）と、出てくる途中の濃さ、薄くなっていく段階の数
 };
 export const RES_STEP = 0.02; // 自動の解像度：これより小さい差では変えない（変えるたびに画面の作り直しになる）
+
+// 地図に置く生き物の札（描くのは ../app/minimap.js）。長さは画素
+export const MAP_BADGE = {
+  radius: { min: 7, max: 14, cell: 0.9 }, // 半径：1マスの cell 倍を、min〜max に収める
+  fine: 2, ring: 2, you: { out: 1.75, width: 1.5 }, // 描く細かさ（倍）・色の輪の太さ・あなたの白い輪（外へずらす量と太さ）
+  face: { size: 1.25, up: 0.54, low: 0.75 }, // 顔の絵：札の直径の何倍で描くか、中心から上へどれだけずらすか（low は背の低いモチ）
+  keep: 200, // 覚えておく札の数
+};
+export const ICON_SHOT = { size: 96, sky: 1.9, eye: [0.3, 0.85, 1.85], look: [0, 0.45, 0], turn: 0.35 }; // 生き物の顔の絵：大きさ（画素）・空の明るさ・カメラの場所と見る所・横を向かせる角度
+// 床と台：tile 市松模様の絵の1マス（画素）／bevel 肩の丸み／topY 台の上の面（床のすぐ下。同じ高さだとちらつく）／out 床より広い幅／depth 厚さ／dark 土の色へ変わりきる深さ／rough ざらつき
+export const BOARD_BASE = { tile: 64, bevel: 0.22, topY: -0.003, out: 0.6, depth: 1.0, dark: 0.6, rough: { floor: 0.95, base: 0.92 } };
+// サイコロの色：出てくる途中 rising（明るさ r・g・b）／沈む途中 sinking … 目の色を white だけ白に寄せ、rate の速さで pulse だけ明るさがゆれ、連鎖ごとに chain ずつ明るく（max まで）
+//   sparks 1秒に昇る光の粒（控えめ・ふつう）
+export const DICE_LOOK = { rising: [0.7, 0.72, 0.8], sinking: { white: 0.55, rate: 10, pulse: 0.35, chain: 0.05, max: 5, sparks: { calm: 1, normal: 3 } } };
+// 画面の文字：popup 浮かぶ得点の消えるまで（ミリ秒。控えめ・連鎖・ふつう）と、画面の外とみなす端／big 中央の文字の大きさ（ピクセル。base＋強さ×per、max まで）と、色を熱くする強さ／toast お知らせの長さ
+export const TEXTS_SHOW = { popup: { calm: 700, chain: 1000, normal: 1500, edge: 1.1 }, big: { base: 56, per: 8, max: 110, hot: 4 }, toast: 3000 };
+export const MARKER = { size: 0.92, alpha: 0.35, lift: 0.02 }; // 行き先の目印：大きさ・濃さ・面から浮かせる高さ

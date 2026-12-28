@@ -1,4 +1,5 @@
 // チュートリアルとお題に共通の、専用の設定への入れ替えと画面の切り替え
+import { SPECIES } from '../creatures.js';
 import { settings } from '../game/settings.js';
 import { dice, liftDie } from '../game/board.js';
 import { G } from './state.js';
@@ -48,3 +49,6 @@ export function resetClock(follow) {
 }
 // Space で押したボタンがまた押されないように、ボタンから離れる
 export const blurActive = () => document.activeElement?.blur?.();
+// 盤に出す役：お手本（自分とは別の種類にして見分けやすくする）と、自分
+export const demoCast = () => ({ name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 });
+export const myCast = () => ({ name: 'あなた', isAI: false, species: settings.species, color: settings.color });

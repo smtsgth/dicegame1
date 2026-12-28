@@ -1,13 +1,11 @@
 // お題解き：問題の盤面・手数・もどす・クリアの判定・お手本の進め方（盤面は puzzle-board.js、上の窓は puzzle-panel.js、一覧は puzzle-list.js、保存は puzzle-store.js）
 import * as THREE from '../../vendor/three.module.min.js';
 import { rand } from '../game/rng.js';
-import { settings } from '../game/settings.js';
 import { N, creatures, dice } from '../game/board.js';
 import { startTricks } from '../game/tricks.js';
-import { PZ_LEVELS, PZ_SETTINGS } from '../data/puzzle-levels.js';
+import { PZ_LEVELS, PZ_PACE, PZ_SETTINGS } from '../data/puzzle-levels.js';
 import { pzGoalMet, pzSteps } from '../game/puzzle-data.js';
 import { PUZZLES } from '../data/puzzles.js';
-import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
 import { $, audio, fx } from './core.js';
 import { buildBoard } from './build.js';
@@ -20,40 +18,38 @@ import { initPzList, openPzList } from './puzzle-list.js';
 import { allSinking, diceBusy, placePuzzle, pzRestore, pzSetCreature, pzSnapshot, pzVanish } from './puzzle-board.js';
 import { pzUI } from './puzzle-panel.js';
 import { pzMarkDone, pzNeighbor } from './puzzle-store.js';
-import { blurActive, clearDice, enterSpecial, resetCam, resetClock } from './special-mode.js';
+import { blurActive, clearDice, demoCast, enterSpecial, myCast, resetCam, resetClock } from './special-mode.js';
 
 // 手数 = サイコロを動かした回数（転がす・サイコロごとジャンプ・押す）。歩く・跳ぶ・飛び降りるは数えない。
 // 沈み始めたサイコロは、次にサイコロを動かす手のあいだだけ残り（チェインを繋げられる）、その手が終わると最後まで沈んで消える
 // 難易度は10段階。同じ難易度の問題は同じ広さの盤面なので、問題を切り替えても盤面は作り直さない
-// お題 (lv, i) を盤面に作る：設定・サイコロ・生き物の位置・状態の初期化。phase は try（解く）か、お手本の再生か
+// お題 (lv, i) を始める時の様子。phase は try（解く）か、demo（お手本の再生）
+const freshState = (lv, i, phase) => ({
+  lv, i, P: PUZZLES[lv][i], phase, autoNext: 0, retryT: 0,
+  moves: 0, dm: 0, cleared: 0, maxChain: 0, runs: 0, solved: false, failed: false, check: false, history: [], // 解いている途中の様子
+  step: 0, wait: PZ_PACE.first, demoDone: false, // お手本の再生
+});
+// 問題 P の広さの盤面に、役 who を立たせる。盤面と視点は、広さが変わるとき（最初・別の広さの難易度へ移ったとき）だけ作り直す
+function readyBoard(P, who) {
+  if (G.pz.built && N === P.N && creatures.length) { pzSetCreature(creatures[0], who); return; }
+  buildBoard(P.N, 0, [who]);
+  G.pz.built = true;
+  resetCam();
+}
+// お題 (lv, i) を盤面に作る：設定・サイコロ・生き物の位置・状態の初期化
 function pzSetup(lv, i, phase = 'try') {
   blurActive();
-  const P = PUZZLES[lv][i];
-  Object.assign(G.pz, {
-    lv, i, P, phase, autoNext: 0, retryT: 0,
-    moves: 0, dm: 0, cleared: 0, maxChain: 0, runs: 0, solved: false, failed: false, check: false, history: [], // 解いている途中の様子
-    step: 0, wait: 1.0, demoDone: false, // お手本の再生
-  });
+  Object.assign(G.pz, freshState(lv, i, phase));
   fx.clear(); $('popups').innerHTML = '';
-  // お手本を見せるのは CPU 役、解くのは自分のキャラクター
-  const who = phase === 'demo'
-    ? { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 }
-    : { name: 'あなた', isAI: false, species: settings.species, color: settings.color };
-  // 盤面は広さが変わるとき（最初・別の広さの難易度へ移ったとき）だけ作る。視点もそのときだけ戻す
-  if (!G.pz.built || N !== P.N || !creatures.length) {
-    buildBoard(P.N, 0, [who]);
-    G.pz.built = true;
-    resetCam();
-  } else pzSetCreature(creatures[0], who);
+  const { P } = G.pz, demo = phase === 'demo';
+  readyBoard(P, demo ? demoCast() : myCast()); // お手本を見せるのは CPU 役、解くのは自分のキャラクター
   clearDice();
   // 始まりの場所へ戻し、点や動きを消す
-  const c = creatures[0];
-  [c.x, c.z] = P.s; c.facing = 2; c.anim = null; c.tricks = null; c.faint = null; c.score = 0; c.maxChain = 0; c.cleared = 0;
-  c.label.visible = phase === 'demo';
-  c.scripted = phase === 'demo';
+  const c = creatures[0], [x, z] = P.s;
+  Object.assign(c, { x, z, facing: 2, anim: null, tricks: null, faint: null, score: 0, maxChain: 0, cleared: 0, scripted: demo });
+  c.label.visible = demo;
   placePuzzle(P);
-  // お手本の間は操作を受けない
-  G.human = phase === 'try' ? c : null;
+  G.human = demo ? null : c; // お手本の間は操作を受けない
   resetClock(0); tutKey('');
   $('compass').classList.toggle('hidden', !G.human);
   G.state = 'play';
@@ -83,8 +79,6 @@ function pzCount(before) {
   pzUI();
   return true;
 }
-const PZ_AUTO_NEXT = 3.2; // クリアしてから次の問題へ進むまでの秒数
-const PZ_RETRY = 3.0; // 解けなかったとき、倒れてからやり直すまでの秒数
 // お手本：一手ずつ動かして見せる
 function pzDemoStep(c, dt, still) {
   if (still) pzVanish(G.pz.demoDone);
@@ -98,7 +92,7 @@ function pzDemoStep(c, dt, still) {
   const st = steps[G.pz.step++];
   tutKey(st.key);
   act(c, st.dir, st.mode, st.dist);
-  G.pz.wait = st.dice ? 0.9 : 0.12;
+  G.pz.wait = st.dice ? PZ_PACE.dice : PZ_PACE.walk;
 }
 // 解けた：記録して祝い、空中技を決めて、次の問題へ進む用意をする
 function pzSolved() {
@@ -110,7 +104,7 @@ function pzSolved() {
   const lvN = PZ_LEVELS.findIndex((l) => l[0] === G.pz.lv) + 1;
   // 解けたら空中技でよろこぶ
   const tt = startTricks(creatures[0], lvN + Math.floor(rand() * 3) - 1);
-  G.pz.autoNext = pzNeighbor(G.pz.lv, G.pz.i, 1) ? Math.max(PZ_AUTO_NEXT, tt + 0.6) : 0; // 技を決め終え、少し喜んでから次の問題へ自動で進む（最後の問題では進まない）
+  G.pz.autoNext = pzNeighbor(G.pz.lv, G.pz.i, 1) ? Math.max(PZ_PACE.next, tt + PZ_PACE.afterTrick) : 0; // 技を決め終え、少し喜んでから次の問題へ自動で進む（最後の問題では進まない）
   pzUI();
 }
 // 待ち時間 G.pz[key] を dt 進める。ちょうど終わった時だけ true
@@ -122,7 +116,7 @@ function pzTimer(key, dt) {
 }
 // 解けなかった：仰向けに倒れて魂が抜け、少ししたら自動でやり直す
 function pzFail(c) {
-  G.pz.failed = true; c.tricks = null; c.faint = { t: 0 }; G.pz.retryT = PZ_RETRY;
+  G.pz.failed = true; c.tricks = null; c.faint = { t: 0 }; G.pz.retryT = PZ_PACE.retry;
   audio.sfx('over'); pzUI();
 }
 // 動きが止まった後の判定：達成したか、条件を満たす前に全部消えたか。まだ続くなら、窓の「いま」の数だけ出し直す

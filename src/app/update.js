@@ -1,7 +1,7 @@
 // 1フレームぶんゲームを進める：時計・湧き上がり・サイコロと生き物の動き・CPU の思考・終わる判定
 import * as THREE from '../../vendor/three.module.min.js';
 import { SPAWN_BEAM, SPAWN_FX, VANISH_FX, HEARING } from '../data/effects.js';
-import { FALL, LAND_DUST } from '../data/moves.js';
+import { FALL, LANDING, LAND_DUST, START } from '../data/moves.js';
 import { COUNT_STEP, PIP_COLORS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { settings } from '../game/settings.js';
@@ -33,15 +33,15 @@ function settleTurn(d, A) {
 // 着地した所の音・土ぼこり・画面の揺れ。A.soft：そっと置いた時は控えめ
 function landEffects(d, A) {
   const p = new THREE.Vector3(worldX(d.x), d.lv, worldZ(d.z));
-  if (A.type === 'roll') view.audio.sfx('rollend', volAt(p, creatures[d.owner]) * 0.8); // 次の面に倒れた「コトン」
+  if (A.type === 'roll') view.audio.sfx('rollend', volAt(p, creatures[d.owner]) * LANDING.roll); // 次の面に倒れた「コトン」
   else if (A.type === 'flip' || A.type === 'fall') {
     view.fx.dust(p, LAND_DUST[A.soft ? 'soft' : A.type]);
-    const v = volAt(p, creatures[d.owner]) * (A.soft ? 0.5 : 1);
+    const v = volAt(p, creatures[d.owner]) * (A.soft ? LANDING.soft : 1);
     view.audio.sfx('land', v);
-    if (!A.soft) G.shake = Math.max(G.shake, 0.1 * v);
+    if (!A.soft) G.shake = Math.max(G.shake, LANDING.shake * v);
   } else if (A.type === 'slide' && A.dist > 1 && d.lv === 0) {
-    p.y = 0.1;
-    view.fx.dust(p, LAND_DUST.slide); G.shake = Math.max(G.shake, 0.06 * volAt(p));
+    p.y = LANDING.slideY;
+    view.fx.dust(p, LAND_DUST.slide); G.shake = Math.max(G.shake, LANDING.slideShake * volAt(p));
     view.audio.sfx('land', volAt(p));
   }
 }
@@ -137,7 +137,7 @@ function tickReady(dt) {
   G.readyT = cd.readyT;
   if (cd.go) {
     // GO! と同時に全員動ける（CPU もすぐ考え始める）
-    G.state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = rand() * 0.05;
+    G.state = 'play'; for (const c of creatures) if (c.isAI) c.thinkT = rand() * START.go;
     view.bigText('GO!', 3); view.audio.sfx('ui', 1); view.audio.sfx('match', 0.8, 6, 1);
   } else if (cd.show) { view.bigText(String(cd.show), 2); view.audio.sfx('ui', 0.9); }
 }

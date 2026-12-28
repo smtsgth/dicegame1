@@ -1,5 +1,6 @@
 // サイコロ全部を 1 回で描く入れ物（InstancedMesh）と、毎フレームの位置・向き・色の書き込み
 import * as THREE from '../../vendor/three.module.min.js';
+import { DICE_LOOK } from '../data/display.js';
 import { PIP_COLORS } from '../game/constants.js';
 import { settings } from '../game/settings.js';
 import { dice, worldX, worldZ } from '../game/board.js';
@@ -11,6 +12,8 @@ import { diePose } from './die-pose.js';
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion();
 const _col = new THREE.Color(), _white = new THREE.Color(1, 1, 1); // 色の計算用・まっ白
 const _pipCols = Object.fromEntries(Object.entries(PIP_COLORS).map(([k, v]) => [k, new THREE.Color(v)])); // 目の色を three.js の色にしたもの
+
+const RISING = DICE_LOOK.rising; // 出てくる途中の色
 
 // サイコロの入れ物を捨てる
 export function dropDiceMesh() { if (G.diceMesh) { scene.remove(G.diceMesh); G.diceMesh.dispose(); } }
@@ -34,14 +37,14 @@ const setVals = (q, s, px, py, pz, r, g, b) => { _v[0] = q.x; _v[1] = q.y; _v[2]
 function readDie(d, dt, clockT) {
   const rising = d.state === 'rising', sinking = d.state === 'sinking';
   // 出てくる途中は少し暗い灰色
-  let r = 1, g = 1, b = 1; if (rising) { r = 0.7; g = 0.72; b = 0.8; }
+  let r = 1, g = 1, b = 1; if (rising) [r, g, b] = RISING;
   // 止まっているサイコロ（ほとんどがこれ）：diePose の最後の場合と同じ式で、関数を通さずに求める
   if (!d.anim && !sinking) { setVals(d.q, 1, worldX(d.x), d.lv + d.h - 0.5, worldZ(d.z), r, g, b); return; }
   const s = diePose(d, _pos, _quat);
   if (sinking) {
-    const pulse = 0.5 + 0.5 * Math.sin(clockT * 10 + d.x + d.z);
-    _col.copy(_pipCols[d.top]).lerp(_white, 0.55).multiplyScalar(1.0 + pulse * 0.35 + Math.min(d.chain, 5) * 0.05);
-    if (Math.random() < dt * (settings.fxLevel === 'calm' ? 1 : 3)) fx.rise(new THREE.Vector3(worldX(d.x), d.h, worldZ(d.z)), _pipCols[d.top]);
+    const L = DICE_LOOK.sinking, pulse = 0.5 + 0.5 * Math.sin(clockT * L.rate + d.x + d.z);
+    _col.copy(_pipCols[d.top]).lerp(_white, L.white).multiplyScalar(1.0 + pulse * L.pulse + Math.min(d.chain, L.max) * L.chain);
+    if (Math.random() < dt * L.sparks[settings.fxLevel === 'calm' ? 'calm' : 'normal']) fx.rise(new THREE.Vector3(worldX(d.x), d.h, worldZ(d.z)), _pipCols[d.top]);
     ({ r, g, b } = _col);
   }
   setVals(_quat, s, _pos.x, _pos.y, _pos.z, r, g, b);
