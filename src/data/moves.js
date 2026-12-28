@@ -15,3 +15,10 @@ export const LEAP = { arc: 1.1, slowest: 1.5, clear: 0.1 };
 export const CREATURE_H = 0.95; // 生き物の頭の高さ（跳び越える時の障害物として数える）
 // 着地の土ぼこりの数：サイコロ（そっと置く・跳んだ後・落ちた後・滑った後）と、生き物（2マス跳び・飛び降り）
 export const LAND_DUST = { soft: 3, flip: 10, fall: 6, slide: 8, jump: 8, hop: 5 };
+export const WALK_UP = { climb: 1.2, jump1: 0.8 }; // 登る時間（歩きの何倍か）と、1マス跳ぶ時間（2マス跳びの何倍か）
+// 着地の音と揺れ：roll 転がり終わりの「コトン」の大きさ／soft そっと置いた時の割合／shake 落ちた時・slideShake 滑って止まった時の画面の揺れ
+export const LANDING = { roll: 0.8, soft: 0.5, shake: 0.1, slideShake: 0.06, slideY: 0.1 };
+// 行動の音の大きさ：動けない時の「コツ」・段を歩く音・サイコロごと跳ぶ時に重ねる転がる音
+export const ACT_VOL = { bump: 0.6, step: 0.7, flipRoll: 0.7 };
+// 始まりの並び：盤の広さの何割の輪に立つか（8人まで・9〜16人の内側・17人以上の3つの輪）。think 最初に考えるまでの秒 [下限, 足す幅]、go は GO! の後の幅、room 終わる埋まり具合から空けておく割合
+export const START = { ring: { one: 0.3, inner: 0.16, three: [0.34, 0.22, 0.1] }, think: [0.5, 0.5], go: 0.05, room: 0.04 };

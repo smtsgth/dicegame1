@@ -27,3 +27,5 @@ export const GEN_LEVELS = [
   { key: 'l9', N: 6, dice: [8, 9], moves: 'all', depth: [4, 4], slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 60000, ok: { clear: [6, 19], chain: [3, 99] } },
   { key: 'l10', N: 6, dice: [8, 10], moves: 'all', depth: [5, 5], walk: true, slack: 0, goals: { clear: 1, all: 4, chain: 5 }, maxNodes: 100000, ok: { clear: [7, 19], chain: [3, 99] } },
 ];
+// 進み方の間（秒）：first お手本が動くまで／dice・walk お手本の1手の後（サイコロを動かした・歩いただけ）／next 解けてから次の問題まで（技の後は afterTrick 秒待つ）／retry 解けずに倒れてからやり直すまで
+export const PZ_PACE = { first: 1.0, dice: 0.9, walk: 0.12, next: 3.2, afterTrick: 0.6, retry: 3.0 };

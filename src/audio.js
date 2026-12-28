@@ -4,7 +4,7 @@ import { Drums } from './audio-drums.js';
 import { Piano } from './audio-piano.js';
 import { Sfx } from './audio-se.js';
 import { Synth } from './audio-synth.js';
-import { MIXER } from './data/mixer.js';
+import { MIXER, TONE } from './data/mixer.js';
 import { PARTS, SONG_MIX } from './data/songs.js';
 
 // リバーブ用のインパルス応答（指数で減衰するノイズ）を作る。ctx：音の文脈、secs：長さ、decay：減衰の強さ
@@ -150,41 +150,15 @@ export class AudioSys {
   setMuted(m) { this.muted = m; this.applyVolume(); } // 音を全部消す／戻す（設定の音量は変えない）
 
   // ---- 合成の部品 ----
-  // 発振器 osc にやわらかいビブラートをかける（少し遅れてかかり始める）
-  _vibrato(osc, t, dur, vib) {
-    const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
-    lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(vib, t + Math.min(0.3, dur * 0.6));
-    lfo.connect(lg).connect(osc.detune); lfo.start(t); lfo.stop(t + dur + 0.05);
-  }
-  // 発振器 osc を低い音だけ通すフィルタにつなぎ、そのフィルタを返す。fenv：管楽器のように、吹き始めはこもっていて息が入ると明るく開く
-  _lowpass(osc, t, dur, { filt, q, fenv, fa }) {
-    const bq = this.ctx.createBiquadFilter(); bq.type = 'lowpass'; bq.Q.value = q;
-    if (fenv) { bq.frequency.setValueAtTime(fenv, t); bq.frequency.linearRampToValueAtTime(filt, t + Math.min(fa, dur * 0.6)); }
-    else bq.frequency.value = filt;
-    osc.connect(bq);
-    return bq;
-  }
-  // 1つの音を鳴らす（発振器）。f 周波数・t 開始時刻・dur 長さ。o：波形・音量・立ち上がり・余韻・スライド・フィルタ・ビブラートなど
-  tone(dest, f, t, dur, o = {}) {
-    const ctx = this.ctx;
-    const { type = 'sine', vol = 0.2, a = 0.005, r = 0.06, slide = 0, filt = 0, q = 1, detune = 0, hold = false, vib = 0, fenv = 0, fa = 0.08 } = o;
-    const osc = ctx.createOscillator();
+  // 1つの音を鳴らす（発振器）。f 周波数・t 開始時刻・dur 長さ。o：type 波形・vol 音量・slide 終わりの周波数・filt この高さより上を削る
+  tone(dest, f, t, dur, { type = 'sine', vol = 0.2, slide = 0, filt = 0 } = {}) {
+    const osc = this.ctx.createOscillator();
     osc.type = type; osc.frequency.setValueAtTime(f, t);
-    if (detune) osc.detune.value = detune;
-    if (vib && dur > 0.2) this._vibrato(osc, t, dur, vib);
     if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
-    const g = ctx.createGain();
-    const at = Math.min(a, dur * 0.5); // 短い音でも立ち上がりが音の長さを越えないように
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + at);
-    if (hold) {
-      g.gain.setValueAtTime(vol, t + Math.max(at, dur - r));
-      g.gain.linearRampToValueAtTime(0.0001, t + dur);
-    } else {
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    }
-    (filt ? this._lowpass(osc, t, dur, { filt, q, fenv, fa }) : osc).connect(g).connect(dest);
-    osc.start(t); osc.stop(t + dur + 0.05);
+    const g = this._swell(t, vol, Math.min(TONE.att, dur * 0.5)); // 短い音でも立ち上がりが音の長さを越えないように
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    (filt ? osc.connect(this._filter('lowpass', filt, 1)) : osc).connect(g).connect(dest);
+    osc.start(t); osc.stop(t + dur + TONE.tail);
   }
   // 表 list の発振器とノイズを重ねて鳴らす（合成の効果音 SE_SYNTH と太鼓 DRUM_SYNTH の形）。v：大きさ（fixed の音には掛けない）
   layers(dest, list, t, v) {

@@ -7,8 +7,10 @@ import { N, grid } from '../game/board.js';
 // 区画を描き直すときは、そこへはみ出して描かれうる周りのマスも、全体を描くときと同じ順に描く
 // （区画の外へは描かない）ので、毎回全部を描き直すのと同じ絵になる
 export const mmLayer = document.createElement('canvas'), mlg = mmLayer.getContext('2d');
-const { tile: MT, pipFrom, pip, one, sinking, rising } = MAP_BOARD;
+const { tile: MT, sinkSteps, pipFrom, pip, one, sinking, rising } = MAP_BOARD;
 let mmCodes = new Float64Array(0), mmTiles = new Uint8Array(0), mmSize = '', mmMaxL = 1; // 前に描いたときのマスの中身・塗り直すタイル・大きさ・いちばん高い積み
+// 沈み中のサイコロの残りの高さを sinkSteps 段階にした数。段階が変わった時だけ塗り直せばよい（なめらかに薄くすると、沈んでいる間ずっと塗り直すことになる）
+const sunkStep = (d) => Math.round(d.h * sinkSteps);
 // 地図の地面（盤面と同じ2色の市松模様）を、x0..x1, z0..z1 のマスだけ描く
 function drawMapGround(x0, z0, x1, z1, pad, cs) {
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
@@ -24,7 +26,7 @@ function drawMapCells(x0, z0, x1, z1, pad, cs) {
     const col = grid[z * N + x], d = col[col.length - 1];
     if (!d) continue;
     // 沈む途中・出てくる途中は薄く
-    mlg.globalAlpha = d.state === 'sinking' ? sinking[0] + d.h * sinking[1] : d.state === 'rising' ? rising : 1;
+    mlg.globalAlpha = d.state === 'sinking' ? sinking[0] + sunkStep(d) / sinkSteps * sinking[1] : d.state === 'rising' ? rising : 1;
     const x0p = pad + x * cs, z0p = pad + z * cs;
     if (pips) {
       mlg.fillStyle = DIE_FACE.ivory;
@@ -58,7 +60,7 @@ function scanMapCells(nt) {
       let c = 0;
       if (len) {
         const d = col[len - 1], st = d.state;
-        c = (len * 8 + d.top) * 8192 + (st === 'sinking' ? 1 + d.h * 4096 : st === 'rising' ? 0 : 4098) + 1; // マスの見た目を1つの数に（段数・一番上の目・様子・沈み具合）
+        c = (len * 8 + d.top) * 8192 + (st === 'sinking' ? 1 + sunkStep(d) : st === 'rising' ? 0 : 4098) + 1; // マスの見た目を1つの数に（段数・一番上の目・様子・沈み具合）
         if (len > maxL) maxL = len;
       }
       if (c !== codes[i]) { codes[i] = c; const t = trow + ((x / MT) | 0); if (!tiles[t]) { tiles[t] = 1; dirty++; } }

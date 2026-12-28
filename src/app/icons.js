@@ -1,5 +1,6 @@
 // 生き物のアイコン（種類と色ごとに1度だけ小さく描いて画像にしておく）。生き物選びのボタンと点数の表で使う
 import { buildCreature } from '../creatures.js';
+import { ICON_SHOT } from '../data/display.js';
 import { createPortrait } from '../gfx/portrait.js';
 
 // アイコンの画像（種族,色 ごとに1度だけ描いて、データ URL を覚えておく）
@@ -11,11 +12,11 @@ export function speciesIcon(i, c = 0) {
   if (iconCache.has(key)) return iconCache.get(key);
   let url = '';
   try {
-    studio ||= createPortrait({ size: 96, sky: 1.9, eye: [0.3, 0.85, 1.85], look: [0, 0.45, 0], keep: true });
+    studio ||= createPortrait({ ...ICON_SHOT, keep: true });
     const { renderer, scene, cam } = studio;
     // 少し横を向かせて1枚撮り、画像の文字列にする
     const m = buildCreature(i, c);
-    m.rotation.y = 0.35;
+    m.rotation.y = ICON_SHOT.turn;
     scene.add(m); renderer.render(scene, cam);
     url = renderer.domElement.toDataURL('image/png');
     scene.remove(m);

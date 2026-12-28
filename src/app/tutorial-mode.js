@@ -1,9 +1,8 @@
 // チュートリアルの進み方：レッスンの始まり・お手本の動き・できたかどうか（盤面は tutorial-board.js、上の窓は tutorial-panel.js）
 import { settings } from '../game/settings.js';
 import { creatures, dice } from '../game/board.js';
-import { LESSONS, TUT_SETTINGS } from '../data/lessons.js';
+import { LESSONS, TUT_PACE, TUT_SETTINGS } from '../data/lessons.js';
 import { TUT_FIRST } from '../data/texts.js';
-import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
 import { $, audio, fx } from './core.js';
 import { buildBoard } from './build.js';
@@ -15,7 +14,7 @@ import { startGameMusic } from './music.js';
 import { toTitle } from './flow.js';
 import { TUT_BOARD, tutLayout, tutPlace, tutSide } from './tutorial-board.js';
 import { tutUI } from './tutorial-panel.js';
-import { blurActive, clearDice, enterSpecial, resetCam, resetClock } from './special-mode.js';
+import { blurActive, clearDice, demoCast, enterSpecial, myCast, resetCam, resetClock } from './special-mode.js';
 
 // レッスンの目標になる出来事（移動・転がし・消した、など）が起きたか確かめる。達成したらレッスンを終える
 export function tutEvent(c, e) {
@@ -35,7 +34,7 @@ export function tutRecord(c) {
 function tutSetup(i) {
   const L = LESSONS[i];
   blurActive();
-  G.tut.i = i; G.tut.step = 0; G.tut.wait = 1.2; G.tut.cleared = false; G.tut.shown = false; G.tut.left = 0; G.tut.cap = TUT_FIRST;
+  G.tut.i = i; G.tut.step = 0; G.tut.wait = TUT_PACE.first; G.tut.cleared = false; G.tut.shown = false; G.tut.left = 0; G.tut.cap = TUT_FIRST;
   settings.sinkTime = L.sink ?? TUT_SETTINGS.sinkTime;
   fx.clear(); $('popups').innerHTML = '';
   G.tut.lay = tutLayout(L);
@@ -50,19 +49,18 @@ function tutSetup(i) {
   tutUI();
 }
 // お手本をもう一度（左半分だけ置き直す）
-function tutReplay() { tutPlace(0); G.tut.step = 0; G.tut.wait = 1.0; G.tut.cap = TUT_FIRST; tutKey(''); tutUI(); }
+function tutReplay() { tutPlace(0); G.tut.step = 0; G.tut.wait = TUT_PACE.again; G.tut.cap = TUT_FIRST; tutKey(''); tutUI(); }
 // 自分の側をやり直す（右半分だけ置き直す）
 function tutRetry() { tutPlace(1); G.tut.cleared = false; held.clear(); tutUI(); }
-const TUT_NEXT_DELAY = 3.2; // できてから次のレッスンへ進むまで（秒）
 // できた後：「できた！」を出し、秒を数えて次のレッスンへ。次へ移ったら true
 function tutDone(dt) {
   G.tut.doneT += dt;
-  if (!G.tut.shown && G.tut.doneT >= 0.7) { G.tut.shown = true; bigText('できた！', 2.5); audio.sfx('win', 0.8); tutUI(); }
+  if (!G.tut.shown && G.tut.doneT >= TUT_PACE.cheer) { G.tut.shown = true; bigText('できた！', 2.5); audio.sfx('win', 0.8); tutUI(); }
   if (!G.tut.shown || G.tut.i + 1 >= LESSONS.length) return false;
   // できた後、数秒で次のレッスンへ
-  const left = Math.ceil(TUT_NEXT_DELAY - G.tut.doneT);
+  const left = Math.ceil(TUT_PACE.next - G.tut.doneT);
   if (left !== G.tut.left) { G.tut.left = left; tutUI(); }
-  if (G.tut.doneT < TUT_NEXT_DELAY) return false;
+  if (G.tut.doneT < TUT_PACE.next) return false;
   tutSetup(G.tut.i + 1); return true;
 }
 // 毎フレーム：できた後は少し見せて次のレッスンへ。その間も、お手本の手を1手ずつ自動で見せ（キーの案内つき）、終わったら最初から繰り返す
@@ -78,8 +76,8 @@ export function tutUpdate(dt) {
   G.tut.cap = st.cap;
   tutKey(st.key || '');
   if (st.dir != null) act(c, st.dir, st.mode || 'normal', st.dist ?? 2);
-  G.tut.wait = st.wait ?? 1.2;
-  if (G.tut.step >= L.steps.length) G.tut.wait += 1.5;
+  G.tut.wait = st.wait ?? TUT_PACE.step;
+  if (G.tut.step >= L.steps.length) G.tut.wait += TUT_PACE.tail;
   tutUI();
 }
 // チュートリアルを始める：遊ぶ前の設定を預かり、専用の設定・盤で始める
@@ -87,14 +85,10 @@ export function startTutorial(i = 0) {
   audio.init(); audio.sfx('ui');
   enterSpecial('tut', TUT_SETTINGS, 'tutpanel', { done: new Set(), i });
   // 盤面はチュートリアルの最初に1回だけ作る
-  buildBoard(TUT_BOARD, 0, [
-    // 左が手本、右が自分。手本は別の種類にして見分けやすくする
-    { name: 'お手本', isAI: true, species: (settings.species + 1) % SPECIES.length, color: 0 },
-    { name: 'あなた', isAI: false, species: settings.species, color: settings.color },
-  ]);
+  buildBoard(TUT_BOARD, 0, [demoCast(), myCast()]); // 左が手本、右が自分
   const cpu = creatures[0];
   // 手本は、少しゆっくり動かす
-  cpu.scripted = true; cpu.walkT *= 1.3; cpu.rollT *= 1.3; cpu.jumpT *= 1.3;
+  cpu.scripted = true; for (const k of ['walkT', 'rollT', 'jumpT']) cpu[k] *= TUT_PACE.slow;
   for (const c of creatures) c.label.visible = true;
   resetCam();
   tutSetup(i);

@@ -51,8 +51,6 @@ export const audio = new AudioSys(); // 音
 export const diceGeo = makeDiceGeometry();
 export const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(renderer), roughness: 0.45 }); // サイコロの材質（6つの目を1枚にまとめた絵）
 
-export { COUNT_STEP } from '../game/constants.js';
-
 // ---------------------------------------------------------------------------
 // 画質（自動のときはフレームの重さを見て解像度を上げ下げする）
 // ---------------------------------------------------------------------------

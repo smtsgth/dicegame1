@@ -1,7 +1,9 @@
 // 画面に出す文字：得点のポップアップ・中央の大きな文字・画面の光・下のお知らせ
+import { TEXTS_SHOW } from '../data/display.js';
 import { G } from './state.js';
 import { $, camera } from './core.js';
 
+const { popup: P, big: B } = TEXTS_SHOW;
 // 「さいころ1の目」の絵。はじめて出す時に遅れないよう、先に読んでおく
 const DIE1 = new Image(); DIE1.src = 'assets/icons/die1.svg'; DIE1.alt = 'サイコロの1の目';
 // 3D の位置 pos に、上へ浮かぶ得点の文字を出す（学習中は出さない）
@@ -9,7 +11,7 @@ export function popup(pos, text, cls = '', color, name = '') {
   if (G.training) return;
   // 盤の中の位置を、画面の位置に直して文字を出す
   const p = pos.clone().project(camera);
-  if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return;
+  if (p.z > 1 || Math.abs(p.x) > P.edge || Math.abs(p.y) > P.edge) return;
   const el = document.createElement('div');
   el.className = `popup ${cls}`;
   // 「⚀」はサイコロの1の目のアイコンにする（さいころ1の目 Bonus）
@@ -24,7 +26,7 @@ export function popup(pos, text, cls = '', color, name = '') {
   el.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
   el.style.top = `${(-p.y * 0.5 + 0.5) * window.innerHeight}px`;
   $('popups').appendChild(el);
-  setTimeout(() => el.remove(), cls.includes('calm') ? 700 : cls.includes('chain') ? 1000 : 1500);
+  setTimeout(() => el.remove(), cls.includes('calm') ? P.calm : cls.includes('chain') ? P.chain : P.normal);
 }
 // 画面の中央に大きな文字（3・2・1・GO!・連鎖）を出す。power が大きいほど大きく熱く
 export function bigText(text, power = 1, sub = '', scale = 1, calm = false) {
@@ -32,9 +34,9 @@ export function bigText(text, power = 1, sub = '', scale = 1, calm = false) {
   const el = $('bigtext');
   el.textContent = text;
   if (sub) { const sm = document.createElement('small'); sm.textContent = sub; el.appendChild(sm); }
-  el.classList.toggle('hot', power >= 4);
+  el.classList.toggle('hot', power >= B.hot);
   el.classList.toggle('calm', calm); // 控えめ：短く、はねずに出て消える
-  el.style.fontSize = `${Math.round(Math.min(110, 56 + power * 8) * scale)}px`;
+  el.style.fontSize = `${Math.round(Math.min(B.max, B.base + power * B.per) * scale)}px`;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 // 画面全体を一瞬、color で光らせる
@@ -51,5 +53,5 @@ export function toast(text, icon = '') {
   el.textContent = text;
   if (icon) { const i = document.createElement('span'); i.className = 'ticon'; i.innerHTML = icon; el.prepend(i); } // 文の左のアイコン（決まった SVG だけ）
   el.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), TEXTS_SHOW.toast);
 }

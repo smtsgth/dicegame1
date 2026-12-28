@@ -1,5 +1,5 @@
 // 生き物の行動：判定（PureScript）で決まった行動どおりに、生き物とサイコロを動かし、音を出す
-import { LEAP } from '../data/moves.js';
+import { ACT_VOL, LEAP, WALK_UP } from '../data/moves.js';
 import { HOP_TIME, WALK_TIME } from '../game/constants.js';
 import { at, colAt } from '../game/board.js';
 import { decideAct } from '../game/rules.js';
@@ -30,12 +30,12 @@ const stepTo = (kind, se = '', vol = 1, dur = null) => (c, a, { vol: v }) => { s
 // 決まった行動（decideAct の kind）ごとの動かし方と音。a は決まった行動、o は { here 足元のサイコロ, dir 向き, vol 音の大きさ }。動けたら true
 const DO = {
   none: () => false,
-  bump: (c, a, { vol }) => { sfx('bump', vol * 0.6); return false; },
+  bump: (c, a, { vol }) => { sfx('bump', vol * ACT_VOL.bump); return false; },
   walk: stepTo('walk'),
-  step: stepTo('walk', 'step', 0.7),
+  step: stepTo('walk', 'step', ACT_VOL.step),
   hop: stepTo('hop', 'hop', 1, (c) => HOP_TIME / (c.jumpSpd || 1)),
-  climb: stepTo('climb', 'climb', 1, (c) => (c.walkT ?? WALK_TIME) * 1.2),
-  jump1: stepTo('jump1', 'jump', 1, (c) => c.jumpT * 0.8),
+  climb: stepTo('climb', 'climb', 1, (c) => (c.walkT ?? WALK_TIME) * WALK_UP.climb),
+  jump1: stepTo('jump1', 'jump', 1, (c) => c.jumpT * WALK_UP.jump1),
   jump(c, a, { vol }) { // 2マス跳ぶ：高い所を越えるときは、弧を高くして時間も延ばす
     const arcMin = jumpArcMin(c, c.x, c.z, a.x, a.z);
     startMove(c, a.x, a.z, 'jump', c.jumpT * (arcMin > LEAP.arc ? Math.min(LEAP.slowest, Math.sqrt(arcMin / LEAP.arc)) : 1));
@@ -45,7 +45,7 @@ const DO = {
   },
   flip(c, a, { here, dir, vol }) { // サイコロごと跳ぶ。跳び先にサイコロがあればその上に積み、無ければ rolls 回転がって着地
     startFlip(c, here, dir, a.x, a.z, a.rolls);
-    sfx('jump', vol); sfx('roll', vol * 0.7);
+    sfx('jump', vol); sfx('roll', vol * ACT_VOL.flipRoll);
     return true;
   },
   // 転がす：足元のサイコロ here を dir へ1マス

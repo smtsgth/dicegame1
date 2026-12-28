@@ -112,3 +112,5 @@ export const LESSONS = [
 
 // チュートリアル中だけ使う設定（終わったら元に戻す）
 export const TUT_SETTINGS = { spawn: 0, time: 0, endFill: 100, maxStack: 3, climb: 1, pushMax: 1, jump1H: 2, chainRate: 1, oneRange: 'link', riseTime: 2, sinkTime: 5, countdown: 0, camFix: true };
+// 進み方の間（秒）：first 始まってお手本が動くまで／again もう一度見せるまで／step 1手ごと（手に wait が無い時）／tail 最後の手の後に足す／cheer できてから「できた！」まで／next 次のレッスンまで。slow：お手本の動きを遅くする倍率
+export const TUT_PACE = { first: 1.2, again: 1.0, step: 1.2, tail: 1.5, cheer: 0.7, next: 3.2, slow: 1.3 };

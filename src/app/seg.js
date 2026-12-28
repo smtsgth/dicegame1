@@ -19,39 +19,41 @@ function refresh(sel) {
   }
 }
 
-// <select> に対応するボタンの並び box を作り、押されたら値を変えて change を起こす
+// 初めて結び付ける select に、値を書き換えられたときにも釦の見た目がそろうよう、value を差し替える
+function watchValue(sel) {
+  groups.set(sel, []);
+  Object.defineProperty(sel, 'value', {
+    configurable: true,
+    get() { return VALUE.get.call(this); },
+    set(v) { VALUE.set.call(this, v); refresh(this); },
+  });
+  sel.addEventListener('change', () => refresh(sel));
+}
+// 釦が押された時：select の値を変えて change を起こす。ほかの処理は select だけを見ていればよい
+function choose(sel, value) {
+  if (VALUE.get.call(sel) === value) return;
+  VALUE.set.call(sel, value);
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+  refresh(sel);
+}
+// 選択肢 o の釦。長い文は title に、短い名前（data-s）があればそちらを表示
+function makeButton(sel, o) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.v = o.value; b.textContent = o.dataset.s || o.textContent; b.title = o.textContent;
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    b.blur(); // 釦に残ったフォーカスで、ゲームのキーが効かなくなるのを防ぐ
+    choose(sel, o.value);
+  });
+  return b;
+}
+// <select> に対応するボタンの並び box を作る
 function bind(sel, box) {
   if (!sel) return;
-  // 初めて結び付ける select には、値を書き換えられたときにも釦の見た目がそろうよう、value を差し替える
-  if (!groups.has(sel)) {
-    groups.set(sel, []);
-    Object.defineProperty(sel, 'value', {
-      configurable: true,
-      get() { return VALUE.get.call(this); },
-      set(v) { VALUE.set.call(this, v); refresh(this); },
-    });
-    sel.addEventListener('change', () => refresh(sel));
-  }
+  if (!groups.has(sel)) watchValue(sel);
   box.classList.add('seg');
   box.setAttribute('role', 'group');
-  // 選択肢1つにつき釦を1つ。長い文は title に、短い名前（data-s）があればそちらを表示
-  for (const o of sel.options) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.dataset.v = o.value;
-    b.textContent = o.dataset.s || o.textContent;
-    b.title = o.textContent;
-    b.addEventListener('click', (e) => {
-      e.preventDefault();
-      // 釦に残ったフォーカスで、ゲームのキーが効かなくなるのを防ぐ
-      b.blur();
-      if (VALUE.get.call(sel) === o.value) return;
-      // select の値を変えて change を起こす。ほかの処理は select だけを見ていればよい
-      VALUE.set.call(sel, o.value);
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-      refresh(sel);
-    });
-    box.appendChild(b);
-  }
+  box.append(...[...sel.options].map((o) => makeButton(sel, o)));
   groups.get(sel).push(box);
   refresh(sel);
 }

@@ -1,4 +1,5 @@
 // 盤面の中身（サイコロと生き物の場所）を作る・サイコロを取り除く。画面に触れない（見た目は view.js 越しに画面側が作る）
+import { START } from '../data/moves.js';
 import { ROLL_TIME, JUMP_TIME, SLOT_COLORS, WALK_TIME } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { endFill } from '../game/settings.js';
@@ -34,7 +35,7 @@ export function speedsOf(species, ai) {
 function ringSpot(i, n) {
   if (n === 1) return [Math.floor(N / 2), Math.floor(N / 2)];
   // 人数に合わせて輪の大きさを変え、等間隔に置く
-  const ring = n > 16 ? [0.34, 0.22, 0.1][i % 3] : n > 8 && i % 2 ? 0.16 : 0.3;
+  const { one, inner, three } = START.ring, ring = n > 16 ? three[i % 3] : n > 8 && i % 2 ? inner : one;
   const a = (i / n) * Math.PI * 2 + Math.PI / 2, r = N * ring, on = (v) => Math.max(0, Math.min(N - 1, Math.round(N / 2 - 0.5 + v * r)));
   return [on(Math.cos(a)), on(Math.sin(a))];
 }
@@ -61,7 +62,7 @@ export function placeCreatures(setups) {
     const c = {
       id: i, name: s.name, slotColor: SLOT_COLORS[i], isAI: s.isAI, species: s.species, color: s.color,
       x, z, facing: 2, anim: null, mesh, label, score: 0, maxChain: 0, cleared: 0, cheer: 0,
-      thinkT: 0.5 + rand() * 0.5, yaw: 0, ai: s.ai, aiName: s.aiName,
+      thinkT: START.think[0] + rand() * START.think[1], yaw: 0, ai: s.ai, aiName: s.aiName,
       ...speedsOf(s.species, s.isAI ? s.ai : null),
     };
     creatures.push(c);
@@ -73,7 +74,7 @@ export function placeCreatures(setups) {
 // density（0〜1）の確率で空きマスにサイコロを置く。終わる埋まり具合に最初から近づかないよう、数に上限がある
 export function scatterDice(density) {
   // 最初から終了ラインに届かないよう、置く数に上限を設ける
-  const maxDice = Math.floor(N * N * (endFill() - 0.04));
+  const maxDice = Math.floor(N * N * (endFill() - START.room));
   let count = dice.size;
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     if (count < maxDice && !at(x, z) && rand() < density) { createDie(x, z); count++; }

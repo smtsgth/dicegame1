@@ -11,3 +11,4 @@ export const FIT_PITCH = { base: 0.95, min: 0.3, max: 1.5 }; // 全体を映す�
 export const MARGIN = { board: 0.3, head: 1.4, side: 0.94, boardSide: 0.96, boardTop: 0.9, panel: 8, edge: 10 };
 export const EASE = { yaw: 10, target: 6, dist: 5, shake: 6 }; // なめらかに追いつく速さ（大きいほど素早い）：向き・注目点・距離・揺れの収まり
 export const LOOK_UP = 0.3; // 生き物を追う時は、足元より少し上を見る
+export const DRAG = { start: 8, yaw: 0.008, tilt: 0.006, pinch: 0.05 }; // 指・マウスで回す：始まるまでの動き（ピクセル）と、1ピクセルで変わる向き・見下ろす角度、つまんだ時の距離

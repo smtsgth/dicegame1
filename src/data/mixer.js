@@ -27,3 +27,4 @@ export const BGM_PLAY = {
   arp: { up: 12, min: 0.5, hum: [0.85, 0.15], accent: 0.1 }, // ピアノの分散和音：短くても min 秒、2拍ごとの頭を accent だけ強く
   melody: { up: 12, keep: 0.95, harmony: 0.45 }, // keep：音符の長さのうち鳴らす割合、harmony：3度下のハモりの強さ
 };
+export const TONE = { att: 0.005, tail: 0.05 }; // 発振器1つの音：立ち上がり（秒）と、消えた後に止めるまでの間（秒）
