@@ -136,6 +136,7 @@
 <link rel="modulepreload" href="src/data/transfer.js">
 <link rel="modulepreload" href="src/app/transfer.js">
 <link rel="modulepreload" href="src/app/gist.js">
+<link rel="modulepreload" href="src/app/gist-weights-ui.js">
 <link rel="modulepreload" href="src/data/gist.js">
 <link rel="modulepreload" href="src/audio-bgm.js">
 <link rel="modulepreload" href="src/audio-drums.js">
@@ -373,10 +374,15 @@
         <small class="hint">曲ごとのつり合いは自動で整えてあります。好みに調整できます（100%＝そのまま）</small>
         <div id="partvols"></div></div>
     </fieldset>
-    <fieldset class="sgroup"><legend>復元保存</legend>
-      <button id="xferbtn" type="button" class="mini">設定・成績・重みの復元保存…</button>
-      <small class="hint">設定・成績・ニューラルネットの重みをファイルに保存し、そのファイルから復元できます（別の端末でも使えます）</small>
-    </fieldset>
+    <!-- 復元保存：ファイルに保存して、そこから復元する（中身は src/app/transfer-ui.js） -->
+    <details class="sgroup" id="restore"><summary>設定・成績・重みの復元保存</summary>
+      <p class="note">この端末のデータを1つのファイルに保存し、そのファイルから復元します（別の端末でも使えます）。成績・お題の印・保存した重みは両方を合わせます。設定といまの重みはファイルの内容になります（画質と影はそのまま）。</p>
+      <div id="xfergroups"></div>
+      <div class="xferbtns"><button id="xferexport" type="button" class="big">ファイルに保存</button><button id="xferimport" type="button" class="big alt">ファイルを選ぶ</button></div>
+      <input type="file" id="xferfile" accept=".json,application/json" hidden />
+      <p class="note" id="xferstatus" role="status"></p>
+      <button id="xferload" type="button" class="big" hidden>復元する</button>
+    </details>
     <!-- 同期：GitHub の Gist を通して、端末の間でやり取りする（中身は src/app/gist-ui.js） -->
     <fieldset class="sgroup" id="sync"><legend>同期</legend>
       <small class="hint" id="gisthint">GitHub の Gist を通して、端末の間で、設定と成績を自動で、重みは選んで共有します</small>
@@ -389,30 +395,13 @@
     <div id="gistmain">
       <p class="note">設定と成績は自動で同期します。データは秘密の Gist に置きます（URL を知る人は読めます）。重みは下で選んで送受信します（同じ名前は上書き）。</p>
         <p class="note" id="syncstatus"></p>
-      <div class="pickhead">この端末の重み（送るものを選ぶ）</div>
-      <div id="gistlocal" class="gistlist"></div>
-      <div class="pickhead">Gist の重み（受け取る・消すものを選ぶ）</div>
-      <div id="gistremote" class="gistlist"></div>
-      <div class="xferbtns"><button id="gistsend" type="button" class="big">重みを送る</button><button id="gistget" type="button" class="big">重みを受け取る</button></div>
-      <div class="xferbtns"><button id="gistdel" type="button" class="mini">選んだ Gist の重みを削除</button><button id="gistdisconnect" type="button" class="mini">接続を解除</button></div>
+        <div id="gistweights"></div>
+        <div class="xferbtns"><button id="gistdisconnect" type="button" class="mini">接続を解除</button></div>
     </div>
     <p class="note" id="giststatus" role="status"></p>
     </fieldset>
   </div>
   <button id="setclose" class="big">閉じる</button>
-</div></div>
-
-<!-- 設定・成績・重みの復元保存の窓（中身は src/app/transfer-ui.js） -->
-<div id="xferpanel" class="overlay hidden"><div class="panel">
-  <h2>設定・成績・重みの復元保存</h2>
-  <p class="note">この端末のデータを1つのファイルに保存し、そのファイルから復元します（別の端末でも使えます）。成績・お題の印・保存した重みは両方を合わせます。設定といまの重みはファイルの内容になります（画質と影はそのまま）。</p>
-  <div id="xfergroups"></div>
-  <div class="xferbtns"><button id="xferexport" type="button" class="big">ファイルに保存</button><button id="xferimport" type="button" class="big alt">ファイルを選ぶ</button></div>
-  <input type="file" id="xferfile" accept=".json,application/json" hidden />
-  <p class="note" id="xferstatus" role="status"></p>
-  <button id="xferload" type="button" class="big" hidden>復元する</button>
-  <button id="xferreload" type="button" class="big" hidden>画面を読み込み直す</button>
-  <button id="xferclose" type="button" class="big alt">閉じる</button>
 </div></div>
 
 <!-- 音源・字体 提供元の小窓（タイトルの ♪ アイコンで開く） -->
@@ -510,6 +499,12 @@
     <p class="note">ファイルは safetensors 形式（PyTorch や NumPy でも読めます）。</p>
     <div id="savelist"></div>
     <p class="note">保存した重みは、CPU設定の「ニューラルネットで動く」CPUごとに選べます。同じ名前で保存すると上書きします。</p>
+  </div>
+  <!-- 重みの同期（中身は src/app/gist-ui.js） -->
+  <div id="trainsync">
+    <div class="pickhead">重みの同期</div>
+    <p class="note" id="trainsyncnote">設定の窓の「同期」で接続すると、ここで重みを送受信できます。</p>
+    <div id="trainsyncbody"></div>
   </div>
   <!-- 保存した重みどうしの対抗戦 -->
   <div id="arena">
