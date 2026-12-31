@@ -405,6 +405,6 @@ body.maplarge #songtoast { top: 324px; }
 #sync .xferbtns .big { margin: 0; }
 .gistlist { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; margin: 0 0 10px; }
 .settings .gistlist label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
-.gistlist input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 .settings .gistlist label span { color: var(--ink2); font-weight: normal; }
+.gistlist input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
 .gistlist .note { margin: 0; }

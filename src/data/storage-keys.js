@@ -5,6 +5,8 @@ export const PREFIX = 'dicegame-';
 // 前の版で使っていた頭。この頭で残っている記録は、開いた時に今の名前へ移す（../game/storage.js の moveOldKeys）
 export const OLD_PREFIX = 'korokoro-';
 export const KEYS = {
+  deleted: `${PREFIX}deleted-records`, // 消した成績の番号
+  gistBase: `${PREFIX}gist-base`, // 最後に同期した設定（どちら側が変わったかを見分ける）
   settings: `${PREFIX}settings`, // 設定
   aiSaves: `${PREFIX}aisaves`, // CPU設定の保存枠
   compass: `${PREFIX}compass`, // 足元の目の見せ方

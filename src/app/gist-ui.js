@@ -1,8 +1,8 @@
 // 設定の窓の「同期」の欄：アクセストークンでつなぎ、設定・成績・重みを選んで送る／受け取る、Gist の重みを消す。通信は gist.js
-import { GIST_FILES } from '../data/gist.js';
 import { $, audio } from './core.js';
 import { esc } from './html.js';
-import { connect, disconnect, localWeights, openGist, readLogin, receive, removeWeights, send, weightLabel } from './gist.js';
+import { connect, disconnect, localWeights, locked, openGist, readLogin, receive, removeWeights, send, weightLabel } from './gist.js';
+import { syncNow } from './gist-auto.js';
 
 const BUTTONS = ['gistconnect', 'gistdisconnect', 'gistsend', 'gistget', 'gistdel'];
 const status = (text) => { $('giststatus').textContent = text; };
@@ -28,31 +28,29 @@ async function run(wait, fn) {
   if (busy) return;
   busy = true; status(wait);
   for (const id of BUTTONS) $(id).disabled = true;
-  try { await fn(); } catch (e) { status(e.message); }
+  try { await locked(fn); } catch (e) { status(e.message); }
   for (const id of BUTTONS) $(id).disabled = false;
   busy = false;
 }
 async function doSend() {
-  const groups = checked('gistgroups'), weights = checked('gistlocal');
-  if (!groups.length && !weights.length) { status('送るものを選んでください。'); return; }
+  const weights = checked('gistlocal');
+  if (!weights.length) { status('送る重みを「この端末の重み」から選んでください。'); return; }
   await run('送っています…', async () => {
-    await send(localStorage, groups, weights);
+    await send(localStorage, [], weights);
     await refresh();
     status('Gist に送りました。'); audio.sfx('ui');
   });
 }
 async function doReceive() {
-  const groups = checked('gistgroups'), weights = checked('gistremote');
-  if (!groups.length && !weights.length) { status('受け取るものを選んでください。'); return; }
+  const weights = checked('gistremote');
+  if (!weights.length) { status('受け取る重みを「Gist の重み」から選んでください。'); return; }
   await run('受け取っています…', async () => {
-    const r = await receive(localStorage, groups, weights);
-    const lack = r.missing.filter((f) => Object.values(GIST_FILES).includes(f)).map((f) => (f === GIST_FILES.settings ? '設定' : '成績'));
-    const note = lack.length ? `Gist に${lack.join('・')}はまだありません。` : '';
+    const r = await receive(localStorage, [], weights);
     if (!r.ok) { status('受け取れませんでした（この端末の保存場所がいっぱいです）。元のままです。'); return; }
-    if (!r.count) { status(note); return; }
+    if (!r.count) { status('Gist にその重みはありません。'); return; }
     audio.sfx('ui');
     // 画面が持っている前の値で上書きしないように、知らせたらすぐ読み込み直す
-    alert(`受け取りました。${note}${r.dropped ? `重み ${r.dropped} 個は、枠がいっぱいで入りませんでした。` : ''}画面を読み込み直します。`);
+    alert(`受け取りました。${r.dropped ? `重み ${r.dropped} 個は、枠がいっぱいで入りませんでした。` : ''}画面を読み込み直します。`);
     location.reload();
   });
 }
@@ -67,8 +65,10 @@ async function doConnect() {
   if (!token) { status('アクセストークンを入れてください。'); return; }
   await run('確かめています…', async () => {
     await connect(localStorage, token);
-    $('gisttoken').value = ''; showLogin(); await refresh(); status('つながりました。');
+    $('gisttoken').value = ''; showLogin(); await refresh(); status('つながりました。設定と成績は自動で同期します。');
   });
+  // 設定の窓を閉じると、受け取った分を反映する
+  syncNow();
 }
 // 設定の窓を開いた時：つないでいれば、重みの一覧を読み直す
 function open() {
@@ -82,7 +82,7 @@ if (window.claude?.use) {
   $('gistlogin').hidden = $('gistmain').hidden = true;
 } else $('setbtn').addEventListener('click', open);
 $('gistconnect').addEventListener('click', doConnect);
-$('gistdisconnect').addEventListener('click', () => { disconnect(localStorage); showLogin(); status('接続を解除して、この端末のトークンを消しました。'); });
+$('gistdisconnect').addEventListener('click', () => { disconnect(localStorage); showLogin(); status('接続を解除して、この端末のトークンを消しました。'); $('syncstatus').textContent = ''; });
 $('gistsend').addEventListener('click', doSend);
 $('gistget').addEventListener('click', doReceive);
 $('gistdel').addEventListener('click', doDelete);

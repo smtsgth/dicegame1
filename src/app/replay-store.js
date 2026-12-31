@@ -1,6 +1,6 @@
 // 成績とリプレイの置き場（画面に依存しない部分）：端末への保存と読み出し、共有リンク用の圧縮
 import { b64ToBytes, bytesToB64 } from '../game/base64.js';
-import { MAX_GHOSTS } from '../data/limits.js';
+import { MAX_DELETED, MAX_GHOSTS } from '../data/limits.js';
 import { KEYS } from '../data/storage-keys.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
 import { addStats, prune, shrink } from './records.js';
@@ -37,7 +37,11 @@ export function addRecord(entry) {
   const list = prune([entry, ...listRecords()]);
   while (!saveJSON(KEYS.replays, list) && shrink(list));
 }
-export function removeRecord(id) { saveJSON(KEYS.replays, listRecords().filter((x) => x.id !== id)); } // 1件を消す
+// 1件を消す。番号を控えて、同期や引き継ぎで戻ってこないようにする
+export function removeRecord(id) {
+  saveJSON(KEYS.deleted, [...loadJSON(KEYS.deleted, []), id].slice(-MAX_DELETED));
+  saveJSON(KEYS.replays, listRecords().filter((x) => x.id !== id));
+}
 
 // ---- ゴースト ----
 // 盤面（乱数の種）seed の自己ベストの記録。無ければ null
