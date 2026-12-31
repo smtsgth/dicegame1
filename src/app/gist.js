@@ -1,5 +1,5 @@
 // GitHub の Gist と、この端末の記録をやり取りする（画面に依存しない部分。画面は gist-ui.js）。
-// ファイルの中身は「データの引き継ぎ」（transfer.js）と同じ形で、受け取る時の合わせ方も同じ。
+// ファイルの中身は「復元保存」（transfer.js）と同じ形で、受け取る時の合わせ方も同じ。
 // アクセストークンはこの端末の localStorage にだけ置き、api.github.com へ送る。書き出しや Gist の中身には入れない
 import { AUTO_SKIP, GIST_API, GIST_BEST, GIST_CUR, GIST_DESC, GIST_FILES, GIST_MARK, GIST_MARK_TEXT, GIST_PAGES, GIST_SAVED } from '../data/gist.js';
 import { KEYS, PREFIX } from '../data/storage-keys.js';

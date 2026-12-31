@@ -1,4 +1,4 @@
-// データの引き継ぎ（別の端末へ、ファイルで移す）で、何を移すか。合わせ方は ../app/transfer.js
+// 復元保存（ファイルに保存して、そこから復元する）で、何を対象にするか。合わせ方は ../app/transfer.js
 import { KEYS } from './storage-keys.js';
 
 export const TRANSFER_FORMAT = 'dicegame-transfer', TRANSFER_VERSION = 1; // ファイルの中の目印と、形の番号
