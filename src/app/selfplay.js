@@ -92,17 +92,30 @@ const exploreOf = (kind) => (SINK[kind] ? EXPLORE.learn : kind === 'dagger' ? EX
 // 先読みの手数：先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）。distill は先読みで選んだ動きを写し取る
 const depthOf = (kind, depth, ddepth) => (kind === 'distill' ? ddepth : ['eval', 'duel'].includes(kind) ? depth : 0);
 // 席の設定を作る。対抗戦（duel）では、重みに 'duel0'〜 の名前を付けて席ごとに使わせる
-function makeSeats({ kind, level, nnLevel, cfg, ws, mix }, dp) {
-  if (kind !== 'duel') return FLAGS[kind].map((nn) => slotOf(nn, (nn && nnLevel) || level, '', cfg, dp, kind === 'eval' && mix));
+function makeSeats({ kind, level, nnLevel, cfg, ws, mix, players, foes }, dp) {
+  if (kind !== 'duel') {
+    return Array.from({ length: players }, (_, i) => {
+      // 選んだ相手は、相手と対戦する試合（cpu・eval）の、2番目より後ろの席に座る
+      if (i && foes && (kind === 'cpu' || kind === 'eval')) return foeSlot(foes[i - 1], i, dp);
+      const nn = FLAGS[kind] === ALL || (FLAGS[kind] === FIRST && !i);
+      return slotOf(nn, (nn && nnLevel) || level, '', cfg, dp, kind === 'eval' && mix);
+    });
+  }
   ws.forEach((p, i) => { if (p) nets.set('duel' + i, new Net(p)); });
   return ws.map((p, i) => slotOf(!!p, level, 'duel' + i, cfg, dp));
+}
+// i 番目の席に座る、選んだ相手。保存した重みを持つなら 'foe1'〜 の名前で使わせる。cur は、学んでいる重み（名前なし）
+function foeSlot(f, i, dp) {
+  if (f.p) nets.set('foe' + i, new Net(f.p));
+  return slotOf(f.cur || !!f.p, f.level, f.p ? 'foe' + i : '', f.cfg, dp);
 }
 const NO_HOOKS = { record: null, watch: null, teach: null, pick: null }; // 試合中に差し込む記録や手本を、全部外したもの
 // 思考のたびに呼ばれる差し込み口（nn.js の brain）を、試合の種類に合わせて作る。log：記録を入れる所
 function makeHooks(kind, { trajs, shown }) {
   const scoreNow = (c) => c.score + SHAPE * phiNow(); // 学習に使う点：本当の点に、盤面の良さを少し足す
   const show = (x, m, a) => shown.push({ x: Float32Array.from(x), mask: Uint8Array.from(m), a }); // まねの手本として見せる局面を1つ足す
-  if (SINK[kind]) return { ...NO_HOOKS, record: (c, x, mask, a) => { trajs[c.id].push({ x, mask, a, score: scoreNow(c) }); } };
+  // 他のCPUとの対戦で学ぶのは1番目の席だけ（重みを持つ相手の動きは、学習に混ぜない）
+  if (SINK[kind]) return { ...NO_HOOKS, record: (c, x, mask, a) => { if (kind !== 'cpu' || !c.id) trajs[c.id].push({ x, mask, a, score: scoreNow(c) }); } };
   switch (kind) {
     // ふつうのCPUが選んだ動きを正解にする
     case 'imitate': return { ...NO_HOOKS, watch: (c, mv) => {
@@ -131,10 +144,11 @@ function runMatch(hooks, explore) {
 //   nnLevel：ニューラルの席だけ、考える時間などの設定をこの強さにする（無指定なら level と同じ。scripts/nn-eval.mjs が使う）
 //   mix：測る試合（eval）で、ニューラルの席を併用にする（scripts/nn-eval.mjs が使う）
 //   ws：対抗戦（duel）で、席ごとの重みか null（ふつうの CPU）
-export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, seed = 0, ws = null, depth = 0, ddepth = 2, mix = false }) {
+//   players：参加する数（対抗戦は 4）／foes：選んだ相手（players - 1 体ぶんの { level, cfg, p, cur }。無ければ全員 level）
+export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, seed = 0, ws = null, depth = 0, ddepth = 2, mix = false, players = GAME.players, foes = null }) {
   const saved = { ...settings, aiSlots: settings.aiSlots }; // 終わったら元の設定に戻す（画面のあるスレッドで回しても、遊んでいる設定を壊さない）
-  Object.assign(settings, GAME);
-  settings.aiSlots = makeSeats({ kind, level, nnLevel, cfg, ws, mix }, depthOf(kind, depth, ddepth));
+  Object.assign(settings, GAME, { players: ws ? GAME.players : players });
+  settings.aiSlots = makeSeats({ kind, level, nnLevel, cfg, ws, mix, players, foes }, depthOf(kind, depth, ddepth));
   if (seed) seedRandom(mixSeed(seed));
   setupBoard(settings.size, settings.dens / 100, makeSetups());
   initSession(); G.state = 'play';
@@ -143,6 +157,7 @@ export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, see
   const log = { trajs: perCreature(), shown: [] };
   runMatch(makeHooks(kind, log), exploreOf(kind));
   if (kind === 'duel') for (let i = 0; i < ws.length; i++) nets.delete('duel' + i);
+  for (let i = 1; i < players; i++) nets.delete('foe' + i);
   const scores = board.creatures.map((c) => c.score);
   const ph = SHAPE * phi(), shaped = scores.map((s) => s + ph); // 最後の盤面の「そろいかけ」の分。最後の行動の価値に足す
   Object.assign(settings, saved);

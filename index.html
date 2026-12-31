@@ -162,6 +162,7 @@
 <link rel="modulepreload" href="src/gfx/board-base.js">
 <link rel="modulepreload" href="src/app/puzzle-gen-ui.js">
 <link rel="modulepreload" href="src/app/arena-ui.js">
+<link rel="modulepreload" href="src/app/foes-ui.js">
 <link rel="modulepreload" href="src/app/saves-ui.js">
 <link rel="modulepreload" href="src/app/train-chart.js">
 <link rel="modulepreload" href="src/data/limits.js">
@@ -492,6 +493,12 @@
       <input id="trainpar" type="range" min="1" max="8" step="1" value="2" /></label>
     <label>1回の更新に使う試合数 <span id="traingamesval"></span>
       <input id="traingames" type="range" min="4" max="32" step="4" value="4" /></label>
+  </div>
+  <!-- 学習の対戦相手：数と、相手ごとの CPU・重み（中身は src/app/foes-ui.js） -->
+  <div id="trainfoes">
+    <label class="pickhead">対戦相手の数 <span id="trainfoesnval"></span><input id="trainfoesn" type="range" min="1" max="7" step="1" value="3" /></label>
+    <div id="trainfoelist"></div>
+    <p class="note">相手ごとのCPUと重みは、「他のCPUと対戦」で学ぶ時と、強さを測る時に使います。自己対戦やまねの段階では、数だけが変わります。</p>
   </div>
   <!-- 重みの保存・呼び出し・ファイルとのやり取り -->
   <div id="trainsaves">

@@ -5,6 +5,7 @@ import { KEYS } from '../data/storage-keys.js';
 import { MIMIC_NAMES } from '../data/texts.js';
 import { saveStr } from '../game/storage.js';
 import { bindArena, renderArena } from './arena-ui.js';
+import { bindFoes, renderFoes } from './foes-ui.js';
 import { $, audio } from './core.js';
 import { fmtN } from './html.js';
 import { bindNnSlot } from './nn-slot-ui.js';
@@ -12,7 +13,7 @@ import { initSaves, renderSaves } from './saves-ui.js';
 import { segify } from './seg.js';
 import { G } from './state.js';
 import { drawChart, legendHtml } from './train-chart.js';
-import { bestInfo, levelName, loadBest, loadBrain, loadDefault, mimicKind, resetBrain, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
+import { bestInfo, foeLabel, loadBest, loadBrain, loadDefault, mimicKind, resetBrain, setGames, setOpp, setPar, startTraining, stopTraining, trainer } from './train.js';
 
 // ニューラルと相手の平均得点。k：記録の中の、相手の得点の名前
 const scorePair = (list, k) => {
@@ -23,13 +24,13 @@ const scorePair = (list, k) => {
 function statHtml(live) {
   // 下の表：段階・試合数・更新・直近の強さ・いちばん良かった重み
   const { phase, opp, recent, status, running } = trainer, evals = trainer.evals.slice(-3), best = bestInfo();
-  const stage = phase === 'imitate' ? MIMIC_NAMES[mimicKind()] : opp.mode === 'cpu' ? `他のCPU「${levelName()}」と対戦` : '自己対戦';
+  const stage = phase === 'imitate' ? MIMIC_NAMES[mimicKind()] : opp.mode === 'cpu' ? `${foeLabel()}と対戦` : '自己対戦';
   const rows = [status || (running ? '' : '待機中'), `段階：<b>${stage}</b>　試合数：<b>${fmtN(trainer.games)}</b>　更新：<b>${fmtN(trainer.updates)}</b>`];
   if (best) rows.push(`ベスト：<b>${fmtN(best.score)}</b>点（更新 ${fmtN(best.updates)} 回目）`);
   if (live) {
     const wins = recent.filter((x) => x.win).length;
     rows.push(`学習中の対戦（直近${recent.length}試合）：${scorePair(recent, 'opp')}　勝率 <b>${Math.round(100 * wins / recent.length)}%</b>`);
-  } else if (evals.length) rows.push(`「${levelName()}」のCPUと対戦した平均得点：${scorePair(evals, 'cpu')}`);
+  } else if (evals.length) rows.push(`${foeLabel()}と対戦した平均得点：${scorePair(evals, 'cpu')}`);
   return rows.map((r) => `<div>${r}</div>`).join('');
 }
 // 学習の設定のつまみ・選択を、いまの値に合わせる（学習中は変えられない）
@@ -49,7 +50,7 @@ function renderTrain() {
   renderSaves(); renderArena();
   $('trainstat').innerHTML = statHtml(live);
   $('trainlegend').innerHTML = legendHtml(vsCpu, live);
-  syncOptions();
+  syncOptions(); renderFoes();
   const best = bestInfo();
   $('trainbest').disabled = trainer.running || !best;
   $('trainbest').title = best ? `直近3回の平均 ${fmtN(best.score)}点（更新 ${fmtN(best.updates)} 回目）` : '強さを 3 回測ると記録されます';
@@ -94,6 +95,6 @@ function bindTraining() {
 }
 // 学習の窓を初期化する。deps で、AI 設定を開く・タイトルへ戻るなど、ほかの画面とのつなぎを受け取る
 export function initTrainUi(deps) {
-  bindNnSlot(deps); bindOptions(); initSaves(renderTrain); bindArena(); bindTraining();
+  bindNnSlot(deps); bindOptions(); initSaves(renderTrain); bindArena(); bindFoes(); bindTraining();
   trainer.onChange = renderTrain;
 }
