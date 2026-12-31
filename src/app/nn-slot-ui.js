@@ -21,7 +21,7 @@ function choicesHtml(slot) {
   const depths = DEPTHS.map((d) => btnHtml(d ? d + '手' : 'なし', { cls: 'sp', on: d === depth, data: { nnd: d } }));
   const mix = ['オフ', 'オン'].map((label, v) => btnHtml(label, { cls: 'sp', on: !!v === !!slot.nnMix, data: { nnm: v }, pressed: !!v === !!slot.nnMix }));
   return `<div class="nnw">${row('使う重み', 'weights', weights)}
-    ${row('ニューラルの先読み（自分の行動）', 'depth', depths)}
+    ${row('ニューラルネットの先読み（自分の行動）', 'depth', depths)}
     ${depth ? row('通常のCPUの考え方を併用', 'mix', mix) : ''}</div>`;
 }
 // CPU 設定の窓の、ニューラルの切り替え・使う重み・先読みの手数・併用の釦の動きをつなぐ
