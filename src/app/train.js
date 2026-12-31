@@ -11,24 +11,24 @@ import { isMimic, toSamples, transferList } from './packing.js';
 import { foeLabel, foeSpecs, levelName, oppSpec } from './opponent.js';
 import { changed, ctl, mean, trainer } from './train-state.js';
 import { loadBrain } from './weight-slots.js';
-import { save, trackBest } from './weights.js';
+import { bestInfo, save, trackBest } from './weights.js';
 import { KEYS } from '../data/storage-keys.js';
 import { MIMIC_TEXT } from '../data/texts.js';
-import { loadStr, saveStr } from '../game/storage.js';
+import { loadJSON, loadStr, saveJSON, saveStr } from '../game/storage.js';
 
 export * from './opponent.js';
 export * from './train-state.js';
 export * from './weight-slots.js';
 export * from './weights.js';
 // IMITATE_UPDATES：基礎の学習（まね・dagger・distill の 3 段）の更新回数。これを超えたら自己対戦／他CPU対戦へ進む
-// EVAL_EVERY：何回の更新ごとに強さを測るか／EVAL_GAMES：測る試合数
+// EVAL_GAMES：強さを測る試合数／VARY_MAX：可変の時、間隔を広げる上限（指定の何倍まで）
 //
 // ■ 学習の全体像（loop）
 //   1. 重みを Worker の群れに配り、試合を並列に回す（いまの重みで gpu 試合）
 //   2. その間に、前の更新の学習（learn）を終わらせて新しい重みにする（重みは 1 回ぶん古いまま遊ぶので、待ち時間が出ない）
 //   3. 回し終えた試合を learn に渡す。まね系は正解を当てる学習、ほかは方策勾配
-//   4. 一定回数ごとに強さを測って（evaluate）、ベストを覚える
-const IMITATE_UPDATES = 900, EVAL_EVERY = 5, EVAL_GAMES = 2;
+//   4. 間隔（固定か可変。trainer.every・vary）ごとに強さを測って（evaluate）、ベストを覚える
+const IMITATE_UPDATES = 900, EVAL_GAMES = 2, VARY_MAX = 16;
 
 // ---- 学習の流れ ----
 // 試合は Web Worker の群れ（並列数ぶん）で同時に回す。1 回の更新ぶん（並列数と 4 の大きい方）の試合を同じ重みで回し終えてから学ぶ。
@@ -46,6 +46,24 @@ export function setGames(n) {
   trainer.gpu = Math.max(4, Math.min(32, Math.round(n / 4) * 4 || 4));
   saveStr(KEYS.nnGames, String(trainer.gpu));
   changed();
+}
+// 強さを測る間隔（前に選んだ値。初めは 5 回ごとの固定）
+const savedEval = loadJSON(KEYS.nnEval);
+trainer.every = Math.max(1, Math.min(100, savedEval?.every | 0 || 5)); trainer.vary = !!savedEval?.vary;
+trainer.gap = trainer.every; // いまの間隔（可変の時は広がる）
+let measured = 0; // 最後に強さを測った時の更新の回数
+// 強さを測る間隔を変えて、端末に残す。every：更新の回数（1〜100）、vary：可変にするか
+export function setEval(every, vary) {
+  trainer.every = Math.max(1, Math.min(100, every | 0 || 1)); trainer.vary = !!vary; trainer.gap = trainer.every;
+  saveJSON(KEYS.nnEval, { every: trainer.every, vary: trainer.vary });
+  changed();
+}
+// この更新の後に強さを測るか。固定は回数の倍数の時、可変は前の測定から gap 回たった時
+const evalDue = () => (trainer.vary ? trainer.updates - measured >= trainer.gap : trainer.updates % trainer.every === 0);
+// 測った後に、次の間隔を決める。improved：ベストを更新した（まだベストが無い時も含む）
+function nextGap(improved) {
+  measured = trainer.updates;
+  trainer.gap = !trainer.vary || improved ? trainer.every : Math.min(trainer.gap * 2, trainer.every * VARY_MAX);
 }
 // 同時に回す試合の数を n（1〜8）にして、端末に残す。次に学習を始めた時から使う
 export function setPar(n) {
@@ -86,7 +104,7 @@ function pump() {
   }
 }
 // 1試合ぶんの指定：相手・人数・先読みの手数・乱数の種
-const jobOf = (kind) => ({ kind, ...oppSpec(), ...foeSpecs(), depth: trainer.depth, ddepth: trainer.distillDepth, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 });
+const jobOf = (kind) => ({ kind, ...oppSpec(), ...foeSpecs(), depth: trainer.depth, budget: trainer.budget, ddepth: trainer.distillDepth, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 });
 // 試合を n 個回して、結果の配列を返す
 function runGames(kind, n) {
   if (!pool.length) return Promise.resolve([]);
@@ -142,7 +160,10 @@ async function evaluate(my) {
   // 止められた後に届いた結果は捨てる（my は始めた回の番号）
   const rs = await games('eval', EVAL_GAMES, my); if (gen !== my || !rs.length) return;
   trainer.evals.push({ u: trainer.updates, nn: mean(rs.map((r) => r.scores[0])), cpu: mean(rs.map((r) => mean(r.scores.slice(1)))) });
+  const before = bestInfo()?.score;
   trackBest();
+  const best = bestInfo()?.score;
+  nextGap(best === undefined || best !== before);
   save();
 }
 
@@ -169,7 +190,7 @@ async function recordUpdate({ kind, scores }, my) {
   ver++; trainer.updates++;
   const mimic = isMimic(kind), graduated = mimic && trainer.updates >= IMITATE_UPDATES; // まねが済んだら、自己対戦へ移る
   if (!mimic) trainer.hist.push(mean(scores));
-  const measure = mimic ? graduated : trainer.updates % EVAL_EVERY === 0;
+  const measure = mimic ? graduated : evalDue();
   if (trainer.updates % 2 === 0 && (mimic || !measure)) save(); // 強さを測る時は、測った後に保存される
   if (graduated) { trainer.phase = 'self'; ctl.learner = null; }
   if (measure) { trainer.status = statusText('eval'); changed(); await evaluate(my); }
@@ -213,6 +234,7 @@ export async function startTraining() {
   await loadBrain();
   G.training = true; audio.muted = true; fx.setMuted(true);
   trainer.running = true; ctl.learner = null; ver++; queue.length = 0;
+  trainer.gap = trainer.every; measured = trainer.updates; // 間隔は、始めるたびに指定の値から
   pool = makePool(Math.max(1, trainer.par)); if (pool.length < 1 || trainer.par < 1) pool = [];
   lw = null; if (pool.length) { try { lw = new Worker(new URL('./learner-worker.js', import.meta.url), { type: 'module' }); } catch (e) { lw = null; } }
   clock = makeClock(); keepAwake(true);

@@ -487,12 +487,16 @@
   <div class="settings trainopp">
     <label>学習のしかた <select id="trainmode"><option value="self">自己対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
     <label>他のCPUの設定 <select id="trainlevel"></select><button id="trainaibtn" type="button" class="mini">細かく設定…</button><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
-    <label>強さを測る・重み対抗戦での、ニューラルの先読み <select id="traindepth"><option value="0">なし</option><option value="1">1手</option><option value="2">2手</option><option value="3">3手</option><option value="4">4手</option><option value="5">5手</option><option value="6">6手</option><option value="8">8手</option><option value="10">10手</option></select><span class="note lvnote">ニューラルが数手先まで動かして、サイコロが消える動きを探します。学ぶ試合には使いません。</span></label>
-    <label>ニューラルの先読みの時間上限（1回の思考） <select id="trainbudget"><option value="0">なし</option><option value="5">5ミリ秒</option><option value="10">10ミリ秒</option><option value="20">20ミリ秒</option><option value="50">50ミリ秒</option></select></label>
+    <label>強さを測る・重み対抗戦での、ニューラルネットの先読み <select id="traindepth"><option value="0">なし</option><option value="1">1手</option><option value="2">2手</option><option value="3">3手</option><option value="4">4手</option><option value="5">5手</option><option value="6">6手</option><option value="8">8手</option><option value="10">10手</option></select><span class="note lvnote">ニューラルネットが数手先まで動かして、サイコロが消える動きを探します。学ぶ試合には使いません。</span></label>
+    <label>ニューラルネットの先読みの時間上限（1回の思考） <span id="trainbudgetval"></span>
+      <input id="trainbudget" type="range" min="0" max="50" step="0.1" value="0" /></label>
     <label>並列数（同時に回す試合） <span id="trainparval"></span>
       <input id="trainpar" type="range" min="1" max="8" step="1" value="2" /></label>
     <label>1回の更新に使う試合数 <span id="traingamesval"></span>
       <input id="traingames" type="range" min="4" max="32" step="4" value="4" /></label>
+    <label>強さを測る間隔 <span id="trainevalval"></span>
+      <input id="traineval" type="range" min="1" max="100" step="1" value="5" />
+      <select id="trainevalmode"><option value="fix">固定</option><option value="vary">可変</option></select><span class="note lvnote">可変：ベストを更新しない間は間隔を2倍ずつ広げ（最大16倍）、更新したら元に戻します。</span></label>
   </div>
   <!-- 学習の対戦相手：数と、相手ごとの CPU・重み（中身は src/app/foes-ui.js） -->
   <div id="trainfoes">

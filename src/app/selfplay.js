@@ -17,6 +17,7 @@ import * as board from '../game/board.js'; // N・grid・creatures は盤面を�
 import { brain, nets } from '../game/nn.js';
 import { Net, OUT } from '../game/nn-net.js';
 import { actionIndex, observe } from '../game/nn-observe.js';
+import { searchCfg } from '../game/nn-search.js';
 import { pack } from './packing.js';
 import { cpuThink } from '../game/cpu.js';
 import { G } from './state.js';
@@ -142,10 +143,11 @@ function runMatch(hooks, explore) {
 // 1試合を最後まで回して、記録を返す。
 //   seed：乱数の種（0なら固定しない）／depth：測る試合の先読みの手数／ddepth：distill の先読みの手数
 //   nnLevel：ニューラルの席だけ、考える時間などの設定をこの強さにする（無指定なら level と同じ。scripts/nn-eval.mjs が使う）
+//   budget：測る試合（eval・duel）の、先読みの時間上限（ミリ秒。0＝なし）
 //   mix：測る試合（eval）で、ニューラルの席を併用にする（scripts/nn-eval.mjs が使う）
 //   ws：対抗戦（duel）で、席ごとの重みか null（ふつうの CPU）
 //   players：参加する数（対抗戦は 4）／foes：選んだ相手（players - 1 体ぶんの { level, cfg, p, cur }。無ければ全員 level）
-export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, seed = 0, ws = null, depth = 0, ddepth = 2, mix = false, players = GAME.players, foes = null }) {
+export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, seed = 0, ws = null, depth = 0, ddepth = 2, mix = false, players = GAME.players, foes = null, budget = 0 }) {
   const saved = { ...settings, aiSlots: settings.aiSlots }; // 終わったら元の設定に戻す（画面のあるスレッドで回しても、遊んでいる設定を壊さない）
   Object.assign(settings, GAME, { players: ws ? GAME.players : players });
   settings.aiSlots = makeSeats({ kind, level, nnLevel, cfg, ws, mix, players, foes }, depthOf(kind, depth, ddepth));
@@ -155,7 +157,10 @@ export function playGame({ kind, level = 'normal', nnLevel = '', cfg = null, see
   const perCreature = () => board.creatures.map(() => []); // 生き物の数だけの空の一覧
   // trajs：生き物ごとの行動の記録（self・cpu）／shown：正解つきの局面（まね・dagger・distill）
   const log = { trajs: perCreature(), shown: [] };
+  const limit = searchCfg.budget; // 時間上限は別のスレッドに届かないので、試合ごとに渡す（学ぶ試合には付けない）
+  searchCfg.budget = kind === 'eval' || kind === 'duel' ? budget : 0;
   runMatch(makeHooks(kind, log), exploreOf(kind));
+  searchCfg.budget = limit;
   if (kind === 'duel') for (let i = 0; i < ws.length; i++) nets.delete('duel' + i);
   for (let i = 1; i < players; i++) nets.delete('foe' + i);
   const scores = board.creatures.map((c) => c.score);

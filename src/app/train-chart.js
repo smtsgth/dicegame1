@@ -28,5 +28,5 @@ export function drawChart() {
 export function legendHtml(vsCpu, live) {
   const key = (color, text) => `<span style="color:${color}">━</span> ${text}`;
   return key(CHART.self, vsCpu ? '学習中の対戦の得点' : '自己対戦の平均得点') + '　' +
-    key(CHART.cpu, live ? '直近60試合のニューラルの平均得点' : '他のCPUと対戦した時のニューラルの得点');
+    key(CHART.cpu, live ? '直近60試合のニューラルネットの平均得点' : '他のCPUと対戦した時のニューラルネットの得点');
 }
