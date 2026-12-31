@@ -4,9 +4,9 @@
 import { pad } from '../src/game/puzzle-check.js';
 import { LEVELS, generateOne, setAll } from '../src/game/puzzle-gen.js';
 import { setSeed } from '../src/game/puzzle-rand.js';
-import { generatePlanned, planMin } from '../src/game/puzzle-plan-gen.js';
+import { generateLevel, generatePlanned, planMin } from '../src/game/puzzle-plan-gen.js';
 
-const PER = 4, KEYS = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7'];   // 深い段階は時間がかかるので、速い段階だけ
+const PER = 4, KEYS = ['l1', 'l2', 'l3', 'l4'];   // 探索で作る段階のうち、速いものだけ
 setAll(false);
 let made = 0, fails = 0; // 作れた問題の数・違反の数
 // 難易度 L の問題を、乱数の種 seed で作る
@@ -33,6 +33,13 @@ for (const [m, c, k] of [[1, 0, 0], [30, 0, 0], [0, 10, 0], [0, 0, 10], [30, 10,
     if (P) made++; if (!ok) fails++;
     console.log(`${ok ? 'OK' : 'NG'}  条件 手数${m}・連鎖数${c}・本数${k}  ${L.key}  ${P ? `${P.m}手・${P.N}×${P.N}` : '作れない'}`);
   }
+}
+// 条件を決めていない上の段階（L.plan で組み立てる）：決めた手数と連鎖数の問題が作れること
+for (const L of LEVELS.filter((l) => l.plan)) {
+  const gen = () => { setSeed(5); for (let t = 0; t < 60; t++) { const P = generateLevel(L); if (P) return P; } return null; };
+  const P = gen(), ok = !!P && !!pad(P) && P.m === L.plan.m && P.c === L.plan.c && JSON.stringify(P) === JSON.stringify(gen());
+  if (P) made++; if (!ok) fails++;
+  console.log(`${ok ? 'OK' : 'NG'}  ${L.key}  ${P ? `${P.m}手・${P.c}チェイン` : '作れない'}`);
 }
 // 5手では4連鎖・3本は組めないので、作れないのが正しい
 if (generatePlanned(LEVELS[4], { m: 5, c: 4, k: 3 })) { fails++; console.log('NG  手数が足りない条件で問題ができた'); }

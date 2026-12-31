@@ -21,7 +21,7 @@ export const setAll = (v) => { ALL = !!v; for (const L of LEVELS) L.ok = ALL ? (
 // 難易度の定義は data/puzzle-levels.js。ok(g)：お題 g をこの難易度に出してよいか
 const inRange = (g, name, r) => !!r && g.startsWith(name) && Number(g.slice(name.length)) >= r[0] && Number(g.slice(name.length)) <= r[1];
 // ok：この目標 g を、その難しさで使ってよいか
-export const LEVELS = GEN_LEVELS.map((L) => ({ ...L, ok: (g) => g === 'all' || inRange(g, 'clear', L.ok.clear) || inRange(g, 'chain', L.ok.chain) }));
+export const LEVELS = GEN_LEVELS.map((L) => ({ ...L, ok: (g) => g === 'all' || inRange(g, 'clear', L.ok?.clear) || inRange(g, 'chain', L.ok?.chain) }));
 for (const L of LEVELS) L.ok0 = L.ok;
 
 // n 個のサイコロを重ならないマスに、乱数の向きで置く [[x, z, 向き番号]…]
