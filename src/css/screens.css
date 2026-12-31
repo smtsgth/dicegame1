@@ -1,7 +1,6 @@
 /* 選ぶ画面の見た目：タイトル・設定・学習・お題一覧・一時停止・リプレイ・終了の各窓（白基調の半透明の窓）。ゲーム中の表示は game.css、CPU の窓は cpu-panel.css */
 /* 窓・釦・説明の基本の色は game.css（.overlay・.panel・.sp・.mini・.big・.note・.settings） */
 #title input[type=range], #aipanel input[type=range], #setpanel input[type=range] { accent-color: var(--accent); }
-#trainpanel h2 { color: var(--accent); text-shadow: 0 2px 0 var(--accent-shade); }
 #trainpanel .big:disabled { opacity: .45; }
 #aipanel .aichead { color: var(--ink-note); }
 .settings .hint { display: block; font-size: 11px; color: var(--ink-hint); margin-top: 2px; }
@@ -214,7 +213,11 @@ body.maplarge #songtoast { top: 324px; }
 #ranking td.sc { color: var(--score); font-size: 15px; }
 /* 成績・リプレイの窓：大きさは固定で、一覧だけを送る */
 #replaypanel .panel { display: flex; flex-direction: column; box-sizing: border-box; height: min(640px, 94vh); height: min(640px, 94dvh); overflow: hidden; }
-#replaypanel h2 { margin: 0 0 10px; font-size: 18px; font-weight: bold; color: var(--k-pink-ink); } /* タイトルの釦の文字と同じ */
+/* お題解き・成績・学習の窓の題名：タイトルの釦と同じ見た目の文字（太字で、その釦の色） */
+#pzlist h2, #replaypanel h2, #trainpanel h2 { margin: 0 0 10px; font-size: 22px; font-weight: bold; text-shadow: none; }
+#pzlist h2 { color: var(--k-green-ink); }
+#replaypanel h2 { color: var(--k-pink-ink); }
+#trainpanel h2 { color: var(--k-violet-ink); }
 #replaylist { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 #replayclose { flex: none; align-self: center; }
 
