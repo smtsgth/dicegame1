@@ -16,6 +16,7 @@ export const { renderer: aiPvRenderer, scene: aiPvScene, cam: aiPvCam } = create
 export let aiPvMesh = null, aiPvQ = null; // 今見せている生き物・「おまかせ」の ? の札
 // 「おまかせ」の時に出す ? の札（いつもカメラの方を向く）。1度だけ作って使い回す
 let question = null;
+// 「？」を描いた板（中身が分からない時の見本に使う）
 function questionSprite() {
   if (question) return question;
   const t = canvasTexture(128, 128, (g) => { g.fillStyle = '#ffe27a'; g.font = 'bold 100px "MofuMaru", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70); });

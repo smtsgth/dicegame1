@@ -2,11 +2,13 @@
 import { APP_NAME } from '../data/app.js';
 import { TRANSFER_GROUPS } from '../data/transfer.js';
 import { $, audio } from './core.js';
+import { download } from './download.js';
 import { esc } from './html.js';
 import { applyBundle, makeBundle, readBundle } from './transfer.js';
 
 const names = (groups) => TRANSFER_GROUPS.filter(([g]) => groups.includes(g)).map((x) => x[1]).join('・');
 const checked = () => [...$('xfergroups').querySelectorAll('input:checked')].map((e) => e.value);
+// この欄のお知らせ
 const status = (text) => { $('xferstatus').textContent = text; };
 let bundle = null; // 選んだファイルの中身
 let downloads = null; // Claude のアーティファクトで開いた時の、ファイルを渡す窓口（ふつうのページには無い）
@@ -18,10 +20,7 @@ async function saveFile(name, text) {
     if (!api) return false;
     try { await api.save({ filename: name, data: text }); return true; } catch (e) { return false; }
   }
-  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  download(name, text, 'application/json');
   return true;
 }
 // ファイルを選び直す時の様子にする
@@ -35,6 +34,7 @@ function open() {
   if (window.claude?.use && !downloads) downloads = window.claude.use('downloads').catch(() => null);
   reset();
 }
+// 「ファイルに保存」：選んだ区分を1つのファイルにする（名前には今日の日付を入れる）
 async function exportData() {
   const groups = checked();
   if (!groups.length) { status('保存する区分を選んでください。'); return; }
@@ -53,6 +53,7 @@ async function chooseFile(e) {
   status(`${when} のファイルです。中身：${names(bundle.groups) || 'なし'}。上で選んだ区分を復元します。`);
   $('xferload').hidden = !bundle.groups.length;
 }
+// 「復元する」：ファイルの中身を端末の記録と合わせて、読み込み直す
 function load() {
   const groups = checked().filter((g) => bundle.groups.includes(g));
   if (!groups.length) { status('ファイルに入っている区分を選んでください。'); return; }

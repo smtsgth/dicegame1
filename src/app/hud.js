@@ -36,6 +36,7 @@ const rowHTML = (c, i) => `
       </div>`;
 // 並べた全員 sorted の表の HTML。FULL 人を超える時は上位 TOP 人と、あなた・追っている相手だけを出す（画面からはみ出さないように）
 const FULL = 16, TOP = 15, MANY = 8; // MANY：これより多ければ、行を小さくする
+// 得点表の枠の HTML を、人数分作る（中の数字は updateBoard が入れる）
 function boardHTML(sorted) {
   if (sorted.length <= FULL) return sorted.map(rowHTML).join('');
   const extra = sorted.map((c, i) => [c, i]).filter(([c, i]) => i >= TOP && (c === G.human || creatures[G.followIdx] === c));
@@ -68,6 +69,7 @@ function patchBoard(sorted) {
 }
 // スコア表を更新する。look：点数のほかの、表の中身を決める値（変わったら全部作り直す）／points：みんなの点数
 let boardLook = '', boardPoints = '';
+// 得点表の数字と順位を、変わった所だけ書き換える
 function updateBoard() {
   let look = `${G.followIdx}|${creatures.length}`, points = '';
   for (const c of creatures) { look += `|${c === G.human ? 1 : 0},${c.slotColor},${c.name},${c.isAI ? 1 : 0},${c.aiName || ''},${c.species},${c.color}`; points += `${c.score},`; }

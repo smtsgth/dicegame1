@@ -84,6 +84,7 @@ const topId = (S, x, z) => { const c = S.cols[z * S.N + x]; return c.length ? c[
 const topV = (S, i) => ORIENT[S.o[i]].t; // 上の目
 const still = (S, i) => S.s[i] === 0; // 沈み始めていないか
 const copy = (S) => ({ ...S, cols: S.cols.slice(), o: S.o.slice(), s: S.s.slice(), ch: S.ch.slice(), r: S.r.slice() }); // sk は足す・減らす時に作り直す
+// サイコロ k を、沈んでいくサイコロの一覧 S.live に入れる（もう入っていれば何もしない）
 const mark = (S, k) => { if (!S.live.includes(k)) S.live = [...S.live, k]; };
 
 // group：座標 (x0,z0) から、同じ目 v で上下左右につながった塊（床の1段目にあるサイコロだけ。沈んでいるものも含む）
