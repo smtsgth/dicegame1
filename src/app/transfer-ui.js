@@ -1,4 +1,4 @@
-// 「データの引き継ぎ」の窓：選んだ区分をファイルに書き出す／ファイルを選んで、この端末の記録と合わせる。中身の扱いは transfer.js
+// 「設定・成績・重みの復元保存」の窓：選んだ区分をファイルに保存する／ファイルを選んで、この端末の記録と合わせる。中身の扱いは transfer.js
 import { APP_NAME } from '../data/app.js';
 import { TRANSFER_GROUPS } from '../data/transfer.js';
 import { $, audio } from './core.js';
@@ -40,10 +40,10 @@ function open() {
 const close = () => { audio.sfx('ui'); $('xferpanel').classList.add('hidden'); };
 async function exportData() {
   const groups = checked();
-  if (!groups.length) { status('書き出す区分を選んでください。'); return; }
+  if (!groups.length) { status('保存する区分を選んでください。'); return; }
   const d = new Date(), day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  const ok = await saveFile(`${APP_NAME}-引き継ぎ-${day}.json`, makeBundle(localStorage, groups));
-  status(ok ? `${names(groups)}を書き出しました。このファイルを別の端末に送って、そこで読み込んでください。` : '書き出せませんでした。');
+  const ok = await saveFile(`${APP_NAME}-保存-${day}.json`, makeBundle(localStorage, groups));
+  status(ok ? `${names(groups)}をファイルに保存しました。このファイルから復元できます。` : '保存できませんでした。');
 }
 // ファイルが選ばれた：中身を確かめて、「読み込む」釦を出す
 async function chooseFile(e) {
@@ -51,9 +51,9 @@ async function chooseFile(e) {
   reset();
   try {
     bundle = readBundle(await file.text());
-  } catch (err) { status('読み込めませんでした：' + err.message); return; }
+  } catch (err) { status('復元できませんでした：' + err.message); return; }
   const when = bundle.made ? new Date(bundle.made).toLocaleString('ja-JP') : '';
-  status(`${when} のファイルです。中身：${names(bundle.groups) || 'なし'}。上で選んだ区分を読み込みます。`);
+  status(`${when} のファイルです。中身：${names(bundle.groups) || 'なし'}。上で選んだ区分を復元します。`);
   $('xferload').hidden = !bundle.groups.length;
 }
 function load() {
@@ -61,9 +61,9 @@ function load() {
   if (!groups.length) { status('ファイルに入っている区分を選んでください。'); return; }
   let r = { ok: false };
   try { r = applyBundle(localStorage, bundle, groups); } catch (e) { /* 保存を禁じたブラウザ・壊れた中身 */ }
-  if (!r.ok) { status('読み込めませんでした（この端末の保存場所がいっぱいか、使えません）。元のままです。'); return; }
+  if (!r.ok) { status('復元できませんでした（この端末の保存場所がいっぱいか、使えません）。元のままです。'); return; }
   audio.sfx('ui');
-  status(`${names(groups)}を読み込みました。${r.dropped ? `保存した重み ${r.dropped} 個は、枠がいっぱいで入りませんでした。` : ''}読み込み直すと使えます。`);
+  status(`${names(groups)}を復元しました。${r.dropped ? `保存した重み ${r.dropped} 個は、枠がいっぱいで入りませんでした。` : ''}読み込み直すと使えます。`);
   // 読み込み直すまでは、画面が持っている前の値で上書きしないように、ほかの操作をさせない
   $('xferload').hidden = $('xferclose').hidden = true;
   $('xferreload').hidden = false;
