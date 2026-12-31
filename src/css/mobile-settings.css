@@ -165,10 +165,11 @@ button.rst:disabled { opacity: .4; cursor: default; }
 .arenatab td b { position: relative; z-index: 1; padding-left: 4px; }
 #ghostscore { position: fixed; left: 12px; bottom: 60px; z-index: 5; background: rgba(255,255,255,.85); color: #5a4a9a; font-weight: bold; padding: 4px 10px; border-radius: 10px; font-size: 14px; pointer-events: none; }
 .big[hidden] { display: none; }
-#arenapick, #saveslots, .gistlist:not(:has(.note)) { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin: 4px 0 8px; border-radius: 12px; background: var(--face-seg); }
-#arenapick button, #saveslots button, .gistlist button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-btn); font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; }
-#arenapick button:hover, #saveslots button:hover, .gistlist button:hover { background: rgba(255,255,255,.7); }
-#arenapick button.on, #saveslots button.on, .gistlist button.on { background: var(--gold2); color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+#arenapick, #saveslots, .gistlist:not(:has(.note)), #xfergroups { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin: 4px 0 8px; border-radius: 12px; background: var(--face-seg); }
+#arenapick button, #saveslots button, .gistlist button, #xfergroups button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-btn); font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; }
+#arenapick button:hover, #saveslots button:hover, .gistlist button:hover, #xfergroups button:hover { background: rgba(255,255,255,.7); }
+#arenapick button.on, #saveslots button.on, .gistlist button.on, #xfergroups button.on { background: var(--gold2); color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+#xfergroups { flex-direction: column; margin-bottom: 10px; }
 /* 学習の対戦相手：数のつまみと、相手ごとの CPU・重みの行 */
 #trainfoes input { display: block; width: 100%; }
 .foerow { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; margin: 6px 0; font-size: 13px; }
