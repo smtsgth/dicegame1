@@ -45,8 +45,19 @@ export const audio = new AudioSys(); // 音
 // ---------------------------------------------------------------------------
 // サイコロのテクスチャとジオメトリ
 // ---------------------------------------------------------------------------
-// サイコロの形（角が丸い立方体）と、目の絵を並べたテクスチャ（アトラス）。全部のサイコロで共有する
+// サイコロの形（立方体。角の形は設定で選ぶ）と、目の絵を並べたテクスチャ（アトラス）。全部のサイコロで共有する
 export const diceGeo = makeDiceGeometry();
+// 角の形を切り替える。全部の入れ物が同じ形を使っているので、中身だけを差し替える
+let rounded = false;
+export function setDiceRound(on) {
+  if (on === rounded) return;
+  rounded = on;
+  const src = makeDiceGeometry(on);
+  diceGeo.dispose(); // GPU に送ってある前の形を捨てる（次に描く時に送り直される）
+  diceGeo.setIndex(src.index);
+  for (const [name, attr] of Object.entries(src.attributes)) diceGeo.setAttribute(name, attr);
+  diceGeo.boundingBox = diceGeo.boundingSphere = null;
+}
 export const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(renderer), roughness: DIE_FACE.rough }); // サイコロの材質（6つの目を1枚にまとめた絵）
 
 // ---------------------------------------------------------------------------

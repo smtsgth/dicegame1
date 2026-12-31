@@ -7,7 +7,7 @@ import { snap } from '../game/settings.js';
 import { chainMul } from '../game/rules.js';
 import { G } from './state.js';
 import { COUNT_STEP } from '../game/constants.js';
-import { $, applyQuality, audio, maxPR, camera, dynRes, renderer } from './core.js';
+import { $, applyQuality, audio, maxPR, camera, dynRes, renderer, setDiceRound } from './core.js';
 import { fmtMul } from './match.js';
 import { fmtTime } from './hud.js';
 import { setCamFix, setCamLimit } from './camera.js';
@@ -78,7 +78,8 @@ for (const [pre, id, key, d] of [
   $(pre + 'minus').addEventListener('click', () => stepOption(id, key, -d));
   $(pre + 'plus').addEventListener('click', () => stepOption(id, key, d));
 }
-for (const [id, key] of [['fxlevel', 'fxLevel'], ['onerange', 'oneRange'], ['control', 'control'], ['quality', 'quality'], ['shadows', 'shadows']]) bindSelect(id, key);
+for (const [id, key] of [['fxlevel', 'fxLevel'], ['onerange', 'oneRange'], ['control', 'control'], ['quality', 'quality'], ['shadows', 'shadows'], ['dieshape', 'dieShape']]) bindSelect(id, key);
+effect(() => { setDiceRound(opt('dieShape') === 'round'); });
 
 // ---- 説明の文と「初期値」釦 ----
 // 湧き上がる・消える速さの初期値（「初期値」釦）

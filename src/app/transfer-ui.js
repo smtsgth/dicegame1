@@ -68,8 +68,8 @@ function load() {
 }
 
 // 区分の釦（始めは全部を選んでおく）。押すたびに選ぶ・外す
-$('xfergroups').innerHTML = TRANSFER_GROUPS.map(([g, name, note]) =>
-  btnHtml(`<b>${esc(name)}</b><small>${esc(note)}</small>`, { on: true, data: { g }, pressed: true })).join('');
+$('xfergroups').innerHTML = TRANSFER_GROUPS.map(([g, name]) =>
+  btnHtml(esc(name), { on: true, data: { g }, pressed: true })).join('');
 $('xfergroups').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   b.setAttribute('aria-pressed', String(b.classList.toggle('on')));
