@@ -1,4 +1,4 @@
-// 「設定・成績・重みの復元保存」の窓：選んだ区分をファイルに保存する／ファイルを選んで、この端末の記録と合わせる。中身の扱いは transfer.js
+// 設定の窓の折り畳み「設定・成績・重みの復元保存」：選んだ区分をファイルに保存する／ファイルを選んで、この端末の記録と合わせる。中身の扱いは transfer.js
 import { APP_NAME } from '../data/app.js';
 import { TRANSFER_GROUPS } from '../data/transfer.js';
 import { $, audio } from './core.js';
@@ -24,20 +24,17 @@ async function saveFile(name, text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return true;
 }
-// 窓を開いた時・ファイルを選び直す時の様子にする
+// ファイルを選び直す時の様子にする
 function reset() {
   bundle = null;
-  $('xferload').hidden = $('xferreload').hidden = true;
-  $('xferclose').hidden = false;
+  $('xferload').hidden = true;
   status('');
 }
+// 開いた時：アーティファクトなら、ファイルを渡す窓口を用意しておく
 function open() {
-  audio.sfx('ui');
   if (window.claude?.use && !downloads) downloads = window.claude.use('downloads').catch(() => null);
   reset();
-  $('xferpanel').classList.remove('hidden');
 }
-const close = () => { audio.sfx('ui'); $('xferpanel').classList.add('hidden'); };
 async function exportData() {
   const groups = checked();
   if (!groups.length) { status('保存する区分を選んでください。'); return; }
@@ -63,24 +60,15 @@ function load() {
   try { r = applyBundle(localStorage, bundle, groups); } catch (e) { /* 保存を禁じたブラウザ・壊れた中身 */ }
   if (!r.ok) { status('復元できませんでした（この端末の保存場所がいっぱいか、使えません）。元のままです。'); return; }
   audio.sfx('ui');
-  status(`${names(groups)}を復元しました。${r.dropped ? `保存した重み ${r.dropped} 個は、枠がいっぱいで入りませんでした。` : ''}読み込み直すと使えます。`);
-  // 読み込み直すまでは、画面が持っている前の値で上書きしないように、ほかの操作をさせない
-  $('xferload').hidden = $('xferclose').hidden = true;
-  $('xferreload').hidden = false;
+  // 画面が持っている前の値で上書きしないように、知らせたらすぐ読み込み直す
+  alert(`${names(groups)}を復元しました。${r.dropped ? `保存した重み ${r.dropped} 個は、枠がいっぱいで入りませんでした。` : ''}画面を読み込み直します。`);
+  location.reload();
 }
 
 $('xfergroups').innerHTML = TRANSFER_GROUPS.map(([g, name, note]) =>
   `<label><input type="checkbox" value="${g}" checked /><span><b>${esc(name)}</b><small>${esc(note)}</small></span></label>`).join('');
-$('xferbtn').addEventListener('click', open);
-$('xferclose').addEventListener('click', close);
+$('restore').addEventListener('toggle', () => { if ($('restore').open) open(); });
 $('xferexport').addEventListener('click', exportData);
 $('xferimport').addEventListener('click', () => $('xferfile').click());
 $('xferfile').addEventListener('change', chooseFile);
 $('xferload').addEventListener('click', load);
-$('xferreload').addEventListener('click', () => location.reload());
-// 開いている間は、キーをゲームや設定の窓に渡さない
-window.addEventListener('keydown', (e) => {
-  if ($('xferpanel').classList.contains('hidden')) return;
-  e.stopImmediatePropagation();
-  if (e.code === 'Escape' && !$('xferclose').hidden) { e.preventDefault(); close(); }
-}, true);
