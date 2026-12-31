@@ -16,7 +16,7 @@ const res = await page.evaluate(async (ALL) => {
   const { LEVELS } = await import('/src/game/puzzle-gen.js'), { setSeed } = await import('/src/game/puzzle-rand.js'), { generatePlanned } = await import('/src/game/puzzle-plan-gen.js');
   // 条件つきの自動作成（手数・連鎖・本数）でも作って、一緒に確かめる
   setSeed(3); g.PUZZLES.cu = [];
-  for (const [m, c, k] of [[20, 0, 0], [0, 20, 0], [0, 0, 20], [20, 10, 11], [8, 3, 2]]) for (const n of [1, 6, 10]) g.PUZZLES.cu.push(generatePlanned(LEVELS[n - 1], { m, c, k }));
+  for (const [m, c, k] of [[30, 0, 0], [0, 10, 0], [0, 0, 10], [30, 10, 10], [8, 3, 2]]) for (const n of [1, 6, 10]) g.PUZZLES.cu.push(generatePlanned(LEVELS[n - 1], { m, c, k }));
   // lv：段階（自作は cu）
   for (const lv of Object.keys(g.PUZZLES)) {
     const list = g.PUZZLES[lv];

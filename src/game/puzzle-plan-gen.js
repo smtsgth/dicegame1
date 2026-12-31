@@ -8,10 +8,11 @@
 //   4. pathOf：歩く道も含めた答えの文字にする
 // 用語：1本 = 消え始めてから、続きが途切れるまで（1回で終わっても1本）
 import { makeState, actAt, allSunk, MOVESETS, ORIENT, orientOf } from './puzzle-sim.js';
-import { BY_TOP, alreadyMatched, boardText } from './puzzle-gen.js';
+import { BY_TOP, alreadyMatched, boardText, generateOne } from './puzzle-gen.js';
 import { pick, ri, rnd, shuffle } from './puzzle-rand.js';
 import { DIRS } from './constants.js';
 import { pathOf, solve } from './puzzle-solve.js';
+import { parseDice } from './puzzle-data.js';
 
 // 条件 { m 手数, c 連鎖数, k 本数 }（0 は無効）に最低いる手数。1手で進むのは「1本始める」か「1つ繋げる」のどちらかだけ
 export const planMin = ({ c, k }) => Math.max(1, c) + Math.max(1, k) - 1;
@@ -158,3 +159,12 @@ export function generatePlanned(L, o) {
   P.a = pathOf(makeState(N, start, W.dice), W.acts.map((s) => s.a), MOVESETS[moves]).trim();
   return P;
 }
+
+// 条件を決めていない難易度のうち、L.plan のあるもの（上の段階）：その条件で組み立て、短い手数（3手まで。調べる数は絞る）で全部消せてしまうものは捨てる
+function generateDeep(L) {
+  const P = generatePlanned(L, L.plan); if (!P || P.N > 8) return null; // お題の盤面は 8×8 なので、入りきらないものは捨てる
+  const dice = parseDice(P.d).map((t) => [t.x, t.z, orientOf(t.top, t.far)]);
+  return solve({ N: P.N, start: P.s, dice }, { ...L, depth: [99, 3], maxNodes: 3000 }).found.all ? null : P;
+}
+// 難易度 L の問題を1つ作る（作れなければ null）。o：使う人が決めた条件（無ければ難易度ごとの作り方）
+export const generateLevel = (L, o) => (hasPlan(o) ? generatePlanned(L, o) : L.plan ? generateDeep(L) : generateOne(L));
