@@ -373,9 +373,9 @@
         <small class="hint">曲ごとのつり合いは自動で整えてあります。好みに調整できます（100%＝そのまま）</small>
         <div id="partvols"></div></div>
     </fieldset>
-    <fieldset class="sgroup"><legend>データ</legend>
-      <button id="xferbtn" type="button" class="mini">データの引き継ぎ…</button>
-      <small class="hint">設定・成績・ニューラルネットの重みを、ファイルで別の端末へ移せます</small>
+    <fieldset class="sgroup"><legend>復元保存</legend>
+      <button id="xferbtn" type="button" class="mini">設定・成績・重みの復元保存…</button>
+      <small class="hint">設定・成績・ニューラルネットの重みをファイルに保存し、そのファイルから復元できます（別の端末でも使えます）</small>
     </fieldset>
     <!-- 同期：GitHub の Gist を通して、端末の間でやり取りする（中身は src/app/gist-ui.js） -->
     <fieldset class="sgroup" id="sync"><legend>同期</legend>
@@ -402,15 +402,15 @@
   <button id="setclose" class="big">閉じる</button>
 </div></div>
 
-<!-- データの引き継ぎの窓（中身は src/app/transfer-ui.js） -->
+<!-- 設定・成績・重みの復元保存の窓（中身は src/app/transfer-ui.js） -->
 <div id="xferpanel" class="overlay hidden"><div class="panel">
-  <h2>データの引き継ぎ</h2>
-  <p class="note">この端末のデータを1つのファイルに書き出し、別の端末で読み込みます。成績・お題の印・保存した重みは両方を合わせます。設定といまの重みはファイルの内容になります（画質と影はそのまま）。</p>
+  <h2>設定・成績・重みの復元保存</h2>
+  <p class="note">この端末のデータを1つのファイルに保存し、そのファイルから復元します（別の端末でも使えます）。成績・お題の印・保存した重みは両方を合わせます。設定といまの重みはファイルの内容になります（画質と影はそのまま）。</p>
   <div id="xfergroups"></div>
-  <div class="xferbtns"><button id="xferexport" type="button" class="big">ファイルに書き出す</button><button id="xferimport" type="button" class="big alt">ファイルを選ぶ</button></div>
+  <div class="xferbtns"><button id="xferexport" type="button" class="big">ファイルに保存</button><button id="xferimport" type="button" class="big alt">ファイルを選ぶ</button></div>
   <input type="file" id="xferfile" accept=".json,application/json" hidden />
   <p class="note" id="xferstatus" role="status"></p>
-  <button id="xferload" type="button" class="big" hidden>読み込む</button>
+  <button id="xferload" type="button" class="big" hidden>復元する</button>
   <button id="xferreload" type="button" class="big" hidden>画面を読み込み直す</button>
   <button id="xferclose" type="button" class="big alt">閉じる</button>
 </div></div>
