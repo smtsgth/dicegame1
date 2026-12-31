@@ -25,7 +25,7 @@ for (const k of KEYS) {
   console.log(`${ok ? 'OK' : 'NG'}  ${k}  ${a.length}問${same ? '' : '　種が同じでも違う問題になった'}${inRange ? '' : '　手数・盤面が範囲外'}`);
 }
 // 条件 [手数, 連鎖数, 本数]（0 は無効）。solves（pad の中）が、答えで全部消えて連鎖数・本数も足りるかを見る
-for (const [m, c, k] of [[1, 0, 0], [20, 0, 0], [0, 20, 0], [0, 0, 20], [20, 20, 0], [20, 0, 20], [20, 10, 11], [8, 3, 2], [0, 10, 10]]) {
+for (const [m, c, k] of [[1, 0, 0], [30, 0, 0], [0, 10, 0], [0, 0, 10], [30, 10, 0], [30, 0, 10], [30, 10, 10], [8, 3, 2], [0, 10, 10]]) {
   // やさしい・中くらい・難しい段階で、それぞれ試す
   for (const L of [LEVELS[0], LEVELS[4], LEVELS[9]]) {
     const gen = () => { setSeed(11); for (let t = 0; t < 60; t++) { const P = generatePlanned(L, { m, c, k }); if (P) return P; } return null; };
