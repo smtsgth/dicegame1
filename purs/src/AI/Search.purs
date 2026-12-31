@@ -145,11 +145,13 @@ rollSearch = mkFn7 \env stamp nd die keep vac acc0 ->
       Just f -> turnBack env.prev f.x f.z
       Nothing -> turnBack env.prev (die.x + dx fr) (die.z + dz fr)
     bpD fr = case gFirst of
+      -- tb・bp は向きごとの罰（引き返す・通ったばかり）。調べる前に4方向ぶんを求めておく
       Just _ -> bpG
       Nothing -> backPenaltyK env.hk (die.x + dx fr) (die.z + dz fr)
     e =
       { w: env.w, p: env.p, buf: env.buf, stamp, die, nd, keep, vac, gFirst
       , bp0: bpD 0, bp1: bpD 1, bp2: bpD 2, bp3: bpD 3
+      -- cap：このサイコロで調べる状態の数の上限（大きい盤ほど増やすが、残りの予算まで）
       , cap: imin acc0.budget (1500 + env.extra * 50), dense: env.dense
       , tb0: tbD 0, tb1: tbD 1, tb2: tbD 2, tb3: tbD 3 }
     -- 始めの場所・向きに印を付けてから調べる（印を付ける呼び出しの結果を使うため if にしている）
@@ -247,6 +249,7 @@ flipGo env nd die keep vac o0 i acc
   | i > 7 = acc
   | otherwise =
       let
+        -- 着地点が空（th = 0）なら床へ、そうでなければ積む。2マス跳びは2回転がった向きになる
         w = env.w
         dist = if i < 4 then 2 else 1
         dir = i .&. 3

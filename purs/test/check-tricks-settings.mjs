@@ -148,6 +148,8 @@ const randSlot = () => {
 };
 // 範囲内の数。ときどき、わざと変な値（null・極端な値）を返して、移行処理を試す
 const num = (lo, hi) => (rnd() < 0.1 ? oneOf([null, 0, -3, 1e9, 2.5, 0.0625, 7.3]) : lo + rnd() * (hi - lo));
+// でたらめな保存値を3万通り作り、もとの JavaScript の移し替え（oldNormalize）と同じ結果になるかを見る。
+// add(k, f, p)：確率 p で項目 k を f() の値にする
 for (let g = 0; g < 30000; g++) {
   const saved = {};
   const add = (k, f, p = 0.5) => { const v = maybe(p, f); if (v !== undefined) saved[k] = v; };

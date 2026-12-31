@@ -218,6 +218,7 @@ sink' list chain isOne area st0
   | A.null list = st0
   | otherwise =
       let
+        -- 状態 s を 1（沈み中）にし、連鎖の数と集計を足す
         n = A.length list
         st1 = st0
           { s = foldl (\a i -> runFn3 F.set1 a i 1) st0.s list
@@ -270,6 +271,7 @@ checkMatch = mkFn2 \i st ->
       else if not (runFn3 sameNb st i v) then st
       else
         let
+          -- 塊の中に沈み中のサイコロがあれば連鎖（今の最大＋1）。無ければ、目の数以上そろった時だけ沈む
           group = runFn3 groupOf st v i
           sinking = A.filter (\g -> runFn2 F.ix st.s g == 1) group
           normals = A.filter (\g -> runFn2 F.ix st.s g == 0) group
@@ -439,6 +441,7 @@ push = mkFn5 \s0 cx cz dir one ->
   in
     if d < 0 || runFn2 F.ix s0.s d /= 0 then Nothing
     else
+      -- far は滑れる最大のマス数。0 なら押せない。押した後は、止まった所でそろうかを調べる
       let far = slideLen s0 nx nz dx dz 0
       in
         if far == 0 then Nothing

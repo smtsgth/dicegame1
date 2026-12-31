@@ -78,6 +78,7 @@ reachGo e nd k front back all n
           _ -> reachGo e nd e.kmax (L.reverse back) Nil all n
   | otherwise =
       let
+        -- kmax が 8 の時は跳ぶ手も含む（jumpDir・jumpStep で向きと歩数を引く）。4 の時は隣へ歩くだけ
         w = e.w
         dir = if e.kmax == 8 then runFn2 F.ix jumpDir k else k
         step = if e.kmax == 8 then runFn2 F.ix jumpStep k else 1

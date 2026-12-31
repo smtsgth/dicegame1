@@ -58,6 +58,7 @@ function mergeGhosts(mine, file) {
 }
 // 自作のお題と解いた印。自作のお題は番号で解いた印を付けるので、ファイル側の番号は合わせた後の番号に付け替える
 function mergePuzzles(out, mine, data) {
+  // at：お題の中身 → この端末での番号。同じ中身のお題は増やさない
   const custom = parseList(mine(KEYS.customPuzzles)), at = new Map(custom.map((p, i) => [JSON.stringify(p), i]));
   const moved = parseList(data[short(KEYS.customPuzzles)]).map((p) => {
     const k = JSON.stringify(p);
@@ -65,6 +66,7 @@ function mergePuzzles(out, mine, data) {
     return at.get(k);
   });
   const done = parseJSON(mine(KEYS.puzzles), {});
+  // 解いた印は段階ごとに和集合を取る。自作（cu）だけは番号を付け替える（入らなかったお題の印は捨てる）
   for (const [lv, a] of Object.entries(parseJSON(data[short(KEYS.puzzles)], {}))) {
     const add = lv === 'cu' ? a.map((i) => moved[i]).filter((i) => i !== undefined) : a;
     done[lv] = [...new Set([...(done[lv] || []), ...add])];

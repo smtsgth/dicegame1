@@ -84,6 +84,7 @@ spawnSpot w = go 0
     | tries >= 40 = { spot: toNullable Nothing, seed }
     | otherwise =
         let
+          -- x・z を1つずつ引く。塞がっている（サイコロがある・生き物がいる・移動元）なら選び直す
           Tuple rx s1 = nextRandom seed
           Tuple rz s2 = nextRandom s1
           x = floor (rx * n)

@@ -67,6 +67,7 @@ explore w c here = do
           in
             if blocked w nx nz || (isJust there && runFn2 w.surface nx nz - runFn2 w.surface c.x c.z > w.climbH) then go (dir + 1) acc
             else do
+              -- 点を付ける：乱数を元に、通ったばかりのマスは減点し、サイコロの多い所・動ける所を加点する
               r <- random
               let s0 = r * 4.0 - backPenalty m nx nz * 1.5
               let

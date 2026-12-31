@@ -190,6 +190,7 @@ step w c dx dz mode here sc =
           | mode == "special" || mode == "push1" ->
               -- 押し飛ばし：何かに当たるまで滑っていく。push1 は1マスだけ押す（設定の段数までなら、積んだ列をまるごと）
               let
+                -- col：押す列、free k：k 個先が空いているか、far：滑って行ける最も遠いマス数
                 col = w.colAt nx nz
                 free k =
                   let
@@ -231,6 +232,7 @@ throwTarget w c dir = go 1 (w.surface c.x c.z + holdY) Nothing
     | k > w.throwMax = done top res
     | otherwise =
         let
+          -- 1マスずつ先を調べ、置ける所があれば res を更新して、さらに先へ。盤の外に出たら打ち切る
           x = c.x + dx * k
           z = c.z + dz * k
         in

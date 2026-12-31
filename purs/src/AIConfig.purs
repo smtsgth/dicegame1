@@ -61,34 +61,42 @@ type ParamDef =
 
 -- CPU の性格（プリセットの値）
 type Level =
+  -- 読み：depth 先読みの回数／radius 見る範囲（マス）／delay 考える時間（秒）／randomness 気まぐれの割合
   { depth :: Number
   , radius :: Number
   , delay :: Number
   , randomness :: Number
+  -- 好み（1.0 がふつう）：chainLove チェイン／setup 準備／oneLove 1の目／chainLong 長い連鎖／bigLove 大きい目
   , chainLove :: Number
   , setup :: Number
   , oneLove :: Number
   , chainLong :: Number
   , bigLove :: Number
+  -- よく使う動きの頻度（0〜1）：jump1 1マスジャンプ／flip1 サイコロごとジャンプ／push1 押し飛ばし
   , jump1 :: Number
   , flip1 :: Number
   , push1 :: Number
+  -- 速さの倍率と、気まぐれが続く手数 whimBurst
   , walkSpeed :: Number
   , rollSpeed :: Number
   , jumpSpeed :: Number
   , whimBurst :: Number
+  -- 場面ごとの跳び方の頻度と好み：2マス（jumpFar・flipFar）・歩く代わり（flipWalk）・続けて（flipChain）・消す時（flipPrefer）・連鎖（flipShow）
   , jumpFar :: Number
   , flipFar :: Number
   , flipWalk :: Number
   , flipChain :: Number
   , flipPrefer :: Number
   , flipShow :: Number
+  -- 積む好み（stackLove・towerLove）と、押し飛ばし（pushSeek 探しに行く・pushSlide 端まで滑らせる）
   , stackLove :: Number
   , towerLove :: Number
   , pushSeek :: Number
   , pushSlide :: Number
+  -- 跳ぶ高さ（見た目だけの倍率）
   , jumpArc :: Number
   , flipArc :: Number
+  -- 使う動き（オン/オフ）と、持ち上げて投げる頻度 grabRate、消した後の空中技（trickRate 頻度・trickLv 難しさ）
   , jump :: Boolean
   , push :: Boolean
   , flip :: Boolean
@@ -97,6 +105,7 @@ type Level =
   , trick :: Boolean
   , trickRate :: Number
   , trickLv :: Number
+  -- 気まぐれの時にする動き
   , randWalk :: Boolean
   , randJump :: Boolean
   , randPush :: Boolean
@@ -373,9 +382,11 @@ resolveAuto slot off auto s =
         jumpVsRoll = max 0.5 (min 2.0 (p0.jumpSpeed / p0.rollSpeed))
         -- 小数2けたに丸める
         r2 v = Number.round (clamp01 v * 100.0) / 100.0
+        -- 「自動」の項目 k だけを、盤の混み具合とできる動きから計算し直す（使えない動きの頻度は 0）
         step p k =
           if not (A.elem k autoKeys) then p
           else case k of
+            -- 先読みが深いほど気まぐれを減らす。ジャンプは盤が混むほど・高く跳べるほど多く、サイコロごとジャンプは積めるほど多く
             "randomness" -> p { randomness = r2 (0.3 / (p.depth * p.depth)) }
             "jump1" -> p { jump1 = r2 (if not p.jump then 0.0 else (0.08 + 0.04 * min (s.jump1H - 1.0) 5.0 + 0.25 * crowd) * jumpVsWalk) }
             "jumpFar" -> p { jumpFar = r2 (if not p.jump then 0.0 else (0.05 + 0.15 * crowd + 0.1 * big) * jumpVsWalk) }

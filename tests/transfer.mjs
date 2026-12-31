@@ -17,6 +17,7 @@ const stats = (games, best) => ({ games, wins: 0, total: best, best, bestChain: 
 const ALL = ['settings', 'records', 'weights'];
 const move = (from, to, groups = ALL) => applyBundle(to, readBundle(makeBundle(from, ALL)), groups);
 
+// a：送る側の端末（新しい版の重み）、b：受け取る側の端末（同じ名前の古い重みと、別の成績・お題を持つ）
 const a = store({
   [KEYS.settings]: { size: 30, quality: 'high', aiSlots: [{ nn: true, nnw: 'wA' }] },
   [KEYS.replays]: [rec('a1', 500)], [KEYS.recordStats]: stats(1, 500),
@@ -37,6 +38,7 @@ check('成績は両方が残り、通算は足される', b.get(KEYS.replays).ma
 check('自作のお題は両方。解いた印は新しい番号に付く', b.get(KEYS.customPuzzles).length === 2 && b.get(KEYS.puzzles).cu.join() === '1' && b.get(KEYS.puzzles).e.join() === '1,2');
 move(a, b); move(b, a);
 check('何度やり取りしても通算は増えない', b.get(KEYS.recordStats).games === 2 && a.get(KEYS.recordStats).games === 2 && a.get(KEYS.customPuzzles).length === 2);
+// c は容量が 40 しかない端末（書き込みに失敗した時は、全部元に戻ることを見る）
 const c = store({}, 40);
 check('入りきらなければ、何も変えない', !move(a, c).ok && c.getItem(KEYS.settings) === null && c.getItem(KEYS.nn) === null);
 const d = store();

@@ -169,6 +169,7 @@ vacateVals w p ox oz = map val [ 0, 1, 2, 3 ]
       if not (runFn2 w.inBounds nx nz) || runFn2 w.height nx nz /= 1 then 0.0
       else case runFn2 w.at nx nz of
         Just n | n.state == "normal" && not n.anim && n.h >= 1.0 ->
+          -- 向きごと：隣が止まった1段のサイコロなら、空いたマスへ転がした時の上の目で価値を求め、30 を超える（消せる）時だけ残す
           let v = runFn9 evalVS w p n.x n.z ox oz (runFn2 rollFaces n.faces ((dir + 2) `mod` 4)).t 0 2
           in if v > 30.0 then v else 0.0
         _ -> 0.0

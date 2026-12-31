@@ -30,6 +30,7 @@ defaultSettings ::
   , chainRate :: Number, oneRange :: String, spawn :: Number, riseTime :: Number, sinkTime :: Number
   , camFix :: Boolean, camLimit :: Boolean, map :: String, endFill :: Number }
 defaultSettings =
+  -- 上から：盤と人数と CPU ／ 音 ／ 見た目と CPU の枠 ／ 動きの高さと開始の秒読み ／ 連鎖と速さ ／ 視点と終わりの条件
   { size: 24.0, dens: 25.0, players: 4.0, control: "human", ai: "normal", time: 180.0
   , bgm: "auto", bgmVol: 50.0, seVol: 80.0
   , partVol: { melody: 100.0, piano: 100.0, chords: 100.0, bass: 100.0, drums: 100.0 }
