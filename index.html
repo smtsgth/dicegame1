@@ -51,6 +51,7 @@
 <link rel="modulepreload" href="src/app/replay.js">
 <link rel="modulepreload" href="src/app/replay-ui.js">
 <link rel="modulepreload" href="src/app/transfer-ui.js">
+<link rel="modulepreload" href="src/app/gist-ui.js">
 <link rel="modulepreload" href="src/app/windows.js">
 <link rel="modulepreload" href="src/app/later.js">
 <link rel="modulepreload" href="src/app/ghost.js">
@@ -133,6 +134,8 @@
 <link rel="modulepreload" href="src/app/replay-store.js">
 <link rel="modulepreload" href="src/data/transfer.js">
 <link rel="modulepreload" href="src/app/transfer.js">
+<link rel="modulepreload" href="src/data/gist.js">
+<link rel="modulepreload" href="src/app/gist.js">
 <link rel="modulepreload" href="src/audio-bgm.js">
 <link rel="modulepreload" href="src/audio-drums.js">
 <link rel="modulepreload" href="src/audio-piano.js">
@@ -372,6 +375,8 @@
     <fieldset class="sgroup"><legend>データ</legend>
       <button id="xferbtn" type="button" class="mini">データの引き継ぎ…</button>
       <small class="hint">設定・成績・ニューラルネットの重みを、ファイルで別の端末へ移せます</small>
+      <button id="gistbtn" type="button" class="mini">Gist で送受信…</button>
+      <small class="hint" id="gisthint">GitHub の Gist を通して、端末の間でやり取りします</small>
     </fieldset>
   </div>
   <button id="setclose" class="big">閉じる</button>
@@ -388,6 +393,30 @@
   <button id="xferload" type="button" class="big" hidden>読み込む</button>
   <button id="xferreload" type="button" class="big" hidden>画面を読み込み直す</button>
   <button id="xferclose" type="button" class="big alt">閉じる</button>
+</div></div>
+
+<!-- Gist で送受信する窓（中身は src/app/gist-ui.js） -->
+<div id="gistpanel" class="overlay hidden"><div class="panel">
+  <h2>Gist で送受信</h2>
+  <div id="gistlogin">
+    <p class="note">GitHub の<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">アクセストークン</a>を作り（Account permissions の Gists を Read and write にする）、下に貼り付けます。使う端末ごとに1回です。</p>
+    <p class="note">トークンはこの端末のブラウザに残り、GitHub にだけ送ります。共用の端末では入れないでください。</p>
+    <input id="gisttoken" type="password" autocomplete="off" placeholder="アクセストークン" />
+    <button id="gistconnect" type="button" class="big">接続する</button>
+  </div>
+  <div id="gistmain">
+    <p class="note">データは秘密の Gist に置きます（URL を知る人は読めます）。成績は両方を合わせ、設定と同じ名前の重みは上書きします。</p>
+    <div id="gistgroups" class="gistlist"><label><input type="checkbox" value="settings" checked /><span>設定</span></label><label><input type="checkbox" value="records" checked /><span>成績</span></label></div>
+    <div class="pickhead">この端末の重み（送るものを選ぶ）</div>
+    <div id="gistlocal" class="gistlist"></div>
+    <div class="pickhead">Gist の重み（受け取る・消すものを選ぶ）</div>
+    <div id="gistremote" class="gistlist"></div>
+    <div class="xferbtns"><button id="gistsend" type="button" class="big">Gist へ送る</button><button id="gistget" type="button" class="big">Gist から受け取る</button></div>
+    <div class="xferbtns"><button id="gistdel" type="button" class="mini">選んだ Gist の重みを削除</button><button id="gistdisconnect" type="button" class="mini">接続を解除</button></div>
+  </div>
+  <p class="note" id="giststatus" role="status"></p>
+  <button id="gistreload" type="button" class="big" hidden>画面を読み込み直す</button>
+  <button id="gistclose" type="button" class="big alt">閉じる</button>
 </div></div>
 
 <!-- 音源・字体 提供元の小窓（タイトルの ♪ アイコンで開く） -->

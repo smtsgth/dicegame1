@@ -16,6 +16,7 @@ export const KEYS = {
   replays: `${PREFIX}replays`, recordStats: `${PREFIX}record-stats`, ghosts: `${PREFIX}ghosts`,
   // ニューラルネットの学習
   nn: `${PREFIX}nn`, // 今の重み
+  gist: `${PREFIX}gist`, // Gist の接続（アクセストークンと Gist の番号）。引き継ぎや Gist には入れない
   nnOld: `${PREFIX}nn-old`, // 古い形の重み（今の CPU では使えないので取っておくだけ）
   nnBest: `${PREFIX}nn-best`, // いちばん強かった重み
   nnSaves: `${PREFIX}nn-saves`, // 名前を付けて保存した重み
