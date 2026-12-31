@@ -41,6 +41,7 @@ import { rep, quantize, replayAdvance } from './app/replay.js';
 import './app/replay-ui.js';
 import './app/transfer-ui.js';
 import './app/gist-ui.js';
+import './app/gist-auto.js';
 import { windowOpen } from './app/windows.js';
 import { firstFrameDone, later } from './app/later.js';
 import { ghostTick } from './app/ghost.js';

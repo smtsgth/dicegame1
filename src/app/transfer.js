@@ -1,6 +1,6 @@
 // データの引き継ぎ（画面に依存しない部分）：端末の記録を1つのファイルの中身にする／ファイルの中身を、この端末の記録と合わせて書き込む。
 // 画面は transfer-ui.js。合わせ方の決まりは tests/transfer.mjs で確かめている
-import { MAX_CUSTOM, MAX_GHOSTS, MAX_SAVES } from '../data/limits.js';
+import { MAX_COUNTED, MAX_CUSTOM, MAX_DELETED, MAX_GHOSTS, MAX_SAVES } from '../data/limits.js';
 import { KEYS, PREFIX } from '../data/storage-keys.js';
 import { DEVICE_SETTINGS, TRANSFER_FORMAT, TRANSFER_GROUPS, TRANSFER_VERSION } from '../data/transfer.js';
 import { addStats, prune, shrink } from './records.js';
@@ -34,19 +34,21 @@ export function readBundle(text) {
 }
 
 // ---- 合わせ方。どれも (この端末の文字列か null, ファイルの文字列) → 書き込む文字列 ----
-// 成績：両方の件を合わせて新しい順に並べ、残す件を選び直す
-function mergeReplays(mine, file) {
-  const byId = new Map([...list(file), ...list(mine)].map((r) => [r.id, r]));
+// 成績：両方の件を合わせて新しい順に並べ、残す件を選び直す。どちらかで消した件 gone は入れない
+function mergeReplays(mine, file, gone) {
+  const byId = new Map([...list(file), ...list(mine)].filter((r) => !gone.has(r.id)).map((r) => [r.id, r]));
   return JSON.stringify(prune([...byId.values()].sort((a, b) => b.t - a.t)));
 }
 // 通算の成績：試合数の多い方を元に、もう一方の一覧だけにある試合を足す（同じファイルを何度読んでも増えない）
-function mergeStats(mine, file, mineList, fileList) {
+function mergeStats(mine, file, mineList, fileList, gone) {
   const a = parse(mine, null), b = parse(file, null);
   if (!a || !b) return JSON.stringify(a || b);
   const fileBigger = b.games > a.games;
   const [base, baseList, other] = fileBigger ? [b, list(fileList), list(mineList)] : [a, list(mineList), list(fileList)];
-  const known = new Set(baseList.map((r) => r.id));
-  const s = other.filter((r) => r.rows && !known.has(r.id)).reduce(addStats, base);
+  // 元の通算に数えた試合（番号の控え ids と、一覧にある件）は足さない
+  const known = new Set([...(base.ids || []), ...baseList.map((r) => r.id)]);
+  const s = other.filter((r) => r.rows && !known.has(r.id) && !gone.has(r.id)).reduce(addStats, { ...base, ids: [...known] });
+  s.ids = [...new Set(s.ids)].slice(-MAX_COUNTED);
   for (const k of ['best', 'bestChain']) s[k] = Math.max(a[k] || 0, b[k] || 0);
   return JSON.stringify(s);
 }
@@ -108,8 +110,10 @@ function mergeAiSaves(mine, file, ids) {
 // ---- 区分ごとの組み立て。out に「保存場所の名前 → 書き込む文字列」を足す ----
 function planRecords(out, mine, data) {
   const get = (key) => data[short(key)];
-  if (get(KEYS.replays) !== undefined) out[KEYS.replays] = mergeReplays(mine(KEYS.replays), get(KEYS.replays));
-  if (get(KEYS.recordStats) !== undefined) out[KEYS.recordStats] = mergeStats(mine(KEYS.recordStats), get(KEYS.recordStats), mine(KEYS.replays), get(KEYS.replays));
+  const gone = new Set([...list(mine(KEYS.deleted)), ...list(get(KEYS.deleted))]);
+  if (gone.size) out[KEYS.deleted] = JSON.stringify([...gone].slice(-MAX_DELETED));
+  if (get(KEYS.replays) !== undefined || gone.size) out[KEYS.replays] = mergeReplays(mine(KEYS.replays), get(KEYS.replays), gone);
+  if (get(KEYS.recordStats) !== undefined) out[KEYS.recordStats] = mergeStats(mine(KEYS.recordStats), get(KEYS.recordStats), mine(KEYS.replays), get(KEYS.replays), gone);
   if (get(KEYS.ghosts) !== undefined) out[KEYS.ghosts] = mergeGhosts(mine(KEYS.ghosts), get(KEYS.ghosts));
   if (get(KEYS.puzzles) !== undefined || get(KEYS.customPuzzles) !== undefined) mergePuzzles(out, mine, data);
 }

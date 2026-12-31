@@ -2,6 +2,7 @@
 // 件の形：{ id, t 終わった時刻, me 自分の番号（CPUだけの試合は -1）, size 盤の広さ, time 試合の秒数,
 //           rows 席ごとの [{ name, score, maxChain, cleared }], data 圧縮したリプレイ（残していなければ無い） }
 // 成績を付ける前の版で保存した件は rows が無く、title（一覧に出す文字）と data だけを持つ。
+import { MAX_COUNTED } from '../data/limits.js';
 export const MAX_RECORDS = 100;    // 新しい順に残す件数
 export const KEEP_RECENT = 8;      // 新しい順にリプレイを残す件数
 export const KEEP_BEST = 10;       // 自分の得点が高い順にリプレイを残す件数
@@ -19,6 +20,7 @@ export function addStats(stats, r) {
   const s = { games: 0, wins: 0, total: 0, best: 0, bestChain: 0, ...stats };
   if (r.me < 0) return s;
   s.games++; if (r.rows.length > 1 && placeOf(r) === 1 && r.rows.filter((x) => x.score === r.rows[r.me].score).length === 1) s.wins++; // 同点は1位の回数に数えない
+  if (r.id !== undefined) s.ids = [...(s.ids || []), r.id].slice(-MAX_COUNTED);
   s.total += r.rows[r.me].score; s.best = Math.max(s.best, r.rows[r.me].score); s.bestChain = Math.max(s.bestChain, r.rows[r.me].maxChain);
   return s;
 }
