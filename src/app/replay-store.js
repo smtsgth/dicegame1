@@ -1,10 +1,10 @@
 // 成績とリプレイの置き場（画面に依存しない部分）：端末への保存と読み出し、共有リンク用の圧縮
 import { b64ToBytes, bytesToB64 } from '../game/base64.js';
+import { MAX_GHOSTS } from '../data/limits.js';
 import { KEYS } from '../data/storage-keys.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
 import { addStats, prune, shrink } from './records.js';
 
-const MAX_GHOSTS = 12; // 残すゴースト（自己ベストの動き）の数
 
 // ---- 圧縮（gzip）と、URL に載せられる文字列（base64url）----
 // gzip の圧縮・展開の共通部分（バイト列 → バイト列）

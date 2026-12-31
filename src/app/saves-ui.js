@@ -2,7 +2,8 @@
 import { $, audio } from './core.js';
 import { btnHtml, esc, miniBtn } from './html.js';
 import { loaded, trainer } from './train-state.js';
-import { MAX_SAVES, deleteWeights, exportWeights, importWeights, listSaves, loadWeights, saveWeights } from './weight-slots.js';
+import { MAX_SAVES } from '../data/limits.js';
+import { deleteWeights, exportWeights, importWeights, listSaves, loadWeights, saveWeights } from './weight-slots.js';
 
 let onChange; // 重みが変わった時に呼ぶ（学習の窓の表示を作り直す）
 let saveSel = '';   // 保存先の枠（空なら新しい枠）

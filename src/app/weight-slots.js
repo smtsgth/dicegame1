@@ -1,4 +1,5 @@
 // 名前を付けて保存した重み（16 枠）と、ファイルとの読み書き。いまの重みは weights.js
+import { MAX_SAVES } from '../data/limits.js';
 import { KEYS } from '../data/storage-keys.js';
 import { brain, nets } from '../game/nn.js';
 import { loadJSON, loadStr, saveJSON } from '../game/storage.js';
@@ -8,7 +9,6 @@ import { changed, loaded, trainer } from './train-state.js';
 import { applySaved, loadDefault, netOf, save } from './weights.js';
 
 // ---- 名前を付けた重み（16 個まで）。CPU ごとに選べるように nets へも入れておく ----
-export const MAX_SAVES = 16;
 let saves = null; // 読み込んだ一覧（最初に使うときに読む）
 // 保存枠を localStorage から読む（最初の1回だけ）。古い形の枠は取っておき、JSON の枠は safetensors に直す。nets にも登録
 function readSaves() {

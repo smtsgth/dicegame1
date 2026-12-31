@@ -50,6 +50,7 @@
 <link rel="modulepreload" href="src/app/train.js">
 <link rel="modulepreload" href="src/app/replay.js">
 <link rel="modulepreload" href="src/app/replay-ui.js">
+<link rel="modulepreload" href="src/app/transfer-ui.js">
 <link rel="modulepreload" href="src/app/windows.js">
 <link rel="modulepreload" href="src/app/later.js">
 <link rel="modulepreload" href="src/app/ghost.js">
@@ -130,6 +131,8 @@
 <link rel="modulepreload" href="src/game/nn-net.js">
 <link rel="modulepreload" href="src/app/records.js">
 <link rel="modulepreload" href="src/app/replay-store.js">
+<link rel="modulepreload" href="src/data/transfer.js">
+<link rel="modulepreload" href="src/app/transfer.js">
 <link rel="modulepreload" href="src/audio-bgm.js">
 <link rel="modulepreload" href="src/audio-drums.js">
 <link rel="modulepreload" href="src/audio-piano.js">
@@ -154,6 +157,7 @@
 <link rel="modulepreload" href="src/app/arena-ui.js">
 <link rel="modulepreload" href="src/app/saves-ui.js">
 <link rel="modulepreload" href="src/app/train-chart.js">
+<link rel="modulepreload" href="src/data/limits.js">
 <link rel="modulepreload" href="src/game/weights-io.js">
 <link rel="modulepreload" href="src/songs.js">
 <link rel="modulepreload" href="src/data/sounds.js">
@@ -365,8 +369,25 @@
         <small class="hint">曲ごとのつり合いは自動で整えてあります。好みに調整できます（100%＝そのまま）</small>
         <div id="partvols"></div></div>
     </fieldset>
+    <fieldset class="sgroup"><legend>データ</legend>
+      <button id="xferbtn" type="button" class="mini">データの引き継ぎ…</button>
+      <small class="hint">設定・成績・ニューラルネットの重みを、ファイルで別の端末へ移せます</small>
+    </fieldset>
   </div>
   <button id="setclose" class="big">閉じる</button>
+</div></div>
+
+<!-- データの引き継ぎの窓（中身は src/app/transfer-ui.js） -->
+<div id="xferpanel" class="overlay hidden"><div class="panel">
+  <h2>データの引き継ぎ</h2>
+  <p class="note">この端末のデータを1つのファイルに書き出し、別の端末で読み込みます。成績・お題の印・保存した重みは両方を合わせます。設定といまの重みはファイルの内容になります（画質と影はそのまま）。</p>
+  <div id="xfergroups"></div>
+  <div class="xferbtns"><button id="xferexport" type="button" class="big">ファイルに書き出す</button><button id="xferimport" type="button" class="big alt">ファイルを選ぶ</button></div>
+  <input type="file" id="xferfile" accept=".json,application/json" hidden />
+  <p class="note" id="xferstatus" role="status"></p>
+  <button id="xferload" type="button" class="big" hidden>読み込む</button>
+  <button id="xferreload" type="button" class="big" hidden>画面を読み込み直す</button>
+  <button id="xferclose" type="button" class="big alt">閉じる</button>
 </div></div>
 
 <!-- 音源・字体 提供元の小窓（タイトルの ♪ アイコンで開く） -->
