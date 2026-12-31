@@ -444,9 +444,9 @@
     <div class="settings">
       <label>難しさ <span id="pzgenlvval">Lv.3</span><input id="pzgenlv" type="range" min="1" max="10" step="1" value="3" /></label>
       <label>問題数 <span id="pzgencntval">3</span><input id="pzgencnt" type="range" min="1" max="10" step="1" value="3" /></label>
-      <label>手数 <span id="pzgenmval">無効</span><input id="pzgenm" type="range" min="0" max="20" step="1" value="0" /></label>
-      <label>連鎖数 <span id="pzgencval">無効</span><input id="pzgenc" type="range" min="1" max="20" step="1" value="1" /></label>
-      <label>連鎖の本数 <span id="pzgenkval">無効</span><input id="pzgenk" type="range" min="0" max="20" step="1" value="0" /></label>
+      <label>手数 <span id="pzgenmval">無効</span><input id="pzgenm" type="range" min="0" max="30" step="1" value="0" /></label>
+      <label>連鎖数 <span id="pzgencval">無効</span><input id="pzgenc" type="range" min="1" max="10" step="1" value="1" /></label>
+      <label>連鎖の本数 <span id="pzgenkval">無効</span><input id="pzgenk" type="range" min="0" max="10" step="1" value="0" /></label>
     </div>
     <ul class="note pts">
       <li><b>手数</b>　サイコロを動かせる回数</li>
@@ -484,28 +484,34 @@
 <div id="trainpanel" class="overlay hidden"><div class="panel">
   <h2>ニューラルネットCPUの学習</h2>
   <p class="note">画面に描かず、ゲームの中身だけを高速で回して学びます。まず選んだ設定のCPUのまねで基礎を作り、そのあと対戦で育てます。学習中はこのタブを開いたままにしてください。重みはこの端末に保存されます。</p>
-  <div class="settings trainopp">
-    <label>学習のしかた <select id="trainmode"><option value="self">自己対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
-    <label>他のCPUの設定 <select id="trainlevel"></select><button id="trainaibtn" type="button" class="mini">細かく設定…</button><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
-    <label>強さを測る・重み対抗戦での、ニューラルネットの先読み <select id="traindepth"><option value="0">なし</option><option value="1">1手</option><option value="2">2手</option><option value="3">3手</option><option value="4">4手</option><option value="5">5手</option><option value="6">6手</option><option value="8">8手</option><option value="10">10手</option></select><span class="note lvnote">ニューラルネットが数手先まで動かして、サイコロが消える動きを探します。学ぶ試合には使いません。</span></label>
-    <label>ニューラルネットの先読みの時間上限（1回の思考） <span id="trainbudgetval"></span>
-      <input id="trainbudget" type="range" min="0" max="50" step="0.1" value="0" /></label>
-    <label>並列数（同時に回す試合） <span id="trainparval"></span>
-      <input id="trainpar" type="range" min="1" max="8" step="1" value="2" /></label>
-    <label>1回の更新に使う試合数 <span id="traingamesval"></span>
-      <input id="traingames" type="range" min="4" max="32" step="4" value="4" /></label>
-    <label>強さを測る間隔 <span id="trainevalval"></span>
-      <input id="traineval" type="range" min="1" max="100" step="1" value="5" />
-      <select id="trainevalmode"><option value="fix">固定</option><option value="vary">可変</option></select><span class="note lvnote">可変：ベストを更新しない間は間隔を2倍ずつ広げ（最大16倍）、更新したら元に戻します。</span></label>
-  </div>
-  <!-- 学習の対戦相手：数と、相手ごとの CPU・重み（中身は src/app/foes-ui.js） -->
-  <div id="trainfoes">
+  <!-- 学習の設定と状況は、設定の窓と同じく組に分けて見せる -->
+  <div class="settings traingroups">
+    <fieldset class="sgroup"><legend>学習のしかた・対戦相手</legend>
+      <label>学習のしかた <select id="trainmode"><option value="self">自己対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
+      <label>他のCPUの設定 <select id="trainlevel"></select><button id="trainaibtn" type="button" class="mini">細かく設定…</button><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
+      <div class="swide" id="trainfoes">
     <label class="pickhead">対戦相手の数 <span id="trainfoesnval"></span><input id="trainfoesn" type="range" min="1" max="7" step="1" value="3" /></label>
     <div id="trainfoelist"></div>
     <p class="note">相手ごとのCPUと重みは、「他のCPUと対戦」で学ぶ時と、強さを測る時に使います。自己対戦やまねの段階では、数だけが変わります。</p>
   </div>
-  <!-- 重みの保存・呼び出し・ファイルとのやり取り -->
-  <div id="trainsaves">
+    </fieldset>
+    <fieldset class="sgroup"><legend>ニューラルネットの先読み</legend>
+      <label>強さを測る・重み対抗戦での、ニューラルネットの先読み <select id="traindepth"><option value="0">なし</option><option value="1">1手</option><option value="2">2手</option><option value="3">3手</option><option value="4">4手</option><option value="5">5手</option><option value="6">6手</option><option value="8">8手</option><option value="10">10手</option></select><span class="note lvnote">ニューラルネットが数手先まで動かして、サイコロが消える動きを探します。学ぶ試合には使いません。</span></label>
+      <label>先読みの時間上限（1回の思考） <span id="trainbudgetval"></span>
+        <input id="trainbudget" type="range" min="0" max="50" step="0.1" value="0" /></label>
+    </fieldset>
+    <fieldset class="sgroup"><legend>学習の進め方</legend>
+      <label>並列数（同時に回す試合） <span id="trainparval"></span>
+        <input id="trainpar" type="range" min="1" max="8" step="1" value="2" /></label>
+      <label>1回の更新に使う試合数 <span id="traingamesval"></span>
+        <input id="traingames" type="range" min="4" max="32" step="4" value="4" /></label>
+      <label class="swide">強さを測る間隔 <span id="trainevalval"></span>
+        <input id="traineval" type="range" min="1" max="100" step="1" value="5" />
+        <select id="trainevalmode"><option value="fix">固定</option><option value="vary">可変</option></select><span class="note lvnote">可変：ベストを更新しない間は間隔を2倍ずつ広げ（最大16倍）、更新したら元に戻します。</span></label>
+    </fieldset>
+    <fieldset class="sgroup"><legend>重み</legend>
+      <!-- 保存・呼び出し・ファイルとのやり取り -->
+      <div class="swide" id="trainsaves">
     <div class="pickhead">名前を付けて保存した重み <span id="savecount"></span></div>
     <div id="saveslots"></div>
     <div class="saverow"><input id="savename" type="text" maxlength="12" placeholder="名前（12文字まで）" /><button id="saveweights" type="button" class="mini">いまの重みを保存</button></div>
@@ -515,24 +521,28 @@
     <div id="savelist"></div>
     <p class="note">保存した重みは、CPU設定の「ニューラルネットで動く」CPUごとに選べます。同じ名前で保存すると上書きします。</p>
   </div>
-  <!-- 重みの同期（中身は src/app/gist-ui.js） -->
-  <div id="trainsync">
+      <!-- 同期（中身は src/app/gist-ui.js） -->
+      <div class="swide" id="trainsync">
     <div class="pickhead">重みの同期</div>
     <p class="note" id="trainsyncnote">設定の窓の「同期」で接続すると、ここで重みを送受信できます。</p>
     <div id="trainsyncbody"></div>
   </div>
-  <!-- 保存した重みどうしの対抗戦 -->
-  <div id="arena">
-    <div class="pickhead">重み対抗戦（2〜4つ選ぶ。相手の強さは上の「他のCPUの設定」）</div>
+    </fieldset>
+    <fieldset class="sgroup"><legend>重み対抗戦</legend>
+      <div class="swide" id="arena">
+    <div class="pickhead">出る重みを2〜4つ選ぶ（相手の強さは上の「他のCPUの設定」）</div>
     <div id="arenapick"></div>
     <label class="arenarow">試合数 <span id="arenagamesval">16</span> <input id="arenagames" type="range" min="8" max="64" step="8" value="16" /></label>
     <button id="arenago" type="button" class="mini">対戦する</button> <button id="arenawatch" type="button" class="mini">観戦する</button>
     <div id="arenares"></div>
   </div>
-  <!-- 学習の進み具合の数字とグラフ -->
-  <div id="trainstat"></div>
-  <canvas id="trainchart" width="520" height="150"></canvas>
-  <p class="note" id="trainlegend"></p>
+    </fieldset>
+    <fieldset class="sgroup"><legend>学習の状況</legend>
+      <div class="swide" id="trainstat"></div>
+      <canvas class="swide" id="trainchart" width="520" height="150"></canvas>
+      <p class="note swide" id="trainlegend"></p>
+    </fieldset>
+  </div>
   <div class="trainbtns">
     <button id="trainstart" class="big">学習を始める</button>
     <button id="trainreset" class="big alt">最初からやり直す</button>
