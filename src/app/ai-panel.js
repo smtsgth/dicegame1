@@ -35,7 +35,7 @@ function renderAiPanel() {
     return;
   }
   const slot = curSlot(), eff = resolveAuto(slot, settings);
-  const levelOf = (s) => (s.nn ? 'ニューラル' : AI_LEVEL_NAMES[s.preset]); // 札に出す段階の名前
+  const levelOf = (s) => (s.nn ? 'ニューラルネット' : AI_LEVEL_NAMES[s.preset]); // 札に出す段階の名前
   $('aitabs').innerHTML = settings.aiSlots.slice(0, n).map((s, i) => btnHtml(`CPU${i + 1}<small>${levelOf(s)}</small>`, { cls: 'sp', on: i === aiTab, data: { i } })).join('');
   $('aipresets').innerHTML = Object.keys(AI_LEVELS).map((p) => btnHtml(AI_LEVEL_NAMES[p], { cls: 'sp', on: slot.preset === p, data: { p } })).join('') +
     `<span class="custom${slot.preset === 'custom' ? ' on' : ''}">カスタム</span>`;
