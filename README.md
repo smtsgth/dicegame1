@@ -247,6 +247,8 @@ node scripts/nn-eval.mjs --cfg '{"depth":4,"width":8,"band":0.25}' --cfg '{}'
 node scripts/nn-eval.mjs --cfg '{"level":"oni"}' --cfg '{"level":"oni","nnLevel":"normal"}'
 # 先読みの評価の係数を調整する（4 コアで 1 時間強。良ければ、表示される行を nn-sim.js に書き写す）
 node scripts/nn-tune.mjs
+# AlphaZero の考え方を試す実験（探索の結果を正解にして学び直す。できた重みは nn-eval.mjs --net で比べる）
+node scripts/az-train.mjs --out 出力フォルダ
 # 先読み 1 回にかかる時間を測る
 node scripts/nn-think.mjs
 ```
