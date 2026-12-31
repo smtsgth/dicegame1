@@ -249,6 +249,8 @@ node scripts/nn-eval.mjs --cfg '{"level":"oni"}' --cfg '{"level":"oni","nnLevel"
 node scripts/nn-tune.mjs
 # AlphaZero の考え方を試す実験（探索の結果を正解にして学び直す。できた重みは nn-eval.mjs --net で比べる）
 node scripts/az-train.mjs --out 出力フォルダ
+# 今の先読みの盤面の評価に、価値のネットの見積もりを足すと強くなるかを試す（学習 → --eval で今との差を測る）
+node scripts/az-leaf.mjs --out value.json
 # 先読み 1 回にかかる時間を測る
 node scripts/nn-think.mjs
 ```
