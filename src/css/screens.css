@@ -396,3 +396,11 @@ body.maplarge #songtoast { top: 324px; }
 #xfergroups small { display: block; color: var(--ink-note); }
 .xferbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 10px; }
 .xferbtns .big { margin: 0; }
+
+/* ---- Gist で送受信する窓（引き継ぎの窓と同じ重なり） ---- */
+#gistpanel { z-index: 20; }
+#gisttoken { display: block; box-sizing: border-box; width: 100%; margin: 0 0 10px; padding: 8px; font-size: 16px; }
+.gistlist { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; margin: 0 0 10px; }
+.gistlist label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.gistlist input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.gistlist .note { margin: 0; }

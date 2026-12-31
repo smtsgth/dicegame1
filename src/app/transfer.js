@@ -16,6 +16,10 @@ const list = (text) => { const a = parse(text, []); return Array.isArray(a) ? a 
 export function makeBundle(store, groups, made = Date.now()) {
   const data = {};
   for (const key of keysOf(groups)) { const v = store.getItem(key); if (v !== null) data[short(key)] = v; }
+  return bundleText(data, made);
+}
+// data（頭を取った保存場所の名前 → 文字列）を、ファイルに書く形にする
+export function bundleText(data, made = Date.now()) {
   return JSON.stringify({ format: TRANSFER_FORMAT, version: TRANSFER_VERSION, made, data });
 }
 // ファイルの文字列を読む：{ made, data, groups（中身がある区分） }。このゲームのファイルでなければ Error
@@ -75,7 +79,13 @@ function mergeSaves(mine, file) {
   for (const o of list(file)) {
     const i = saves.findIndex((s) => s.name === o.name);
     if (i >= 0) { ids.set(o.id, saves[i].id); saves[i] = { ...o, id: saves[i].id }; }
-    else if (saves.length < MAX_SAVES) saves.push(o);
+    else if (saves.length < MAX_SAVES) {
+      // 名前を変えた同じ重みがある時などは、番号が重ならないように付け直す
+      let id = o.id;
+      while (saves.some((s) => s.id === id)) id += 'x';
+      if (id !== o.id) ids.set(o.id, id);
+      saves.push({ ...o, id });
+    }
     else dropped++;
   }
   return { value: JSON.stringify(saves), ids, dropped };
