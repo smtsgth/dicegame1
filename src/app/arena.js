@@ -9,7 +9,7 @@ function makeJobs(entries, games, spec) {
   const k = entries.length;
   return Array.from({ length: games }, (_, g) => {
     const seat = Array.from({ length: SEATS }, (__, i) => (i < k ? (i + g) % k : -1));
-    return { id: g, kind: 'duel', depth: trainer.depth, level: spec.level, cfg: spec.cfg, seed: SEED.from + g * SEED.step, seat, ws: seat.map((e) => (e >= 0 ? entries[e].p : null)) };
+    return { id: g, kind: 'duel', depth: trainer.depth, budget: trainer.budget, level: spec.level, cfg: spec.cfg, seed: SEED.from + g * SEED.step, seat, ws: seat.map((e) => (e >= 0 ? entries[e].p : null)) };
   });
 }
 // 並列に回す係（Worker）を par 人用意する。作れない端末では空

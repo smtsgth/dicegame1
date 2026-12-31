@@ -23,6 +23,7 @@ export const KEYS = {
   nnBest: `${PREFIX}nn-best`, // いちばん強かった重み
   nnSaves: `${PREFIX}nn-saves`, // 名前を付けて保存した重み
   nnOpp: `${PREFIX}nn-opp`, // 学習の相手
+  nnEval: `${PREFIX}nn-eval`, // 学習中に強さを測る間隔
   nnBudget: `${PREFIX}nn-budget`, nnDepth: `${PREFIX}nn-depth`, // 先読みの時間上限（ミリ秒）と手数
   nnPar: `${PREFIX}nn-par`, nnGames: `${PREFIX}nn-par-games`, // 同時に回す試合の数・1回の更新に使う試合の数
 };
