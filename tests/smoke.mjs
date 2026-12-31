@@ -126,6 +126,12 @@ try {
   await page.click('#setclose');
   check('設定の窓が閉じる', !(await visible('setpanel')));
 
+  // 題名画面の窓は、Esc で閉じる
+  for (const [btn, panel] of [['pzbtn', 'pzlist'], ['replaybtn', 'replaypanel'], ['trainbtn', 'trainpanel']]) {
+    await page.click('#' + btn); await page.keyboard.press('Escape');
+    check(`題名画面の ${panel} が Esc で閉じる`, !(await visible(panel)));
+  }
+
   // チュートリアル
   await page.click('#tutbtn');
   await steps(3);

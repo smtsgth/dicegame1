@@ -102,6 +102,7 @@ function moveKey(e) {
 // お題解き・チュートリアルの窓の釦のキー。そのキーなら true
 function panelKey(e) {
   // お題・チュートリアルの窓の釦を、対応するキーで押す。どの窓でもなければ何もしない
+  if (e.code === 'Escape' && !$('pzlist').classList.contains('hidden')) { $('pzlistclose').click(); return true; } // 途中で開いた一覧は Esc で閉じる
   const keys = PANEL_KEYS[G.pz ? 'pz' : G.tut ? 'tut' : ''];
   if (!keys || !(e.code in keys || e.code === 'KeyY')) return false;
   if (e.repeat || !$('pzlist').classList.contains('hidden')) return true; // 一覧を開いている間は効かない
