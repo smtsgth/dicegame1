@@ -141,6 +141,8 @@ button.rst:disabled { opacity: .4; cursor: default; }
 /* 学習の窓：グラフ・釦と、保存した重みの一覧 */
 #trainsaves { text-align: left; margin: 8px 0; }
 #trainsaves .pickhead { margin-bottom: 4px; }
+/* 重みの保存・同期・対抗戦の見出しは、上の設定の見出し（学習のしかた など）と同じ見た目にそろえる */
+#trainpanel .pickhead, #gistweights .pickhead { font-size: 14px; color: var(--ink2); text-align: center; margin-bottom: 4px; }
 .saverow { display: flex; gap: 6px; }
 .saverow input { flex: 1 1 auto; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line-input); background: var(--face); color: var(--ink); }
 #savelist { max-height: 150px; overflow-y: auto; margin-top: 6px; }
@@ -163,10 +165,10 @@ button.rst:disabled { opacity: .4; cursor: default; }
 .arenatab td b { position: relative; z-index: 1; padding-left: 4px; }
 #ghostscore { position: fixed; left: 12px; bottom: 60px; z-index: 5; background: rgba(255,255,255,.85); color: #5a4a9a; font-weight: bold; padding: 4px 10px; border-radius: 10px; font-size: 14px; pointer-events: none; }
 .big[hidden] { display: none; }
-#arenapick, #saveslots { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin: 4px 0 8px; border-radius: 12px; background: var(--face-seg); }
-#arenapick button, #saveslots button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-btn); font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; }
-#arenapick button:hover, #saveslots button:hover { background: rgba(255,255,255,.7); }
-#arenapick button.on, #saveslots button.on { background: var(--gold2); color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+#arenapick, #saveslots, .gistlist:not(:has(.note)) { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin: 4px 0 8px; border-radius: 12px; background: var(--face-seg); }
+#arenapick button, #saveslots button, .gistlist button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-btn); font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; }
+#arenapick button:hover, #saveslots button:hover, .gistlist button:hover { background: rgba(255,255,255,.7); }
+#arenapick button.on, #saveslots button.on, .gistlist button.on { background: var(--gold2); color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
 /* 学習の対戦相手：数のつまみと、相手ごとの CPU・重みの行 */
 #trainfoes { margin: 10px 0; }
 #trainfoes input { display: block; width: 100%; }
