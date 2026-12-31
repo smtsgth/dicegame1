@@ -5,7 +5,8 @@
 //   方策の正解：π ∝ 重みの確率 p × exp(K × Q のそろえた値)。π から行動を1つ引いて打ち、その行動を当てるように学ぶ（引いた行動を正解にすると、平均は π への学習になる）
 //   価値の正解：実際の試合で、その局面の後に稼げた得点の割引合計
 // 方策の重みの形はゲームと同じなので、書き出した重みはそのまま nn-eval.mjs で比べられ、ゲームでも使える。価値のネットは学習の時だけ使う。
-// 使い方：node scripts/az-train.mjs --out 出力フォルダ [--minutes 60] [--workers 4] [--games 8] [--depth 3] [--width 8] [--k 3] [--lr 0.0003]
+// 使い方：node scripts/az-train.mjs --out 出力フォルダ [--minutes 60] [--workers 4] [--games 8] [--depth 3] [--width 8] [--k 3] [--lr 0.0003] [--init az.json]
+//   測る：node scripts/az-train.mjs --eval az.json [--games 400]（価値と探索で打つ席 1 つと、通常CPU 3 つ。重みと価値のネットは az.json のもの）
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
@@ -35,29 +36,32 @@ if (isMainThread) await main(); else await work();
 async function main() {
   const { values: a } = parseArgs({ options: {
     out: { type: 'string' }, minutes: { type: 'string', default: '60' }, workers: { type: 'string', default: String(availableParallelism()) },
-    games: { type: 'string', default: '8' }, depth: { type: 'string', default: '3' }, width: { type: 'string', default: '8' },
+    games: { type: 'string' }, depth: { type: 'string', default: '3' }, width: { type: 'string', default: '8' },
     k: { type: 'string', default: '3' }, lr: { type: 'string', default: '0.0003' },
+    init: { type: 'string' }, eval: { type: 'string' },
   } });
+  if (a.eval) return measure(a);
   if (!a.out) { console.error('--out 出力フォルダ が要ります'); process.exit(1); }
   mkdirSync(a.out, { recursive: true });
   const { netFromB64, netToB64 } = await import('../src/game/weights-io.js');
   const { Learner, returns } = await import('../src/game/nn-learn.js');
   const { IN } = await import('../src/game/nn-net.js');
-  const net = netFromB64(JSON.parse(readFileSync(DEFAULT_NET, 'utf8')).st); // 標準の重みから始める
+  const init = a.init ? JSON.parse(readFileSync(a.init, 'utf8')) : null;
+  const net = netFromB64((init || JSON.parse(readFileSync(DEFAULT_NET, 'utf8'))).st); // 標準の重み（--init があれば、その続き）から始める
   const learner = new Learner(net, { lr: Number(a.lr), beta: 0 });
   const v = new Float32Array(vSize(IN));
   for (let i = 0; i < IN * H; i++) v[i] = (Math.random() - 0.5) * 0.05;
   for (let j = 0; j < H; j++) v[IN * H + H + j] = (Math.random() - 0.5) * 0.2;
+  if (init?.v) v.set(fromB64(init.v));
+  const save = (name) => writeFileSync(join(a.out, name), JSON.stringify({ st: netToB64(net), v: toB64(v) }));
   const adam = { m: new Float32Array(v.length), v: new Float32Array(v.length), t: 0 };
-  const workers = Array.from({ length: Number(a.workers) }, () => new Worker(new URL(import.meta.url), { workerData: { depth: Number(a.depth), width: Number(a.width), k: Number(a.k) } }));
-  for (const w of workers) w.on('error', (e) => { console.error(e); process.exit(1); });
-  const ask = (w, msg) => new Promise((res) => { w.once('message', res); w.postMessage(msg); });
-  const per = Math.ceil(Number(a.games) / workers.length);
+  const workers = startWorkers(a);
+  const per = Math.ceil(Number(a.games || 8) / workers.length);
   const buffer = []; // 価値の学習に使う、新しい局面の置き場 { x, z }
   const until = Date.now() + Number(a.minutes) * 60000, t0 = Date.now();
   let seed = 1000, iter = 0, games = 0;
   while (Date.now() < until) {
-    const search = iter >= 3; // はじめの 3 回は探索せず、価値のネットだけを育てる
+    const search = iter >= 3 || !!init?.v; // はじめの 3 回は探索せず、価値のネットだけを育てる
     const rs = await Promise.all(workers.map((w) => ask(w, { p: net.p, v, search, seeds: Array.from({ length: per }, () => seed++) })));
     const samples = [], scores = [];
     for (const { raws, pi } of rs) for (const r of raws) {
@@ -76,9 +80,31 @@ async function main() {
     }
     iter++;
     console.log(`回 ${iter}  試合 ${games}  局面 ${samples.length}  平均得点 ${Math.round(scores.reduce((s, x) => s + x, 0) / scores.length)}  価値の誤差 ${vloss.toFixed(3)}  ばらけ ${ent.toFixed(2)}  ${Math.round((Date.now() - t0) / 1000)}秒`);
-    writeFileSync(join(a.out, 'az.json'), JSON.stringify({ st: netToB64(net) }));
-    if (iter % 200 === 0) writeFileSync(join(a.out, `az-${iter}.json`), JSON.stringify({ st: netToB64(net) })); // 途中の重みも残す
+    save('az.json');
+    if (iter % 200 === 0) save(`az-${iter}.json`); // 途中の重みも残す
   }
+  await Promise.all(workers.map((w) => w.terminate()));
+}
+function toB64(f) { return Buffer.from(f.buffer).toString('base64'); }
+function fromB64(t) { return new Float32Array(Uint8Array.from(Buffer.from(t, 'base64')).buffer); }
+function startWorkers(a) {
+  return Array.from({ length: Number(a.workers) }, () => {
+    const w = new Worker(new URL(import.meta.url), { workerData: { depth: Number(a.depth), width: Number(a.width), k: Number(a.k) } });
+    w.on('error', (e) => { console.error(e); process.exit(1); });
+    return w;
+  });
+}
+function ask(w, msg) { return new Promise((res) => { w.once('message', res); w.postMessage(msg); }); }
+// 価値と探索で打つ席の強さを測る（nn-eval.mjs と同じ種・同じ数え方）
+async function measure(a) {
+  const { netFromB64 } = await import('../src/game/weights-io.js');
+  const o = JSON.parse(readFileSync(a.eval, 'utf8')), p = netFromB64(o.st).p, v = fromB64(o.v), games = Number(a.games || 400);
+  const workers = startWorkers(a), per = Math.ceil(games / workers.length);
+  const rs = await Promise.all(workers.map((w, i) => ask(w, { p, v, eval: true, seeds: Array.from({ length: per }, (_, n) => 500000 + i * per + n) })));
+  const all = rs.flatMap((r) => r.scores), n = all.length, me = all.map((s) => s[0]), mean = me.reduce((s, x) => s + x, 0) / n;
+  const se = Math.sqrt(me.reduce((s, x) => s + (x - mean) ** 2, 0) / (n - 1) / n);
+  const cpu = all.reduce((s, x) => s + (x[1] + x[2] + x[3]) / 3, 0) / n, wins = all.filter((x) => x[0] > Math.max(x[1], x[2], x[3])).length;
+  console.log(`${n} 試合  探索 ${Math.round(mean)} ±${Math.round(se)}  CPU平均 ${Math.round(cpu)}  1位 ${Math.round((100 * wins) / n)}%`);
   await Promise.all(workers.map((w) => w.terminate()));
 }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
@@ -159,6 +185,7 @@ async function work() {
     return Q;
   }
   // 重みの確率 p と Q から π を作り、行動を1つ引く
+  let greedy = false; // 測る時は、π がいちばん大きい行動を打つ
   function choose(c, mask, p) {
     const Q = search(simOf(c));
     let lo = Infinity, hi = -Infinity, sum = 0, n = 0;
@@ -171,12 +198,14 @@ async function work() {
       const q = Q[a] > -Infinity ? Q[a] : mean;
       pi[a] = p[a] * Math.exp(k * (q - mean) / range); total += pi[a];
     }
+    if (greedy) return pi.reduce((best, x, a) => (x > pi[best] ? a : best), 0);
     let r = Math.random() * total;
     for (let a = 0; a < 32; a++) { if (!pi[a]) continue; r -= pi[a]; if (r <= 0) return a; }
     return -1;
   }
-  parentPort.on('message', ({ p, v, search: on, seeds }) => {
-    setBrain(new Net(p)); value = v;
+  parentPort.on('message', ({ p, v, search: on, eval: test, seeds }) => {
+    setBrain(new Net(p)); value = v; greedy = !!test;
+    if (test) { brain.choose = choose; parentPort.postMessage({ scores: seeds.map((seed) => playGame({ kind: 'eval', seed, depth: 0 }).scores) }); return; }
     brain.choose = on ? choose : null;
     const raws = seeds.map((seed) => unpack(playGame({ kind: 'self', seed })));
     parentPort.postMessage({ raws, pi: on });
