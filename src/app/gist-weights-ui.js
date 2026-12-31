@@ -2,7 +2,7 @@
 // 通信と合わせ方は gist-weights.js
 import { locked, openGist, readLogin } from './gist-api.js';
 import { localWeights, receiveWeights, removeWeights, sendWeights, weightLabel } from './gist-weights.js';
-import { esc } from './html.js';
+import { btnHtml, esc } from './html.js';
 import { trainer } from './train-state.js';
 
 // 欄の中身。同じものを2か所に作るので、id ではなく class（gw-…）で指す
@@ -12,19 +12,24 @@ const HTML = `<div class="pickhead">この端末の重み（送るものを選�
   <p class="note gw-status" role="status"></p>`;
 let busy = false; // 通信中（2つの欄で共通）
 
-// チェックボックスの一覧の HTML。list：[値, 名前]、on：印を付ける値、none：空の時の文
-const rows = (list, on, none) => list.map(([value, name]) => `<label><input type="checkbox" value="${esc(value)}"${on.includes(value) ? ' checked' : ''} /><span>${esc(name)}</span></label>`).join('') || `<p class="note">${none}</p>`;
+// 選ぶ釦の一覧の HTML（押すたびに選ぶ・外す）。list：[値, 名前]、on：選んでいる値、none：空の時の文
+const rows = (list, on, none) => list.map(([value, name]) => btnHtml(esc(name), { on: on.includes(value), data: { v: value }, pressed: on.includes(value) })).join('') || `<p class="note">${none}</p>`;
+// 押した重みの釦を、選ぶ・外す
+function toggle(e) {
+  const b = e.target.closest('.gistlist button'); if (!b) return;
+  b.setAttribute('aria-pressed', String(b.classList.toggle('on')));
+}
 
-// 1つの欄の部品を引く道具：part(名前) 要素／status(文) お知らせ／checked(名前) 印の付いた値の一覧
+// 1つの欄の部品を引く道具：part(名前) 要素／status(文) お知らせ／checked(名前) 選んでいる値の一覧
 function partsOf(el) {
   const part = (name) => el.querySelector(`.gw-${name}`);
   return {
     part,
     status: (text) => { part('status').textContent = text; },
-    checked: (name) => [...part(name).querySelectorAll('input:checked')].map((e) => e.value),
+    checked: (name) => [...part(name).querySelectorAll('button.on')].map((e) => e.dataset.v),
   };
 }
-// 端末の一覧を作り直す（付けた印は残す）
+// 端末の一覧を作り直す（選んだ印は残す）
 function renderLocal(ui) {
   ui.part('local').innerHTML = rows(localWeights(localStorage).map((w) => [w.file, w.name]), ui.checked('local'), 'この端末に重みはありません。');
 }
@@ -75,6 +80,7 @@ function remove(ui) {
 // 欄を el の中に作る。戻り値：renderLocal この端末の一覧を作り直す／refresh つないでいれば Gist も読み直す
 export function mountWeights(el) {
   el.innerHTML = HTML;
+  el.addEventListener('click', toggle);
   const ui = partsOf(el);
   for (const [name, fn] of [['send', send], ['get', receive], ['del', remove]]) ui.part(name).addEventListener('click', () => fn(ui));
   const refresh = () => {
