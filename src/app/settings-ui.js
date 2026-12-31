@@ -133,7 +133,7 @@ window.addEventListener('resize', () => {
 const optionText = (id, v) => [...$(id).options].find((o) => o.value === v)?.textContent ?? ''; // 選ぶ欄 id で、値 v の選択肢の文字
 // まとめに出す項目：[見出し, 値の文字を返す関数]
 const SUM_ROWS = [
-  ['フィールド', () => valueText('size')], ['人数', () => valueText('players')], ['操作', () => optionText('control', opt('control'))], ['CPU', () => optionText('ailevel', aiLevel())],
+  ['フィールド', () => valueText('size')], ['人数', () => valueText('players')], ['操作', () => optionText('control', opt('control'))], ['CPUの先読み', () => optionText('ailevel', aiLevel())],
   ['制限時間', () => valueText('time')], ['サイコロの湧く速さ', () => valueText('spawn')], ['連鎖倍率', () => valueText('chainRate')], ['BGM', () => optionText('bgmsel', opt('bgm'))],
 ];
 effect(() => { $('setsumlist').innerHTML = SUM_ROWS.map(([k, text]) => `<div><dt>${k}</dt><dd>${text().replace(/[<>&]/g, '')}</dd></div>`).join(''); });

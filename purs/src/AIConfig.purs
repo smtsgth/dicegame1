@@ -254,9 +254,9 @@ tatsujinLevel = oniLevel { depth = 100.0, radius = 240.0, delay = 0.0, trick = f
 aiLevels :: Array (Tuple String Level)
 aiLevels = [ Tuple "easy" easyLevel, Tuple "normal" normalLevel, Tuple "hard" hardLevel, Tuple "oni" oniLevel, Tuple "tatsujin" tatsujinLevel ]
 
--- 段階の名前（id）と、画面に出す名前
+-- 段階の名前（id）と、画面に出す名前。名前は各段階の先読みの回数（depth）。いちばん強い段階は先読みがつまみの右端なので「最強」
 aiLevelNames :: Array (Tuple String String)
-aiLevelNames = [ Tuple "easy" "よわい", Tuple "normal" "ふつう", Tuple "hard" "つよい", Tuple "oni" "おに", Tuple "tatsujin" "たつじん", Tuple "custom" "カスタム" ]
+aiLevelNames = [ Tuple "easy" "1回", Tuple "normal" "2回", Tuple "hard" "3回", Tuple "oni" "20回", Tuple "tatsujin" "最強", Tuple "custom" "カスタム" ]
 
 -- id から設定を探す
 lookupLevel :: String -> Maybe Level
