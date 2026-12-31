@@ -44,6 +44,7 @@ const r = await p.evaluate(async (T) => {
       // 同じ手順で、いろいろな盤面（登った・持っている・消え始め）をつくる
       for (const [u] of picks) { const m = new Uint8Array(OUT); observe(c, undefined, m); const ok = [...m.keys()].filter((k) => m[k]); if (!ok.length) break; const k = ok[(u * ok.length) | 0]; act(c, (k / 8) | 0, SIM.MV[k % 8][0], SIM.MV[k % 8][1]); settle(c); }
       const mask = new Uint8Array(OUT); observe(c, undefined, mask);
+      // 同じ盤面から同じ手を、模擬（S0 → S1）と本物（act）の両方で打って比べる。a は手の番号（向き×8＋種類）
       const S0 = SE.simOf(c), dir = (a / 8) | 0, j = a % 8, S1 = SIM.act(S0, dir, j);
       // 実際の盤面の写し（サイコロの番号は simOf と同じ順）
       const idOf = new Map(); let n = 0; for (let i = 0; i < board.N * board.N; i++) for (const d of board.grid[i]) idOf.set(d, n++);

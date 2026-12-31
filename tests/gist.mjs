@@ -13,6 +13,7 @@ const store = (init = {}) => {
 // GitHub の代わり：Gist を1つだけ持つ
 let gist = null;
 const sent = [];
+// 使うのは、一覧・作成（POST）・読み出し・書き換え（PATCH。中身が null のファイルは消える）。トークン good 以外は 401
 globalThis.fetch = async (url, { method = 'GET', headers, body } = {}) => {
   const reply = (data, status = 200) => ({ ok: status < 300, status, json: async () => structuredClone(data) });
   if (headers.Authorization !== 'Bearer good') return reply({}, 401);
@@ -28,6 +29,7 @@ const rec = (id, t) => ({ id, t, me: 0, rows: [{ score: t, maxChain: 2 }] });
 const a = store({ [KEYS.nnSaves]: [{ id: 'w1', name: '甲', st: 'A' }, { id: 'w2', name: '乙', st: 'B' }], [KEYS.nn]: { st: 'cur' } });
 const b = store({ [KEYS.nnSaves]: [{ id: 'w1', name: '丙', st: 'C' }] });
 
+// ---- つなぐ・重みの送受信と削除 ----
 let why = ''; try { await connect(a, 'bad'); } catch (e) { why = e.message; }
 check('違うトークンは理由を出して断る', why.includes('401') && readLogin(a) === null);
 await connect(a, 'good');
@@ -47,6 +49,7 @@ gist = null;
 const yes = () => true, ids = (s) => s.get(KEYS.replays).map((x) => x.id).sort().join();
 const c = store({ [KEYS.settings]: { size: 30, quality: 'high' }, [KEYS.replays]: [rec('c', 1)], [KEYS.recordStats]: { games: 1, wins: 0, total: 1, best: 1, bestChain: 2 } });
 const d = store({ [KEYS.settings]: { size: 10, quality: 'low' }, [KEYS.replays]: [rec('d', 2)], [KEYS.recordStats]: { games: 1, wins: 0, total: 2, best: 2, bestChain: 2 } });
+// c がつないで最初の Gist を作り、d が後からつなぐ
 await connect(c, 'good'); await syncOnce(c, yes); await connect(d, 'good');
 const wait = await syncOnce(d, () => false);
 check('遊んでいる間は端末を書き換えず、後に回す', wait.pending && !wait.changed && d.get(KEYS.settings).size === 10);

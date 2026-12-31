@@ -22,6 +22,7 @@ import AI.Wander (explore)
 -- 床にいる：押し飛ばしでそろうなら押す。そうでなければ近くのサイコロまで歩いてよじ登る
 floorMove :: World -> Creature -> Params -> AI (Maybe Move)
 floorMove w c p = do
+  -- 順に試して、最初に決まった手を使う：押せる場所を探しに行く → 押し飛ばす → よじ登る → うろつく
   m <- getMind
   seek <- chance p.pushSeek
   r1 <- if seek then seekPush unit else pure Nothing
@@ -52,6 +53,7 @@ floorMove w c p = do
       Nothing -> do
         let
           -- 2段以上で、後ろが空いている積み
+          -- 押せる条件：列が2段以上で押せる段数まで・高くて登れない・後ろが空いていて生き物がいない・列が全部止まっている
           opts = A.mapMaybe (\dir ->
             let
               x = c.x + dx dir
@@ -66,6 +68,7 @@ floorMove w c p = do
               else Just { dir, back: backPenalty m x z }) dirs4
         if A.null opts then pure Nothing
         else do
+          -- いつも押すとくどいので6割の確率で。通ったばかりの方向（back が大きい）は後回し
           r <- random
           if r < 0.6 then do
             mode <- slideMode p
@@ -75,6 +78,7 @@ floorMove w c p = do
   -- 押し飛ばした先・1マス押した先で消えるか
   tryPush dir = case runFn2 w.at (c.x + dx dir) (c.z + dz dir) of
     Just die | isNormal die && not (runFn2 w.creatureAt die.x die.z) && runFn2 w.height die.x die.z == 1 ->
+      -- free k：k 個先の次も空いているか。slide：滑って行ける最も遠いマス数。価値が 30 を超える（消せる）押し方だけを選ぶ
       let
         free k = let bx = die.x + dx dir * (k + 1)
                      bz = die.z + dz dir * (k + 1)
@@ -126,6 +130,7 @@ bfsGo :: BfsEnv -> { x :: Int, z :: Int, first :: Int } -> Int -> List { x :: In
 bfsGo e nd dir q qb i
   -- dir 4・5 は「このマスは調べ終わった」
   | dir == 4 = bfsGo e nd 5 q qb (i + 1)
+  -- 調べたマスが上限（400）に達したら打ち切り。q は今の歩数の残り、qb は次の歩数（逆順に積む）
   | dir == 5 =
       if i >= 400 then Nothing
       else case q of
@@ -138,6 +143,7 @@ bfsGo e nd dir q qb i
         w = e.w
         nx = nd.x + dx dir
         nz = nd.z + dz dir
+        -- first は、ここへ来る道の最初の1歩の向き（見つかったら、その向きへ歩けばよい）
         ix = nz * w.size + nx
         first = if nd.first < 0 then dir else nd.first
       in

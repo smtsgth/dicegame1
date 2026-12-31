@@ -38,6 +38,7 @@ jumpOrFlip w c p here0 mv = case here0 of
       rolls = mv.mode == "normal" && runFn2 w.inBounds tx tz && runFn2 w.height tx tz <= here.lv
     a <- if walkOnDice || mv.mode == "special" then chance p.jumpFar else pure false
     if a then do
+      -- 2マス先に降りられる（生き物がいない・登れる高さ）時だけ、2マス跳びに置きかえる
       let
         jx = c.x + dx mv.dir * 2
         jz = c.z + dz mv.dir * 2
@@ -83,6 +84,7 @@ flipInstead w c p here0 mv = do
   go <- if mv.mode == "normal" && not m.planned then chance p.flip1 else pure false
   if not go then pure mv
   else case here0 of
+    -- 隣が空か止まったサイコロで、今より高くならず積める段数の内の時だけ、置きかえる
     Just here | isNormal here ->
       let
         tx = c.x + dx mv.dir

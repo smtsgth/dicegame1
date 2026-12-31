@@ -52,6 +52,7 @@ worldFromJs j =
   { at: mkFn2 \x z -> if x >= 0 && z >= 0 && x < n && z < n then runFn2 F.memoIx cellsM (z * n + x) else Nothing
   , size: n
   -- 長連鎖狙いの評価で初めて使う時に作る
+  -- 以下は盤面の調べ方。盤の外は「無い・高さ 0」を返す
   , sinkers: defer \_ -> runFn4 F.bucketNonNull 7 _.top (\d -> d.lv == 0 && d.state == "sinking" && d.h > 0.3) j.cells
   , inBounds: mkFn2 \x z -> x >= 0 && z >= 0 && x < n && z < n
   , height: mkFn2 \x z -> if x >= 0 && z >= 0 && x < n && z < n then runFn2 F.ixAny heights (z * n + x) else 0

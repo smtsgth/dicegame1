@@ -50,6 +50,7 @@ for (let r = 0; r < RUNS; r++) {
   }
   // 速さを測るだけの時は比べない。記録し直す時は書き込み、ふだんは記録と比べる
   if (bench) continue;
+  // 答えは盤面ごとの sha1 で持つ。違った時は、中身を残してある盤面だけ、何手目が違うかを出す
   const text = lines.join('\n');
   if (RECORD) { golden.hashes[r] = hash(text); if (r in golden.full) golden.full[r] = text; continue; }
   if (hash(text) !== golden.hashes[r]) {

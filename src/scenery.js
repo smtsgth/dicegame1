@@ -113,6 +113,7 @@ function addRocks(S) {
   for (let i = 0; i < Q.rocks; i++) {
     const geo = new THREE.DodecahedronGeometry(1, 1);
     const pp = geo.attributes.position;
+    // 頂点を中心から少し出し入れする（岩ごとに i で形が変わる。乱数は使わない）
     for (let k = 0; k < pp.count; k++) {
       const v = new THREE.Vector3().fromBufferAttribute(pp, k);
       v.multiplyScalar(1 + (Math.sin(v.x * 5.1 + i) + Math.cos(v.z * 4.3 + i * 2)) * 0.1);

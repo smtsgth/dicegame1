@@ -30,6 +30,7 @@ decide w c p = do
     modifyMind _ { whimLeft = m.whimLeft - 1 }
     whim w c here p
   else do
+    -- 割合 randomness で気まぐれが始まる。そうでなければ、床の上か、サイコロの上かで考え方を分ける
     wh <- if p.whimBurst > 0.0 then (_ < p.randomness) <$> random else pure false
     if wh then do
       modifyMind _ { whimLeft = imax 0 (floor p.whimBurst - 1) }
@@ -43,6 +44,7 @@ decide w c p = do
     let
       -- 歩いて行けるサイコロを近い順に並べたもの
       nodes = reachable w c p
+      -- いちばん価値の高い手を探す。見つからなければ stuck（手詰まりの時の動き）
       dense = isDense w c
       found = searchBest w p m nodes dense
     case found of
@@ -58,6 +60,7 @@ decide w c p = do
 stuck :: World -> Creature -> Params -> Mind -> Die -> List Node -> Boolean -> AI (Maybe Move)
 stuck w c p m hd nodes dense = do
   let
+    -- holeNext：隣に空きマスがある1段のサイコロか。混んでいる時は、そういう場所のうち近くて通っていない所へ向かう
     holeNext x z = runFn2 w.height x z == 1 && any (\d -> freeCell (x + dx d) (z + dz d)) dirs4
     freeCell nx nz = runFn2 w.inBounds nx nz && isNothing (runFn2 w.at nx nz) && not (runFn2 w.creatureAt nx nz)
     goal =
@@ -73,6 +76,7 @@ stuck w c p m hd nodes dense = do
     Nothing -> do
       -- 近くに空いたマスが無い：サイコロごと隣へ跳んで積み、マスを空ける
       fb <-
+        -- サイコロごと跳ぶのは、混んでいて・床の1段目にいて・近くに空きが無い時だけ
         if dense && hd.state == "normal" && p.flip && hd.lv == 0 && runFn2 w.height c.x c.z == 1 && not (any (\nd -> holeNext nd.x nd.z) nodes) then
           flipToFree w c m
         else pure Nothing

@@ -111,6 +111,7 @@ try {
   // 「戻る」：開いてから変えた所を取り消す／「？」：説明の吹き出し
   await page.click('#aiclose');
   const slots0 = await ev(() => JSON.stringify(window.__game.settings.aiSlots));
+  // CPU の窓で性格とキャラクターを変えてから「戻る」を押し、開く前の枠の中身と比べる
   await page.click('#aibtn'); await page.click('#aipresets [data-p=oni]'); await page.click('#aichar [data-s="3"]');
   check('CPU の窓に、選んだキャラクターの能力値が出る', (await ev(() => document.querySelectorAll('#aistats .ab').length)) === 3);
   await page.click('[data-tip=depth]');
@@ -143,6 +144,7 @@ try {
   await page.keyboard.press('Escape');
   check('Esc でチュートリアルを続ける', !(await visible('askquit')) && await ev(() => !!window.__game.tut));
   // 足元の目：転がした後の上面 ⇔ 展開図
+  // net()：足元の目の欄に描かれた点の数と、サイコロの実際の向きから出る目を、同じ並びの文字列で返す
   const net = () => ev(async () => {
     const { faces } = await import('/src/game/orient.js'), { at, creatures } = await import('/src/game/board.js'), { updateCompass } = await import('/src/app/compass.js');
     updateCompass();
@@ -165,6 +167,7 @@ try {
   // 自動作成の条件：手数が足りないと作れない。足りれば、条件つきの問題ができる
   await page.click('#pztabs button[data-l="cu"]');
   const setGen = (o) => ev((o) => { for (const [k, v] of Object.entries(o)) { const e = document.getElementById('pzgen' + k); e.value = v; e.dispatchEvent(new Event('input')); } }, o); // 自動作成のつまみを動かす
+  // つまみ m 手数・c 連鎖数・k 連鎖の本数・cnt 作る問題数
   await setGen({ m: 5, c: 4, k: 3, cnt: 1 });
   check('手数が足りない条件では作れない', await ev(() => document.getElementById('pzgenbtn').disabled && document.getElementById('pzgenst').textContent.includes('6手以上')));
   await setGen({ m: 7 });

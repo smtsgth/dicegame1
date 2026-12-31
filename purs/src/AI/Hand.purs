@@ -44,6 +44,7 @@ throwMove w _ p held = do
     Nothing -> pure acc
     Just t -> do
       r <- random
+      -- 同じ価値の向きが偏らないように乱数を少し足し、高く積む向きは減点する
       let v = throwValue w p (Just t) + r * 0.5 - lvPen t
       pure if v > acc.bv then { best: Just { dir, mode: "grab", dist: Just 1 }, bv: v } else acc
   placeOne acc dir = case w.placeTarget dir of

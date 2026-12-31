@@ -34,6 +34,7 @@ tau = Number.pi * 2.0
 -- キャラクター（creatures.js の SPECIES の id）ごとの得意な回り方。知らない id は前方・後方・側方
 trickStyle :: String -> Style
 trickStyle = case _ of
+  -- axes：回る向き（front 前・back 後ろ・side 横・spin 水平・cart 側転・barrel きりもみ）、tw：ひねりの入りやすさ
   "mofu" -> { axes: [ "front", "side", "spin" ], tw: 0.5 }
   "pyon" -> { axes: [ "back", "front", "spin" ], tw: 0.6 }
   "nyamo" -> { axes: [ "back", "front", "side" ], tw: 0.9 }
