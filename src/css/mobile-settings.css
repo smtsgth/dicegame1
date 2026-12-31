@@ -167,6 +167,11 @@ button.rst:disabled { opacity: .4; cursor: default; }
 #arenapick button, #saveslots button { flex: 1 1 auto; min-width: 3.2em; padding: 7px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-btn); font: inherit; font-size: 13px; font-weight: bold; cursor: pointer; }
 #arenapick button:hover, #saveslots button:hover { background: rgba(255,255,255,.7); }
 #arenapick button.on, #saveslots button.on { background: var(--gold2); color: var(--brown); box-shadow: 0 1px 3px rgba(120,80,0,.25); }
+/* 学習の対戦相手：数のつまみと、相手ごとの CPU・重みの行 */
+#trainfoes { margin: 10px 0; }
+#trainfoes input { display: block; width: 100%; }
+.foerow { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; margin: 6px 0; font-size: 13px; }
+.foerow select { font: inherit; min-width: 0; padding: 5px 4px; border-radius: 8px; border: 1px solid var(--line-input); background: var(--face); color: var(--ink); }
 #trainlevel + .seg { display: grid; grid-template-columns: 1fr 1fr; }
 .lvnote { display: block; font-size: 12px; color: var(--ink-sub) !important; font-weight: normal !important; margin-top: 6px; line-height: 1.5; text-align: center; }
 #pzgen .settings label span { color: var(--value); font-weight: bold; }

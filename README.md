@@ -164,7 +164,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `core.js` 描画の土台（レンダラー・シーン・カメラ・光・演出・音・サイコロの形と材質・視点・画質）
   - `build.js` 盤面を作る・サイコロを取り除く
   - `match.js` そろった目を沈める（判定は `Rules.purs`。ここでは沈め始め・得点・演出）
-  - 学習の重み：`weights.js` いまの重みとベスト、`weight-slots.js` 名前を付けた保存枠とファイル、`opponent.js` 相手の選び方、`train-state.js` 学習の状態
+  - 学習の重み：`weights.js` いまの重みとベスト、`weight-slots.js` 名前を付けた保存枠とファイル、`opponent.js` 相手の選び方（画面は `foes-ui.js`：相手の数・CPU・重み）、`train-state.js` 学習の状態
   - `ai-rows.js` CPU 設定の項目の行、`ai-live.js` 遊んでいる CPU への反映。`tutorial-board.js` チュートリアルの盤面、`tutorial-panel.js` 上の窓
   - `die-moves.js` サイコロの動きの始まり（転がす・跳ぶ・滑る）。`carry.js` 持ち上げる・置く・投げる
   - `actions.js` 生き物の行動（判定は `Act.purs`。ここでは動き・音）
@@ -280,6 +280,7 @@ npm run lint         # 書き方の検査（ESLint。決まりは eslint.config.
 - `tests/nn-sim.mjs` ニューラルCPUの先読み用シミュレーターの決まり（床の段だけが沈む・沈みは時間で進む・相手が 1 手で取れる分）
 - `scripts/sim-diff.mjs` その先読み用シミュレーターと本物のゲームで同じ手を打ち、結果が同じか比べる（ルールを `Act.purs` だけ直してずれるのを防ぐ。`npm test` では 20 盤面、引数で数を変えられる）
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
+- `tests/foes.mjs` 学習の対戦相手（数・CPU の強さ・重み）の試合の決まり
 - `tests/signal.mjs` 設定画面のシグナル（`src/app/signal.js`）の決まり
 - `tests/names.mjs` アプリケーションの名前（`src/data/app.js` と `index.html`）がそろっているかと、前の名前で保存した記録を失わずに移せるか
 - `tests/imports.mjs` `src/` のファイルの読み込みが輪になっていないか、読む先があるか、`index.html` の先読みの一覧が古くないか

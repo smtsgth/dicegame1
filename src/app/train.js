@@ -8,7 +8,7 @@ import { audio, fx } from './core.js';
 import { toTitle } from './flow.js';
 import { playGame } from './selfplay.js';
 import { isMimic, toSamples, transferList } from './packing.js';
-import { levelName, oppSpec } from './opponent.js';
+import { foeLabel, foeSpecs, levelName, oppSpec } from './opponent.js';
 import { changed, ctl, mean, trainer } from './train-state.js';
 import { loadBrain } from './weight-slots.js';
 import { save, trackBest } from './weights.js';
@@ -85,14 +85,15 @@ function pump() {
     w.postMessage(j);
   }
 }
+// 1試合ぶんの指定：相手・人数・先読みの手数・乱数の種
+const jobOf = (kind) => ({ kind, ...oppSpec(), ...foeSpecs(), depth: trainer.depth, ddepth: trainer.distillDepth, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 });
 // 試合を n 個回して、結果の配列を返す
 function runGames(kind, n) {
-  const spec = oppSpec();
   if (!pool.length) return Promise.resolve([]);
   // 結果が届く順番はばらばらでよい。全部そろったら進む
   const ps = Array.from({ length: n }, () => new Promise((res) => {
     const id = ++jobNo; waiting.set(id, res);
-    queue.push({ id, kind, ...spec, depth: trainer.depth, ddepth: trainer.distillDepth, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 });
+    queue.push({ id, ...jobOf(kind) });
   }));
   pump();
   return Promise.all(ps);
@@ -121,7 +122,7 @@ async function playInline(kind, n, my) {
   for (let i = 0; i < n; i++) {
     if (gen !== my) return out;
     await tick();
-    out.push(playGame({ kind, ...oppSpec(), depth: trainer.depth, ddepth: trainer.distillDepth, seed: (Date.now() + (++seedNo) * 7919) % 2147483646 + 1 }));
+    out.push(playGame(jobOf(kind)));
   }
   return out;
 }
@@ -133,14 +134,14 @@ export const mimicKind = () => (trainer.updates < IMITATE_UPDATES / 3 ? 'imitate
 function statusText(m) {
   if (m === 'eval') return '強さを測っています…';
   if (trainer.phase === 'imitate') return MIMIC_TEXT[mimicKind()].replace('{level}', levelName());
-  return trainer.opp.mode === 'cpu' ? `「${levelName()}」のCPUと対戦して学習中…` : '自己対戦で学習中…';
+  return trainer.opp.mode === 'cpu' ? `${foeLabel()}と対戦して学習中…` : '自己対戦で学習中…';
 }
 
 // 強さを測る：先読みありで通常CPUと EVAL_GAMES 試合して、ニューラルとCPUの平均得点を記録する。ベストの重みも更新
 async function evaluate(my) {
   // 止められた後に届いた結果は捨てる（my は始めた回の番号）
   const rs = await games('eval', EVAL_GAMES, my); if (gen !== my || !rs.length) return;
-  trainer.evals.push({ u: trainer.updates, nn: mean(rs.map((r) => r.scores[0])), cpu: mean(rs.map((r) => (r.scores[1] + r.scores[2] + r.scores[3]) / 3)) });
+  trainer.evals.push({ u: trainer.updates, nn: mean(rs.map((r) => r.scores[0])), cpu: mean(rs.map((r) => mean(r.scores.slice(1)))) });
   trackBest();
   save();
 }
