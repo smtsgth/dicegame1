@@ -10,7 +10,7 @@ import { pick } from './picker.js';
 import { opt } from './options.js';
 import { effect } from './signal.js';
 import { G } from './state.js';
-import { demoAI, resetDemo } from './title-demo.js';
+import { demoAI, demoOn, resetDemo } from './title-demo.js';
 import { menu } from './title-menu.js';
 
 // 並べたサイコロと生き物の入れ物。タイトルの間だけ見せる（render.js）
@@ -35,7 +35,7 @@ function clearRoom() {
 // タイトルの盤面を作る（始めて開いた時・ゲームから戻った時・景色の量を変えた時）
 export function setupTitleScene() {
   // まわりで対戦する CPU（色は毎回ちがう）
-  const demo = SPECIES.slice(0, TITLE_BOARD.demo).map((s, i) => ({ name: s.name, isAI: true, species: i, color: Math.floor(Math.random() * 5), ai: demoAI() }));
+  const demo = SPECIES.slice(0, TITLE_BOARD.demo).map((s, i) => ({ name: s.name, isAI: demoOn(), species: i, color: Math.floor(Math.random() * 5), ai: demoOn() ? demoAI() : null }));
   buildBoard(TITLE_BOARD.size, TITLE_BOARD.density, demo);
   G.human = null;
   for (const c of creatures) c.label.visible = false;
