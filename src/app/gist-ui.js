@@ -1,9 +1,10 @@
-// 同期の画面：設定の窓の「同期」の欄（アクセストークンでつなぐ）と、重みの欄（設定の窓と学習の窓）。通信は gist.js
+// 同期の画面：設定の窓の「同期」の欄（アクセストークンでつなぐ）と、重みの欄（設定の窓と学習の窓）。通信は gist-api.js・gist-weights.js
 import { $ } from './core.js';
-import { connect, disconnect, readLogin } from './gist.js';
+import { connect, disconnect, readLogin } from './gist-api.js';
 import { syncNow } from './gist-auto.js';
 import { mountWeights } from './gist-weights-ui.js';
 
+// 「同期」の欄のお知らせ
 const status = (text) => { $('giststatus').textContent = text; };
 let inSettings, inTrain; // 重みの欄
 
@@ -13,6 +14,7 @@ function showLogin() {
   $('gistlogin').hidden = on; $('gistmain').hidden = !on;
   $('trainsyncbody').hidden = !on; $('trainsyncnote').hidden = on;
 }
+// 「接続する」：トークンを確かめて残し、重みの一覧を読んで、同期を始める
 async function doConnect() {
   const token = $('gisttoken').value.trim();
   if (!token) { status('アクセストークンを入れてください。'); return; }

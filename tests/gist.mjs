@@ -1,5 +1,7 @@
 // Gist との送受信を、GitHub の代わりを立てて確かめる。Node だけで動く（通信はしない）
-import { connect, localWeights, openGist, readLogin, receive, removeWeights, send, syncOnce, weightLabel } from '../src/app/gist.js';
+import { connect, openGist, readLogin } from '../src/app/gist-api.js';
+import { syncOnce } from '../src/app/gist-sync.js';
+import { localWeights, receiveWeights, removeWeights, sendWeights, weightLabel } from '../src/app/gist-weights.js';
 import { KEYS } from '../src/data/storage-keys.js';
 import { check, finish } from './check.mjs';
 
@@ -23,26 +25,23 @@ globalThis.fetch = async (url, { method = 'GET', headers, body } = {}) => {
   return url.includes('/gists?') ? reply(gist ? [gist] : []) : reply(gist);
 };
 const rec = (id, t) => ({ id, t, me: 0, rows: [{ score: t, maxChain: 2 }] });
-const a = store({ [KEYS.settings]: { size: 30 }, [KEYS.replays]: [rec('a', 1)], [KEYS.nnSaves]: [{ id: 'w1', name: '甲', st: 'A' }, { id: 'w2', name: '乙', st: 'B' }], [KEYS.nn]: { st: 'cur' } });
-const b = store({ [KEYS.replays]: [rec('b', 2)], [KEYS.nnSaves]: [{ id: 'w1', name: '丙', st: 'C' }] });
+const a = store({ [KEYS.nnSaves]: [{ id: 'w1', name: '甲', st: 'A' }, { id: 'w2', name: '乙', st: 'B' }], [KEYS.nn]: { st: 'cur' } });
+const b = store({ [KEYS.nnSaves]: [{ id: 'w1', name: '丙', st: 'C' }] });
 
 let why = ''; try { await connect(a, 'bad'); } catch (e) { why = e.message; }
 check('違うトークンは理由を出して断る', why.includes('401') && readLogin(a) === null);
 await connect(a, 'good');
-const files = localWeights(a).map((w) => w.file), ko = files.find((f) => weightLabel(f) === '甲');
-await send(a, ['settings', 'records'], [ko]);
+const ko = localWeights(a).map((w) => w.file).find((f) => weightLabel(f) === '甲');
+await sendWeights(a, [ko]);
 check('秘密の Gist を作り、選んだ重みだけを送る', gist.public === false && Object.keys(gist.files).filter(weightLabel).join() === ko);
 check('トークンは Gist に送らない', !sent.join().includes('good') && !sent.join().includes('dicegame-gist'));
 await connect(b, 'good');
 check('別の端末は同じ Gist を見つける', readLogin(b).id === 'g1');
-await send(b, ['records'], []);
-const r = await receive(b, ['settings', 'records'], [ko]);
-check('受け取ると合わさる。番号が重なる重みは付け直す', r.ok && b.get(KEYS.settings).size === 30 && b.get(KEYS.replays).map((x) => x.id).join() === 'b,a'
-  && b.get(KEYS.nnSaves).map((s) => s.name).join() === '丙,甲' && new Set(b.get(KEYS.nnSaves).map((s) => s.id)).size === 2);
-await receive(a, ['records'], []);
-check('先に送った端末も、後の成績を受け取れる（消えていない）', a.get(KEYS.replays).map((x) => x.id).join() === 'b,a');
-await removeWeights(b, [ko, 'settings.json']);
-check('Gist の重みを消す。重み以外は消さない', !(await openGist(b)).files[ko] && !!gist.files['settings.json'] && b.get(KEYS.nnSaves).length === 2);
+const r = await receiveWeights(b, [ko]);
+check('受け取ると合わさる。番号が重なる重みは付け直す', r.ok && b.get(KEYS.nnSaves).map((s) => s.name).join() === '丙,甲' && new Set(b.get(KEYS.nnSaves).map((s) => s.id)).size === 2);
+await removeWeights(b, [ko, 'koroxmohu.txt']);
+check('Gist の重みを消す。重み以外は消さない', !(await openGist(b)).files[ko] && !!gist.files['koroxmohu.txt'] && b.get(KEYS.nnSaves).length === 2);
+
 // ---- 自動の同期 ----
 gist = null;
 const yes = () => true, ids = (s) => s.get(KEYS.replays).map((x) => x.id).sort().join();

@@ -1,5 +1,6 @@
 // 学習の窓の「保存した重み」：保存枠の一覧・保存・呼び出し・削除・ファイルの書き出しと読み込み
 import { $, audio } from './core.js';
+import { download } from './download.js';
 import { btnHtml, esc, miniBtn } from './html.js';
 import { loaded, trainer } from './train-state.js';
 import { MAX_SAVES } from '../data/limits.js';
@@ -34,15 +35,10 @@ function saved(r, tip) {
 // ファイルの書き出し・読み込みの釦の動きをつなぐ
 function bindFiles() {
   // ファイルに書き出す。名前に使えない文字は _ に
-  const download = ({ name, bytes }) => {
-    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
-    a.href = url; a.download = `${name.replace(/[\\/:*?"<>|]/g, '_')}.safetensors`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const exportFile = ({ name, bytes }) => download(`${name.replace(/[\\/:*?"<>|]/g, '_')}.safetensors`, bytes);
   let fileTarget = ''; // 読み込んだ重みの入れ先（'cur' は今の重み）
-  $('wexport').addEventListener('click', () => { const f = exportWeights(saveSel); if (f) { audio.sfx('ui'); download(f); } else alert('書き出す重みがありません。'); });
-  $('savelist').addEventListener('click', (e) => { const x = e.target.closest('[data-export]'), f = x && exportWeights(x.dataset.export); if (f) { audio.sfx('ui'); download(f); } });
+  $('wexport').addEventListener('click', () => { const f = exportWeights(saveSel); if (f) { audio.sfx('ui'); exportFile(f); } else alert('書き出す重みがありません。'); });
+  $('savelist').addEventListener('click', (e) => { const x = e.target.closest('[data-export]'), f = x && exportWeights(x.dataset.export); if (f) { audio.sfx('ui'); exportFile(f); } });
   $('wimport').addEventListener('click', () => { fileTarget = saveSel; $('wfile').click(); });
   $('wimportcur').addEventListener('click', () => { fileTarget = 'cur'; $('wfile').click(); });
   $('wfile').addEventListener('change', async (e) => {

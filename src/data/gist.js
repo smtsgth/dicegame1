@@ -1,4 +1,4 @@
-// GitHub の Gist を使う同期の定数。やり取りは ../app/gist.js
+// GitHub の Gist を使う同期の定数。やり取りは ../app/gist-api.js・gist-sync.js・gist-weights.js
 import { KEYS } from './storage-keys.js';
 
 export const GIST_API = 'https://api.github.com';

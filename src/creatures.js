@@ -19,6 +19,7 @@ const darken = (c, k) => new THREE.Color(c).lerp(new THREE.Color(0x000000), k);
 
 // 根元が太く先が細い、曲がった毛束の形。points 通る点、r 根元の太さ
 const _v = new THREE.Vector3();
+// 毛の1本の形（先が細くなる筒）。全部の毛で同じ形を使い回す
 function strandGeometry(points, r) {
   // 点を通るなめらかな曲線に沿って筒を作る
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
@@ -71,6 +72,7 @@ function materials(c, { fur, rough, feet }) {
 
 // 表の部品 part（と、その子）を作って parent に付ける
 const UP = new THREE.Vector3(0, 1, 0);
+// 体の部品（形 geo・色の材質 mat）を group に足し、位置などを決めて返す
 function addPart(parent, part, matOf) {
   // at 位置・scale 伸び縮み・rot 回転・dir 向ける方向・shadow 影を落とすか・parts この部品に付く子の部品
   const { at = [0, 0, 0], scale, rot, dir, shadow = true, parts = [] } = part;
