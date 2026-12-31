@@ -17,7 +17,11 @@ if (savedOpp) {
   };
 }
 const oppLevel = () => (isLevel(trainer.opp.level) ? trainer.opp.level : 'normal'); // 他のCPUの段階（知らない名前なら「ふつう」）
-export const levelName = (l = oppLevel()) => (l === 'custom' ? `カスタム（CPU${trainer.opp.slot + 1}）` : AI_LEVEL_NAMES[l]); // 段階の名前
+// 文の中で使う段階の名前。回数だけの名前には「先読み」を付ける
+export const levelName = (l = oppLevel()) => {
+  if (l === 'custom') return `カスタム（CPU${trainer.opp.slot + 1}）`;
+  return /回$/.test(AI_LEVEL_NAMES[l]) ? `先読み${AI_LEVEL_NAMES[l]}` : AI_LEVEL_NAMES[l];
+};
 // 試合の Worker へ渡す相手の指定：{ level, cfg }。カスタムのときは、CPU設定の細かい設定（slot 番目）をそのまま写して渡す
 export function oppSpec() {
   const level = oppLevel();
