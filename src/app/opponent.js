@@ -7,8 +7,8 @@ import { settings } from '../game/settings.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
 import { changed, trainer } from './train-state.js';
 
-// ---- 対戦相手（他の CPU）の選び方：強さの段階と、自己対戦か他の CPU との対戦か。端末に覚えておく ----
-trainer.opp = { mode: 'self', level: 'normal', slot: 0 };   // level：強さの段階か 'custom'（CPU設定の細かい設定で作った slot 番目のCPU）
+// ---- 対戦相手（他の CPU）の選び方：強さの段階と、相手の数・相手ごとの指定。端末に覚えておく（学習は自己対戦。相手は強さの測定とまねに使う） ----
+trainer.opp = { level: 'normal', slot: 0 };   // level：強さの段階か 'custom'（CPU設定の細かい設定で作った slot 番目のCPU）
 // 前に選んだ相手。知らない値は初期値に直してから使う
 const savedOpp = loadJSON(KEYS.nnOpp);
 const isLevel = (l) => l === 'custom' || !!AI_LEVELS[l]; // 選べる強さか
@@ -20,7 +20,7 @@ const foesOf = (o) => ({ count: Math.max(1, Math.min(MAX_FOES, o?.count | 0 || 3
 Object.assign(trainer.opp, foesOf(null));
 if (savedOpp) {
   trainer.opp = {
-    mode: savedOpp.mode === 'cpu' ? 'cpu' : 'self', level: isLevel(savedOpp.level) ? savedOpp.level : 'normal',
+    level: isLevel(savedOpp.level) ? savedOpp.level : 'normal',
     slot: Math.max(0, Math.min(7, savedOpp.slot | 0)), ...foesOf(savedOpp),
   };
 }

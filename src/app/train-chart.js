@@ -14,19 +14,16 @@ function line(g, vals, color) {
   vals.forEach((v, i) => g.lineTo(PAD + W * i / (vals.length - 1), PAD + H - H * v / top)); // 最初の lineTo は、始まりの点になる
   g.stroke();
 }
-// グラフを描く：自己対戦の平均得点と、通常の CPU と対戦した時のニューラルの得点（他の CPU との対戦で学習中は、直近 60 試合の移動平均）
+// グラフを描く：自己対戦の平均得点と、通常の CPU と対戦した時のニューラルの得点
 export function drawChart() {
   const g = $('trainchart').getContext('2d'), { width: W, height: H } = g.canvas;
   g.clearRect(0, 0, W, H);
   g.fillStyle = CHART.back; g.fillRect(0, 0, W, H);
   line(g, smooth(trainer.hist), CHART.self);
-  // 青い線：CPU と対戦して学習中なら移動平均、そうでなければ時々測った強さ
-  const useLive = trainer.opp.mode === 'cpu' && trainer.live.length > 1;
-  line(g, useLive ? smooth(trainer.live, 4) : trainer.evals.map((e) => e.nn), CHART.cpu);
+  line(g, trainer.evals.map((e) => e.nn), CHART.cpu); // 青い線：時々測った強さ
 }
-// 線の色の説明の HTML。vsCpu：他の CPU との対戦で学習中か、live：その記録があるか
-export function legendHtml(vsCpu, live) {
+// 線の色の説明の HTML
+export function legendHtml() {
   const key = (color, text) => `<span style="color:${color}">━</span> ${text}`;
-  return key(CHART.self, vsCpu ? '学習中の対戦の得点' : '自己対戦の平均得点') + '　' +
-    key(CHART.cpu, live ? '直近60試合のニューラルネットの平均得点' : '他のCPUと対戦した時のニューラルネットの得点');
+  return key(CHART.self, '自己対戦の平均得点') + '　' + key(CHART.cpu, '他のCPUと対戦した時のニューラルネットの得点');
 }

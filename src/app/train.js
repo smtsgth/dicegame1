@@ -8,7 +8,7 @@ import { audio, fx } from './core.js';
 import { toTitle } from './flow.js';
 import { playGame } from './selfplay.js';
 import { isMimic, toSamples, transferList } from './packing.js';
-import { foeLabel, foeSpecs, levelName, oppSpec } from './opponent.js';
+import { foeSpecs, levelName, oppSpec } from './opponent.js';
 import { changed, ctl, mean, trainer } from './train-state.js';
 import { loadBrain } from './weight-slots.js';
 import { bestInfo, save, trackBest } from './weights.js';
@@ -152,7 +152,7 @@ export const mimicKind = () => (trainer.updates < IMITATE_UPDATES / 3 ? 'imitate
 function statusText(m) {
   if (m === 'eval') return '強さを測っています…';
   if (trainer.phase === 'imitate') return MIMIC_TEXT[mimicKind()].replace('{level}', levelName());
-  return trainer.opp.mode === 'cpu' ? `${foeLabel()}と対戦して学習中…` : '自己対戦で学習中…';
+  return '自己対戦で学習中…';
 }
 
 // 強さを測る：先読みありで通常CPUと EVAL_GAMES 試合して、ニューラルとCPUの平均得点を記録する。ベストの重みも更新
@@ -195,14 +195,8 @@ async function recordUpdate({ kind, scores }, my) {
   if (graduated) { trainer.phase = 'self'; ctl.learner = null; }
   if (measure) { trainer.status = statusText('eval'); changed(); await evaluate(my); }
 }
-// 他の CPU と対戦した結果を、直近 60 試合ぶん残す（画面の勝率とグラフ用）
-function recordMatches(rs) {
-  for (const { scores: [nn, ...others] } of rs) trainer.recent.push({ nn, opp: mean(others), win: nn > Math.max(...others) });
-  trainer.recent.splice(0, Math.max(0, trainer.recent.length - 60));
-  trainer.live.push(mean(trainer.recent.map((x) => x.nn)));
-}
-// いま学ぶ試合の種類：まねの段階（imitate・dagger・distill）か、対戦の相手（cpu・self）
-const lessonKind = () => (trainer.phase === 'imitate' ? mimicKind() : trainer.opp.mode === 'cpu' ? 'cpu' : 'self');
+// いま学ぶ試合の種類：まねの段階（imitate・dagger・distill）か、自己対戦
+const lessonKind = () => (trainer.phase === 'imitate' ? mimicKind() : 'self');
 // 学習の流れ。1 回の更新ぶんの試合を、いまの重みで回して学ぶのをくり返す。学んでいる間に次の試合を回しておく（重みは 1 回ぶん古いまま遊ぶ）。
 // my：始めた回の番号（gen と違えば、止められた後なので終わる）
 async function loop(my) {
@@ -221,8 +215,7 @@ async function loop(my) {
     const rs = await playing; if (gen !== my) return;
     if (isMimic(kind) && trainer.phase !== 'imitate') continue; // 学ぶ段階が変わった：古いまねの試合は使わない
     trainer.games += rs.length;
-    if (kind === 'cpu') recordMatches(rs);
-    pend = { done: learn(rs, kind), kind, scores: rs.map((r) => (kind === 'cpu' ? r.scores[0] : mean(r.scores))) };
+    pend = { done: learn(rs, kind), kind, scores: rs.map((r) => mean(r.scores)) };
     changed();
     if (!pool.length) await tick();
   }

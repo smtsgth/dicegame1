@@ -485,19 +485,18 @@
   <div class="aiend"><button id="aiback" class="big alt" title="この窓で変えた所を取り消して、開く前に戻す">戻る<small>（変更を取り消す）</small></button><button id="aiclose" class="big">決定</button></div>
 </div></div>
 
-<!-- ニューラルネットCPUの学習の窓（学習のしかた・先読み・並列数・保存した重み・重み対抗戦・成績のグラフ） -->
+<!-- ニューラルネットCPUの学習の窓（対戦相手・先読み・並列数・保存した重み・重み対抗戦・成績のグラフ） -->
 <div id="trainpanel" class="overlay hidden"><div class="panel">
   <h2>ニューラルネットCPUの学習</h2>
   <p class="note">画面に描かず、ゲームの中身だけを高速で回して学びます。まず選んだ設定のCPUのまねで基礎を作り、そのあと対戦で育てます。学習中はこのタブを開いたままにしてください。重みはこの端末に保存されます。</p>
   <!-- 学習の設定と状況は、設定の窓と同じく組に分けて見せる -->
   <div class="settings traingroups">
-    <fieldset class="sgroup"><legend>学習のしかた・対戦相手</legend>
-      <label>学習のしかた <select id="trainmode"><option value="self">自己対戦</option><option value="cpu">他のCPUと対戦</option></select></label>
-      <label>他のCPUの設定 <select id="trainlevel"></select><button id="trainaibtn" type="button" class="mini">細かく設定…</button><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">他のCPUと対戦して学ぶとき・強さを測るとき・まねをするときの相手です。</span></label>
+    <fieldset class="sgroup"><legend>対戦相手</legend>
+      <label>他のCPUの設定 <select id="trainlevel"></select><button id="trainaibtn" type="button" class="mini">細かく設定…</button><span id="trainslotrow" hidden><span class="note lvnote">カスタム：「細かく設定」で作ったCPUをそのまま相手にします。どのCPUを使うか選んでください。</span><select id="trainslot"></select></span><span class="note lvnote">強さを測るとき・まねをするときの相手です。</span></label>
       <div class="swide" id="trainfoes">
     <label class="pickhead">対戦相手の数 <span id="trainfoesnval"></span><input id="trainfoesn" type="range" min="1" max="7" step="1" value="3" /></label>
     <div id="trainfoelist"></div>
-    <p class="note">相手ごとのCPUと重みは、「他のCPUと対戦」で学ぶ時と、強さを測る時に使います。自己対戦やまねの段階では、数だけが変わります。</p>
+    <p class="note">相手ごとのCPUと重みは、強さを測る時に使います。学習（まねと自己対戦）では、数だけが変わります。</p>
   </div>
     </fieldset>
     <fieldset class="sgroup"><legend>ニューラルネットの先読み</legend>
