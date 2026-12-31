@@ -231,7 +231,7 @@ body.maplarge #songtoast { top: 324px; }
 #picker, #setsumlist { box-sizing: border-box; background: rgba(255,255,255,.86); border-radius: 14px; padding: 8px 14px; color: var(--ink); box-shadow: 0 3px 12px rgba(30,40,70,.18); }
 #picker { display: flex; align-items: center; gap: 6px 20px; text-align: center; }
 #picker .abstats { margin: 0; }
-#picker.dim, #species.dim { opacity: .4; }
+#picker[hidden], #species[hidden] { display: none; }
 #pickname { font-weight: bold; }
 #colors { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
 #title #creditbtn { margin: 0; }

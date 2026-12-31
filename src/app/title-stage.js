@@ -7,6 +7,8 @@ import { creatures, dice, liftDie, worldX, worldZ } from '../game/board.js';
 import { buildBoard } from './build.js';
 import { $, cam, camera, scene } from './core.js';
 import { pick } from './picker.js';
+import { opt } from './options.js';
+import { effect } from './signal.js';
 import { G } from './state.js';
 import { menu } from './title-menu.js';
 
@@ -43,7 +45,7 @@ export function setupTitleScene() {
 // 画面に入れたい点：サイコロの手前の札のまわりと、生き物の頭
 function edgePoints() {
   const { side, head } = TITLE_VIEW;
-  return allDice().flatMap(({ x, z, lv }) => [-side, side].flatMap((s) => [[x + s, 0, z + side], [x + s, lv + head, z]]));
+  return (pick.group.visible ? allDice() : menu.dice).flatMap(({ x, z, lv }) => [-side, side].flatMap((s) => [[x + s, 0, z + side], [x + s, lv + head, z]]));
 }
 // 上の題名と下の表示にはさまれた、釦を置ける縦の範囲 [上, 下]（ピクセル）
 function freeBand() {
@@ -84,3 +86,5 @@ function layout() {
 // 画面や、上下の表示の大きさが変わったら合わせ直す
 const watcher = new ResizeObserver(layout);
 for (const id of ['title', 'ttlhead', 'ttlfoot']) watcher.observe($(id));
+// 「あなた」の有り無しが変わったら、写す範囲が変わるので合わせ直す（picker.js が隠した後に動く）
+effect(() => { opt('control'); layout(); });
