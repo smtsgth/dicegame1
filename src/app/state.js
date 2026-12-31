@@ -17,3 +17,5 @@ export const G = {
   training: false, // 画面を描かない対戦学習中（src/app/train.js）
   fitD: 0, // 視点がこれより近づかない距離（ふつうは盤面全体が収まる距離）
 };
+// 盤面が動いている場面か（試合中と、タイトル画面の後ろの対戦）
+export const live = () => G.state === 'play' || G.state === 'title';

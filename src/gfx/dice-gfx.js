@@ -33,15 +33,38 @@ export function makeDiceAtlas(renderer) {
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // 斜めから見てもぼやけにくく
   return tex;
 }
-// 立方体の形（少し小さめ）を作り、面ごとに、アトラスの該当する目の UV を割り当てる
-export function makeDiceGeometry() {
-  const geo = new THREE.BoxGeometry(DIE_FACE.size, DIE_FACE.size, DIE_FACE.size);
-  const uv = geo.attributes.uv;
+// 角を丸くする：面を 5×5 に分けた立方体の点を、ふちに寄せてから、内側の小さな立方体から半径 r の所へ動かす
+function roundBox(size, r) {
+  const geo = new THREE.BoxGeometry(size, size, size, 5, 5, 5), pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+  const h = size / 2, core = h - r, step = size / 5;
+  const at = [-h, -h + r / 2, -core, core, h - r / 2, h]; // 分け目の新しい場所（丸める帯に点を集める）
+  const move = (v) => at[Math.round((v + h) / step)];
+  const p = new THREE.Vector3(), c = new THREE.Vector3(), face = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i); face.fromBufferAttribute(nor, i);
+    const old = [p.x, p.y, p.z];
+    p.set(move(p.x), move(p.y), move(p.z));
+    // 目の絵がずれないように、UV も同じだけ動かす（面の中で動いた分。向きは元の点との対応で決まる）
+    const uAxis = face.x ? 2 : 0, vAxis = face.y ? 2 : 1, was = [uv.getX(i), uv.getY(i)];
+    const now = [uAxis, vAxis].map((a, k) => { const dir = Math.sign((was[k] - 0.5) * old[a]) || 1; return 0.5 + dir * p.getComponent(a) / size; });
+    uv.setXY(i, Math.abs(old[uAxis]) < 1e-6 ? was[0] : now[0], Math.abs(old[vAxis]) < 1e-6 ? was[1] : now[1]);
+    c.copy(p).clampScalar(-core, core);
+    p.sub(c).normalize();
+    nor.setXYZ(i, p.x, p.y, p.z);
+    p.multiplyScalar(r).add(c);
+    pos.setXYZ(i, p.x, p.y, p.z);
+  }
+  return geo;
+}
+// 立方体の形（少し小さめ）を作り、面ごとに、アトラスの該当する目の UV を割り当てる。round：角を丸くする
+export function makeDiceGeometry(round = false) {
+  const geo = round ? roundBox(DIE_FACE.size, DIE_FACE.bevel) : new THREE.BoxGeometry(DIE_FACE.size, DIE_FACE.size, DIE_FACE.size);
+  const uv = geo.attributes.uv, each = uv.count / 6; // 1面の点の数
   // 立方体の面 f に、目 v のマスの範囲を割り当てる
   for (let f = 0; f < 6; f++) {
     const v = FACE_ORDER[f], col = (v - 1) % 3, row = Math.floor((v - 1) / 3);
-    for (let i = 0; i < 4; i++) {
-      const k = f * 4 + i;
+    for (let i = 0; i < each; i++) {
+      const k = f * each + i;
       // 元の絵の座標（0〜1）を、並べた絵の (col, row) のマスへ縮めて移す
       uv.setXY(k, (col + uv.getX(k)) / 3, (1 - row + uv.getY(k)) / 2);
     }

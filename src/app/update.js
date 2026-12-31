@@ -141,6 +141,9 @@ function tickReady(dt) {
     view.bigText('GO!', 3); view.audio.sfx('ui', 1); view.audio.sfx('match', 0.8, 6, 1);
   } else if (cd.show) { view.bigText(String(cd.show), 2); view.audio.sfx('ui', 0.9); }
 }
+// サイコロと生き物を 1 コマ進める（タイトル画面の後ろの対戦も、これを使う）
+export function updateBoard(dt) { updateDice(dt); updateCreatures(dt); }
+
 // 1コマ（dt 秒）進める。ready ならカウントダウン、play なら 時計 → サイコロ → 生き物 → 終了判定 の順。
 // 画面の部品に触る所はすべて view 経由（学習・Node では何もしない）
 export function update(dt) {
@@ -154,8 +157,7 @@ export function update(dt) {
   ({ elapsed: G.elapsed, level: G.level, spawnTimer: G.spawnTimer } = tk.clock);
   for (let i = 0; i < tk.spawns; i++) spawnDie();
 
-  updateDice(dt);
-  updateCreatures(dt);
+  updateBoard(dt);
 
   G.fill = boardFill();
   if (G.tut || G.pz) return;
@@ -164,7 +166,7 @@ export function update(dt) {
 }
 
 // 湧き上がりを1つ起こす（小さい状態の rising で作り、大きくなったら普通のサイコロになる）
-function spawnDie() {
+export function spawnDie() {
   // 場所は PureScript が決める（空いたマス。生き物がいるマスと移動中に離れたばかりのマスは避ける）
   const spot = spawnSpot();
   if (spot) {

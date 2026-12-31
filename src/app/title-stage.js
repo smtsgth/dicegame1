@@ -10,6 +10,7 @@ import { pick } from './picker.js';
 import { opt } from './options.js';
 import { effect } from './signal.js';
 import { G } from './state.js';
+import { demoAI, resetDemo } from './title-demo.js';
 import { menu } from './title-menu.js';
 
 // 並べたサイコロと生き物の入れ物。タイトルの間だけ見せる（render.js）
@@ -22,7 +23,8 @@ const allDice = () => [...menu.dice, ...pick.dice];
 // 並べたサイコロの場所と、その手前・まわりに散らしたサイコロを片づけ、足場の無くなった生き物は残ったサイコロへ移す
 function clearRoom() {
   const own = allDice(), wide = Math.max(...own.map((d) => Math.abs(d.x))) + CLEAR.side, back = Math.min(...own.map((d) => d.z)) - CLEAR.back;
-  for (const d of [...dice]) if (Math.abs(worldX(d.x)) < wide && worldZ(d.z) > back) { liftDie(d); dice.delete(d); }
+  G.keepOut = (x, z) => Math.abs(worldX(x)) < wide && worldZ(z) > back; // 後ろの対戦も、この場所には入らない
+  for (const d of [...dice]) if (G.keepOut(d.x, d.z)) { liftDie(d); dice.delete(d); }
   const free = [...dice];
   for (const c of creatures) {
     if (!free.length) break;
@@ -32,13 +34,14 @@ function clearRoom() {
 }
 // タイトルの盤面を作る（始めて開いた時・ゲームから戻った時・景色の量を変えた時）
 export function setupTitleScene() {
-  // まわりで遊ばせる CPU（色は毎回ちがう）
-  const demo = SPECIES.slice(0, TITLE_BOARD.demo).map((s, i) => ({ name: s.name, isAI: true, species: i, color: Math.floor(Math.random() * 5) }));
+  // まわりで対戦する CPU（色は毎回ちがう）
+  const demo = SPECIES.slice(0, TITLE_BOARD.demo).map((s, i) => ({ name: s.name, isAI: true, species: i, color: Math.floor(Math.random() * 5), ai: demoAI() }));
   buildBoard(TITLE_BOARD.size, TITLE_BOARD.density, demo);
   G.human = null;
   for (const c of creatures) c.label.visible = false;
   layout();
   clearRoom();
+  resetDemo();
 }
 
 // ---- 視点 ----

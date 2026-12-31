@@ -16,7 +16,6 @@
 <link rel="modulepreload" href="src/main.js">
 <link rel="modulepreload" href="src/data/display.js">
 <link rel="modulepreload" href="src/ai.js">
-<link rel="modulepreload" href="src/game/constants.js">
 <link rel="modulepreload" href="src/game/rng.js">
 <link rel="modulepreload" href="src/game/settings.js">
 <link rel="modulepreload" href="src/game/orient.js">
@@ -32,6 +31,7 @@
 <link rel="modulepreload" href="src/app/setup.js">
 <link rel="modulepreload" href="src/app/match.js">
 <link rel="modulepreload" href="src/app/actions.js">
+<link rel="modulepreload" href="src/app/title-demo.js">
 <link rel="modulepreload" href="src/app/update.js">
 <link rel="modulepreload" href="src/app/creature-pose.js">
 <link rel="modulepreload" href="src/app/render.js">
@@ -57,6 +57,7 @@
 <link rel="modulepreload" href="src/app/later.js">
 <link rel="modulepreload" href="src/app/ghost.js">
 <link rel="modulepreload" href="src/ps.js">
+<link rel="modulepreload" href="src/game/constants.js">
 <link rel="modulepreload" href="src/data/storage-keys.js">
 <link rel="modulepreload" href="src/game/storage.js">
 <link rel="modulepreload" href="vendor/three.module.min.js">
@@ -74,6 +75,7 @@
 <link rel="modulepreload" href="src/data/motion.js">
 <link rel="modulepreload" href="src/app/carry.js">
 <link rel="modulepreload" href="src/app/die-moves.js">
+<link rel="modulepreload" href="src/app/ai-slot.js">
 <link rel="modulepreload" href="src/game/tricks.js">
 <link rel="modulepreload" href="src/game/nn.js">
 <link rel="modulepreload" href="src/game/progress.js">
@@ -103,7 +105,6 @@
 <link rel="modulepreload" href="src/app/puzzle-store.js">
 <link rel="modulepreload" href="src/data/songs.js">
 <link rel="modulepreload" href="src/app/ai-summary.js">
-<link rel="modulepreload" href="src/app/ai-slot.js">
 <link rel="modulepreload" href="src/app/part-volume.js">
 <link rel="modulepreload" href="src/app/signal.js">
 <link rel="modulepreload" href="src/data/title-stage.js">
@@ -355,6 +356,8 @@
         <select id="camfix" data-seg><option value="follow" data-s="追いかける">生き物を追いかける</option><option value="fix" data-s="固定">固定（盤面全体を見渡す）</option></select><small class="hint">ゲーム中も G キー / 📌 で切り替え</small></label>
       <label>拡大の制限
         <select id="camlimit" data-seg><option value="on">あり</option><option value="off">なし</option></select><small class="hint">あり：いちばん拡大しても盤面全体が見える　なし：生き物のすぐ近くまで拡大できる</small></label>
+      <label>サイコロの角
+        <select id="dieshape" data-seg><option value="square">角</option><option value="round">丸</option></select></label>
       <label>消える時の演出
         <select id="fxlevel" data-seg><option value="full">はなやか</option><option value="calm">控えめ</option></select></label>
       <label>画質

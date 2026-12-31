@@ -1,13 +1,12 @@
 // 入口：画面の部品（src/app/）を読み込み、タイトル画面を出して、毎フレーム ゲームを進めて描く
 // 部品の分け方は README の「ファイル構成」を参照
 // ---- ゲームの決まり（画面に触れない部分） ----
-import { AI_PREVIEW, DEMO_WALK, FRAME_CAP } from './data/display.js';
+import { AI_PREVIEW, FRAME_CAP } from './data/display.js';
 import { aiStats } from './ai.js';
-import { DIRS } from './game/constants.js';
 import { seedRandom } from './game/rng.js';
 import { settings } from './game/settings.js';
 import { faceToward, topValue } from './game/orient.js';
-import { N, at, createDie, creatureAt, creatures, dice } from './game/board.js';
+import { N, at, createDie, creatures, dice } from './game/board.js';
 import { psStats } from './game/cpu.js';
 import { pzSteps } from './game/puzzle-data.js';
 import { LESSONS } from './data/lessons.js';
@@ -20,7 +19,8 @@ import './app/seg.js';
 import { $, audio, autoResolution, cam, camera, renderer, scene } from './app/core.js';
 import { removeDie } from './app/setup.js';
 import { checkMatch } from './app/match.js';
-import { act, startMove } from './app/actions.js';
+import { act } from './app/actions.js';
+import { demoTick } from './app/title-demo.js';
 import { update } from './app/update.js';
 import { humanTrick } from './app/creature-pose.js';
 import { render } from './app/render.js';
@@ -68,22 +68,13 @@ function aiPreviewTick(dt) {
   if (aiPvMesh) aiPvMesh.rotation.y += dt * AI_PREVIEW.spin;
   aiPvRenderer.render(aiPvScene, aiPvCam);
 }
-// タイトルの生き物をのんびり歩かせる：止まっていたら、時々となりのサイコロの上へ
-function demoWalk(c, dt) {
-  if (c.anim && c.anim.type === 'move') { c.anim.t += dt / c.anim.dur; if (c.anim.t >= 1) c.anim = null; }
-  else if (!c.anim && Math.random() < dt * DEMO_WALK) {
-    const dir = Math.floor(Math.random() * 4), [dx, dz] = DIRS[dir];
-    c.facing = dir;
-    if (at(c.x + dx, c.z + dz) && !creatureAt(c.x + dx, c.z + dz, c)) startMove(c, c.x + dx, c.z + dz, 'walk');
-  }
-}
-// タイトル画面の毎フレーム：まわりの生き物と、メニュー・生き物選びのサイコロの上の生き物を動かす
+// タイトル画面の毎フレーム：後ろの盤面の対戦と、メニュー・生き物選びのサイコロの上の生き物を動かす
 function titleTick(dt) {
-  for (const c of creatures) demoWalk(c, dt);
+  demoTick(dt);
   menuTick(dt); pickTick(dt);
   if (aiPanelOpen()) aiPreviewTick(dt);
 }
-// 毎フレームの本体：学習中・設定窓が開いている間は何もせず、そうでなければ ゲームを進める → 描く → HUD を更新、の順に動かす。タイトルでは、デモの生き物をのんびり歩かせる
+// 毎フレームの本体：学習中・設定窓が開いている間は何もせず、そうでなければ ゲームを進める → 描く → HUD を更新、の順に動かす。タイトルでは、後ろの盤面で CPU が対戦する
 function loop(now) {
   // 窓が盤面をおおっている間（設定・一時停止・結果など）は、2コマに1回だけ描いて、描く負荷と電池の減りを抑える
   const covered = windowOpen();

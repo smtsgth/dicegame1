@@ -5,7 +5,7 @@ import { DIRS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { at, liftDie, placeDie } from '../game/board.js';
 import { grabbable, placeTarget, throwTarget } from '../game/rules.js';
-import { G } from './state.js';
+import { live } from './state.js';
 import { checkMatch, hearVol } from './match.js';
 import { diePos, rollAxis } from './die-moves.js';
 import { diePose } from './die-pose.js';
@@ -34,7 +34,7 @@ export function grabDie(c, dir) {
   liftDie(d);
   d.anim = { type: 'held', t: 0, dur: GRAB.secs, p0, by: c };
   d.owner = c.id; c.held = d;
-  const below = at(x, z); if (below && G.state === 'play') checkMatch(below); // 下のサイコロが顔を出す
+  const below = at(x, z); if (below && live()) checkMatch(below); // 下のサイコロが顔を出す
   view.audio.sfx('climb', r.vol);
   return true;
 }

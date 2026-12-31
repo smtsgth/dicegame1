@@ -5,7 +5,7 @@ import { rand } from '../game/rng.js';
 import { endFill } from '../game/settings.js';
 import { N, at, createDie, creatures, dice, inBounds, isTop, liftDie, resetBoard, setCreatures } from '../game/board.js';
 import { SPECIES } from '../creatures.js';
-import { G } from './state.js';
+import { live } from './state.js';
 import { checkMatch } from './match.js';
 import { view } from './view.js';
 
@@ -15,7 +15,7 @@ export function removeDie(d) {
   liftDie(d);
   dice.delete(d);
   // 積んであったサイコロが消えたら、下のサイコロが顔を出す
-  if (wasTop && G.state === 'play') { const below = at(d.x, d.z); if (below) checkMatch(below); }
+  if (wasTop && live()) { const below = at(d.x, d.z); if (below) checkMatch(below); }
 }
 
 // 前の試合の生き物を、画面の部品ごと片づける

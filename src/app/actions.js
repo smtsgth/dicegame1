@@ -1,11 +1,11 @@
 // 生き物の行動：判定（PureScript）で決まった行動どおりに、生き物とサイコロを動かし、音を出す
 import { ACT_VOL, LEAP, WALK_UP } from '../data/moves.js';
-import { HOP_TIME, WALK_TIME } from '../game/constants.js';
+import { DIRS, HOP_TIME, WALK_TIME } from '../game/constants.js';
 import { at, colAt } from '../game/board.js';
 import { decideAct } from '../game/rules.js';
 import { grabDie, placeHeld, throwDie } from './carry.js';
 import { jumpArcMin, startFlip, startRoll, startSlide } from './die-moves.js';
-import { G } from './state.js';
+import { G, live } from './state.js';
 import { hearVol } from './match.js';
 import { view } from './view.js';
 import { rep, recAct } from './replay.js';
@@ -59,11 +59,18 @@ const DO = {
   throw: (c, a, { dir }) => throwDie(c, dir),
   place: (c, a, { dir }) => placeHeld(c, dir), // Shift+K：持っていればそっと置く
 };
+// 行動 a で、生き物かサイコロがメニューの場所（G.keepOut）へ入るか
+function entersMenu(a, dir) {
+  if (!G.keepOut || a.x === undefined) return false;
+  const [dx, dz] = DIRS[dir], far = a.kind === 'push' ? a.dist : 0;
+  return G.keepOut(a.x, a.z) || G.keepOut(a.x + dx * far, a.z + dz * far);
+}
 // 実際に動かす部分。何が起きるかは decideAct（src/game/rules.js の窓口から PureScript）が決め、ここは上の表のとおりに動きと音を始める
 export function actRaw(c, dir, mode = 'normal', dist = 2) {
-  if (G.state !== 'play' || c.anim || c.tricks || c.faint) return false; // 技を決めている間・倒れている間は動かない
+  if (!live() || c.anim || c.tricks || c.faint) return false; // 技を決めている間・倒れている間は動かない
   c.facing = dir;
   const o = { here: at(c.x, c.z), dir, vol: hearVol(c) }, a = decideAct(c, dir, mode, dist);
+  if (G.state === 'title' && entersMenu(a, dir)) return false; // タイトルでは、メニューの場所へ入らない
   return DO[a.kind](c, a, o);
 }
 

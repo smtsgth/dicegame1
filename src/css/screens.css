@@ -398,9 +398,6 @@ body.maplarge #songtoast { top: 324px; }
 .settings details.sgroup { display: block; }
 #restore summary, #sync summary { cursor: pointer; font-size: 13px; font-weight: bold; color: var(--orange); }
 #restore[open] summary, #sync[open] summary { margin-bottom: 8px; }
-/* 復元保存の区分：1つずつが横幅いっぱいの、押すと選ぶ・外す釦（色は mobile-settings.css の選ぶ釦と同じ） */
-#xfergroups small { display: block; margin-top: 2px; font-size: 12px; font-weight: normal; color: var(--ink-note); }
-#xfergroups button.on small { color: var(--brown); }
 .xferbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 10px; }
 .xferbtns .big { margin: 0; }
 #restore > .big { display: block; margin: 0 auto; }
