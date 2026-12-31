@@ -1,10 +1,10 @@
-// 「Gist で送受信」の窓：アクセストークンでつなぎ、設定・成績・重みを選んで送る／受け取る、Gist の重みを消す。通信は gist.js
+// 設定の窓の「同期」の欄：アクセストークンでつなぎ、設定・成績・重みを選んで送る／受け取る、Gist の重みを消す。通信は gist.js
 import { GIST_FILES } from '../data/gist.js';
 import { $, audio } from './core.js';
 import { esc } from './html.js';
 import { connect, disconnect, localWeights, openGist, readLogin, receive, removeWeights, send, weightLabel } from './gist.js';
 
-const BUTTONS = ['gistconnect', 'gistdisconnect', 'gistsend', 'gistget', 'gistdel', 'gistclose'];
+const BUTTONS = ['gistconnect', 'gistdisconnect', 'gistsend', 'gistget', 'gistdel'];
 const status = (text) => { $('giststatus').textContent = text; };
 const checked = (id) => [...$(id).querySelectorAll('input:checked')].map((e) => e.value);
 const rows = (list, none) => list.map(([value, name]) => `<label><input type="checkbox" value="${esc(value)}" /><span>${esc(name)}</span></label>`).join('') || `<p class="note">${none}</p>`;
@@ -50,11 +50,10 @@ async function doReceive() {
     const note = lack.length ? `Gist に${lack.join('・')}はまだありません。` : '';
     if (!r.ok) { status('受け取れませんでした（この端末の保存場所がいっぱいです）。元のままです。'); return; }
     if (!r.count) { status(note); return; }
-    status(`受け取りました。${note}${r.dropped ? `重み ${r.dropped} 個は、枠がいっぱいで入りませんでした。` : ''}読み込み直すと使えます。`);
     audio.sfx('ui');
-    // 読み込み直すまでは、画面が持っている前の値で上書きしないように、ほかの操作をさせない
-    $('gistmain').hidden = $('gistclose').hidden = true;
-    $('gistreload').hidden = false;
+    // 画面が持っている前の値で上書きしないように、知らせたらすぐ読み込み直す
+    alert(`受け取りました。${note}${r.dropped ? `重み ${r.dropped} 個は、枠がいっぱいで入りませんでした。` : ''}画面を読み込み直します。`);
+    location.reload();
   });
 }
 async function doDelete() {
@@ -71,26 +70,19 @@ async function doConnect() {
     $('gisttoken').value = ''; showLogin(); await refresh(); status('つながりました。');
   });
 }
+// 設定の窓を開いた時：つないでいれば、重みの一覧を読み直す
 function open() {
-  audio.sfx('ui'); status(''); showLogin();
-  $('gistpanel').classList.remove('hidden');
+  status(''); showLogin();
   if (readLogin(localStorage)) run('Gist を読んでいます…', async () => { await refresh(); status(''); });
 }
-const close = () => { audio.sfx('ui'); $('gistpanel').classList.add('hidden'); };
 
 // Claude のアーティファクトの中からは GitHub へ通信できないので、使えないことを示す
-if (window.claude?.use) { $('gistbtn').disabled = true; $('gisthint').textContent = 'Gist の送受信は、このページでは使えません（公開版のページで使えます）'; }
-$('gistbtn').addEventListener('click', open);
-$('gistclose').addEventListener('click', close);
+if (window.claude?.use) {
+  $('gisthint').textContent = '同期は、このページでは使えません（公開版のページで使えます）';
+  $('gistlogin').hidden = $('gistmain').hidden = true;
+} else $('setbtn').addEventListener('click', open);
 $('gistconnect').addEventListener('click', doConnect);
 $('gistdisconnect').addEventListener('click', () => { disconnect(localStorage); showLogin(); status('接続を解除して、この端末のトークンを消しました。'); });
 $('gistsend').addEventListener('click', doSend);
 $('gistget').addEventListener('click', doReceive);
 $('gistdel').addEventListener('click', doDelete);
-$('gistreload').addEventListener('click', () => location.reload());
-// 開いている間は、キーをゲームや設定の窓に渡さない
-window.addEventListener('keydown', (e) => {
-  if ($('gistpanel').classList.contains('hidden')) return;
-  e.stopImmediatePropagation();
-  if (e.code === 'Escape' && !busy && !$('gistclose').hidden) { e.preventDefault(); close(); }
-}, true);
