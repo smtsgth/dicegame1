@@ -78,7 +78,7 @@ for (const [pre, id, key, d] of [
   $(pre + 'minus').addEventListener('click', () => stepOption(id, key, -d));
   $(pre + 'plus').addEventListener('click', () => stepOption(id, key, d));
 }
-for (const [id, key] of [['fxlevel', 'fxLevel'], ['onerange', 'oneRange'], ['control', 'control'], ['quality', 'quality'], ['shadows', 'shadows'], ['dieshape', 'dieShape']]) bindSelect(id, key);
+for (const [id, key] of [['fxlevel', 'fxLevel'], ['onerange', 'oneRange'], ['control', 'control'], ['quality', 'quality'], ['shadows', 'shadows'], ['dieshape', 'dieShape'], ['titledemo', 'titleDemo']]) bindSelect(id, key);
 effect(() => { setDiceRound(opt('dieShape') === 'round'); });
 
 // ---- 説明の文と「初期値」釦 ----
@@ -103,6 +103,8 @@ effect(() => {
 // 画質と影を画面へ
 effect(() => { opt('quality'); opt('shadows'); applyQuality(); });
 $('quality').addEventListener('change', () => { if (G.state === 'title') setupTitleScene(); }); // 景色の量が変わるので、タイトルの背景も作り直す
+// 後ろの対戦の有り無し：生き物を作り直す
+$('titledemo').addEventListener('change', () => { if (G.state === 'title') setupTitleScene(); });
 // 視点固定：距離も変わるので、切り替えは camera.js で行う
 effect(() => { $('camfix').value = opt('camFix') ? 'fix' : 'follow'; });
 $('camfix').addEventListener('change', (e) => setCamFix(e.target.value === 'fix', true));

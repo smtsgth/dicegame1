@@ -94,5 +94,6 @@ export const LENS = { fov: 45, near: 0.1 }; // カメラ：縦の画角（度）
 export const AI_PREVIEW = { size: 120, eye: [0, 1.0, 2.6], look: [0, 0.42, 0], spin: 0.9, mark: { y: 0.45, size: 0.8 } };
 // 「続ける」の釦の後ろの絵：画角・正面から横へ回す角度・見下ろす角度・距離・足元より上を見る高さ・大きさ（ピクセル）・絵の質
 export const PAUSE_SHOT = { fov: 38, turn: 0.5, tilt: 0.62, dist: 6.2, up: 0.5, size: 180, jpeg: 0.9 };
+export const IDLE_WALK = 0.8; // 対戦なしの時に、題名画面の生き物が1秒に歩き出す割合
 export const DEMO_WALK = 0.15; // 題名画面の生き物が、思考とは別に、1秒にでたらめに動く割合
 export const FRAME_CAP = { play: 0.05, replay: 0.1 }; // 1コマで進める時間の上限（秒）。別の窓から戻った時などに、一気に進まないように
