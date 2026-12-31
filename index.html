@@ -384,7 +384,7 @@
       <button id="xferload" type="button" class="big" hidden>復元する</button>
     </details>
     <!-- 同期：GitHub の Gist を通して、端末の間でやり取りする（中身は src/app/gist-ui.js） -->
-    <fieldset class="sgroup" id="sync"><legend>同期</legend>
+    <details class="sgroup" id="sync"><summary>同期</summary>
       <small class="hint" id="gisthint">GitHub の Gist を通して、端末の間で、設定と成績を自動で、重みは選んで共有します</small>
     <div id="gistlogin">
       <p class="note">GitHub の<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">アクセストークン</a>を作り（Account permissions の Gists を Read and write にする）、下に貼り付けます。使う端末ごとに1回です。</p>
@@ -399,7 +399,7 @@
         <div class="xferbtns"><button id="gistdisconnect" type="button" class="mini">接続を解除</button></div>
     </div>
     <p class="note" id="giststatus" role="status"></p>
-    </fieldset>
+    </details>
   </div>
   <button id="setclose" class="big">閉じる</button>
 </div></div>
