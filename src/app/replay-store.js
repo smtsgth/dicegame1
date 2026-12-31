@@ -37,7 +37,7 @@ export function addRecord(entry) {
   const list = prune([entry, ...listRecords()]);
   while (!saveJSON(KEYS.replays, list) && shrink(list));
 }
-// 1件を消す。番号を控えて、同期や引き継ぎで戻ってこないようにする
+// 1件を消す。番号を控えて、同期や復元で戻ってこないようにする
 export function removeRecord(id) {
   saveJSON(KEYS.deleted, [...loadJSON(KEYS.deleted, []), id].slice(-MAX_DELETED));
   saveJSON(KEYS.replays, listRecords().filter((x) => x.id !== id));

@@ -1,4 +1,4 @@
-// データの引き継ぎ（書き出し・読み込みで、端末の記録を合わせる）の決まりを確かめる。Node だけで動く
+// 復元保存（保存・復元で、端末の記録を合わせる）の決まりを確かめる。Node だけで動く
 import { applyBundle, makeBundle, readBundle } from '../src/app/transfer.js';
 import { KEYS } from '../src/data/storage-keys.js';
 import { check, finish } from './check.mjs';

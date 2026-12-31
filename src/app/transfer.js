@@ -1,4 +1,4 @@
-// データの引き継ぎ（画面に依存しない部分）：端末の記録を1つのファイルの中身にする／ファイルの中身を、この端末の記録と合わせて書き込む。
+// 設定・成績・重みの復元保存（画面に依存しない部分）：端末の記録を1つのファイルの中身にする／ファイルの中身を、この端末の記録と合わせて書き込む。
 // 画面は transfer-ui.js。合わせ方の決まりは tests/transfer.mjs で確かめている
 import { MAX_COUNTED, MAX_CUSTOM, MAX_DELETED, MAX_GHOSTS, MAX_SAVES } from '../data/limits.js';
 import { KEYS, PREFIX } from '../data/storage-keys.js';
@@ -25,7 +25,7 @@ export function bundleText(data, made = Date.now()) {
 // ファイルの文字列を読む：{ made, data, groups（中身がある区分） }。このゲームのファイルでなければ Error
 export function readBundle(text) {
   const o = parse(text, null);
-  if (o?.format !== TRANSFER_FORMAT || !o.data) throw new Error('このゲームの引き継ぎファイルではありません');
+  if (o?.format !== TRANSFER_FORMAT || !o.data) throw new Error('このゲームの保存ファイルではありません');
   if (o.version > TRANSFER_VERSION) throw new Error('新しい版で作られたファイルです。ページを読み込み直してください');
   const data = {};
   for (const [name, v] of Object.entries(o.data)) if (typeof v === 'string') data[name] = v;
