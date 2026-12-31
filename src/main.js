@@ -39,6 +39,7 @@ import './app/wire.js'; // 盤面を進める部分に、画面と音をつな�
 import { loadBrain } from './app/train.js';
 import { rep, quantize, replayAdvance } from './app/replay.js';
 import './app/replay-ui.js';
+import './app/transfer-ui.js';
 import { windowOpen } from './app/windows.js';
 import { firstFrameDone, later } from './app/later.js';
 import { ghostTick } from './app/ghost.js';

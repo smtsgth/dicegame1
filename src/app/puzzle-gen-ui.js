@@ -2,7 +2,8 @@
 import { PUZZLES } from '../data/puzzles.js';
 import { planMin } from '../game/puzzle-plan-gen.js';
 import { $, audio } from './core.js';
-import { MAX_CUSTOM, addCustom, clearCustom } from './puzzle-store.js';
+import { MAX_CUSTOM } from '../data/limits.js';
+import { addCustom, clearCustom } from './puzzle-store.js';
 
 let onChange; // 自作のお題が増えた・消えた時に呼ぶ関数（puzzle-list.js から受け取る）
 // 起動の時に1度だけ呼ぶ

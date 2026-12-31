@@ -6,7 +6,6 @@ import { loadJSON, saveJSON } from '../game/storage.js';
 
 const done = loadJSON(KEYS.puzzles, {}); // 段階のキー → 解いたお題の番号の配列
 // 自動で作ったお題は PUZZLES.cu に入れて、ほかの段階と同じように遊べる
-export const MAX_CUSTOM = 100; // 自動で作ったお題を残せる数
 const custom = loadJSON(KEYS.customPuzzles, []); // 自動で作ったお題
 PUZZLES.cu = Array.isArray(custom) ? custom : [];
 
