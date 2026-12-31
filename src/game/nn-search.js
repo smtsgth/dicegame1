@@ -18,8 +18,11 @@ import { DEEP_DEPTH, DEEP_W, DEFAULT_W, act, hashOf, makeSim, moveTimes, orientI
 // width 24・band 0 は、300〜400 試合ずつ比べて決めた（幅 8→24 で大きく強くなり、24 より広げても伸びは小さい）。gamma<1 は弱くなったので使わない
 // w は浅い先読み、deepW は DEEP_DEPTH 手以上の先読みで使う評価の係数（nn-sim.js）
 // rival：最初の一手ごとに、ほかの生き物が次の 1 手で取れる分の rival 倍を引く（取られそうな塊を残さず、相手が取れる塊は先に取る。0＝読まない）。
+// extra：盤面の良さに足す値（盤面 → 数。普段は null。実験の道具 scripts/az-leaf.mjs が、価値のネットの見積もりを足すのに使う）
 // 0.25 は、偏りのない 800 試合ずつで比べて決めた：おに相手の 1 位が 39.6%→44.4%、ふつう・つよい相手でも悪くならない。大きくすると弱くなる
-export const searchCfg = { w: { ...DEFAULT_W }, deepW: { ...DEEP_W }, width: 24, budget: 0, band: 0, minGain: 0.3, gamma: 1, rival: 0.25 };
+export const searchCfg = { w: { ...DEFAULT_W }, deepW: { ...DEEP_W }, width: 24, budget: 0, band: 0, minGain: 0.3, gamma: 1, rival: 0.25, extra: null };
+// 盤面の良さ（extra があれば足す）
+const rate = (S, w) => (searchCfg.extra ? value(S, w) + searchCfg.extra(S) : value(S, w));
 // 実際の盤面（board.js）と生き物 c の状態を、nn-sim.js の模擬の盤面に写す。
 //   cols：マスごとの、下から順のサイコロ番号の並び／o：サイコロごとの向き番号／s：沈み具合（0 普通・1 沈み中）／
 //   ch：連鎖の数／occ：ほかの生き物がいるマス（通れない）／held：持っているサイコロ（無ければ -1）／
@@ -53,7 +56,7 @@ function child(S, dir, j, w) {
   if (j !== 6 || S.held < 0) { const X = act(S, dir, j); return X && { S: X, v: null, key: hashOf(X) }; }
   // 投げる：出た目（1〜6）ごとの平均を価値にして、平均に近い目の盤面で先を読む
   const r = []; let sum = 0;
-  for (let t = 1; t <= 6; t++) { const X = act(S, dir, j, t); if (!X) break; const xv = value(X, w); r.push([X, xv]); sum += xv; }
+  for (let t = 1; t <= 6; t++) { const X = act(S, dir, j, t); if (!X) break; const xv = rate(X, w); r.push([X, xv]); sum += xv; }
   if (!r.length) return null;
   // 平均に最も近い結果を、代表の盤面として残す
   const v = sum / r.length, X = r.reduce((a, b) => (Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a))[0];
@@ -86,7 +89,7 @@ function expand(nd, layer, roots) {
 function merge({ at, next, gain, w, v0, gd }, { S, v: known, key }, t, fm) {
   const old = at.get(key);
   if (!old) {
-    const v = known ?? value(S, w), e = { S, v, u: gd === 1 ? v : v0 + (v - v0) * gd, t, fm }; // u：深い手ほど、開始時からの伸びを割り引く
+    const v = known ?? rate(S, w), e = { S, v, u: gd === 1 ? v : v0 + (v - v0) * gd, t, fm }; // u：深い手ほど、開始時からの伸びを割り引く
     at.set(key, e); next.push(e);
   } else if (Math.abs(t - old.t) < 1e-6) old.fm |= fm; // 同じ盤面に同じ時間で着く：最初の一手を足す
   else if (t < old.t) { credit(gain, old.fm, old.u); old.S = S; old.t = t; old.fm = fm; } // もっと速い手順：入れ替える（遅い方の最初の一手には、ここまでの良さだけ届ける）
@@ -101,7 +104,7 @@ function merge({ at, next, gain, w, v0, gd }, { S, v: known, key }, t, fm) {
 // 戻り値は { best：最初の一手（行動の番号）→ その手から始まる道筋で見つかった一番よい盤面の良さ, vmax }。よくなる手が無ければ null
 export function plan(c, depth, width = searchCfg.width) {
   const { gamma, minGain, rival, budget } = searchCfg, w = depth >= DEEP_DEPTH ? searchCfg.deepW : searchCfg.w;
-  const S0 = simOf(c), v0 = value(S0, w);
+  const S0 = simOf(c), v0 = rate(S0, w);
   // 思考ごとの時間上限（ミリ秒、0＝なし）。超えたらそこまでの読みで決める
   const until = budget ? performance.now() + budget : Infinity, inTime = () => until === Infinity || performance.now() < until;
   const gain = new Float64Array(32).fill(-Infinity), roots = new Array(32); // 最初の一手ごとの：見つかった一番よい良さ／打った直後の盤面
