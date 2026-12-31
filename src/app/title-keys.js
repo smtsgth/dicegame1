@@ -16,7 +16,7 @@ function moveInPick(dir) {
 function moveInMenu(dir) {
   const to = menu.step(menu.chosen, dir);
   if (to >= 0) menu.buttons[to].focus();
-  else if (dir === 0 && !$('picker').inert) pick.buttons[pick.chosen].focus();
+  else if (dir === 0 && !$('picker').hidden) pick.buttons[pick.chosen].focus();
 }
 window.addEventListener('keydown', (e) => {
   if (G.state !== 'title' || windowOpen() || e.ctrlKey || e.metaKey || e.altKey) return;

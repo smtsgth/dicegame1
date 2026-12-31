@@ -46,8 +46,8 @@ effect(() => {
   $('pickname').textContent = `${sp.name}（${sp.colorNames[color]}）`;
   $('pickstats').innerHTML = abilityHtml(sp.ab);
 });
-// 観戦では自分のキャラクターを使わないので、薄くして選べなくする
-effect(() => { const off = opt('control') !== 'human'; for (const id of ['species', 'picker']) { $(id).classList.toggle('dim', off); $(id).inert = off; } });
+// 自分のキャラクター選びは、「あなた」がいる時だけ出す（観戦では、サイコロの上の生き物・札・名前の欄を全部隠す。視点は title-stage.js が合わせ直す）
+effect(() => { const off = opt('control') !== 'human'; for (const id of ['species', 'picker']) $(id).hidden = off; pick.group.visible = !off; });
 buttons.forEach((b, i) => {
   b.addEventListener('click', () => { pickSpecies(i); audio.init(); audio.sfx('ui'); });
   b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') cheer(i); }); // マウスを乗せたら、跳ねて応える
