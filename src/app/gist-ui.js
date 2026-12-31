@@ -1,5 +1,5 @@
 // 同期の画面：設定の窓の「同期」の欄（アクセストークンでつなぐ）と、重みの欄（設定の窓と学習の窓）。通信は gist.js
-import { $, audio } from './core.js';
+import { $ } from './core.js';
 import { connect, disconnect, readLogin } from './gist.js';
 import { syncNow } from './gist-auto.js';
 import { mountWeights } from './gist-weights-ui.js';
