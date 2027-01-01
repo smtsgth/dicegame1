@@ -37,6 +37,7 @@ import './app/title-keys.js';
 import { aiPvCam, aiPvMesh, aiPvRenderer, aiPvScene } from './app/preview.js';
 import './app/wire.js'; // 盤面を進める部分に、画面と音をつなぐ
 import { loadBrain } from './app/train.js';
+import { loadValue } from './game/nn-value.js';
 import { rep, quantize, replayAdvance } from './app/replay.js';
 import './app/replay-ui.js';
 import './app/transfer-ui.js';
@@ -46,6 +47,7 @@ import { windowOpen } from './app/windows.js';
 import { firstFrameDone, later } from './app/later.js';
 import { ghostTick } from './app/ghost.js';
 later(loadBrain); // 学習した重みを読み込む（終わるのを待たない）
+later(loadValue); // 先読みで使う価値の見積もりの重み
 
 // 初回の操作で音を鳴らし始める
 let titleMusicStarted = false;

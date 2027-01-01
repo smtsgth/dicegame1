@@ -20,18 +20,21 @@ function choicesHtml(slot) {
   const weights = [{ id: '', name: '学習中の重み' }, ...list].map((s) => btnHtml(esc(s.name), { cls: 'sp', on: s.id === cur, data: { nnw: s.id } }));
   const depths = DEPTHS.map((d) => btnHtml(d ? d + '手' : 'なし', { cls: 'sp', on: d === depth, data: { nnd: d } }));
   const mix = ['オフ', 'オン'].map((label, v) => btnHtml(label, { cls: 'sp', on: !!v === !!slot.nnMix, data: { nnm: v }, pressed: !!v === !!slot.nnMix }));
+  const val = ['オフ', 'オン'].map((label, v) => btnHtml(label, { cls: 'sp', on: !!v === (slot.nnv !== 0), data: { nnv: v }, pressed: !!v === (slot.nnv !== 0) }));
   return `<div class="nnw">${row('使う重み', 'weights', weights)}
     ${row('ニューラルネットの先読み（自分の行動）', 'depth', depths)}
+    ${depth >= 2 ? row('先読みで価値の見積もりを使う', 'value', val) : ''}
     ${depth ? row('通常のCPUの考え方を併用', 'mix', mix) : ''}</div>`;
 }
 // CPU 設定の窓の、ニューラルの切り替え・使う重み・先読みの手数・併用の釦の動きをつなぐ
 export function bindNnSlot(ui) {
   $('ainn').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-nn], [data-nnw], [data-nnd], [data-nnm]'); if (!b) return;
-    const slot = ui.slot(), { nn, nnw, nnd, nnm } = b.dataset;
+    const b = e.target.closest('[data-nn], [data-nnw], [data-nnd], [data-nnm], [data-nnv]'); if (!b) return;
+    const slot = ui.slot(), { nn, nnw, nnd, nnm, nnv } = b.dataset;
     if (nn !== undefined) slot.nn = !slot.nn;
     else if (nnd !== undefined) slot.nnDepth = Number(nnd);
     else if (nnm !== undefined) slot.nnMix = nnm === '1';
+    else if (nnv !== undefined) slot.nnv = Number(nnv);
     else slot.nnw = nnw;
     audio.sfx('ui'); if (nn !== undefined) loadBrain(); ui.render();
   });
