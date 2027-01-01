@@ -6,6 +6,7 @@ import { G } from './state.js';
 import { settings } from '../game/settings.js';
 import { brain, nets } from '../game/nn.js';
 import * as board from '../game/board.js';
+import { valueReady } from '../game/nn-value.js';
 
 // 試合の記録・再生の状態。rec 記録中／play 再生中／driving 再生が操作を入れている最中／rematch 同じ盤面でもう一度の種／ghost 比べる相手の動き／onStart・onFinish・onEnd 画面側が付ける呼び出し
 export const rep = { rec: null, play: null, inUpd: false, driving: false, rematch: 0, ghost: null, onStart: null, onFinish: null, onEnd: null };
@@ -26,7 +27,7 @@ export function recBegin(seed) {
   snap.aiSlots = snap.aiSlots.map((s, i) => {
     if (!s.nn || i >= settings.players) return s;
     const net = (s.nnw && nets.get(s.nnw)) || brain.net; if (!net) return { ...s, nn: false };
-    const id = 'rp' + i; w[id] = b64(net.p); return { ...s, nnw: id };
+    const id = 'rp' + i; w[id] = b64(net.p); return { ...s, nnw: id, nnv: s.nnv !== 0 && valueReady() ? 1 : 0 }; // nnv：価値の見積もりを使ったか
   });
   rep.rec = { seed, snap, w, dts: [], acts: [], track: [], tNext: 0 };
 }

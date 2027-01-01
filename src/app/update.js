@@ -10,6 +10,7 @@ import { createDie, creatures, dice, surfaceY, worldX, worldZ } from '../game/bo
 import { startTricks, tickTricks } from '../game/tricks.js';
 import { cpuThink } from '../game/cpu.js';
 import { brain, nnThink } from '../game/nn.js';
+import { gameClock } from '../game/nn-value.js';
 import { boardFill, countdown, endReason, riseStep, sinkStep, spawnSpot, thinkTick, tickClock } from '../game/progress.js';
 import { PZ_VANISH } from '../data/puzzle-levels.js';
 import { G } from './state.js';
@@ -156,6 +157,7 @@ export function update(dt) {
   const tk = tickClock({ elapsed: G.elapsed, level: G.level, spawnTimer: G.spawnTimer }, dt);
   ({ elapsed: G.elapsed, level: G.level, spawnTimer: G.spawnTimer } = tk.clock);
   for (let i = 0; i < tk.spawns; i++) spawnDie();
+  gameClock.left = settings.time > 0 ? Math.max(0, 1 - G.elapsed / settings.time) : 0.5; // CPU の価値の見積もりに渡す残り時間
 
   updateBoard(dt);
 

@@ -8,6 +8,7 @@ import { act } from './actions.js';
 import { humanTrick } from './creature-pose.js';
 import { startGame } from './flow.js';
 import { fromB64, rep, replayPrepare } from './replay.js';
+import { loadValue } from '../game/nn-value.js';
 import { placeOf, ranked, scoreOf } from './records.js';
 import { addRecord, getRecord, ghostFor, keepGhost, listRecords, pack, readStats, removeRecord, unpack } from './replay-store.js';
 import { fmtTime } from './hud.js';
@@ -40,10 +41,12 @@ function endReplay() {
 rep.onEnd = endReplay;
 // 記録 p を再生する：設定と重みを記録のものに差し替えて、同じ乱数の種で試合を始める（タイトルから、再生中でない時だけ）
 async function playReplay(p) {
+  await loadValue();
   if (G.state !== 'title' || rep.play) return false;
   if (!p || p.v !== 1 || !p.dts) return false;
   keep = JSON.parse(JSON.stringify(settings));
   Object.assign(settings, p.settings, screenOpts());
+  settings.aiSlots = settings.aiSlots.map((s) => ({ ...s, nnv: s.nnv ?? 0 })); // 価値の見積もりがなかった頃の記録は、使わずに再生する
   for (const [id, b] of Object.entries(p.w || {})) nets.set(id, new Net(fromB64(b)));
   replayPrepare(p);
   rep.play.act = act; rep.play.trick = humanTrick;
