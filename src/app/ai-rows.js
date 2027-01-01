@@ -1,15 +1,15 @@
 // CPU 設定の窓の部品の HTML：強さ・性格の項目 1 つぶんの行と、キャラクターを選ぶ所
 import { SPECIES } from '../creatures.js';
 import { isDefault, listOf } from './ai-slot.js';
-import { btnHtml, swatchHtml } from './html.js';
+import { btnHtml, esc, swatchHtml } from './html.js';
 import { spIcon } from './preview.js';
 
 // ×1.0 に戻す釦を付ける項目（速さ・跳ぶ高さの見た目の倍率）
 const X1_KEYS = ['walkSpeed', 'rollSpeed', 'jumpSpeed', 'jumpArc', 'flipArc'];
 // ---- 項目 1 つぶんの行 ----
 const resetBtn = (slot, d) => (X1_KEYS.includes(d.key) ? '' : btnHtml('初期値', { cls: 'rst', data: { ai0: d.key }, title: `${d.label}を初期値に戻す`, disabled: isDefault(slot, d.key) }));
-const titleHtml = (d, val) => `<span class="ttl">${d.label} <span class="val" data-v="${d.key}">${val}</span></span>`; // 項目の名前と今の値
-const rangeHtml = (d, v, disabled) => `<input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}" ${disabled ? 'disabled' : ''}/>`; // つまみ
+const titleHtml = (d, val) => `<span class="ttl">${d.label} <span class="val" data-v="${d.key}">${esc(val)}</span></span>`; // 項目の名前と今の値
+const rangeHtml = (d, v, disabled) => `<input type="range" data-k="${d.key}" min="${d.min}" max="${d.max}" step="${d.step}" value="${esc(v)}" ${disabled ? 'disabled' : ''}/>`; // つまみ
 // する・しないの項目
 const boolRow = (slot, d) => btnHtml(d.label, { cls: 'tg chkb', on: slot[d.key], data: { tg: d.key }, pressed: slot[d.key] });
 // 「無効」にできる項目

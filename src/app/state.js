@@ -2,6 +2,7 @@
 // （ほかの値は、それを持つファイルだけが書き換え、ほかのファイルは import して読む）
 export const G = {
   state: 'title', // 画面の状態：title タイトル／ready カウントダウン中／play 試合中／pause 一時停止／over 終了
+  replayKeep: null, // 再生の間、遊ぶ前の設定を覚えておく（保存する時はこちら）
   human: null, // 操作中の生き物（観戦時は null）
   followIdx: 0, // 観戦時にカメラが追う生き物
   elapsed: 0, // 経った秒数

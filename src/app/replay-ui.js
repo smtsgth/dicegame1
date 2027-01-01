@@ -1,5 +1,5 @@
 // 試合が終わった時の保存、リプレイの再生、成績の画面と共有リンク
-import { settings } from '../game/settings.js';
+import { scrubSettings, settings } from '../game/settings.js';
 import { nets } from '../game/nn.js';
 import { Net } from '../game/nn-net.js';
 import { $, audio, saveSettings } from './core.js';
@@ -33,7 +33,7 @@ const screenOpts = () => { const { bgmVol, seVol, partVol, quality, shadows } = 
 // 再生を終える：再生用に差し替えた設定と重みを元に戻す
 function endReplay() {
   if (!rep.play) return;
-  rep.play = null; $('overreplay').hidden = $('overrematch').hidden = true;
+  rep.play = null; G.replayKeep = null; $('overreplay').hidden = $('overrematch').hidden = true;
   if (keep) { Object.assign(keep, screenOpts()); for (const k of Object.keys(settings)) delete settings[k]; Object.assign(settings, keep); keep = null; }
   for (const k of [...nets.keys()]) if (k.startsWith('rp')) nets.delete(k);
   saveSettings();
@@ -45,7 +45,8 @@ async function playReplay(p) {
   if (G.state !== 'title' || rep.play) return false;
   if (!p || p.v !== 1 || !p.dts) return false;
   keep = JSON.parse(JSON.stringify(settings));
-  Object.assign(settings, p.settings, screenOpts());
+  G.replayKeep = keep; // 再生の間に保存する時は、元の設定の方を書く（core.js の saveSettings）
+  Object.assign(settings, scrubSettings(p.settings), screenOpts()); // リンクは他人が作れるので、危ない値は捨てる
   settings.aiSlots = settings.aiSlots.map((s) => ({ ...s, nnv: s.nnv ?? 0 })); // 価値の見積もりがなかった頃の記録は、使わずに再生する
   for (const [id, b] of Object.entries(p.w || {})) nets.set(id, new Net(fromB64(b)));
   replayPrepare(p);

@@ -3,6 +3,7 @@ import { PUZZLES } from '../data/puzzles.js';
 import { PZ_LEVELS } from '../data/puzzle-levels.js';
 import { KEYS } from '../data/storage-keys.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
+import { validPuzzle } from '../game/sanitize.js';
 
 const done = loadJSON(KEYS.puzzles, {}); // 段階のキー → 解いたお題の番号の配列
 // 解いた印を入れる欄の名前。難易度を上げる前の印（l1〜l10）と混ざらないように、段階は h1〜h10 に入れる
@@ -13,7 +14,7 @@ for (let n = 5; n <= 10; n++) {
 }
 // 自動で作ったお題は PUZZLES.cu に入れて、ほかの段階と同じように遊べる
 const custom = loadJSON(KEYS.customPuzzles, []); // 自動で作ったお題
-PUZZLES.cu = Array.isArray(custom) ? custom : [];
+PUZZLES.cu = Array.isArray(custom) ? custom.filter(validPuzzle) : []; // 形の正しいものだけ（復元や同期からも来る）
 
 // お題 (lv, i) を解いたか
 export const pzIsDone = (lv, i) => (done[slot(lv)] || []).includes(i);

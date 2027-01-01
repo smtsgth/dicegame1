@@ -11,7 +11,7 @@ let saveSel = '';   // 保存先の枠（空なら新しい枠）
 // 保存した重み 1 つぶんの行：呼び出す釦（いま使っているものは色つき）・試合数・書き出し・消す
 function saveItemHtml(s) {
     return `<div class="saveitem">${btnHtml(esc(s.name), { cls: 'sp', on: s.id === loaded.id, data: { load: s.id }, disabled: trainer.running })}
-    <span class="sn"></span><span class="si">${s.games.toLocaleString()}試合</span>${miniBtn('書出', { export: s.id })}${miniBtn('消す', { del: s.id })}</div>`;
+    <span class="sn"></span><span class="si">${(Number(s.games) || 0).toLocaleString()}試合</span>${miniBtn('書出', { export: s.id })}${miniBtn('消す', { del: s.id })}</div>`;
 }
 // 保存した重みの一覧と、保存枠の数の表示を作る
 export function renderSaves() {
