@@ -3,6 +3,7 @@ import { AI_LEVELS, AI_LEVEL_NAMES, AI_PARAM_DEFS, nnFields, resolveAuto } from 
 import { settings } from '../game/settings.js';
 import { SPECIES } from '../creatures.js';
 import { G } from './state.js';
+import { rep } from './replay.js';
 import { aiPreviewSet } from './preview.js';
 import { $, audio } from './core.js';
 import { applyAiToGame } from './ai-live.js';
@@ -56,6 +57,7 @@ $('aichar').addEventListener('click', (e) => {
 let before = null; // 窓を開いた時の設定と学習の相手（「戻る」で元に戻す）
 // 窓を開く。min：この番号の CPU までは必ず出す
 function openAiPanel(min = 0, opp = trainer.opp) {
+  if (rep.play) return; // 再生中の設定は記録のものなので、開かない（キー C からも）
   before = { slots: JSON.stringify(settings.aiSlots), opp: { ...opp } };
   setMinCpu(min); audio.sfx('ui'); renderAiPanel(); $('aipanel').classList.remove('hidden');
 }

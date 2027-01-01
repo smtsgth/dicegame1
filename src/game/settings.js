@@ -4,6 +4,7 @@ import * as PS from '../ps.js';
 import { MAX_PLAYERS, RISE_TIME, SINK_TIME } from './constants.js';
 import { KEYS } from '../data/storage-keys.js';
 import { loadJSON, saveJSON } from './storage.js';
+import { scrubLike } from './sanitize.js';
 
 // PureScript の Maybe に渡すため、undefined も null にそろえる
 const num = (v) => (v == null ? null : v); // undefined も null として渡す
@@ -28,10 +29,18 @@ function fixSlot(sl, resetAuto, resetOff) {
   if (resetAuto || !Array.isArray(sl.auto)) sl.auto = [...PS.autoDefault];
   if (resetOff || !Array.isArray(sl.off)) sl.off = [...PS.offDefault];
 }
+// CPU の枠 1 つから、危ない値を取り除く（見本は「ふつう」の枠）
+export const scrubSlot = (slot) => scrubLike(slot, PS.defaultSlot('normal').level);
+// 設定全体から、危ない値を取り除く。足りない項目は足さず、移行もしない（共有リプレイの設定にも使う）
+export function scrubSettings(saved) {
+  const s = scrubLike(saved, PS.defaultSettings);
+  if (Array.isArray(s.aiSlots)) s.aiSlots = s.aiSlots.map(scrubSlot);
+  return s;
+}
 // 保存値（saved）を初期値に重ね、移行して、ゲームが使う設定のオブジェクトを返す（saved は書き換えない）
 export function normalizeSettings(saved) {
   const def = PS.defaultSettings;
-  const s = { ...def, partVol: { ...def.partVol }, ...saved };
+  const s = { ...def, partVol: { ...def.partVol }, ...scrubSettings(saved) };
   // CPUの思考ルーチンの選択（JavaScript 版／PureScript 版）はなくなった
   delete s.aiEngine; delete s.aiEnginePicked;
   // 古い版の値を今の形に直す（決まりは purs/src/Settings.purs）

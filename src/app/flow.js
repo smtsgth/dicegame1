@@ -81,7 +81,7 @@ export function togglePause() {
     pauseShot(); refreshOptions(); held.clear();
     G.state = 'pause'; $('pause').classList.remove('hidden');
     const special = !!(G.tut || G.pz); // チュートリアル・お題では、CPU とサイコロの速さは決まっている
-    $('pauseaibtn').classList.toggle('hidden', special || !creatures.some((c) => c.isAI));
+    $('pauseaibtn').classList.toggle('hidden', special || !!rep.play || !creatures.some((c) => c.isAI));
     $('pdicesec').classList.toggle('hidden', special);
   } else if (G.state === 'pause') { closeSub(); G.state = 'play'; $('pause').classList.add('hidden'); }
 }

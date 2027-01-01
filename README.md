@@ -201,7 +201,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `nn-weights.js` ニューラルCPUの先読みが使う評価の係数
   - `display.js` 画質・景色の細かさ・地図・サイコロの目の並び・光と霧・目印やグラフの色
 - `assets/` 音・絵・字体・重みのファイル：`inst/`・`piano/`・`se/`（録音の mp3）、`font/`（字体）、`nn/`（標準の重み）、`icons/`（絵。色つきの絵は 1 枚ずつの SVG、文字の色に合わせて塗る釦・キー・マウスの絵は `ui.svg` にまとめ、`src/app/icon-sprite.js` が画面に差し込む）
-- `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・端末への保存の読み書き（`storage.js`）・設定の窓口（`settings.js`。初期値と保存値の移行は PureScript）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技の窓口（`tricks.js`。技を作るのは PureScript）・お題の文と答えの読み方（`puzzle-data.js`）・お題の専用ソルバーと自動作成（`puzzle-gen.js`、ルールシミュレーターの窓口は `puzzle-sim.js`）
+- `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・端末への保存の読み書き（`storage.js`）・設定の窓口（`settings.js`。初期値と保存値の移行は PureScript）・外から来る値の点検（`sanitize.js`。復元ファイル・同期・共有リンクの設定やお題から、危ない値を捨てる）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技の窓口（`tricks.js`。技を作るのは PureScript）・お題の文と答えの読み方（`puzzle-data.js`）・お題の専用ソルバーと自動作成（`puzzle-gen.js`、ルールシミュレーターの窓口は `puzzle-sim.js`）
 - `src/gfx/` 見た目の部品：画質（`quality.js`）・指で触る画面か（`device.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・演出の光の絵（`fx-textures.js`）・GPU で動くシェーダー（`shaders.js`）・盤の床と台（`board-base.js`）・生き物を1体だけ写す小さな画面（`portrait.js`）・描いた絵を貼れる形にする部品（`canvas-texture.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `scripts/build-preload.mjs` 起動に使うファイルの一覧を `index.html` に書く（ブラウザがいっぺんに読めるように）。`src/` の読み込みを変えたら `node scripts/build-preload.mjs` を実行する
@@ -289,6 +289,7 @@ npm run lint         # 書き方の検査（ESLint。決まりは eslint.config.
 - `tests/bench.mjs` 速さの計測（`npm run bench`）。同じ展開で、1フレームあたりのゲームを進める時間・CPU の1回の思考・描く時間を測り、保存した結果（`tests/golden/bench.json`、`npm run bench:save`）と比べる。テストのブラウザは GPU を使わないので描く時間は実際より遅い。同じ環境での前後の比較用
 - `tests/nn-sim.mjs` ニューラルCPUの先読み用シミュレーターの決まり（床の段だけが沈む・沈みは時間で進む・相手が 1 手で取れる分）
 - `scripts/sim-diff.mjs` その先読み用シミュレーターと本物のゲームで同じ手を打ち、結果が同じか比べる（ルールを `Act.purs` だけ直してずれるのを防ぐ。`npm test` では 20 盤面、引数で数を変えられる）
+- `tests/sanitize.mjs` 外から来る設定・お題の点検（仕込んだ文字列は捨て、正しい値は変えない）
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
 - `tests/foes.mjs` 学習の対戦相手（数・CPU の強さ・重み）の試合の決まり
 - `tests/signal.mjs` 設定画面のシグナル（`src/app/signal.js`）の決まり

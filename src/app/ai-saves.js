@@ -2,6 +2,7 @@
 import { AI_LEVEL_NAMES, AI_PARAM_DEFS } from '../ai.js';
 import { KEYS } from '../data/storage-keys.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
+import { scrubSlot } from '../game/settings.js';
 import { $, audio } from './core.js';
 import { toast } from './messages.js';
 import { btnHtml, esc } from './html.js';
@@ -62,7 +63,7 @@ function saveAiSlot(slot, i) {
 function loadAiSlot(slot, i) {
   const v = aiSaves[i]; if (!v) return;
   // 今の版の項目をもとに、保存した値で上書き（あとから増えた項目は今の値のまま。ニューラルの併用だけは、保存に無ければオフ）
-  const ns = { ...slot, nnMix: false, ...JSON.parse(JSON.stringify(v.slot)), species: slot.species ?? -1, color: slot.color ?? -1 };
+  const ns = { ...slot, nnMix: false, ...scrubSlot(v.slot), species: slot.species ?? -1, color: slot.color ?? -1 };
   const { max } = AI_PARAM_DEFS.find((d) => d.key === 'delay'); if (ns.delay > max) ns.delay = max; // 上限を超えた古い保存値
   ui.setSlot(ns);
   aiSaveFlash = i; audio.sfx('ui'); ui.render(); toast(`「${saveName(v, i)}」を CPU${ui.tab() + 1} に呼び出しました`);
