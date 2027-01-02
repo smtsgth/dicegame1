@@ -1,6 +1,6 @@
 // 設定と成績の自動の同期をいつ行うか：開いた時・この端末で変わった時・ページに戻った時と、ときどき。
 // この端末の記録を書き換えるのは、題名画面で窓を閉じている時だけ。書き換えたら、ページを読み込み直して使う
-import { AUTO_CHECK, AUTO_PULL, AUTO_TICK } from '../data/gist.js';
+import { AUTO_CHECK, AUTO_PULL, AUTO_TICK } from '../data/share.js';
 import { $, windowOpen } from './core.js';
 import { locked, readLogin } from './gist-api.js';
 import { snapshot, syncOnce } from './gist-sync.js';

@@ -24,11 +24,10 @@ import { G } from './state.js';
 import { update } from './update.js';
 import { setupBoard } from './setup.js';
 import { initSession, makeSetups } from './session.js';
-import { GAME } from '../data/train.js';
+import { EXPLORE, GAME, MAX_STEPS } from '../data/train.js';
 
 // 学習・評価で遊ぶ試合の設定（盤の広さ・サイコロの密度・人数・制限時間など）。遊ぶ前に settings へ上書きして、終わったら戻す
 export { GAME }; // 学習の試合の設定（値は data/train.js。scripts/ もここから読む）
-const MAX_STEPS = 30 * 200; // 1試合の上限コマ数（1コマ＝1/30秒。200秒ぶん）。無限に続かないための保険
 
 // ---- 学習の手がかり（得点だけだと、消えるまでが遠くて学びにくいので、消える一歩手前の進み具合も足す）----
 // 同じ目が隣どうしでつながった組ごとに min(数, 目)/目 を足した値：目の数だけつながれば 1（そろって消える）
@@ -89,7 +88,6 @@ const SINK = { eval: false, imitate: false, dagger: false, distill: false, self:
 const mixSeed = (n) => { let z = Math.imul(n | 0, 0x9e3779b1); z ^= z >>> 16; z = Math.imul(z, 0x85ebca6b); z ^= z >>> 13; z = Math.imul(z, 0xc2b2ae35); return (z ^ (z >>> 16)) || 1; };
 
 // 学ぶ試合はばらつきを残し、測る・遊ぶ時は一番よい行動に寄せる（softmax の温度）
-const EXPLORE = { learn: 1, dagger: 0.8, best: 0.4 };
 const exploreOf = (kind) => (SINK[kind] ? EXPLORE.learn : kind === 'dagger' ? EXPLORE.dagger : EXPLORE.best);
 // 先読みの手数：先読みは測る試合だけ（学ぶ試合は、重みの方策どおりに遊ばせる）。distill は先読みで選んだ動きを写し取る
 const depthOf = (kind, depth, ddepth) => (kind === 'distill' ? ddepth : ['eval', 'duel'].includes(kind) ? depth : 0);

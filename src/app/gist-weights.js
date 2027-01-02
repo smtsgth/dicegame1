@@ -1,6 +1,6 @@
 // ニューラルネットの重みを、Gist へ送る・受け取る・Gist から消す。画面に依存しない（画面は gist-weights-ui.js）。
 // 重みは1つを1ファイルにする。中身は復元保存（transfer.js）と同じ形なので、受け取る時の合わせ方も同じ
-import { GIST_BEST, GIST_CUR, GIST_SAVED } from '../data/gist.js';
+import { GIST_BEST, GIST_CUR, GIST_SAVED } from '../data/share.js';
 import { KEYS, PREFIX } from '../data/storage-keys.js';
 import { fileText, openGist, writeGist } from './gist-api.js';
 import { parseList } from './store-text.js';

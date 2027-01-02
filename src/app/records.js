@@ -2,11 +2,8 @@
 // 件の形：{ id, t 終わった時刻, me 自分の番号（CPUだけの試合は -1）, size 盤の広さ, time 試合の秒数,
 //           rows 席ごとの [{ name, score, maxChain, cleared }], data 圧縮したリプレイ（残していなければ無い） }
 // 成績を付ける前の版で保存した件は rows が無く、title（一覧に出す文字）と data だけを持つ。
-import { MAX_COUNTED } from '../data/limits.js';
-export const MAX_RECORDS = 100;    // 新しい順に残す件数
-export const KEEP_RECENT = 8;      // 新しい順にリプレイを残す件数
-export const KEEP_BEST = 10;       // 自分の得点が高い順にリプレイを残す件数
-const KEEP_WATCH = 3;       // CPUだけの試合で、1位の得点が高い順にリプレイを残す件数
+import { KEEP_BEST, KEEP_RECENT, KEEP_WATCH, MAX_COUNTED, MAX_RECORDS } from '../data/limits.js';
+export { KEEP_BEST, KEEP_RECENT, MAX_RECORDS }; // テストもここから読む
 
 // 成績の得点：自分が遊んだ試合は自分の得点、CPUだけの試合は1位の得点
 export const scoreOf = (r) => (r.me >= 0 ? r.rows[r.me].score : Math.max(...r.rows.map((x) => x.score)));

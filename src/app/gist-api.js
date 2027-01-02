@@ -1,7 +1,7 @@
 // GitHub の Gist との通信と、つなぎ先（アクセストークンと Gist の番号）の管理。画面に依存しない。
 // 自動の同期は gist-sync.js、重みの送受信は gist-weights.js。
 // アクセストークンはこの端末の localStorage にだけ置き、api.github.com へ送る。保存ファイルや Gist の中身には入れない
-import { GIST_API, GIST_DESC, GIST_MARK, GIST_MARK_TEXT, GIST_PAGES } from '../data/gist.js';
+import { GIST_API, GIST_DESC, GIST_MARK, GIST_MARK_TEXT, GIST_PAGES } from '../data/share.js';
 import { KEYS } from '../data/storage-keys.js';
 import { parseJSON } from './store-text.js';
 

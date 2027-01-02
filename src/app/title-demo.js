@@ -9,16 +9,15 @@ import { actRaw, startMove } from './actions.js';
 import { spawnDie, updateBoard } from './update.js';
 import { view } from './view.js';
 import { G } from './state.js';
+import { DEMO_REFILL, DEMO_SPEED } from '../data/title-stage.js';
 
-const EVERY = 1; // 減ったサイコロを足す間隔（秒）
-const SPEED = 5; // 対戦する CPU の、歩く・転がす・跳ぶ速さの倍率
 let full = 0, wait = 0; // 始めのサイコロの数と、次に足すまでの秒数
 // 後ろで対戦させるか（設定）。なしの時、生き物はサイコロの上を歩くだけ
 export const demoOn = () => settings.titleDemo !== 'off';
-// 対戦する CPU の思考の設定（ふつう。速さは SPEED 倍）
-export const demoAI = () => ({ ...resolveAuto(presetSlot('normal'), settings), rollSpeed: SPEED, walkSpeed: SPEED, jumpSpeed: SPEED, nn: false, nnw: '' });
+// 対戦する CPU の思考の設定（ふつう。速さは DEMO_SPEED 倍）
+export const demoAI = () => ({ ...resolveAuto(presetSlot('normal'), settings), rollSpeed: DEMO_SPEED, walkSpeed: DEMO_SPEED, jumpSpeed: DEMO_SPEED, nn: false, nnw: '' });
 // 盤面を作り直した後に呼ぶ
-export function resetDemo() { full = dice.size; wait = EVERY; }
+export function resetDemo() { full = dice.size; wait = DEMO_REFILL; }
 
 // 音と文字の演出を止めて f を呼ぶ
 function quietly(f) {
@@ -30,7 +29,7 @@ function quietly(f) {
 function refill(dt) {
   wait -= dt;
   if (wait > 0 || dice.size >= full) return;
-  wait = EVERY;
+  wait = DEMO_REFILL;
   spawnDie();
   for (const d of [...dice]) if (d.state === 'rising' && G.keepOut?.(d.x, d.z)) { liftDie(d); dice.delete(d); }
 }
