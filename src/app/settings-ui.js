@@ -18,6 +18,7 @@ import { bindParts, partPic, partReset, partSlider } from './part-volume.js';
 import './set-song.js';
 import { effect } from './signal.js';
 import { setupTitleScene } from './title-stage.js';
+import { SETTING_RANGES } from '../data/limits.js';
 
 // 表示は effect（signal.js）で書く。中で読んだ設定（opt）が変わると、その表示だけが自動で描き直される。
 // 設定を変える側は change を呼ぶだけでよく、描き直しや保存を呼ぶ必要はない
@@ -43,6 +44,7 @@ const FOLLOW = {
 export const bindText = (id, text) => effect(() => { $(id).textContent = text(); });
 // つまみ id を設定の項目 key につなぐ。out：値を書く所の id（無ければ書かない）
 export function bindSlider(id, key, out) {
+  if (SETTING_RANGES[key]) [$(id).min, $(id).max] = SETTING_RANGES[key]; // 範囲はデータ（値より先に入れる）
   effect(() => { $(id).value = opt(key); });
   if (out) bindText(out, () => valueText(key));
   $(id).addEventListener('input', (e) => {

@@ -14,6 +14,7 @@ import { placeOf, ranked, scoreOf } from './records.js';
 import { addRecord, getRecord, ghostFor, keepGhost, listRecords, pack, readStats, removeRecord, unpack } from './replay-store.js';
 import { fmtTime } from './hud.js';
 import { btnHtml, esc, fmtN, miniBtn } from './html.js';
+import { REPLAY_LINK_MAX } from '../data/limits.js';
 
 // ---- 終わった試合の保存 ----
 let last = null; // 直前の試合：{ rec, data }
@@ -102,12 +103,11 @@ function renderList() {
   $('replaylist').innerHTML = list.map(itemHtml).join('') ||
     '<p class="note">まだありません。試合が終わると自動で保存されます（途中でやめた試合は残りません）。</p>';
 }
-const LINK_MAX = 12000; // 共有リンクの長さの上限
 // 共有リンクを作ってクリップボードに入れる（長すぎる記録・ニューラルが出る試合は断る）
 async function copyLink(data) {
   // URL の # より後ろはサーバーへ送られない。記録がそのままリンクに入る
   const url = location.origin + location.pathname + '#r=' + data;
-  if (url.length > LINK_MAX) { alert('この試合は記録が長いので、リンクにできません（ニューラルのCPUが出る試合など）。'); return; }
+  if (url.length > REPLAY_LINK_MAX) { alert('この試合は記録が長いので、リンクにできません（ニューラルのCPUが出る試合など）。'); return; }
   try { await navigator.clipboard.writeText(url); alert('リンクをコピーしました。開くと、同じ試合が再生されます。'); } catch (e) { prompt('このリンクをコピーしてください', url); }
 }
 $('replaybtn').addEventListener('click', () => { audio.sfx('ui'); renderList(); $('replaypanel').classList.remove('hidden'); });
@@ -136,7 +136,7 @@ if (location.hash.startsWith('#r=')) {
   // リンクで開かれたとき。読み込みを繰り返しても始まらないよう、URL から外す
   const data = location.hash.slice(3); history.replaceState(null, '', location.pathname + location.search);
   // こちらが作るリンクより長いものは開かない（小さく縮めた巨大な中身で、メモリを使い切らないように）
-  if (data.length > LINK_MAX) alert('リプレイを読み込めませんでした。'); else
+  if (data.length > REPLAY_LINK_MAX) alert('リプレイを読み込めませんでした。'); else
   setTimeout(async () => {
     try {
       const p = await unpack(data);
