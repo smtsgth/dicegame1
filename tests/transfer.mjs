@@ -12,6 +12,7 @@ const store = (init = {}, limit = Infinity) => {
     get: (k) => JSON.parse(m.get(k) ?? 'null'),
   };
 };
+const puz = (m) => ({ N: 5, s: [0, 0], d: '1123', g: 'all', m, a: 'r' }); // 自作のお題
 const rec = (id, score) => ({ id, t: score, me: 0, rows: [{ score, maxChain: 2 }] });
 const stats = (games, best) => ({ games, wins: 0, total: best, best, bestChain: 2 });
 const ALL = ['settings', 'records', 'weights'];
@@ -21,13 +22,13 @@ const move = (from, to, groups = ALL) => applyBundle(to, readBundle(makeBundle(f
 const a = store({
   [KEYS.settings]: { size: 30, quality: 'high', aiSlots: [{ nn: true, nnw: 'wA' }] },
   [KEYS.replays]: [rec('a1', 500)], [KEYS.recordStats]: stats(1, 500),
-  [KEYS.customPuzzles]: [{ p: 1 }], [KEYS.puzzles]: { cu: [0], e: [2] },
+  [KEYS.customPuzzles]: [puz(1)], [KEYS.puzzles]: { cu: [0], e: [2] },
   [KEYS.nnSaves]: [{ id: 'wA', name: '甲', st: 'new' }], [KEYS.nnBest]: { score: 5, st: 'x' }, [KEYS.nn]: { st: 'cur-a' },
 });
 const b = store({
   [KEYS.settings]: { size: 10, quality: 'low' },
   [KEYS.replays]: [rec('b1', 900)], [KEYS.recordStats]: stats(1, 900),
-  [KEYS.customPuzzles]: [{ p: 2 }], [KEYS.puzzles]: { e: [1] },
+  [KEYS.customPuzzles]: [puz(2)], [KEYS.puzzles]: { e: [1] },
   [KEYS.nnSaves]: [{ id: 'wB', name: '甲', st: 'old' }], [KEYS.nnBest]: { score: 9, st: 'y' },
 });
 check('読み込める', move(a, b).ok);

@@ -10,6 +10,7 @@ import { applySaved, loadDefault, netOf, save } from './weights.js';
 
 // ---- 名前を付けた重み（16 個まで）。CPU ごとに選べるように nets へも入れておく ----
 let saves = null; // 読み込んだ一覧（最初に使うときに読む）
+let frozen = false; // 古い枠を取っておけなかった時は、書き直さない（上書きで消えないように）
 // 保存枠を localStorage から読む（最初の1回だけ）。古い形の枠は取っておき、JSON の枠は safetensors に直す。nets にも登録
 function readSaves() {
   if (saves) return saves;
@@ -22,10 +23,10 @@ function readSaves() {
       if (!saveJSON(KEYS.nnOld, [...loadJSON(KEYS.nnOld, []), ...old].slice(-20))) throw new Error('古い保存枠を残せません');
       saveJSON(KEYS.nnSaves, saves);
     }
-  } catch (e) { saves = []; }
+  } catch (e) { saves = saves || []; frozen = true; }
   fillNets();
   // 前の版（JSON）で保存した枠は、safetensors に書き換える
-  if (saves.some((o) => !o.st)) {
+  if (!frozen && saves.some((o) => !o.st)) {
     for (const o of saves) if (!o.st) { o.st = netToB64(nets.get(o.id)); delete o.net; }
     saveJSON(KEYS.nnSaves, saves);
   }
@@ -35,7 +36,7 @@ function readSaves() {
 function fillNets() { nets.clear(); for (const o of saves) nets.set(o.id, netOf(o)); }
 // 保存枠を端末に書いて、CPU の使う重みと画面にも反映する。容量が足りず書けなければ false（何も変えない）
 function writeSaves() {
-  if (!saveJSON(KEYS.nnSaves, saves)) return false;
+  if (frozen || !saveJSON(KEYS.nnSaves, saves)) return false;
   fillNets();
   changed(); return true;
 }

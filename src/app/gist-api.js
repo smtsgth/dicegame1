@@ -33,14 +33,17 @@ async function api(token, path, { method = 'GET', body } = {}) {
 // ---- つなぎ先 ----
 export const readLogin = (store) => parseJSON(store.getItem(KEYS.gist), null); // { token, id }。つないでいなければ null
 const writeLogin = (store, login) => store.setItem(KEYS.gist, JSON.stringify(login));
+// 通信の後で番号を覚える。待っている間に接続を解除・変更されていたら、トークンを書き戻さない
+const keepLogin = (store, login) => { if (readLogin(store)?.token === login.token) writeLogin(store, login); };
 // 接続を解除する：トークンと、「最後に同期した設定」を消す
 export const disconnect = (store) => { store.removeItem(KEYS.gist); store.removeItem(KEYS.gistBase); };
 // このゲームの Gist を、説明文を目印に探して番号を返す（無ければ null）
 async function findGist(token) {
   for (let page = 1; page <= GIST_PAGES; page++) {
     const a = await api(token, `/gists?per_page=100&page=${page}`);
-    const hit = a.find((g) => g.description === GIST_DESC);
-    if (hit) return hit.id;
+    for (const hit of a.filter((g) => g.description === GIST_DESC)) {
+      if (!(await api(token, `/gists/${hit.id}`)).fork_of) return hit.id; // 他人の Gist の写し（フォーク）は、同期先にしない
+    }
     if (a.length < 100) break; // 最後のページ
   }
   return null;
@@ -60,7 +63,7 @@ export async function openGist(store) {
     try { return await api(login.token, `/gists/${login.id}`); } catch (e) { if (e.status !== 404) throw e; } // 消されていたら探し直す
   }
   const id = await findGist(login.token);
-  writeLogin(store, { ...login, id });
+  keepLogin(store, { ...login, id });
   return id ? api(login.token, `/gists/${id}`) : { files: {} };
 }
 // files（ファイル名 → { content } か、消すなら null）を書く。書かないファイルはそのまま。Gist が無ければ、秘密の Gist を作る
@@ -69,7 +72,7 @@ export async function writeGist(store, files) {
   if (login.id) return api(login.token, `/gists/${login.id}`, { method: 'PATCH', body: { files } });
   const all = { [GIST_MARK]: { content: GIST_MARK_TEXT }, ...files };
   const g = await api(login.token, '/gists', { method: 'POST', body: { description: GIST_DESC, public: false, files: all } });
-  writeLogin(store, { ...login, id: g.id });
+  keepLogin(store, { ...login, id: g.id });
   return g;
 }
 // Gist のファイルの中身。大きいファイルは途中で切られて届くので、その時は本体を取りに行く

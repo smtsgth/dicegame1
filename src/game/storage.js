@@ -1,5 +1,6 @@
 // 端末の保存場所（localStorage）の読み書き。使えない環境（Node・保存を禁じたブラウザ）や、壊れた中身でも例外を出さない
 import { KEYS, OLD_PREFIX, PREFIX } from '../data/storage-keys.js';
+import { cleanStore } from './sanitize.js';
 
 // 文字列を読む。無い・読めなければ null
 export function loadStr(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
@@ -24,3 +25,5 @@ export function moveOldKeys(store) {
 }
 // どの記録も、このファイルを通して読むので、読み込まれた時（最初に読む前）に1回だけ移す
 try { moveOldKeys(globalThis.localStorage); } catch (e) { /* 保存を禁じたブラウザでは、localStorage に触るだけで例外になる */ }
+// 形や範囲の違う値は、読む前にそろえる（決まりは sanitize.js）
+try { cleanStore(globalThis.localStorage); } catch (e) { /* 上と同じ */ }
