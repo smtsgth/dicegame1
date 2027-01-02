@@ -15,6 +15,7 @@ import { bestInfo, save, trackBest } from './weights.js';
 import { KEYS } from '../data/storage-keys.js';
 import { MIMIC_TEXT } from '../data/texts.js';
 import { loadJSON, loadStr, saveJSON, saveStr } from '../game/storage.js';
+import { TRAIN_RANGES, clamp } from '../data/limits.js';
 
 export * from './opponent.js';
 export * from './train-state.js';
@@ -34,27 +35,28 @@ const IMITATE_UPDATES = 900, EVAL_GAMES = 2, VARY_MAX = 16;
 // 試合は Web Worker の群れ（並列数ぶん）で同時に回す。1 回の更新ぶん（並列数と 4 の大きい方）の試合を同じ重みで回し終えてから学ぶ。
 // Worker が作れない端末では、メインスレッドで 1 試合ずつ回す。
 // 並列数（同時に回す試合の数）の初期値：コア数 −1（スマホは 2）まで。端末に覚えた値があればそれ
-const maxPar = () => Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)); // 並列の上限：CPU の数より1つ少なく（画面のために空ける）、8 まで
+const maxPar = () => clamp((navigator.hardwareConcurrency || 2) - 1, TRAIN_RANGES.par); // 並列の上限：CPU の数より1つ少なく（画面のために空ける）、TRAIN_RANGES.par まで
 trainer.par = Math.min(maxPar(), /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 2 : maxPar());
 // 前に選んだ並列の数
-const savedPar = +loadStr(KEYS.nnPar); if (savedPar >= 1) trainer.par = Math.min(savedPar, 8);
+const savedPar = +loadStr(KEYS.nnPar); if (savedPar >= 1) trainer.par = Math.min(savedPar, TRAIN_RANGES.par[1]);
 trainer.gpu = 4;   // 1 回の更新に使う試合数（多いほど安定、少ないほど更新が速い）
+const STEP = TRAIN_RANGES.games[0]; // 試合数のきざみ
 // 前に選んだ、1回の更新に使う試合数
-const savedGames = +loadStr(KEYS.nnGames); if (savedGames >= 4) trainer.gpu = Math.min(savedGames, 32);
+const savedGames = +loadStr(KEYS.nnGames); if (savedGames >= TRAIN_RANGES.games[0]) trainer.gpu = Math.min(savedGames, TRAIN_RANGES.games[1]);
 // 1回の更新に使う試合数を n に近い 4 の倍数（4〜32）にして、端末に残す
 export function setGames(n) {
-  trainer.gpu = Math.max(4, Math.min(32, Math.round(n / 4) * 4 || 4));
+  trainer.gpu = clamp(Math.round(n / STEP) * STEP || STEP, TRAIN_RANGES.games);
   saveStr(KEYS.nnGames, String(trainer.gpu));
   changed();
 }
 // 強さを測る間隔（前に選んだ値。初めは 5 回ごとの固定）
 const savedEval = loadJSON(KEYS.nnEval);
-trainer.every = Math.max(1, Math.min(100, savedEval?.every | 0 || 5)); trainer.vary = !!savedEval?.vary;
+trainer.every = clamp(savedEval?.every | 0 || 5, TRAIN_RANGES.every); trainer.vary = !!savedEval?.vary;
 trainer.gap = trainer.every; // いまの間隔（可変の時は広がる）
 let measured = 0; // 最後に強さを測った時の更新の回数
 // 強さを測る間隔を変えて、端末に残す。every：更新の回数（1〜100）、vary：可変にするか
 export function setEval(every, vary) {
-  trainer.every = Math.max(1, Math.min(100, every | 0 || 1)); trainer.vary = !!vary; trainer.gap = trainer.every;
+  trainer.every = clamp(every | 0 || 1, TRAIN_RANGES.every); trainer.vary = !!vary; trainer.gap = trainer.every;
   saveJSON(KEYS.nnEval, { every: trainer.every, vary: trainer.vary });
   changed();
 }
@@ -67,7 +69,7 @@ function nextGap(improved) {
 }
 // 同時に回す試合の数を n（1〜8）にして、端末に残す。次に学習を始めた時から使う
 export function setPar(n) {
-  trainer.par = Math.max(1, Math.min(8, n | 0 || 1));
+  trainer.par = clamp(n | 0 || 1, TRAIN_RANGES.par);
   saveStr(KEYS.nnPar, String(trainer.par));
   changed();
 }

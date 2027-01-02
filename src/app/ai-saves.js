@@ -6,8 +6,8 @@ import { cleanSlot } from '../game/sanitize.js';
 import { $, audio } from './core.js';
 import { toast } from './messages.js';
 import { btnHtml, esc } from './html.js';
+import { CPU_SAVES, CPU_SAVE_NAME } from '../data/limits.js';
 
-const AI_SAVE_N = 8; // 保存できる数
 // CPU 設定の窓（ai-panel.js）から受け取る：tab() 選んでいる CPU の番号・slot() その設定・setSlot(s) 入れ替え・count() CPU の数・render() 窓を描き直す
 let ui;
 export function initAiSaves(o) { ui = o; } // CPU設定の窓から、今の札と設定の読み書きを受け取る
@@ -15,7 +15,7 @@ export function initAiSaves(o) { ui = o; } // CPU設定の窓から、今の札�
 // 保存した CPU 設定（8組）を読む
 const loadAiSaves = () => {
   const a = loadJSON(KEYS.aiSaves); // 無い・壊れていたら空
-  return Array.isArray(a) ? Array.from({ length: AI_SAVE_N }, (_, i) => a[i] || null) : Array(AI_SAVE_N).fill(null);
+  return Array.isArray(a) ? Array.from({ length: CPU_SAVES }, (_, i) => a[i] || null) : Array(CPU_SAVES).fill(null);
 };
 const aiSaves = loadAiSaves(); // 保存した組
 let aiSaveSel = 0, aiSaveFlash = -1; // 選んでいる枠・光らせる枠
@@ -34,12 +34,12 @@ export function renderAiSaves(n) {
   const slots = aiSaves.map((v, i) => btnHtml(`<span class="nm">${esc(saveName(v, i))}</span>`, {
     cls: `sv${v ? ' has' : ''}${i === aiSaveSel ? ' on' : ''}${i === aiSaveFlash ? ' flash' : ''}`, data: { sel: i },
     title: v ? `${AI_LEVEL_NAMES[v.slot.preset] || ''} ${saveDate(v.t)} に保存` : '空き' })).join('');
-  const nameBox = `<input type="text" id="aisavename" maxlength="16" placeholder="${esc(saveName(null, aiSaveSel))}"
+  const nameBox = `<input type="text" id="aisavename" maxlength="${CPU_SAVE_NAME}" placeholder="${esc(saveName(null, aiSaveSel))}"
     value="${esc(sel?.name || '')}" ${sel ? '' : 'disabled title="保存すると名前を付けられます"'}/>`;
   const cpu = `CPU${ui.tab() + 1}`, no = aiSaveSel + 1;
   const save = btnHtml('保存', { data: { act: 'save' }, title: `いまの ${cpu} の設定を ${no} に保存` });
   const load = btnHtml('呼出', { data: { act: 'load' }, title: `${no} の設定を ${cpu} に呼び出す`, disabled: !sel });
-  el.innerHTML = `<div class="ttl">設定の保存（${AI_SAVE_N}組まで）</div><div class="grid">${slots}</div>
+  el.innerHTML = `<div class="ttl">設定の保存（${CPU_SAVES}組まで）</div><div class="grid">${slots}</div>
     <div class="bt"><label class="svname">名前 ${nameBox}</label>${save}${load}</div>`;
   // 光らせるのは保存した直後の1回だけ
   aiSaveFlash = -1;
@@ -48,7 +48,7 @@ export function renderAiSaves(n) {
 $('aisaves').addEventListener('input', (e) => {
   if (e.target.id !== 'aisavename') return;
   const v = aiSaves[aiSaveSel]; if (!v) return;
-  v.name = e.target.value.trim().slice(0, 16); storeAiSaves();
+  v.name = e.target.value.trim().slice(0, CPU_SAVE_NAME); storeAiSaves();
   const nm = $('aisaves').querySelector(`[data-sel="${aiSaveSel}"] .nm`); if (nm) nm.textContent = saveName(v, aiSaveSel);
 });
 $('aisaves').addEventListener('keydown', (e) => { if (e.target.id === 'aisavename') e.stopPropagation(); }); // 名前の入力中はゲームのキー操作にしない

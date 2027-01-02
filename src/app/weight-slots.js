@@ -1,5 +1,5 @@
 // 名前を付けて保存した重み（16 枠）と、ファイルとの読み書き。いまの重みは weights.js
-import { MAX_SAVES } from '../data/limits.js';
+import { MAX_SAVES, WEIGHT_NAME } from '../data/limits.js';
 import { KEYS } from '../data/storage-keys.js';
 import { brain, nets } from '../game/nn.js';
 import { loadJSON, loadStr, saveJSON } from '../game/storage.js';
@@ -43,7 +43,7 @@ function writeSaves() {
 export const listSaves = () => readSaves().map(({ id, name, games, updates }) => ({ id, name, games, updates })); // 一覧（重みは含めない）
 // いまの重みを名前を付けて保存（同じ名前があれば上書き）。入りきらないときは 'full'、保存できなければ 'fail'
 export function saveWeights(name, slotId = '') {
-  name = String(name || '').trim().slice(0, 12) || '無題';
+  name = String(name || '').trim().slice(0, WEIGHT_NAME) || '無題';
   return putSave({ name, games: trainer.games, updates: trainer.updates, phase: trainer.phase, st: netToB64(brain.net) }, slotId);
 }
 // 枠（slotId）か、同じ名前の枠か、新しい枠へ入れる。入りきらないときは 'full'、保存できなければ 'fail'
@@ -69,7 +69,7 @@ export function exportWeights(id = '') {
 export function importWeights(bytes, fileName, target) {
   const { net, meta } = fromSafetensors(bytes);
   const o = {
-    name: String(meta.name || fileName.replace(/\.[^.]*$/, '') || '無題').slice(0, 12),
+    name: String(meta.name || fileName.replace(/\.[^.]*$/, '') || '無題').slice(0, WEIGHT_NAME),
     games: +meta.games || 0, updates: +meta.updates || 0, phase: meta.phase === 'self' ? 'self' : 'imitate', st: netToB64(net),
   };
   if (target === 'cur') { applySaved(o); save(); changed(); return 'ok'; }

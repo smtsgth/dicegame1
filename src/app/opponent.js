@@ -1,7 +1,7 @@
 // 学習・対抗戦の相手（他の CPU）の選び方
 import { AI_LEVELS, AI_LEVEL_NAMES } from '../ai.js';
 import { KEYS } from '../data/storage-keys.js';
-import { MAX_FOES } from '../data/limits.js';
+import { MAX_FOES, clamp } from '../data/limits.js';
 import { nets } from '../game/nn.js';
 import { settings } from '../game/settings.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
@@ -12,16 +12,17 @@ trainer.opp = { level: 'normal', slot: 0 };   // level：強さの段階か 'cus
 // 前に選んだ相手。知らない値は初期値に直してから使う
 const savedOpp = loadJSON(KEYS.nnOpp);
 const isLevel = (l) => l === 'custom' || !!AI_LEVELS[l]; // 選べる強さか
+const SLOTS = [0, MAX_FOES]; // 選べる CPU の番号
 // 相手1体ぶんの指定を、知っている形にする。level：強さ（'' は上の「他のCPUの設定」と同じ）／slot：カスタムの時の CPU の番号／
 // w：使う重み（'' は通常のCPU、'cur' はいまの重み、ほかは保存枠の id）
-const seatOf = (s) => ({ level: isLevel(s?.level) ? s.level : '', slot: Math.max(0, Math.min(7, s?.slot | 0)), w: String(s?.w || '') });
+const seatOf = (s) => ({ level: isLevel(s?.level) ? s.level : '', slot: clamp(s?.slot | 0, SLOTS), w: String(s?.w || '') });
 // 相手の数（1〜MAX_FOES。覚えていなければ 3）と、相手ごとの指定
-const foesOf = (o) => ({ count: Math.max(1, Math.min(MAX_FOES, o?.count | 0 || 3)), seats: Array.from({ length: MAX_FOES }, (_, i) => seatOf(o?.seats?.[i])) });
+const foesOf = (o) => ({ count: clamp(o?.count | 0 || 3, [1, MAX_FOES]), seats: Array.from({ length: MAX_FOES }, (_, i) => seatOf(o?.seats?.[i])) });
 Object.assign(trainer.opp, foesOf(null));
 if (savedOpp) {
   trainer.opp = {
     level: isLevel(savedOpp.level) ? savedOpp.level : 'normal',
-    slot: Math.max(0, Math.min(7, savedOpp.slot | 0)), ...foesOf(savedOpp),
+    slot: clamp(savedOpp.slot | 0, SLOTS), ...foesOf(savedOpp),
   };
 }
 const oppLevel = () => (isLevel(trainer.opp.level) ? trainer.opp.level : 'normal'); // 他のCPUの段階（知らない名前なら「ふつう」）
