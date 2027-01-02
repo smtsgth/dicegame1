@@ -11,6 +11,7 @@ export const QUALITY = {
 export const TOUCH_AUTO = { ...QUALITY.auto, shadow: 1024, scenery: 'low' };
 // 「自動」で描く点の数の上限（指で触る画面・それ以外）と、いちばん下げた時の細かさの倍率
 export const PIX_BUDGET = { touch: 1.1e6, desk: 2.4e6 }, MIN_PR = 0.5;
+export const HELP_MIN_WIDTH = 700; // これより狭い画面では、下の操作説明を閉じて始める（盤面と足元の目が隠れるため）
 export const KEEP_GROUNDS = 2; // 作った床と景色を取っておく数（タイトルと、いま遊んでいる広さ）
 // 画質ごとの景色の細かさ（草・花・木・茂み・岩の数）。描く重さのほとんどは草と木の葉なので、重い時はここを減らす
 export const SCENERY_LEVELS = {
