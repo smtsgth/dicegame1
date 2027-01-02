@@ -1,5 +1,5 @@
 // 設定の窓の折り畳み「設定・成績・重みの復元保存」：選んだ区分をファイルに保存する／ファイルを選んで、この端末の記録と合わせる。中身の扱いは transfer.js
-import { APP_NAME } from '../data/texts.js';
+import { APP_NAME } from '../data/app.js';
 import { TRANSFER_GROUPS } from '../data/share.js';
 import { $, audio } from './core.js';
 import { download } from './download.js';

@@ -1,7 +1,8 @@
 // サイコロの今の位置・向き・大きさ（動いている最中の形も含む）。描くときと、行動の始めに使う
 import * as THREE from '../../vendor/three.module.min.js';
 import { DIE_POSE } from '../data/motion.js';
-import { HOLD_Y, ease } from '../game/constants.js';
+import { HOLD_Y } from '../game/constants.js';
+import { ease } from '../game/ease.js';
 import { worldX, worldZ } from '../game/board.js';
 import { view } from './view.js';
 
