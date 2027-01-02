@@ -291,6 +291,7 @@ npm run lint         # 書き方の検査（ESLint。決まりは eslint.config.
 - `tests/nn-sim.mjs` ニューラルCPUの先読み用シミュレーターの決まり（床の段だけが沈む・沈みは時間で進む・相手が 1 手で取れる分）
 - `scripts/sim-diff.mjs` その先読み用シミュレーターと本物のゲームで同じ手を打ち、結果が同じか比べる（ルールを `Act.purs` だけ直してずれるのを防ぐ。`npm test` では 20 盤面、引数で数を変えられる）
 - `tests/sanitize.mjs` 外から来る設定・お題の点検（仕込んだ文字列は捨て、正しい値は変えない）
+- `tests/browser-data.mjs` 壊れた保存値での起動・ファイルの保存と復元・共有リンク・Gist の同期を、ブラウザの画面を操作して確かめる（GitHub はテストの中の代わりが返す）
 - `tests/limits.mjs` 設定の範囲（`src/data/limits.js`）が、画面のつまみと移行の決まりに合っているか
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
 - `tests/foes.mjs` 学習の対戦相手（数・CPU の強さ・重み）の試合の決まり
