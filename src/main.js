@@ -14,9 +14,9 @@ import { PUZZLES } from './data/puzzles.js';
 // ---- 画面とゲームの進行 ----
 import { G } from './app/state.js';
 // 変数を受け取らない読み込みは、読むだけで画面の部品が動き始めるもの（釦や窓に動きを付ける）
-import './app/icon-sprite.js';
+import './app/icons.js';
 import './app/seg.js';
-import { $, audio, autoResolution, cam, camera, renderer, scene } from './app/core.js';
+import { $, audio, autoResolution, cam, camera, renderer, scene, windowOpen } from './app/core.js';
 import { removeDie } from './app/setup.js';
 import { checkMatch } from './app/match.js';
 import { act } from './app/actions.js';
@@ -43,7 +43,6 @@ import './app/replay-ui.js';
 import './app/transfer-ui.js';
 import './app/gist-ui.js';
 import './app/gist-auto.js';
-import { windowOpen } from './app/windows.js';
 import { firstFrameDone, later } from './app/later.js';
 import { ghostTick } from './app/ghost.js';
 later(loadBrain); // 学習した重みを読み込む（終わるのを待たない）

@@ -14,7 +14,7 @@ import { placeOf, ranked, scoreOf } from './records.js';
 import { addRecord, getRecord, ghostFor, keepGhost, listRecords, pack, readStats, removeRecord, unpack } from './replay-store.js';
 import { fmtTime } from './hud.js';
 import { btnHtml, esc, fmtN, miniBtn } from './html.js';
-import { REPLAY_LINK_MAX } from '../data/limits.js';
+import { RANK_ROWS, REPLAY_LINK_MAX } from '../data/limits.js';
 
 // ---- 終わった試合の保存 ----
 let last = null; // 直前の試合：{ rec, data }
@@ -99,7 +99,7 @@ function renderList() {
   $('recsum').textContent = s && s.games ? statsText(s) : '';
   for (const b of $('rectabs').children) b.classList.toggle('on', b.dataset.tab === tab);
   // 「新しい順」以外は、点の高い順に 20 件
-  const list = tab === 'new' ? all : ranked(all, tab === 'mine').slice(0, 20);
+  const list = tab === 'new' ? all : ranked(all, tab === 'mine').slice(0, RANK_ROWS);
   $('replaylist').innerHTML = list.map(itemHtml).join('') ||
     '<p class="note">まだありません。試合が終わると自動で保存されます（途中でやめた試合は残りません）。</p>';
 }

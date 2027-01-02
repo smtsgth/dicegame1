@@ -16,20 +16,18 @@ import { KEYS } from '../data/storage-keys.js';
 import { MIMIC_TEXT } from '../data/texts.js';
 import { loadJSON, loadStr, saveJSON, saveStr } from '../game/storage.js';
 import { TRAIN_RANGES, clamp } from '../data/limits.js';
+import { EVAL_GAMES, IMITATE_UPDATES, VARY_MAX } from '../data/train.js';
 
 export * from './opponent.js';
 export * from './train-state.js';
 export * from './weight-slots.js';
 export * from './weights.js';
-// IMITATE_UPDATES：基礎の学習（まね・dagger・distill の 3 段）の更新回数。これを超えたら自己対戦／他CPU対戦へ進む
-// EVAL_GAMES：強さを測る試合数／VARY_MAX：可変の時、間隔を広げる上限（指定の何倍まで）
 //
 // ■ 学習の全体像（loop）
 //   1. 重みを Worker の群れに配り、試合を並列に回す（いまの重みで gpu 試合）
 //   2. その間に、前の更新の学習（learn）を終わらせて新しい重みにする（重みは 1 回ぶん古いまま遊ぶので、待ち時間が出ない）
 //   3. 回し終えた試合を learn に渡す。まね系は正解を当てる学習、ほかは方策勾配
 //   4. 間隔（固定か可変。trainer.every・vary）ごとに強さを測って（evaluate）、ベストを覚える
-const IMITATE_UPDATES = 900, EVAL_GAMES = 2, VARY_MAX = 16;
 
 // ---- 学習の流れ ----
 // 試合は Web Worker の群れ（並列数ぶん）で同時に回す。1 回の更新ぶん（並列数と 4 の大きい方）の試合を同じ重みで回し終えてから学ぶ。

@@ -18,7 +18,7 @@
 // ■ ゲーム本体との一致は scripts/sim-diff.mjs で確かめられる（実際のゲームと同じ手を打って、位置・サイコロ・沈みを比べる）。
 //   投げた後の上の面だけはゲームでもランダムなので、act の引数 top で出た目を指定する。
 import { ACT_SPEED, DX, DZ, FLIP_TIME, JUMP_TIME, ROLL_TIME, SINK_TIME, SLIDE_TIME, WALK_TIME } from './constants.js';
-export { DEEP_DEPTH, DEEP_W, DEFAULT_W } from '../data/nn-weights.js';
+export { DEEP_DEPTH, DEEP_W, DEFAULT_W } from '../data/leaf-eval.js';
 import { PLACE, SLIDE, THROW, WALK_UP } from '../data/moves.js';
 import { settings } from './settings.js';
 
@@ -376,7 +376,7 @@ function countLinks(S) {
   return link;
 }
 const term = (k, x) => (k ? k * x : 0); // 係数 k が無い・0 の項目は使わない
-// 盤面 S の良さを、係数 w（data/nn-weights.js）で点数にする。先読みの中で最も多く呼ばれるので、速さを優先して1つにまとめてある
+// 盤面 S の良さを、係数 w（data/leaf-eval.js）で点数にする。先読みの中で最も多く呼ばれるので、速さを優先して1つにまとめてある
 export function value(S, w) {
   startScan(S);
   // 盤面の良さの部品：phi そろい具合、phi2 その二乗、near 近さ、pairs 隣り合う数、d1・nd1 あと1個の組とその近さ、heldfit 持っている目が合うか、stack 積み

@@ -8,6 +8,9 @@ export const MAX_FOES = 7; // 学習の対戦相手の数の上限（自分と�
 export const CPU_SAVES = 8, CPU_SAVE_NAME = 16; // CPU設定の保存枠の数と、名前の長さ
 export const WEIGHT_NAME = 12; // 保存する重みの名前の長さ（読み込む時は、少し長くても受け付ける：WEIGHT_NAME_LOOSE）
 export const WEIGHT_NAME_LOOSE = 40;
+export const HIST_KEPT = 300, EVALS_KEPT = 100; // 端末に残す学習の記録（得点・強さの測定）
+export const OLD_WEIGHTS_KEPT = 20; // 取っておく古い形の重み
+export const RANK_ROWS = 20; // 成績の得点順の一覧に出す件数
 export const REPLAY_LINK_MAX = 12000; // 共有リンクの長さ
 // 学習の画面の値の範囲 [下限, 上限]
 export const TRAIN_RANGES = {

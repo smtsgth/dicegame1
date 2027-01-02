@@ -1,5 +1,5 @@
 // 名前を付けて保存した重み（16 枠）と、ファイルとの読み書き。いまの重みは weights.js
-import { MAX_SAVES, WEIGHT_NAME } from '../data/limits.js';
+import { MAX_SAVES, OLD_WEIGHTS_KEPT, WEIGHT_NAME } from '../data/limits.js';
 import { KEYS } from '../data/storage-keys.js';
 import { brain, nets } from '../game/nn.js';
 import { loadJSON, loadStr, saveJSON } from '../game/storage.js';
@@ -20,7 +20,7 @@ function readSaves() {
     // 今の形と違う（古い版の）重みは使えないが、消さずに別の場所へ取っておく
     const old = Array.isArray(a) ? a.filter((o) => o && o.id && !netOf(o)) : [];
     if (old.length) { // 古い枠を取っておけた時だけ、一覧から外して書き直す（取っておけなければ、何も書き換えない）
-      if (!saveJSON(KEYS.nnOld, [...loadJSON(KEYS.nnOld, []), ...old].slice(-20))) throw new Error('古い保存枠を残せません');
+      if (!saveJSON(KEYS.nnOld, [...loadJSON(KEYS.nnOld, []), ...old].slice(-OLD_WEIGHTS_KEPT))) throw new Error('古い保存枠を残せません');
       saveJSON(KEYS.nnSaves, saves);
     }
   } catch (e) { saves = saves || []; frozen = true; }
