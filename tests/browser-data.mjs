@@ -12,9 +12,21 @@ async function device() {
   const d = await openGame();
   d.dialogs = [];
   d.page.on('dialog', (x) => { d.dialogs.push(x.message()); x.accept().catch(() => {}); });
-  d.ev = (fn, arg) => d.page.evaluate(fn, arg);
+  // ページが自分で読み込み直した瞬間に重なったら、読み込みを待ってもう一度する
+  d.ev = async (fn, arg) => {
+    for (let i = 0; ; i++) {
+      try { return await d.page.evaluate(fn, arg); } catch (e) {
+        if (i >= 3 || !/context was destroyed|navigation/i.test(String(e))) throw e;
+        await d.ready();
+      }
+    }
+  };
   d.ready = () => d.page.waitForFunction(() => window.__game && window.__game.step);
-  d.reload = async () => { await d.page.reload(); await d.ready(); };
+  // 同期などでページが自分で読み込み直している最中に重なると、読み込みは中止になるので、もう一度する
+  d.reload = async () => {
+    await d.page.reload().catch(async () => { await d.page.waitForLoadState(); await d.page.reload(); });
+    await d.ready();
+  };
   d.clean = () => d.ev(() => !window.__evil && !document.querySelector('img[onerror]'));
   pages.push(d);
   return d;

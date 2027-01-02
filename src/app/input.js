@@ -14,6 +14,7 @@ import { rotateCam, tiltCam, toggleCamFix, zoom } from './camera.js';
 import { clearOneShot, held, mods, screenToWorldDir } from './input-state.js';
 import { MOVE_KEYS, PANEL_KEYS, PAUSE_KEYS, PLAY_KEYS, RESUME_KEYS, VIEW_STEP, ZOOM_KEYS } from '../data/keys.js';
 import { KEYS } from '../data/storage-keys.js';
+import { HELP_MIN_WIDTH } from '../data/display.js';
 import { loadStr, saveStr } from '../game/storage.js';
 
 window.addEventListener('wheel', (e) => { if (G.state !== 'title') zoom(Math.sign(e.deltaY) * VIEW_STEP.wheel); }, { passive: true });
@@ -152,14 +153,16 @@ for (const [id, mode] of [['grabbtn', 'grab'], ['placebtn', 'place']]) onPress(i
 onPress('trickbtn', () => humanTrick(mods.shiftToggle));
 onPress('rotL', () => rotateCam(-1)); onPress('rotR', () => rotateCam(1));
 onPress('camfixbtn', () => toggleCamFix()); onPress('pausebtn', () => togglePause());
-// 下の操作説明を出す／しまう（H キー・右下の釦）。どちらにしたかは覚えておく
+// 下の操作説明を出す／しまう（H キー・右下の釦）。どちらにしたかは覚えておく（狭い画面では、いつも閉じて始める）
 // 操作説明の表示・非表示
 function setHelp(on) {
   document.body.classList.toggle('nohelp', !on);
   $('helpbtn').textContent = on ? '⌨ しまう' : '⌨ 操作説明';
-  saveStr(KEYS.help, on ? '1' : '0'); // 保存できなくても表示は切り替わる
 }
 // 操作説明の切り替え
-function toggleHelp() { setHelp(document.body.classList.contains('nohelp')); }
+function toggleHelp() {
+  const on = document.body.classList.contains('nohelp');
+  setHelp(on); saveStr(KEYS.help, on ? '1' : '0'); // 覚えるのは自分で切り替えた時だけ（保存できなくても表示は切り替わる）
+}
 $('helpbtn').addEventListener('click', (e) => { toggleHelp(); e.currentTarget.blur(); });
-setHelp(loadStr(KEYS.help) !== '0');
+setHelp(window.innerWidth >= HELP_MIN_WIDTH && loadStr(KEYS.help) !== '0');
