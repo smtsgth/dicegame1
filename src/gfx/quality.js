@@ -3,7 +3,9 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { creatureMaterials } from '../creatures.js';
 import { AUTO_RES, MIN_PR, PIX_BUDGET, QUALITY, RES_STEP, TOUCH_AUTO } from '../data/display.js';
 import { settings } from '../game/settings.js';
-import { TOUCH } from './device.js';
+
+// 指で触る画面か（スマートフォン・タブレット）。描く力が小さいので、景色・影・ふちのなめらか処理を軽くする分かれ道に使う
+export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 // 今の設定での画質の表。指で触る画面で「自動」のときは、景色（草・花・木）を減らし、影も粗くして始める
 const qcfg = () => (settings.quality === 'auto' && TOUCH ? TOUCH_AUTO : QUALITY[settings.quality] || QUALITY.auto);

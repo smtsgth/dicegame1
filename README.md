@@ -182,7 +182,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `puzzle-mode.js` お題解きの進め方（`puzzle-board.js` 盤面と1手前へ戻す写し、`puzzle-panel.js` 上の窓、`puzzle-list.js` 一覧の窓、`puzzle-gen-ui.js` 自動作成の操作、`puzzle-store.js` 解いた印と自作のお題の保存）
   - `title-demo.js` タイトル画面の後ろの盤面で CPU が対戦する部分
   - `title.js` タイトル画面の釦・題名の飾り・音の提供元の小窓。`title-stage.js` タイトルの盤面（ゲームと同じ盤面にメニューと生き物を並べ、全部が入る視点にする。まわりに背景の生き物とサイコロを散らす）
-  - `title-menu.js` タイトルのメニュー（6つの項目を1〜6の目のサイコロに置き、自分の生き物が跳び移る）。`picker.js` 生き物選び（サイコロに乗って並ぶ生き物から選ぶ）。`title-keys.js` そのキー操作。`dice-stage.js` 2つに共通の、サイコロの並べ方と、重ねる釦。`later.js` 題名画面を早く出すため、急がない準備（草木・題名の飾り・学習の重み）を最初の1コマの後に回す
+  - `title-menu.js` タイトルのメニュー（6つの項目を1〜6の目のサイコロに置き、自分の生き物が跳び移る）。`picker.js` 生き物選び（サイコロに乗って並ぶ生き物から選ぶ）。`dice-stage.js` 2つに共通の、サイコロの並べ方と、重ねる釦。`later.js` 題名画面を早く出すため、急がない準備（草木・題名の飾り・学習の重み）を最初の1コマの後に回す
   - `settings-ui.js` 設定の窓のつまみ・選択。`options.js` 設定をシグナルとして読み書きする窓口（`change` で変えると、読んでいる表示と保存が追従する）、`signal.js` シグナルの仕組み
   - `ai-panel.js` CPU の細かい設定の窓（`ai-summary.js` CPU の数と設定の要約、`ai-slot.js` CPU 1 体ぶんの設定の作り方、`ai-saves.js` 8 組の保存枠、`ai-tip.js` つまみの説明の吹き出し）
 - 盤面を進める部分は画面から切り離してある：`update.js`・`actions.js`・`match.js`・`setup.js`（盤面の中身）・`session.js`（試合の用意）・`die-pose.js` は DOM を読み込まず、光・音・HUD・入力・チュートリアル・お題は `view.js` の出口越しに呼ぶ（何も差し込まなければ何もしない）。画面のあるアプリでは `wire.js` が本物を差し込む。そのため Node や Web Worker でもそのまま動く（`tests/headless.mjs` が、Node だけでブラウザと同じ盤面になることを確かめる）
@@ -194,7 +194,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `title-stage.js` タイトルの盤面の並べ方・見え方・跳び移る動き
   - `species.js` 生き物の種類（名前・色・能力値）。`creature-shapes.js` 生き物の形（どの部品をどこに付けるか）
   - `scenery.js` 盤の外の景色の色・大きさ・数。`effects.js` 演出の数・色・粒の動き・光の絵。`moves.js` サイコロの動きの時間と高さ。`motion.js` 生き物の見た目の動き（跳ねる高さ・倒れ方・魂）と、サイコロを持つ・すべる動き。`camera.js` 視点の距離・角度・速さ。`keys.js` キーの割り当て
-  - `texts.js` 画面に出す決まった文。`app.js` アプリケーションの名前。`storage-keys.js` 端末の保存場所で使う名前（アプリケーションの名前とは別）
+  - `texts.js` 画面に出す決まった文とアプリケーションの名前。`storage-keys.js` 端末の保存場所で使う名前（アプリケーションの名前とは別）
   - `lessons.js` チュートリアルのレッスン（お手本の動きと課題）と、その間の設定
   - `puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）
   - `puzzle-levels.js` お題の難易度・お題の間の設定・自動作成の難易度
@@ -203,7 +203,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `display.js` 画質・景色の細かさ・地図・サイコロの目の並び・光と霧・目印やグラフの色
 - `assets/` 音・絵・字体・重みのファイル：`inst/`・`piano/`・`se/`（録音の mp3）、`font/`（字体）、`nn/`（標準の重み）、`icons/`（絵。色つきの絵は 1 枚ずつの SVG、文字の色に合わせて塗る釦・キー・マウスの絵は `ui.svg` にまとめ、`src/app/icons.js` が画面に差し込む）
 - `src/game/` ゲームの部品：決まった値（`constants.js`）・ゲーム用の乱数（`rng.js`。種を決めると同じゲームになる）・端末への保存の読み書き（`storage.js`）・設定の窓口（`settings.js`。初期値と保存値の移行は PureScript）・外から来る値の決まり（`sanitize.js`。復元ファイル・同期・共有リンク・端末の保存値を、決まった形と範囲にそろえる。保存する項目を増やしたらここにも足す）と、値 1 つの決まりの部品（`value-rules.js`）・サイコロの向き（`orient.js`）・盤面（`board.js`。書き換えるのはこのファイルだけ）・CPU の思考の窓口（`cpu.js`）・ルールの窓口（`rules.js`。そろい判定と行動の判定を PureScript に聞く）・ゲームの進行の窓口（`progress.js`。時計・湧き上がり・沈み/湧きの進み・埋まり具合・終わる条件・カウントダウン・CPU の考える間隔を PureScript に聞く）・空中技の窓口（`tricks.js`。技を作るのは PureScript）・お題の文と答えの読み方（`puzzle-data.js`）・お題の専用ソルバーと自動作成（`puzzle-gen.js`、ルールシミュレーターの窓口は `puzzle-sim.js`）
-- `src/gfx/` 見た目の部品：画質（`quality.js`）・指で触る画面か（`device.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・演出の光の絵（`fx-textures.js`）・GPU で動くシェーダー（`shaders.js`）・盤の床と台（`board-base.js`）・生き物を1体だけ写す小さな画面（`portrait.js`）・描いた絵を貼れる形にする部品（`canvas-texture.js`）
+- `src/gfx/` 見た目の部品：画質（`quality.js`）・名札（`label.js`）・サイコロの模様と形（`dice-gfx.js`）・演出の光の絵（`fx-textures.js`）・GPU で動くシェーダー（`shaders.js`）・盤の床と台（`board-base.js`）・生き物を1体だけ写す小さな画面（`portrait.js`）・描いた絵を貼れる形にする部品（`canvas-texture.js`）
 - `src/ai.js` CPU の設定（性格の項目・強さのプリセット・おまかせの決め方・吹き出しの文）。もとは `purs/src/AIConfig.purs` で、ここではゲームが使う形に直すだけ
 - `scripts/build-preload.mjs` 起動に使うファイルの一覧を `index.html` に書く（ブラウザがいっぺんに読めるように）。`src/` の読み込みを変えたら `node scripts/build-preload.mjs` を実行する
 - `scripts/gen-puzzles.mjs` / `scripts/merge-puzzles.mjs` / `scripts/pad-puzzles.mjs` 問題の生成・まとめ・8×8 への広げ（`node scripts/gen-puzzles.mjs`）。ルールシミュレーターは PureScript 版（`purs/src/PuzzleSim.purs`。窓口は `scripts/puzzle-sim.mjs`。先に `cd purs && npm run build`）
@@ -295,7 +295,7 @@ npm run lint         # 書き方の検査（ESLint。決まりは eslint.config.
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
 - `tests/foes.mjs` 学習の対戦相手（数・CPU の強さ・重み）の試合の決まり
 - `tests/signal.mjs` 設定画面のシグナル（`src/app/signal.js`）の決まり
-- `tests/names.mjs` アプリケーションの名前（`src/data/app.js` と `index.html`）がそろっているかと、前の名前で保存した記録を失わずに移せるか
+- `tests/names.mjs` アプリケーションの名前（`src/data/texts.js` と `index.html`）がそろっているかと、前の名前で保存した記録を失わずに移せるか
 - `tests/imports.mjs` `src/` のファイルの読み込みが輪になっていないか、読む先があるか、`index.html` の先読みの一覧が古くないか
 - `tests/lib.mjs` テストの道具（ブラウザで開く・乱数を固定して進める）
 - `tests/snapshot.mjs`・`tests/hash.mjs` 盤面を比べるための形にする道具と、短い指紋（ブラウザのテストと画面なしのテストで共通）

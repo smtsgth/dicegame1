@@ -33,7 +33,6 @@ import './app/title.js';
 import './app/ai-panel.js';
 import { menuTick } from './app/title-menu.js';
 import { pickTick } from './app/picker.js';
-import './app/title-keys.js';
 import { aiPvCam, aiPvMesh, aiPvRenderer, aiPvScene } from './app/preview.js';
 import './app/wire.js'; // 盤面を進める部分に、画面と音をつなぐ
 import { loadBrain } from './app/train.js';

@@ -4,7 +4,7 @@ import { SUN } from '../data/display.js';
 import { creatures, dice } from '../game/board.js';
 import { G } from './state.js';
 import { cam, camera, fx, renderer, scene, sun } from './core.js';
-import { TOUCH } from '../gfx/device.js';
+import { TOUCH } from '../gfx/quality.js';
 import { makeDiceMesh, updateDiceMesh } from './dice-mesh.js';
 import { poseCreature } from './creature-pose.js';
 import { updateCamera } from './camera.js';
