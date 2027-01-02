@@ -1,9 +1,8 @@
 // 設定と成績を、この端末と Gist の間でそろえる（1回分）。画面に依存しない（いつ行うかは gist-auto.js）。
 // 成績：両方を合わせ、足りない方へ反映する。
 // 設定：「最後に同期した時の設定」（KEYS.gistBase）と比べ、この端末で変えていれば送り、そうでなく Gist が変わっていれば受け取る
-import { AUTO_SKIP, GIST_FILES } from '../data/gist.js';
+import { AUTO_SKIP, DEVICE_SETTINGS, GIST_FILES, TRANSFER_GROUPS } from '../data/share.js';
 import { KEYS, PREFIX } from '../data/storage-keys.js';
-import { DEVICE_SETTINGS, TRANSFER_GROUPS } from '../data/transfer.js';
 import { fileText, openGist, writeGist } from './gist-api.js';
 import { memoryStore, parseJSON } from './store-text.js';
 import { applyBundle, bundleText, makeBundle, readBundle } from './transfer.js';

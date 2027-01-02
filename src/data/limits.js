@@ -32,3 +32,8 @@ export const LOOSE_RANGES = { size: [4, 100], dens: [0, 100], endFill: [1, 100] 
 
 // v を範囲 [lo, hi] に収める
 export const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, v));
+// 成績（決まりは ../app/records.js）
+export const MAX_RECORDS = 100;    // 新しい順に残す件数
+export const KEEP_RECENT = 8;      // 新しい順にリプレイを残す件数
+export const KEEP_BEST = 10;       // 自分の得点が高い順にリプレイを残す件数
+export const KEEP_WATCH = 3;       // CPUだけの試合で、1位の得点が高い順にリプレイを残す件数

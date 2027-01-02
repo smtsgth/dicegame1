@@ -2,7 +2,7 @@
 // 画面は transfer-ui.js。合わせ方の決まりは tests/transfer.mjs で確かめている
 import { MAX_COUNTED, MAX_CUSTOM, MAX_DELETED, MAX_GHOSTS, MAX_SAVES } from '../data/limits.js';
 import { KEYS, PREFIX } from '../data/storage-keys.js';
-import { DEVICE_SETTINGS, TRANSFER_FORMAT, TRANSFER_GROUPS, TRANSFER_VERSION } from '../data/transfer.js';
+import { DEVICE_SETTINGS, TRANSFER_FORMAT, TRANSFER_GROUPS, TRANSFER_VERSION } from '../data/share.js';
 import { addStats, prune, shrink } from './records.js';
 import { parseJSON, parseList } from './store-text.js';
 import { cleanText } from '../game/sanitize.js';

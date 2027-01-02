@@ -21,3 +21,6 @@ export const CHOSEN = { color: 0xffd666, lift: 0.22, rate: 12 }; // 選んでい
 // メニューの生き物が跳び移る動き：secs いちばん短い時間、per 1マスごとに足す時間、max いちばん長い時間／up 跳ぶ高さ／squash 着いた時の縮みと、戻る速さ
 export const HOP = { secs: 0.26, per: 0.035, max: 0.5, up: 0.95, squash: 1, back: 6 };
 export const SPIN = 0.9; // 選んだ生き物が回って見せる速さ（1秒あたり）
+// 後ろの対戦
+export const DEMO_REFILL = 1; // 減ったサイコロを足す間隔（秒）
+export const DEMO_SPEED = 5; // 対戦する CPU の、歩く・転がす・跳ぶ速さの倍率
