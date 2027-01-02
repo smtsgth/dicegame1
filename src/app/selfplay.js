@@ -24,9 +24,10 @@ import { G } from './state.js';
 import { update } from './update.js';
 import { setupBoard } from './setup.js';
 import { initSession, makeSetups } from './session.js';
+import { GAME } from '../data/train.js';
 
 // 学習・評価で遊ぶ試合の設定（盤の広さ・サイコロの密度・人数・制限時間など）。遊ぶ前に settings へ上書きして、終わったら戻す
-export const GAME = { size: 12, dens: 25, players: 4, control: 'watch', time: 60, endFill: 80, countdown: 0, spawn: 400 };
+export { GAME }; // 学習の試合の設定（値は data/train.js。scripts/ もここから読む）
 const MAX_STEPS = 30 * 200; // 1試合の上限コマ数（1コマ＝1/30秒。200秒ぶん）。無限に続かないための保険
 
 // ---- 学習の手がかり（得点だけだと、消えるまでが遠くて学びにくいので、消える一歩手前の進み具合も足す）----

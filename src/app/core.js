@@ -75,3 +75,6 @@ export const cam = { yaw: 0, yawTarget: 0, dist: 13, pitch: 0.95, pitchAdj: 0, t
 export const camQuadrant = () => ((Math.round(cam.yawTarget / (Math.PI / 2)) % 4) + 4) % 4;
 // DOM の取り出し
 export const $ = (id) => document.getElementById(id);
+
+// 画面をおおう窓（設定・一覧・一時停止・結果など）が1つでも開いているか（タイトルは窓ではなく盤面なので除く）
+export const windowOpen = () => !!document.querySelector('.overlay:not(.hidden):not(#title)');

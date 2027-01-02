@@ -5,6 +5,7 @@ import { Net } from '../game/nn-net.js';
 import { loadJSON, saveJSON } from '../game/storage.js';
 import { netFromB64, netToB64 } from '../game/weights-io.js';
 import { changed, ctl, loaded, mean, trainer } from './train-state.js';
+import { EVALS_KEPT, HIST_KEPT } from '../data/limits.js';
 
 // 保存する記録の重み：st（safetensors の base64）。前の版の net（JSON）も読める
 export const netOf = (o) => { try { return o && (o.st ? netFromB64(o.st) : Net.fromJSON(o.net)); } catch (e) { return null; } };
@@ -15,7 +16,7 @@ export function save() {
   if (!brain.net) return;
   // 重みは文字列（safetensors を base64 にしたもの）で残す
   const { games, updates, phase, hist, evals } = trainer;
-  saveJSON(KEYS.nn, { st: netToB64(brain.net), games, updates, phase, hist: hist.slice(-300), evals: evals.slice(-100) });
+  saveJSON(KEYS.nn, { st: netToB64(brain.net), games, updates, phase, hist: hist.slice(-HIST_KEPT), evals: evals.slice(-EVALS_KEPT) });
 }
 // 保存した記録 o を「いまの重み」にして、学習の状態も復元する（読めない形なら false）
 export function applySaved(o) {

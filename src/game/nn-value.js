@@ -1,7 +1,7 @@
 // ニューラルCPUの先読みで使う「価値の見積もり」：模擬の盤面（nn-sim.js）から、この先に稼げそうな得点を小さなネットで見積もる。
 // 重みは assets/nn/value.json（scripts/az-leaf.mjs --td 0.7 で学習した。入力 → 隠れ層 → 1つの数）。読み込むまでは、見積もりを使わない。
 // 入力は nn-observe.js の observe の「盤面」の部分と同じ並びに、試合の残り時間を足したもの。
-import { LEAF_WEIGHT } from '../data/nn-leaf.js';
+import { LEAF_WEIGHT } from '../data/leaf-eval.js';
 import { F, IN, R, W } from './nn-net.js';
 import { ORIENT } from './nn-sim.js';
 

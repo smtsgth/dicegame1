@@ -1,10 +1,9 @@
 // タイトル画面のキー操作：矢印（WASD）でメニューと生き物選びの盤面の上を動き、Enter で決める
 import { MOVE_KEYS } from '../data/keys.js';
-import { $, audio } from './core.js';
+import { $, audio, windowOpen } from './core.js';
 import { G } from './state.js';
 import { pick, pickSpecies } from './picker.js';
 import { menu } from './title-menu.js';
-import { windowOpen } from './windows.js';
 
 // 生き物選び（奥）から dir の向きへ。下へはみ出したら、メニューへ戻る
 function moveInPick(dir) {
