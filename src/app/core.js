@@ -4,8 +4,7 @@ import { CAMERA_FAR, DIE_FACE, LENS, QUALITY, SUN, WORLD } from '../data/display
 import { AudioSys } from '../audio.js';
 import { FX } from '../fx.js';
 import { saveExactSettings, saveSettingsWith, settings } from '../game/settings.js';
-import { TOUCH } from '../gfx/device.js';
-import { createQuality } from '../gfx/quality.js';
+import { TOUCH, createQuality } from '../gfx/quality.js';
 import { makeDiceAtlas, makeDiceGeometry } from '../gfx/dice-gfx.js';
 import { G } from './state.js';
 

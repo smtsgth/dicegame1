@@ -1,6 +1,6 @@
 // 1フレームぶんゲームを進める：時計・湧き上がり・サイコロと生き物の動き・CPU の思考・終わる判定
 import * as THREE from '../../vendor/three.module.min.js';
-import { SPAWN_BEAM, SPAWN_FX, VANISH_FX, HEARING } from '../data/effects.js';
+import { HEARING, SPAWN_BEAM, SPAWN_FX, VANISH_FX } from '../data/effects.js';
 import { FALL, LANDING, LAND_DUST, START } from '../data/moves.js';
 import { COUNT_STEP, PIP_COLORS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
@@ -20,7 +20,7 @@ import { act } from './actions.js';
 import { view } from './view.js';
 import { recTick } from './replay.js';
 
-export { ease } from '../game/ease.js';
+export { ease } from '../game/constants.js';
 
 // 転がし・サイコロごとジャンプの終わり：回した分だけ向きを変え、上の目を決める
 function settleTurn(d, A) {

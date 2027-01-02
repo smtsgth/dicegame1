@@ -25,3 +25,7 @@ export const SLOT_COLORS = ['#ff5e7a', '#4fb3ff', '#5ed67a', '#ffc83d', '#b07cff
   ...Array.from({ length: 16 }, (_, k) => `hsl(${Math.round((k * 137.5 + 20) % 360)}, ${k % 2 ? 60 : 80}%, ${k % 3 ? 58 : 68}%)`)];
 export const HOLD_Y = 1.25; // 頭の上に持つ高さ（足元から）
 export const COUNT_STEP = 0.4; // カウントダウン1つの長さ（秒）
+
+// 動きのなめらかさ（0〜1 の t を、始めと終わりがゆっくりな 0〜1 に）
+// 3次のなめらかな補間（smoothstep）。t=0 と t=1 の傾きが 0 で、動きの始まりと終わりがやわらかい
+export const ease = (t) => t * t * (3 - 2 * t);
