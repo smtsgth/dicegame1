@@ -1,5 +1,5 @@
 // 試合が終わった時の保存、リプレイの再生、成績の画面と共有リンク
-import { scrubSettings, settings } from '../game/settings.js';
+import { settings } from '../game/settings.js';
 import { nets } from '../game/nn.js';
 import { Net } from '../game/nn-net.js';
 import { $, audio, saveSettings } from './core.js';
@@ -9,6 +9,7 @@ import { humanTrick } from './creature-pose.js';
 import { startGame } from './flow.js';
 import { fromB64, rep, replayPrepare } from './replay.js';
 import { loadValue } from '../game/nn-value.js';
+import { cleanSettings } from '../game/sanitize.js';
 import { placeOf, ranked, scoreOf } from './records.js';
 import { addRecord, getRecord, ghostFor, keepGhost, listRecords, pack, readStats, removeRecord, unpack } from './replay-store.js';
 import { fmtTime } from './hud.js';
@@ -39,20 +40,30 @@ function endReplay() {
   saveSettings();
 }
 rep.onEnd = endReplay;
+// 記録 p の中身を調べて、再生に使う形にする。リンクは他人が作れるので、形の違うものはここで断る（null）
+function readRecord(p) {
+  if (!p || p.v !== 1 || !Array.isArray(p.dts) || !Array.isArray(p.acts) || !p.dts.every(Number.isFinite)) return null;
+  // 重みは、記録が付ける番号（rp0…）のものだけ。今の重みや保存した重みは置き換えない
+  const weights = Object.entries(p.w || {}).filter(([id]) => /^rp\d{1,2}$/.test(id)).map(([id, b]) => [id, new Net(fromB64(b))]);
+  const set = cleanSettings(p.settings);
+  if (set.aiSlots) set.aiSlots = set.aiSlots.map((s) => ({ ...s, nnv: s.nnv ?? 0 })); // 価値の見積もりがなかった頃の記録は、使わずに再生する
+  return { set, weights };
+}
 // 記録 p を再生する：設定と重みを記録のものに差し替えて、同じ乱数の種で試合を始める（タイトルから、再生中でない時だけ）
 async function playReplay(p) {
   await loadValue();
   if (G.state !== 'title' || rep.play) return false;
-  if (!p || p.v !== 1 || !p.dts) return false;
+  let read = null;
+  try { read = readRecord(p); } catch (e) { /* 重みが読めない */ }
+  if (!read) { alert('リプレイを読み込めませんでした。'); return false; }
   keep = JSON.parse(JSON.stringify(settings));
   G.replayKeep = keep; // 再生の間に保存する時は、元の設定の方を書く（core.js の saveSettings）
-  Object.assign(settings, scrubSettings(p.settings), screenOpts()); // リンクは他人が作れるので、危ない値は捨てる
-  settings.aiSlots = settings.aiSlots.map((s) => ({ ...s, nnv: s.nnv ?? 0 })); // 価値の見積もりがなかった頃の記録は、使わずに再生する
-  for (const [id, b] of Object.entries(p.w || {})) nets.set(id, new Net(fromB64(b)));
+  Object.assign(settings, read.set, screenOpts());
+  for (const [id, net] of read.weights) nets.set(id, net);
   replayPrepare(p);
   rep.play.act = act; rep.play.trick = humanTrick;
   $('replaypanel').classList.add('hidden');
-  startGame();
+  try { startGame(); } catch (e) { endReplay(); alert('リプレイを再生できませんでした。'); return false; } // 元の設定に戻す
   return true;
 }
 
@@ -91,11 +102,12 @@ function renderList() {
   $('replaylist').innerHTML = list.map(itemHtml).join('') ||
     '<p class="note">まだありません。試合が終わると自動で保存されます（途中でやめた試合は残りません）。</p>';
 }
+const LINK_MAX = 12000; // 共有リンクの長さの上限
 // 共有リンクを作ってクリップボードに入れる（長すぎる記録・ニューラルが出る試合は断る）
 async function copyLink(data) {
   // URL の # より後ろはサーバーへ送られない。記録がそのままリンクに入る
   const url = location.origin + location.pathname + '#r=' + data;
-  if (url.length > 12000) { alert('この試合は記録が長いので、リンクにできません（ニューラルのCPUが出る試合など）。'); return; }
+  if (url.length > LINK_MAX) { alert('この試合は記録が長いので、リンクにできません（ニューラルのCPUが出る試合など）。'); return; }
   try { await navigator.clipboard.writeText(url); alert('リンクをコピーしました。開くと、同じ試合が再生されます。'); } catch (e) { prompt('このリンクをコピーしてください', url); }
 }
 $('replaybtn').addEventListener('click', () => { audio.sfx('ui'); renderList(); $('replaypanel').classList.remove('hidden'); });
@@ -123,6 +135,8 @@ $('overrematch').addEventListener('click', () => {
 if (location.hash.startsWith('#r=')) {
   // リンクで開かれたとき。読み込みを繰り返しても始まらないよう、URL から外す
   const data = location.hash.slice(3); history.replaceState(null, '', location.pathname + location.search);
+  // こちらが作るリンクより長いものは開かない（小さく縮めた巨大な中身で、メモリを使い切らないように）
+  if (data.length > LINK_MAX) alert('リプレイを読み込めませんでした。'); else
   setTimeout(async () => {
     try {
       const p = await unpack(data);

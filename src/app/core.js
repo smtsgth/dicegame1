@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { CAMERA_FAR, DIE_FACE, LENS, QUALITY, SUN, WORLD } from '../data/display.js';
 import { AudioSys } from '../audio.js';
 import { FX } from '../fx.js';
-import { saveSettingsWith, settings } from '../game/settings.js';
+import { saveExactSettings, saveSettingsWith, settings } from '../game/settings.js';
 import { TOUCH } from '../gfx/device.js';
 import { createQuality } from '../gfx/quality.js';
 import { makeDiceAtlas, makeDiceGeometry } from '../gfx/dice-gfx.js';
@@ -65,8 +65,8 @@ export const diceMat = new THREE.MeshStandardMaterial({ map: makeDiceAtlas(rende
 // ---------------------------------------------------------------------------
 // 設定を保存する。チュートリアル・お題の間は、遊ぶ前の設定の方を保存する（お題用の設定を残さない）
 // 再生の間は、記録の設定を端末に残さないように、遊ぶ前の設定を書く（音量と画質は、いまの値）
-const replaySaved = () => { const { bgmVol, seVol, partVol, quality, shadows } = settings; return { ...G.replayKeep, bgmVol, seVol, partVol, quality, shadows }; };
-export const saveSettings = () => saveSettingsWith(G.replayKeep ? replaySaved() : G.tut ? G.tut.saved : G.pz ? G.pz.saved : null);
+const replaySaved = () => { const { bgmVol, seVol, partVol, quality, shadows } = settings; return { ...G.replayKeep, bgmVol, seVol, partVol, quality, shadows }; }; // 記録の設定は 1 つも混ぜない
+export const saveSettings = () => (G.replayKeep ? saveExactSettings(replaySaved()) : saveSettingsWith(G.tut ? G.tut.saved : G.pz ? G.pz.saved : null));
 export const { qcfg, applyQuality, autoResolution, dynRes, maxPR } = createQuality(renderer, scene, sun);
 
 // cam：視点の状態。yaw 横の回転（Target は目標値で、そこへなめらかに近づく）／dist 距離／pitch 見下ろす角／target 見ている点

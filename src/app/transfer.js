@@ -5,6 +5,7 @@ import { KEYS, PREFIX } from '../data/storage-keys.js';
 import { DEVICE_SETTINGS, TRANSFER_FORMAT, TRANSFER_GROUPS, TRANSFER_VERSION } from '../data/transfer.js';
 import { addStats, prune, shrink } from './records.js';
 import { parseJSON, parseList } from './store-text.js';
+import { cleanText } from '../game/sanitize.js';
 
 // ファイルの中では、保存場所の名前から頭（PREFIX）を取った短い名前を使う
 const short = (key) => key.slice(PREFIX.length);
@@ -154,7 +155,9 @@ function writeAll(store, out) {
 }
 // 読み込んだ中身 bundle のうち、選んだ区分 groups を store の記録と合わせて書き込む。戻り値：{ ok, dropped 入りきらなかった保存した重みの数 }
 export function applyBundle(store, bundle, groups) {
-  const out = {}, mine = (key) => store.getItem(key), { data } = bundle;
+  const out = {}, mine = (key) => store.getItem(key), data = {};
+  // ファイルの中身は、合わせる前にそろえる（決まりは ../game/sanitize.js）
+  for (const [name, v] of Object.entries(bundle.data)) { const clean = cleanText(PREFIX + name, v); if (clean !== null) data[name] = clean; }
   const file = data[short(KEYS.nnSaves)];
   const saves = file !== undefined ? mergeSaves(mine(KEYS.nnSaves), file) : null; // 設定だけを読む時も、番号の対応に使う
   if (groups.includes('records')) planRecords(out, mine, data);

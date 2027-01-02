@@ -8,7 +8,7 @@ import { listSaves } from './weight-slots.js';
 
 const CUSTOM = 4; // 選べる「細かく設定」の CPU の数（CPU1〜4）
 // [値, 名前] の一覧を選択肢にする。now：選んでいる値
-const options = (list, now) => list.map(([v, name]) => `<option value="${v}"${v === now ? ' selected' : ''}>${esc(name)}</option>`).join('');
+const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(name)}</option>`).join('');
 // CPU の選択肢。値は 強さの名前か 'c0'〜（細かく設定した CPU）。'' は上の「他のCPUの設定」と同じ
 const cpuList = () => [['', '上と同じ'], ...Object.keys(AI_LEVELS).map((k) => [k, AI_LEVEL_NAMES[k]]),
   ...Array.from({ length: CUSTOM }, (_, i) => ['c' + i, `カスタム${i + 1}`])];
