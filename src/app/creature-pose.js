@@ -1,16 +1,17 @@
 // 生き物の置き方：歩く・跳ぶ・乗る・喜ぶ・倒れる（魂）の位置と向き、空中技
 import * as THREE from '../../vendor/three.module.min.js';
 import { ARC, BREATH, CHEER, FAINT, FALL_SPEED, JUMP_TILT, LABEL_UP, RIDE, SQUISH, TRICK, TURN_RATE } from '../data/motion.js';
-import { DIRS, ease } from '../game/constants.js';
+import { DIRS } from '../game/constants.js';
 import { rand } from '../game/rng.js';
 import { at, creatures, surfaceY, worldX, worldZ } from '../game/board.js';
 import { startTricks } from '../game/tricks.js';
+import { ease } from '../game/ease.js';
 import { G } from './state.js';
 import { audio, fx } from './core.js';
 import { diePose } from './die-pose.js';
 import { popup } from './messages.js';
 import { ghostY } from './puzzle-board.js';
-import { recAct, rep } from './replay.js';
+import { rep, recAct } from './replay.js';
 import { hideSoul, poseSoul } from './soul.js';
 
 const _pos = new THREE.Vector3(), _quat = new THREE.Quaternion(); // 使い回す計算用の入れ物

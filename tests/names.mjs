@@ -1,6 +1,6 @@
 // アプリケーションの名前がそろっているかと、前の名前で保存した記録を失わずに移せるかを確かめる（Node だけで動く）
 import { readFileSync } from 'node:fs';
-import { APP_NAME } from '../src/data/texts.js';
+import { APP_NAME } from '../src/data/app.js';
 import { KEYS, OLD_PREFIX, PREFIX } from '../src/data/storage-keys.js';
 import { moveOldKeys } from '../src/game/storage.js';
 import { check, finish } from './check.mjs';

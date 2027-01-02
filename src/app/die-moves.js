@@ -2,8 +2,9 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { CREATURE_H, FLIP, LEAP, SLIDE } from '../data/moves.js';
 import { SPECIES } from '../creatures.js';
-import { ACT_SPEED, DIRS, FLIP_TIME, ROLL_TIME, SLIDE_TIME, ease } from '../game/constants.js';
+import { ACT_SPEED, DIRS, FLIP_TIME, ROLL_TIME, SLIDE_TIME } from '../game/constants.js';
 import { creatureAt, inBounds, liftDie, placeDie, surfaceY, worldX, worldZ } from '../game/board.js';
+import { ease } from '../game/ease.js';
 import { view } from './view.js';
 
 const { lerp } = THREE.MathUtils;

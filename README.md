@@ -194,7 +194,7 @@ Lv.1（はじめて）〜 Lv.10（超おに）の10段階 × 各200問。
   - `title-stage.js` タイトルの盤面の並べ方・見え方・跳び移る動き
   - `species.js` 生き物の種類（名前・色・能力値）。`creature-shapes.js` 生き物の形（どの部品をどこに付けるか）
   - `scenery.js` 盤の外の景色の色・大きさ・数。`effects.js` 演出の数・色・粒の動き・光の絵。`moves.js` サイコロの動きの時間と高さ。`motion.js` 生き物の見た目の動き（跳ねる高さ・倒れ方・魂）と、サイコロを持つ・すべる動き。`camera.js` 視点の距離・角度・速さ。`keys.js` キーの割り当て
-  - `texts.js` 画面に出す決まった文とアプリケーションの名前。`storage-keys.js` 端末の保存場所で使う名前（アプリケーションの名前とは別）
+  - `texts.js` 画面に出す決まった文。`app.js` アプリケーションの名前。`storage-keys.js` 端末の保存場所で使う名前（アプリケーションの名前とは別）
   - `lessons.js` チュートリアルのレッスン（お手本の動きと課題）と、その間の設定
   - `puzzles.js` お題解きの問題（10段階 × 200問、生成したもの）
   - `puzzle-levels.js` お題の難易度・お題の間の設定・自動作成の難易度
@@ -295,7 +295,7 @@ npm run lint         # 書き方の検査（ESLint。決まりは eslint.config.
 - `tests/nn-tools.mjs` ニューラルCPUの測定・調整の道具（`scripts/nn-*.mjs`）が、ごく少ない試合数で最後まで動くか
 - `tests/foes.mjs` 学習の対戦相手（数・CPU の強さ・重み）の試合の決まり
 - `tests/signal.mjs` 設定画面のシグナル（`src/app/signal.js`）の決まり
-- `tests/names.mjs` アプリケーションの名前（`src/data/texts.js` と `index.html`）がそろっているかと、前の名前で保存した記録を失わずに移せるか
+- `tests/names.mjs` アプリケーションの名前（`src/data/app.js` と `index.html`）がそろっているかと、前の名前で保存した記録を失わずに移せるか
 - `tests/imports.mjs` `src/` のファイルの読み込みが輪になっていないか、読む先があるか、`index.html` の先読みの一覧が古くないか
 - `tests/lib.mjs` テストの道具（ブラウザで開く・乱数を固定して進める）
 - `tests/snapshot.mjs`・`tests/hash.mjs` 盤面を比べるための形にする道具と、短い指紋（ブラウザのテストと画面なしのテストで共通）
