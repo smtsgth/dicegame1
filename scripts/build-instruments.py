@@ -24,7 +24,13 @@ REPOS = {
     'vcsl': 'https://github.com/sgossner/VCSL',
     'vd': 'https://github.com/sfzinstruments/virtuosity_drums',
 }
-TONEJS = 'https://raw.githubusercontent.com/nbrosowsky/tonejs-instruments/master/samples/'
+# 取得元の版は固定する（先の版が改ざんされても取り込まないように）。版を上げる時は、中身を確かめてから書き換える
+COMMITS = {
+    'vsco': '52ceb8232052f43e60090dbdccc6eff7d0252ac2',
+    'vcsl': '7f9e4b50cf48d03092cbcb8091c77bc67cd81409',
+    'vd': '9f04cf9a734527edfbb0a4eee1f674e45bbf71bc',
+}
+TONEJS = 'https://raw.githubusercontent.com/nbrosowsky/tonejs-instruments/622c2f1c32c8cfce4158ddc3eb26e518ddef37e5/samples/'
 
 # 音名から MIDI の高さ。ライブラリによってオクターブの数え方が違う（sci：C4＝60、yam：C3＝60）
 PC = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
@@ -108,9 +114,10 @@ def fetch_repo_file(repo, path):
     d = os.path.join(WORK, repo)
     if not os.path.isdir(d):
         sh('git', 'clone', '-q', '--depth', '1', '--filter=blob:none', '--no-checkout', REPOS[repo], d)
+        sh('git', '-C', d, 'fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', COMMITS[repo])
     p = os.path.join(d, path)
     if not os.path.exists(p):
-        sh('git', '-C', d, 'checkout', 'HEAD', '--', path)
+        sh('git', '-C', d, 'checkout', COMMITS[repo], '--', path)
     return p
 
 # 録音1つを用意して、置き場所を返す
